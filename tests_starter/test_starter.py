@@ -8,7 +8,6 @@ from character_engine import starter_library as L
 from rigging_engine import starter_profile as P, starter_blender as B, native_armature as N
 from reference_engine.common import write,digest
 from reference_engine.runtime import town
-from production_engine import coordination as C
 
 class Starter(unittest.TestCase):
     @classmethod
@@ -93,11 +92,6 @@ class Starter(unittest.TestCase):
     def test_native_contact_rejected(self):
         a=SimpleNamespace(name='hero',held=['prop']);s=SimpleNamespace(duration=1)
         with patch.object(L,'LIB',self.lib):self.assertRaises(ValueError,P.bind_actor,s,a,{'starter':'girl'})
-    def test_coordination(self):
-        for n in ('script.txt','plan.json','voice.wav','timings.json'):(self.d/n).write_text('{}')
-        r={'schema':C.SCHEMA,'project':'episode','mode':'script','source':'script.txt','direction':{'kind':'manual','plan':'plan.json'},'voice':{'kind':'prepared','audio':'voice.wav','timings':'timings.json'},'starter_cast':{'hero':'girl'}}
-        with patch.object(L,'LIB',self.lib):
-            ids=[t['id'] for t in C.compile_recipe(r,self.d)['tasks']];self.assertLess(ids.index('clock'),ids.index('starter_cast'));self.assertLess(ids.index('starter_cast'),ids.index('direction_review'));r['starter_rigs']=[{'beat':0,'actor':'hero','starter':'boy'}];self.assertRaises(ValueError,C.compile_recipe,r,self.d)
     def test_no_deformation_rejected(self):
         r=self.probe('blocky');r['mesh_responses']['Head']=[0,0,0];self.assertRaises(ValueError,P.probe_contract,r,'blocky',self.lib)
     def test_bad_parent_rejected(self):

@@ -1,0 +1,16 @@
+{
+  "schema": "studio-skills-adapter/v1",
+  "skills_dir": "../.skills",
+  "skills": [
+    "advanced-motion",
+    "character-wardrobe",
+    "cinematic-atelier",
+    "cinematic-rendering",
+    "environmental-physics",
+    "new-character",
+    "reference-video-recreation",
+    "roblox-production-studio",
+    "setup",
+    "visual-asset-reconstruction"
+  ]
+}

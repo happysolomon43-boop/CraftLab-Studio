@@ -235,7 +235,7 @@ def script_signature(d):
 
     doc = config.load_document(d / "cinematic.json")
     for cfg in [config.resolve(doc.get("defaults", {}), override) for override in [{}] + list(doc.get("shots", {}).values())]:
-        files.extend(cache.cinematic_inputs(cfg))
+        files.extend(cache.cinematic_inputs(cfg, resolver=config.asset_path))
     files.extend(cache.shared_inputs(read(d / "plan.json") if (d / "plan.json").is_file() else None))
     return cache.fingerprint(files)
 

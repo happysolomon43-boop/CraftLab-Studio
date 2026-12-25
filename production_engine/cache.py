@@ -249,14 +249,18 @@ def reusable(directory: Path | str, key: str, count: int) -> bool:
         return False
 
 
-def cinematic_inputs(cfg: dict[str, Any]) -> list[Path]:
-    from cinematic_engine.config import asset_path
+def cinematic_inputs(cfg: dict[str, Any], resolver: Any = None) -> list[Path]:
+    def _res(val: str | Path) -> Path:
+        if resolver is not None:
+            return Path(resolver(val))
+        p = Path(val)
+        return p if p.is_absolute() else (studio_root() / p)
 
     paths: list[Path] = []
     if cfg["lighting"]["hdri"]:
-        paths.append(asset_path(cfg["lighting"]["hdri"]))
+        paths.append(_res(cfg["lighting"]["hdri"]))
     for rule in cfg["materials"]["rules"]:
         for key in ("normal", "roughness_map"):
             if key in rule:
-                paths.append(asset_path(rule[key]))
+                paths.append(_res(rule[key]))
     return paths

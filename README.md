@@ -4,7 +4,7 @@ An AI-assisted, agent-directed 3D animation and video reconstruction system for 
 
 ![Bundled classic character cast](assets/cast_lineup.jpg)
 
-For agent-directed productions, see [Showrunner Protocol](Showrunner_Protocol.md) for source interpretation, compulsory craftsmanship, camera design and review.
+For agent-directed productions, see [Showrunner Protocol](SHOWRUNNER.md) for source interpretation, compulsory craftsmanship, camera design and review.
 
 ## Production modes
 
@@ -28,12 +28,12 @@ Inspect real smoke renders. Optional model and voice providers require separate 
 
 ## Production workflow
 
-Use `python production_studio.py prepare script|reference|hybrid NAME SOURCE` (hybrid requires `--reference`). Prepare narration before design enrollment, inspect source/clock, then follow [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md) through Understand, Previsualize, Engineer, Manufacture, Integrate, Realize, Elevate and Accept. The controller derives readiness from the registered design and evidence. See [Showrunner Protocol](Showrunner_Protocol.md) and [Production guide](PRODUCTION_README.md).
+Use `python production_studio.py prepare script|reference|hybrid NAME SOURCE` (hybrid requires `--reference`). Prepare narration before design enrollment, inspect source/clock, then follow [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md) through Understand, Previsualize, Engineer, Manufacture, Integrate, Realize, Elevate and Accept. The controller derives readiness from the registered design and evidence. See [Showrunner Protocol](SHOWRUNNER.md) and [Production guide](PRODUCTION_README.md).
 
 ## System guides
 
 - [Creative direction and editorial operations](CINEMATIC_ATELIER.md)
-- [Editing contracts](EDITORIAL.md)
+- [Editing contracts](docs/cinematography_acting.md)
 
 - [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md)
 - [Integrated construction](STUDIO_CONSTRUCTION.md) and [compulsory craftsmanship](STUDIO_CRAFTSMANSHIP.md)
@@ -42,8 +42,8 @@ Use `python production_studio.py prepare script|reference|hybrid NAME SOURCE` (h
 - [Advanced authoring and reconstruction](ADVANCED_AUTHORING.md)
 - [Native mesh and articulated asset authoring](NATIVE_AUTHORING.md)
 - [Native visual fabrication](VISUAL_FABRICATION.md)
-- [Environment Atelier — architectural construction and spatial identity](ENVIRONMENT_ATELIER.md)
-- [Architecture and runtime boundaries](ARCHITECTURE.md)
+- [Environment Atelier — architectural construction and spatial identity](docs/worlds.md)
+- [Architecture and runtime boundaries](docs/architecture.md)
 - [Production orchestration](PRODUCTION_README.md)
 - [Reference reconstruction](REFERENCE_README.md)
 - [Cinematic rendering](CINEMATIC_README.md)
@@ -52,13 +52,13 @@ Use `python production_studio.py prepare script|reference|hybrid NAME SOURCE` (h
 - [Environmental physics and asset registry](PHYSICS_README.md)
 - [Visual asset reconstruction](VISUAL_ASSET_README.md)
 - [Classic character tools](CHARACTERS.md) and [native story pipeline](bounce/STORY_PIPELINE.md)
-- [Verification and acceptance](ACCEPTANCE.md)
+- [Verification and acceptance](docs/directing_contract.md)
 
 Agent operation is governed by `AGENTS.md`, `CLAUDE.md` and the local skills. Specialist authoring and inspection are available under the shared controller and native engine tools; production rendering, review and release require the registered design.
 
 ## Acceptance
 
-Automated checks cover numerical baking, identity validation, timing, media processing, reconstruction utilities and controller orchestration. Actual Blender rendering, visual acceptance, platform/device compatibility, optional external dependencies and full production quality require local verification. See [ACCEPTANCE.md](ACCEPTANCE.md) for executable acceptance procedures. Do not treat synthetic test frames or numerical diagnostics as finished video evidence.
+Automated checks cover numerical baking, identity validation, timing, media processing, reconstruction utilities and controller orchestration. Actual Blender rendering, visual acceptance, platform/device compatibility, optional external dependencies and full production quality require local verification. See [ACCEPTANCE.md](docs/directing_contract.md) for executable acceptance procedures. Do not treat synthetic test frames or numerical diagnostics as finished video evidence.
 
 ## License and attribution
 
@@ -73,7 +73,7 @@ ambientCG (CC0); fonts Fredoka and Montserrat are SIL Open Font License. Not aff
 
 ## Production control
 
-Use `status`, `advance`, `revise` and `recover` on the registered production. [Coordination](COORDINATION.md) describes the shared scheduler and isolation. Only the production controller can authorize native whole-film rendering and accepted release.
+Use `status`, `advance`, `revise` and `recover` on the registered production. [Coordination](docs/architecture.md) describes the shared scheduler and isolation. Only the production controller can authorize native whole-film rendering and accepted release.
 
 ## Starter Rig foundations
 
@@ -88,4 +88,4 @@ Use [Portrait Composer](PORTRAIT_COMPOSER.md) to select a reviewed HD artwork, p
 
 ## Story-world construction
 
-[Environment Atelier](ENVIRONMENT_ATELIER.md) covers measured angled structures, irregular profiles and meshes, local video reconstruction with camera/feature estimation and reviewed mesh fitting, calibrated reconstruction and constrained dressing. [Visual Fabrication](VISUAL_FABRICATION.md) covers exact content bindings, immutable artwork, photographic identities, changing displays and full-resolution picture review. Both use the ordinary Studio production lifecycle; the Showrunner’s Surface & Content Register (T13) connects visual facts and fabricated surfaces to exact requirement bindings and picture review. No calibration inputs are necessary for the bounded local static-shot route, but useful evidence and deliberate scale/alignment and review are necessary.
+[Environment Atelier](docs/worlds.md) covers measured angled structures, irregular profiles and meshes, local video reconstruction with camera/feature estimation and reviewed mesh fitting, calibrated reconstruction and constrained dressing. [Visual Fabrication](VISUAL_FABRICATION.md) covers exact content bindings, immutable artwork, photographic identities, changing displays and full-resolution picture review. Both use the ordinary Studio production lifecycle; the Showrunner’s Surface & Content Register (T13) connects visual facts and fabricated surfaces to exact requirement bindings and picture review. No calibration inputs are necessary for the bounded local static-shot route, but useful evidence and deliberate scale/alignment and review are necessary.

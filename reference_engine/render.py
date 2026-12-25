@@ -1,5 +1,6 @@
 """Frame-accurate render orchestration and verified, lossless soundtrack reuse."""
 import concurrent.futures
+import hashlib
 import os
 import shutil
 import subprocess
@@ -100,7 +101,7 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
         native.anim.save(data,str(sd/'bake.json')); tasks.append((sd,a,z))
     def render_one(task):
         sd,a,z=task; frames=sd/'frames'; frames.mkdir(exist_ok=True)
-        key=cache.shot_key(shared+cache.fingerprint(cache.cinematic_inputs(cine_config.resolve(read(sd/'bake.json').get('cinematic')))),sd/'bake.json',quality,res,samples,renderer) if resume else None
+        key=cache.shot_key(shared+cache.fingerprint(cache.cinematic_inputs(cine_config.resolve(read(sd/'bake.json').get('cinematic')), resolver=cine_config.asset_path)),sd/'bake.json',quality,res,samples,renderer) if resume else None
         reused=bool(resume and cache.reusable(sd,key,z-a))
         if not reused:
             (sd/'checkpoint.json').unlink(missing_ok=True)

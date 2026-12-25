@@ -1,5 +1,0 @@
-# Production dependency scheduling
-
-Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
-
-The authoritative production graph is generated from the design and managed by `production_engine/kernel.py` and `kernel_graph.py`. Use `production_studio.py status`, `advance`, `revise`, `block`, `unblock`, `recover` with the current generation. See [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Typed dependencies and current receipts determine readiness. Independent asset authoring may use isolated workspaces; native publication and adoption remain distinct. Retain original inputs and prior verified candidates. Recover a transaction only after confirming all workers are inactive. Historical job graph inspection and authoring utilities do not execute production reviews, native whole-film renders or release. Existing jobs must be prepared and enrolled as a current production design; no automatic conversion of their approval state is supported.

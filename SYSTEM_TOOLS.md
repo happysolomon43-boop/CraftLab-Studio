@@ -66,7 +66,7 @@ Place `cup_a` and `cup_b` in the beat's native `props` list with unique names an
 
 ## Procedural worlds
 
-World recipes publish real reusable native sets. Use [Environment Atelier](ENVIRONMENT_ATELIER.md) for built locations: `kind: architecture`, measured wall openings, named finishes, fitted component assemblies, functional zones, published graphics and route evidence. `python production_studio.py tools world-inspect --recipe RECIPE.json` compiles without publication; `tools world-inspect --set ID` checks the published set. Simple seeded worlds remain useful when their actual shapes suit the location. Example `world.json`:
+World recipes publish real reusable native sets. Use [Environment Atelier](docs/worlds.md) for built locations: `kind: architecture`, measured wall openings, named finishes, fitted component assemblies, functional zones, published graphics and route evidence. `python production_studio.py tools world-inspect --recipe RECIPE.json` compiles without publication; `tools world-inspect --set ID` checks the published set. Simple seeded worlds remain useful when their actual shapes suit the location. Example `world.json`:
 
 ```json
 {"name":"neighborhood_01","kind":"street","seed":42,"width":48,"depth":64,"density":0.8}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -40,9 +41,10 @@ def project_dir(name: str, root: Path | str | None = None) -> Path:
 
 
 def _lock_file_for(path: Path) -> Path:
-    if path.suffix == ".lock":
-        return path.with_name(path.name + ".flock") if path.is_dir() else path
-    return path.with_name(path.name + ".workspace.lock")
+    lock_dir = Path(tempfile.gettempdir()) / f"rrs_workspace_locks_{os.getuid()}"
+    lock_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    digest = hashlib.sha256(str(path.resolve()).encode("utf-8")).hexdigest()
+    return lock_dir / f"{digest}.lock"
 
 
 @contextmanager
@@ -94,7 +96,7 @@ def create(destination: Path | str, projects: tuple[str, ...] = (), root: Path |
     located: dict[str, Path] = {}
     for n in names:
         p = _locate_project(root_path, n)
-        if not p.is_dir() or (p / ".production_lock").exists():
+        if not p.is_dir() or (p / ".production_lock" / "owner.json").exists():
             raise ValueError(f"Project missing or active: {n}")
         located[n] = p
     for n in names:

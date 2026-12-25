@@ -365,7 +365,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("project")
     p.add_argument("--quality", choices=("preview", "final"), default="final")
     p = vsub.add_parser("regression", help="Run isolated unittest suites against a frozen Studio archive.")
-    p.add_argument("archive")
+    p.add_argument("archive", nargs="?", default=None)
+    p.add_argument("--archive", dest="archive_opt", default=None)
     p.add_argument("--suite", action="append", default=[])
     p.add_argument("--output")
     p.add_argument("--timeout", type=float, default=600.0)
@@ -618,9 +619,12 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
         if act == "regression":
             from tests.regression_runner import run_regression
 
+            archive_arg = args.archive_opt or args.archive
+            if not archive_arg:
+                raise SchemaError("Provide archive path (positional or --archive)")
             suites = args.suite or ["tests/core", "tests/docs_contracts"]
             res = run_regression(
-                Path(args.archive).resolve(strict=True),
+                Path(archive_arg).resolve(strict=True),
                 suites=suites,
                 output=Path(args.output).resolve() if args.output else None,
                 timeout=args.timeout,

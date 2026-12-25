@@ -8,7 +8,7 @@ from reference_engine.runtime import town,load_clip
 from rigging_engine import contact_craft as C, anatomy, native_armature as N, starter_profile as P
 from character_engine import atelier,library,starter_library as L
 from motion_engine import runtime as motion
-import tests_atelier.test_atelier as earlier
+import tests.editorial_audio.test_atelier as earlier
 from rigging_engine import component_dynamics as D
 from physics_engine import runtime as phys
 

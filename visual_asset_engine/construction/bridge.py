@@ -15,7 +15,7 @@ from . import service, specification
 def eligibility(d,c):
     require(not d.get('host'),'Host-fit candidates cannot be extracted without a dedicated host adapter')
     require(not c['source'].get('rigs'),'Rigged metre-space conversion requires a dedicated verified adapter')
-    require(c['timeline']['start']==c['timeline']['end'],'Animated construction is not supported by the rigid bridge')
+    require(c['timeline']['end']-c['timeline']['start']==1,'Animated construction is not supported by the rigid bridge')
     require(all(x['kind'] not in ('custom','text','tube') and not x.get('states') and not x.get('bevel') for x in c['source']['components']),'Rigid bridge does not flatten custom, curve, text, dynamic display, or bevel representations')
     require(all(not m.get('variation') and not m.get('bump') for m in c['source']['materials'].values()),'Procedural material conversion is not certified; preserve the metre-space native artifact')
     return True

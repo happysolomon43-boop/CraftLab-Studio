@@ -198,3 +198,39 @@ def joint_tracks(prop,raw,at,duration):
         if track[0][0]>0:track.insert(0,[0.,0.])
         out[name]=track
     return out
+
+
+def _premium_lib_provider(base):
+    """Yield managed props when physics_engine.assets.LIB is redirected (e.g. tests)."""
+    default_lib = (Path(base) / 'assets' / 'premium_library').resolve()
+    active_lib = Path(LIB).resolve()
+    if active_lib == default_lib or not active_lib.is_dir():
+        return []
+    rows = []
+    from studio_core.io import read_json_strict, sha256_file
+    for p in sorted(active_lib.iterdir()):
+        manifest_path = p / 'manifest.json'
+        if not p.is_dir() or p.name.startswith('.') or not manifest_path.is_file():
+            continue
+        try:
+            m = read_json_strict(manifest_path)
+            if m.get('schema') == 3 and m.get('native_kind') == 'set':
+                continue
+            rows.append({
+                'kind': 'prop',
+                'id': p.name,
+                'metadata': m,
+                'description': f"{m.get('category', 'prop')} (managed geometry)",
+                'revision_descriptor': {
+                    'kind': 'prop',
+                    'id': p.name,
+                    'revision': sha256_file(manifest_path),
+                },
+            })
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            rows.append({'kind': 'invalid_asset', 'id': p.name, 'error': str(exc)})
+    return rows
+
+
+from production_engine import inventory as _inventory
+_inventory.register_provider(_premium_lib_provider)

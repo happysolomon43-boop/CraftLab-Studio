@@ -12,13 +12,13 @@ The external source catalog is separate from installed production assets. Google
 
 Use a Google Cloud project with the Drive API enabled and `STUDIO_DRIVE_API_KEY` in the production process environment for publicly accessible folders; for restricted folders provide `STUDIO_DRIVE_ACCESS_TOKEN` with the Drive read-only scope and permission to the folder. Tokens expire; obtain a fresh token using your authorized OAuth client. Never put credentials in Studio archives, recipes or chat. The ChatGPT Google Drive connection is separate from these production-machine credentials.
 
-Example with the supplied shared folder (its contents and licensing have not been verified):
+Example with an authorized shared folder (verify contents and licensing before use):
 
 ```sh
-python production_studio.py visual external-register stupi9 'https://drive.google.com/drive/folders/1YDhvA2Sj7iuSU8mNsUSpi4SkAKGcn4Nr'
-python production_studio.py visual external-index stupi9 --allow-external
-python production_studio.py visual external-search stupi9 'chair' --kind model
-python production_studio.py visual external-fetch stupi9 FILE_ID --max-bytes 50000000 --allow-external
+python3 production_studio.py visual external-register <source_name> 'https://drive.google.com/drive/folders/<FOLDER_ID>'
+python3 production_studio.py visual external-index <source_name> --allow-external
+python3 production_studio.py visual external-search <source_name> 'chair' --kind model
+python3 production_studio.py visual external-fetch <source_name> FILE_ID --max-bytes 50000000 --allow-external
 ```
 
 Use the real ID reported by search, not the placeholder. An explicit byte budget applies to one selected file; a cached verified revision requires no network. Files larger than the budget, files with unknown size or blocked downloads, stale metadata, truncated transfers and checksum mismatches fail closed. A collection of archives may require downloading an entire selected archive; its individual internal members cannot be searched or downloaded by Drive file ID. Google Workspace files and shortcuts are skipped. No automatic thumbnail or model downloads occur during indexing, searches or creative context. API metadata calls still use a small amount of network data, and Drive permissions and quotas apply.
@@ -28,7 +28,7 @@ The catalog and immutable revision cache default to `~/.cache/roblox_reference_s
 Inspect a fetched model via `visual inspect-model PATH` or the existing Blender inspection and extraction tools. Fetch required textures explicitly; remote sidecar references are not automatically resolved. For a reviewed triangulated single-material OBJ with an optional cached compatible texture, publish using:
 
 ```sh
-python production_studio.py visual external-publish-prop stupi9 FILE_ID chair_v1 --license 'ACTUAL LICENSE TERMS' --author 'ACTUAL AUTHOR' --texture-id TEXTURE_FILE_ID
+python3 production_studio.py visual external-publish-prop <source_name> FILE_ID chair_v1 --license 'ACTUAL LICENSE TERMS' --author 'ACTUAL AUTHOR' --texture-id TEXTURE_FILE_ID
 ```
 
 Omit `--texture-id` for reviewed untextured assets. Rights and author must describe the actual asset; a shared link or free download is not a license. The existing prop registry validates mesh and texture and stores file ID, remote revision and SHA-256 in provenance. Multi-material models, `.blend`, rigged characters and complete sets still require the existing inspected conversion, character/rig registration or world publication paths. Do not automatically execute scripts or load untrusted Blender files with auto-execution enabled. Archive contents must be inspected separately before extraction. Review actual camera placement and performance before production acceptance.

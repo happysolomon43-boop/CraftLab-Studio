@@ -39,7 +39,7 @@ Native authoring, calibrated motion and physical simulation operate under their 
 
 Use `python production_studio.py visual --help` and read `VISUAL_ASSET_README.md`. Register AI-generated fashion images or selected video frames, project reviewed surface patches to actual character UVs, generate component recipes, or adapt an explicitly mapped six-part 3D character. Published assets use the existing managed identity registry, so all three production modes select them through their normal cast/wardrobe plans. The optional Blender model extraction and actual turnaround must be tested in Blender; imported arbitrary skinned rigs are not supported. `smoke` includes the visual asset engine acceptance harness. Reference approvals/cache include the new code and local reference assets conservatively. Do not enable external transmission or publish private reference images.
 
-Use [Environment Atelier](ENVIRONMENT_ATELIER.md) for built locations requiring specific architectural identity. Publish the measured structure, named material palette, fixtures and validated artwork mounts through `tools world`; keep timed device content and animated props at beat level. The set revision binds embedded managed dependencies, and `architecture_loaded` verifies instantiated named components for a required architectural set. Review the actual encoded environment, including meaningful surface content and interaction; neither set membership nor load receipts prove that a particular detail is visible.
+Use [Environment Atelier](docs/worlds.md) for built locations requiring specific architectural identity. Publish the measured structure, named material palette, fixtures and validated artwork mounts through `tools world`; keep timed device content and animated props at beat level. The set revision binds embedded managed dependencies, and `architecture_loaded` verifies instantiated named components for a required architectural set. Review the actual encoded environment, including meaningful surface content and interaction; neither set membership nor load receipts prove that a particular detail is visible.
 
 ## Independent authoring and production
 
@@ -51,7 +51,7 @@ For an already verified reference preview using a cinematic profile, use `python
 
 ## Dependency scheduling
 
-The production kernel schedules typed obligations and invalidates dependent evidence. [Coordination](COORDINATION.md) describes the shared scheduler. No separate recipe has production acceptance authority.
+The production kernel schedules typed obligations and invalidates dependent evidence. [Coordination](docs/architecture.md) describes the shared scheduler. No separate recipe has production acceptance authority.
 
 ## Creative direction and editorial review
 

@@ -36,12 +36,12 @@ To record the complete installed Python package environment after successful che
 
 ### Optional external asset access
 
-If you authorize use of the Stupi9 Google Drive collection, configure a credential on the production host using a private input. From the extracted Studio root run:
+If you authorize use of an external Google Drive asset collection, configure credentials on the production host via private environment variables. From the extracted Studio root run:
 
 ```sh
-python setup_studio_drive.py
-python production_studio.py visual external-sources
-python production_studio.py visual external-search stupi9 "wooden chest" --kind model
+python3 setup_studio_drive.py --source "$STUDIO_DRIVE_SOURCE" --folder-url "$STUDIO_DRIVE_FOLDER_URL"
+python3 production_studio.py visual external-sources
+python3 production_studio.py visual external-search "$STUDIO_DRIVE_SOURCE" "wooden chest" --kind model
 ```
 
 The launcher registers the source and indexes **metadata only**, not the collection’s asset bodies. It prompts for a Google Drive API key if one is not already in `STUDIO_DRIVE_API_KEY`. If public API-key access is insufficient, use an authorized read-only `STUDIO_DRIVE_ACCESS_TOKEN` with the regular Studio CLI (`visual external-register`, then `visual external-index ... --allow-external`); the launcher specifically selects the key route. Do not embed keys in source, archives or production outputs. Its child-process credential does not persist in your shell: later live requests need their own authorized environment, or the launcher can forward a single CLI command after `--`. Local catalogue search requires a completed index but no new network request. A failed index is a blocker for that source, not proof that the collection is empty.
@@ -49,14 +49,14 @@ The launcher registers the source and indexes **metadata only**, not the collect
 Example of a selected fetch, only after authorizing the specific network operation and a sufficient positive byte cap (replace `FILE_ID` with an actual indexed ID; 50,000,000 is an illustrative maximum, not a default):
 
 ```sh
-python setup_studio_drive.py -- visual external-fetch stupi9 FILE_ID --max-bytes 50000000 --allow-external
+python3 setup_studio_drive.py --source "$STUDIO_DRIVE_SOURCE" --folder-url "$STUDIO_DRIVE_FOLDER_URL" -- visual external-fetch "$STUDIO_DRIVE_SOURCE" FILE_ID --max-bytes 50000000 --allow-external
 ```
 
 The agent inspects the resulting cached bytes and required sidecar files, records actual author/licence and derivative rights, and chooses the appropriate native publication path. `visual external-publish-prop` directly accepts a reviewed triangulated single-material OBJ with an optional separately fetched texture; other formats need inspected conversion/character/rig/world preparation. An archive must be fetched as the selected whole file and inspected; members cannot be individually retrieved through this index and there is no automatic extraction. Do not fetch an entire collection. Once published, the local asset participates in the normal production pipeline. Live access and catalogue contents must be verified on the host; a shared link alone establishes neither access nor reuse rights.
 
 ## 3. Start the agent correctly
 
-Open the Showrunner Protocol and the [complete production workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Prepare the source with the appropriate mode, establish canonical clock, author a full production design, and use the controller to move through the production workflow. Use `status` and `advance` after each registered operation. The preliminary animatic is not a native render. Manufacture the actual subjects, exact content and interfaces before final camera treatment. Complete the independent elevation pass and final-profile review before release.
+Open [SHOWRUNNER.md](SHOWRUNNER.md) and [AGENT_GUIDE.md](AGENT_GUIDE.md). Prepare the source with the appropriate mode, establish canonical clock, author a full production design, and use the 12-verb `production_studio.py` controller. Use `project status` and `verify` gates across stages. The preliminary animatic is not a native render. Manufacture the actual subjects, exact content and interfaces before final camera treatment. Complete the independent elevation pass and final-profile review before release.
 
 ## 4. Troubleshooting
 

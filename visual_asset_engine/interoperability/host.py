@@ -222,3 +222,6 @@ def main(argv=None):
     elif args.action=='verify':result=verify(args.bundle)
     else:result=recheck(args.bundle)
     print(json.dumps(result,indent=2));return 0
+
+
+if __name__=='__main__':raise SystemExit(main())

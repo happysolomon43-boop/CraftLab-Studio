@@ -30,16 +30,17 @@ def input_file(root,name):
 
 def check_clock(mapping, local, clock):
     fields(mapping,('mode',),('start_frame',),'construction clock mapping')
+    local_doc = local.to_dict() if hasattr(local, "to_dict") else copy.deepcopy(local)
     if mapping['mode']=='diagnostic':
         require(set(mapping)=={'mode'},'Diagnostic clock cannot claim a production interval')
-        return {'mode':'diagnostic','local':copy.deepcopy(local),'production_interval':None}
+        return {'mode':'diagnostic','local':local_doc,'production_interval':None}
     require(mapping['mode']=='production' and set(mapping)=={'mode','start_frame'},'Unknown clock mapping')
     start=mapping['start_frame'];require(type(start) is int and start>=0,'Production start must be a zero-based integer')
     # Native authored samples use integer frames. No silent rate conversion/rounding.
     require(Fraction(local['fps'],1)==Fraction(clock['fps_num'],clock['fps_den']),'Local frame rate differs from canonical production rate')
     end=start+local['end']-local['start']
     require(end<=clock['frames'],'Construction sample interval exceeds production')
-    return {'mode':'production','local':copy.deepcopy(local),'production_interval':[start,end], 'frame_offset':start-local['start']}
+    return {'mode':'production','local':local_doc,'production_interval':[start,end], 'frame_offset':start-local['start']}
 
 
 def check_mapping(d, request, graph, contract):

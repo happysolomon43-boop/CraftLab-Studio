@@ -138,6 +138,6 @@ def compile_recipe(root,d):
     require(not (rig_meshes&attached),'Skin meshes cannot also be rigid attachments')
     for k,result in edited.items():
         attrs=result.get('attributes',{});require(not (attrs.get('weights') or attrs.get('shapes')) or any(r['mesh']==k and 'explicit_weights' in r for r in compiled_rigs),'Retained foundation skin/shape attributes require a foundation_skin rig')
-    result={'components':out,'logical':logical,'inputs':sorted(inputs),'timeline':timeline,'source':d}
+    result={'components':out,'logical':logical,'inputs':sorted(inputs),'timeline':timeline.to_dict(),'source':d}
     if edited:result.update(edited=edited,rigs=compiled_rigs)
     return result
