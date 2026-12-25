@@ -61,6 +61,7 @@ def build_scene(
         job_id=f"scene_build_{revision.shot_id}_{revision.tier}",
         executable=executable,
         timeout_s=timeout_s,
+        log_path=shot_dir / f"build_{revision.tier}.log",
         cache_dir=cache_dir,
     )
     receipt = validate_build_receipt(
@@ -113,6 +114,7 @@ def swap_scene_tier(
         job_id=f"scene_swap_{new_rev.shot_id}_{target_tier}",
         executable=executable,
         timeout_s=timeout_s,
+        log_path=shot_dir / f"swap_{target_tier}.log",
         cache_dir=cache_dir,
     )
     receipt = validate_build_receipt(
@@ -199,6 +201,7 @@ def render_scene(
             job_id=f"scene_render_{revision.shot_id}_{revision.tier}_{idx:04d}",
             executable=executable,
             timeout_s=timeout_s,
+            log_path=job_dir / f"chunk_{idx:04d}.log",
             cache_dir=cache_dir,
         )
         rec = validate_render_receipt(read_json_strict(receipt_path), expected_frames=(c0, c1))

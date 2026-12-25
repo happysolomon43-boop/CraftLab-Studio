@@ -64,7 +64,7 @@ class NativeRootMotion(unittest.TestCase):
         if not exe:self.skipTest('Supported Blender is required')
         with tempfile.TemporaryDirectory() as tmp:
             out=Path(tmp)
-            p=subprocess.run([str(exe),'--background','--factory-startup','--disable-autoexec','--threads','2','--python-exit-code','1','--python',str(ROOT/'tests.assets/native_root_motion_worker.py'),'--',tmp],capture_output=True,text=True,timeout=120)
+            p=subprocess.run([str(exe),'--background','--factory-startup','--disable-autoexec','--threads','2','--python-exit-code','1','--python',str(ROOT/'tests/assets/native_root_motion_worker.py'),'--',tmp],capture_output=True,text=True,timeout=120)
             self.assertEqual(p.returncode,0,p.stdout[-2500:]+p.stderr[-2500:])
             r=read(out/'root_motion_receipt.json')
             self.assertEqual(len(r['root_motion']['samples']),12)

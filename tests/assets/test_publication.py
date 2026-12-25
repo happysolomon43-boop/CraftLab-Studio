@@ -21,7 +21,7 @@ def cube(x=0,y=0,z=0,s=1):
 
 
 def fixture(work,kind='prop',animated=False,text=False):
-    work.mkdir(parents=True,exist_ok=True);coord=copy.deepcopy(CANONICAL);source='1'*64;clock={'mode':'diagnostic','local':{'start':1,'end':3,'fps':24},'production_interval':None}
+    work.mkdir(parents=True,exist_ok=True);coord=copy.deepcopy(CANONICAL);source='1'*64;clock={'mode':'diagnostic','local':{'start':1,'end':4,'fps':24},'production_interval':None}
     if animated:clock.update(mode='production',production_interval=[10,13],frame_offset=9)
     t=P.clock_info(clock,animated);rows=[];surfaces=[];shift=[-.5,-.5,0] if kind=='prop' else [0,0,0];mesh=cube(*shift);box=P.bounds(mesh['vertices']);components={'body':'MESH'};caps={'native_collection','native_materials','native_evaluated_geometry'};h=None;rigs={};ct={};srcct={}
     if kind=='articulated_rig':
@@ -88,8 +88,8 @@ class Publication(unittest.TestCase):
 
 class Math(unittest.TestCase):
     def test_clock_mapping(self):
-        c=P.clock_info({'mode':'production','local':{'start':7,'end':11,'fps':24},'production_interval':[20,25],'frame_offset':13},True);self.assertEqual(P.beat_mapping(c,22,3,24),[(9,1),(10,2),(11,3)]);self.assertEqual(P.frame_offset(c,22),-8);self.assertRaises(ValueError,P.beat_mapping,c,22,4,24);self.assertRaises(ValueError,P.beat_mapping,c,22,3,30)
-    def test_diagnostic_motion_blocked(self):self.assertRaisesRegex(ValueError,'production clock',P.clock_info,{'mode':'diagnostic','local':{'start':1,'end':2,'fps':24}},True)
+        c=P.clock_info({'mode':'production','local':{'start':7,'end':12,'fps':24},'production_interval':[20,25],'frame_offset':13},True);self.assertEqual(P.beat_mapping(c,22,3,24),[(9,1),(10,2),(11,3)]);self.assertEqual(P.frame_offset(c,22),-8);self.assertRaises(ValueError,P.beat_mapping,c,22,4,24);self.assertRaises(ValueError,P.beat_mapping,c,22,3,30)
+    def test_diagnostic_motion_blocked(self):self.assertRaisesRegex(ValueError,'production clock',P.clock_info,{'mode':'diagnostic','local':{'start':1,'end':3,'fps':24}},True)
     def test_actor_kind(self):self.assertEqual(P.kind_for({'kind':'character'}),'articulated_rig');self.assertRaises(ValueError,P.kind_for,{'kind':'effect'})
     def test_triangle_gap(self):self.assertAlmostEqual(R.measure('mesh_surface_distance',cube(),cube(2)),1)
     def test_crossing(self):

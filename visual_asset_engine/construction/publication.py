@@ -49,20 +49,20 @@ def normalize_origin(kind,box):
 def clock_info(clock,animated):
     from studio_core.types import parse_fps
     local=clock['local'];start,end,fps=(local[k] for k in ('start','end','fps'))
-    K.integer(start,1,100000,'local start');K.integer(end,start,100000,'local end')
+    K.integer(start,0,100000,'local start');K.integer(end,start+1,100000,'local end')
     fps_val=parse_fps(fps)
     fps_out=fps_val.num if fps_val.den==1 else fps_val.as_str()
     K.need(type(animated) is bool,'Explicit animation flag required')
     if animated:
         K.need(clock['mode']=='production','Animated native publication requires the production clock, not a diagnostic timeline')
-        a,z=clock['production_interval'];K.integer(a,0,108000,'native production start');K.need(z-a==end-start+1 and clock['frame_offset']==a-start,'Native clock mapping changed')
-        K.need(end-start+1<=MAX_FRAMES,f'Native animated publication exceeds full-frame verification budget ({MAX_FRAMES} frames)')
+        a,z=clock['production_interval'];K.integer(a,0,108000,'native production start');K.need(z-a==end-start and clock['frame_offset']==a-start,'Native clock mapping changed')
+        K.need(end-start<=MAX_FRAMES,f'Native animated publication exceeds full-frame verification budget ({MAX_FRAMES} frames)')
     else:a=z=None
     return {'animated':animated,'fps':fps_out,'start':start,'end':end,'interval':[a,z] if animated else None}
 
 
 def local_frames(timing):
-    return list(range(timing['start'],timing['end']+1)) if timing['animated'] else [timing['start']]
+    return list(range(timing['start'],timing['end'])) if timing['animated'] else [timing['start']]
 
 
 def beat_mapping(timing,start,count,fps):
@@ -80,7 +80,7 @@ def frame_offset(timing,beat_start):
 
 
 def surface_frame(data):
-    K.fields(data,('frame','components'));K.integer(data['frame'],1,100000,'native sample frame')
+    K.fields(data,('frame','components'));K.integer(data['frame'],0,100000,'native sample frame')
     K.need(isinstance(data['components'],dict) and bool(data['components']) and len(data['components'])<=1024,'Missing native surface components')
     nv=nt=0;boxes=[]
     for name,mesh in data['components'].items():
@@ -98,9 +98,9 @@ def verify_receipt(receipt,surfaces,model_sha):
     K.need(receipt['schema']==SCHEMA and receipt['collection']==COLLECTION and receipt['kind'] in KINDS,'Invalid native publication receipt');K.sha(receipt['source_sha256']);K.need(receipt['model_sha256']==model_sha,'Native model fingerprint differs')
     from blender_runtime import require_version
     K.need(isinstance(receipt['runtime'],list) and len(receipt['runtime'])==3 and all(type(x) is int and x>=0 for x in receipt['runtime']),'Invalid native runtime version');require_version(receipt['runtime']);coordinates(receipt['coordinates']);vector(receipt['origin_shift']);vector(receipt['size']);K.need(all(v>=0 for v in receipt['size']) and sum(v>0 for v in receipt['size'])>=2,'Invalid native bounds')
-    t=K.fields(receipt['timing'],('animated','fps','start','end','interval'));parse_fps(t['fps']);K.integer(t['start'],1,100000,'native start');K.integer(t['end'],t['start'],100000,'native end');K.need(type(t['animated']) is bool,'Invalid native animation status')
+    t=K.fields(receipt['timing'],('animated','fps','start','end','interval'));parse_fps(t['fps']);K.integer(t['start'],0,100000,'native start');K.integer(t['end'],t['start']+1,100000,'native end');K.need(type(t['animated']) is bool,'Invalid native animation status')
     if t['animated']:
-        K.need(isinstance(t['interval'],list) and len(t['interval'])==2,'Missing native production interval');a,z=t['interval'];K.integer(a,0,108000,'native interval start');K.integer(z,a+1,108000,'native interval end');K.need(z-a==t['end']-t['start']+1<=MAX_FRAMES,'Invalid native interval')
+        K.need(isinstance(t['interval'],list) and len(t['interval'])==2,'Missing native production interval');a,z=t['interval'];K.integer(a,0,108000,'native interval start');K.integer(z,a+1,108000,'native interval end');K.need(z-a==t['end']-t['start']<=MAX_FRAMES,'Invalid native interval')
     else:K.need(t['interval'] is None,'Static asset cannot claim authored motion interval')
     cs=receipt['components'];K.need(isinstance(cs,dict) and 1<=len(cs)<=1024,'Invalid native component map');K.need(all(identifier(n)==n and typ in ('MESH','CURVE','FONT','SURFACE','META','ARMATURE','EMPTY') for n,typ in cs.items()),'Invalid native component kind')
     if receipt['kind']=='articulated_rig':K.need('ARMATURE' in cs.values() and isinstance(receipt['head'],dict),'Native actor needs armature and authored head landmark')
@@ -128,7 +128,7 @@ def verify_receipt(receipt,surfaces,model_sha):
         K.need(proof.get('pass') is True,'Native source content not verified')
         if 'text' in proof:K.need(all(r['content'][name]=={'text':proof['text']} for r in rows),'Native text differs from source proof')
         else:
-            proof_samples=proof.get('samples',[]);K.need(isinstance(proof_samples,list) and bool(proof_samples),'Missing verified panel samples');times=[x['frame'] for x in proof_samples];K.need(times==sorted(set(times)) and times[0]==t['start'] and times[-1]==t['end'],'Incomplete source panel clock')
+            proof_samples=proof.get('samples',[]);K.need(isinstance(proof_samples,list) and bool(proof_samples),'Missing verified panel samples');times=[x['frame'] for x in proof_samples];K.need(times==sorted(set(times)) and times[0]==t['start'] and times[-1]==t['end']-1,'Incomplete source panel clock')
             for sample in proof_samples:
                 K.need(sample.get('pass') is True,'Source panel assertion failed');K.sha(sample['sha256'])
             # Source inspection captures both sides of every discrete transition.

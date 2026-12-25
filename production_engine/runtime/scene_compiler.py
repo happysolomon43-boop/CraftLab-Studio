@@ -274,17 +274,23 @@ class SceneRevision:
         for m in self.masters:
             updated = dict(m)
             sid = m["subject_id"]
+            old_path = m["blend_path"]
             if sid in tier_assets and target_tier in tier_assets[sid]:
                 updated["blend_path"] = tier_assets[sid][target_tier]
             elif isinstance(m.get("tier_paths"), dict) and target_tier in m["tier_paths"]:
                 updated["blend_path"] = m["tier_paths"][target_tier]
+            if updated["blend_path"] != old_path:
+                updated["sha256"] = (m.get("tier_sha256s") or {}).get(target_tier)
             new_masters.append(updated)
         new_world = dict(self.world) if self.world is not None else None
         if new_world is not None:
+            old_wpath = new_world["blend_path"]
             if "__world__" in tier_assets and target_tier in tier_assets["__world__"]:
                 new_world["blend_path"] = tier_assets["__world__"][target_tier]
             elif isinstance(new_world.get("tier_paths"), dict) and target_tier in new_world["tier_paths"]:
                 new_world["blend_path"] = new_world["tier_paths"][target_tier]
+            if new_world["blend_path"] != old_wpath:
+                new_world["sha256"] = (new_world.get("tier_sha256s") or {}).get(target_tier)
         return SceneRevision(
             project_id=self.project_id,
             shot_id=self.shot_id,
@@ -383,15 +389,23 @@ def compile_scene_revision(
     fmt_input = format_spec if format_spec is not None else snap.get("format_profile")
     fmt = resolve_format_profile(fmt_input, quality=tier)
 
+    shot_meta = (snap.get("shots") or {}).get(shot_id) or (snap.get("shots") or {}).get(shot_key) or {}
     if frame_range is None:
-        shot_meta = (snap.get("shots") or {}).get(shot_id) or (snap.get("shots") or {}).get(shot_key) or {}
         if "frame_range" in shot_meta:
             frame_range = shot_meta["frame_range"]
         else:
             frame_range = [0, 24]
     fr = _validate_frame_range(frame_range)
 
-    cams = list(cameras) if cameras is not None else [{"id": f"CAM_PROD_{shot_key}", "kind": "production", "track_ref": None, "active": True}]
+    if masters is None:
+        masters = shot_meta.get("masters") or []
+    if world is None:
+        world = shot_meta.get("world")
+    cams = (
+        list(cameras)
+        if cameras is not None
+        else list(shot_meta.get("cameras") or [{"id": f"CAM_PROD_{shot_key}", "kind": "production", "track_ref": None, "active": True}])
+    )
     rs = {
         "engine": "BLENDER_EEVEE_NEXT",
         "samples": 8 if tier == "proxy" else 32,

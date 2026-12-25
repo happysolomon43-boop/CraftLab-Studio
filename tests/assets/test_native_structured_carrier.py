@@ -18,7 +18,7 @@ class NativeStructuredCarrierTests(unittest.TestCase):
             out=Path(temp)
             with patch.object(assets,'LIB',out/'registry'):
                 publication.publish(ROOT/'examples/fabrication/field_console.json')
-            worker=ROOT/'tests.assets/native_carrier_worker.py'
+            worker=ROOT/'tests/assets/native_carrier_worker.py'
             result=subprocess.run([str(self.exe),'--background','--factory-startup','--threads','6','--python-exit-code','1','--python',str(worker),'--',str(out)],cwd=ROOT,capture_output=True,text=True,timeout=240)
             self.assertEqual(result.returncode,0,result.stdout[-5000:]+result.stderr[-5000:])
             receipt=json.loads((out/'native_receipt.json').read_text())

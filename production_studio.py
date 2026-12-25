@@ -346,6 +346,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--samples", type=int, default=None)
     p.add_argument("--quality", choices=("preview", "final"), default="preview")
     p.add_argument("--silent", action="store_true")
+    p.add_argument("--frames", type=str, default=None)
     p.add_argument("--allow-cpu-fallback", action="store_true")
     p = rsub.add_parser("sequence", help="Render sequence via SceneCompiler or legacy batch.")
     p.add_argument("project")
@@ -358,6 +359,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--jobs", type=int, default=None)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--silent", action="store_true")
+    p.add_argument("--frames", type=str, default=None)
     p.add_argument("--allow-cpu-fallback", action="store_true")
     p = rsub.add_parser("batch", help="Render multiple projects.")
     p.add_argument("quality", choices=("preview", "final"))
@@ -657,12 +659,17 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 or args.fps
                 or args.engine
                 or args.samples is not None
+                or args.frames
             )
             if compiler_mode:
                 from production_engine.runtime import native_scene_blender, scene_compiler
 
                 shot_id = args.shot_id or "sh010"
                 tier = args.tier or ("proxy" if args.quality == "preview" else "production_native")
+                req_frames = _parse_frames_arg(args.frames)
+                snap = read_json_strict(d / "project_snapshot.json") if (d / "project_snapshot.json").is_file() else {}
+                snap_shot = (snap.get("shots") or {}).get(shot_id) or {}
+                compile_frames = None if "frame_range" in snap_shot else req_frames
                 rs = {
                     "engine": args.engine or "BLENDER_EEVEE_NEXT",
                     "samples": args.samples if args.samples is not None else (8 if tier == "proxy" else 32),
@@ -679,6 +686,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                     tier=tier,
                     fps=args.fps,
                     format_spec=args.format_spec,
+                    frame_range=compile_frames,
                     audio=audio_cfg,
                     render_settings=rs,
                     out_path=rev_path,
@@ -688,6 +696,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                     d,
                     rev,
                     build_res["blend_path"],
+                    frame_range=req_frames,
                     allow_cpu_fallback=args.allow_cpu_fallback,
                 )
                 return True, {"revision": rev.to_dict(), "build": build_res, "render": render_res}, warnings
@@ -707,6 +716,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 or args.engine
                 or args.samples is not None
                 or args.silent
+                or args.frames
                 or args.allow_cpu_fallback
                 or ((d / "project_snapshot.json").is_file() and not has_legacy_plan)
             )
@@ -716,8 +726,11 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 snap = read_json_strict(d / "project_snapshot.json") if (d / "project_snapshot.json").is_file() else {}
                 shot_ids = list((snap.get("shots") or {}).keys()) or ["sh010"]
                 tier = args.tier or "production_native"
+                req_frames = _parse_frames_arg(args.frames)
                 results = []
                 for sid in shot_ids:
+                    snap_shot = (snap.get("shots") or {}).get(sid) or {}
+                    compile_frames = None if "frame_range" in snap_shot else req_frames
                     rs = {
                         "engine": args.engine or "BLENDER_EEVEE_NEXT",
                         "samples": args.samples if args.samples is not None else (8 if tier == "proxy" else 32),
@@ -732,6 +745,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                         tier=tier,
                         fps=args.fps,
                         format_spec=args.format_spec,
+                        frame_range=compile_frames,
                         audio=None if args.silent else None,
                         render_settings=rs,
                         out_path=rev_path,
@@ -741,6 +755,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                         d,
                         rev,
                         build_res["blend_path"],
+                        frame_range=req_frames,
                         allow_cpu_fallback=args.allow_cpu_fallback,
                     )
                     results.append({"shot_id": sid, "revision": rev.to_dict(), "build": build_res, "render": render_res})
@@ -876,6 +891,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         ok, data, warnings = _dispatch(args)
         _emit(ok=ok, verb=verb_label, data=data, warnings=warnings, json_mode=json_mode)
         return 0 if ok else 1
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 1
+        if code == 0:
+            return 0
+        msg = str(exc.code) if isinstance(exc.code, str) and exc.code else f"Exited with code {code}"
+        if json_mode:
+            _emit(ok=False, verb=verb_label, error={"code": "SYSTEM_EXIT", "message": msg, "details": {}}, json_mode=True)
+        elif isinstance(exc.code, str) and exc.code:
+            print(exc.code, file=sys.stderr)
+        return code
     except GateFailureError as exc:
         _emit(ok=False, verb=verb_label, error={"code": exc.code, "message": str(exc), "details": exc.details}, json_mode=json_mode)
         return 3

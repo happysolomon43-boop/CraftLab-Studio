@@ -37,7 +37,8 @@ def check_clock(mapping, local, clock):
     require(mapping['mode']=='production' and set(mapping)=={'mode','start_frame'},'Unknown clock mapping')
     start=mapping['start_frame'];require(type(start) is int and start>=0,'Production start must be a zero-based integer')
     # Native authored samples use integer frames. No silent rate conversion/rounding.
-    require(Fraction(local['fps'],1)==Fraction(clock['fps_num'],clock['fps_den']),'Local frame rate differs from canonical production rate')
+    from studio_core.types import parse_fps
+    require(parse_fps(local['fps']).as_fraction()==Fraction(clock['fps_num'],clock['fps_den']),'Local frame rate differs from canonical production rate')
     end=start+local['end']-local['start']
     require(end<=clock['frames'],'Construction sample interval exceeds production')
     return {'mode':'production','local':local_doc,'production_interval':[start,end], 'frame_offset':start-local['start']}

@@ -163,6 +163,7 @@ def probe_host_profile(
             if (
                 isinstance(cached, dict)
                 and cached.get("schema") == "host-profile/v1"
+                and cached.get("probe_rev") == 2
                 and cached.get("blender_exe_sha256") == exe_sha
                 and cached.get("driver_version") == driver
             ):
@@ -192,6 +193,7 @@ def probe_host_profile(
         "egl=False; egl_err=None\n"
         "try:\n"
         " import gpu\n"
+        " if hasattr(gpu, 'init'): gpu.init()\n"
         " off=gpu.types.GPUOffScreen(16,16)\n"
         " off.free()\n"
         " egl=True\n"
@@ -227,6 +229,7 @@ def probe_host_profile(
 
     profile = {
         "schema": "host-profile/v1",
+        "probe_rev": 2,
         "executable": str(exe),
         "blender_exe_sha256": exe_sha,
         "version": ident["version"],

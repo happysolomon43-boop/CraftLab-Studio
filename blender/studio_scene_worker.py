@@ -46,12 +46,24 @@ def _matrix_snapshot(obj: Any) -> list[list[float]] | None:
     return [[round(float(v), 6) for v in row] for row in mat]
 
 
+def _action_fcurves(action: Any) -> list[Any]:
+    fcurves = getattr(action, "fcurves", None)
+    if fcurves is not None:
+        return list(fcurves)
+    out: list[Any] = []
+    for layer in getattr(action, "layers", ()):
+        for strip in getattr(layer, "strips", ()):
+            for bag in getattr(strip, "channelbags", ()):
+                out.extend(getattr(bag, "fcurves", ()))
+    return out
+
+
 def _collect_anim_snapshot(bpy_mod: Any) -> dict[str, Any]:
     unresolved: list[str] = []
     nla_strips: list[dict[str, Any]] = []
     datapaths: list[str] = []
     for action in getattr(bpy_mod.data, "actions", ()):
-        for fcurve in getattr(action, "fcurves", ()):
+        for fcurve in _action_fcurves(action):
             dp = getattr(fcurve, "data_path", "")
             if dp:
                 datapaths.append(f"{action.name}:{dp}")
@@ -72,7 +84,7 @@ def _collect_anim_snapshot(bpy_mod: Any) -> dict[str, Any]:
                 )
         action = getattr(ad, "action", None)
         if action:
-            for fcurve in getattr(action, "fcurves", ()):
+            for fcurve in _action_fcurves(action):
                 dp = getattr(fcurve, "data_path", "")
                 if dp and hasattr(obj, "path_resolve"):
                     try:
@@ -91,7 +103,8 @@ def _save_blend_atomic(bpy_mod: Any, out_blend: Path) -> str:
     out_blend.parent.mkdir(parents=True, exist_ok=True)
     tmp_blend = out_blend.with_name(out_blend.stem + ".tmp" + out_blend.suffix)
     try:
-        bpy_mod.ops.file.make_paths_relative()
+        if getattr(bpy_mod.data, "filepath", ""):
+            bpy_mod.ops.file.make_paths_relative()
         bpy_mod.ops.wm.save_as_mainfile(filepath=str(tmp_blend), compress=False, relative_remap=True)
         os.replace(tmp_blend, out_blend)
     finally:
@@ -139,16 +152,32 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
                 f"Missing required collection {collection_name!r} in {resolved}",
             )
             data_to.collections = [collection_name]
-        coll = bpy_mod.data.collections.get(collection_name)
+        coll = (
+            next(
+                (
+                    c
+                    for c in getattr(bpy_mod.data, "collections", ())
+                    if c.name == collection_name and getattr(c, "library", None) is not None
+                ),
+                None,
+            )
+            or bpy_mod.data.collections.get(collection_name)
+        )
         need(coll is not None, f"Failed to link collection {collection_name!r} from {resolved}")
         inst = bpy_mod.data.objects.new(f"LINK_{collection_name}", None)
         inst.instance_type = "COLLECTION"
         inst.instance_collection = coll
         scene.collection.objects.link(inst)
+        ovr = None
         if hasattr(coll, "override_hierarchy_create"):
-            coll.override_hierarchy_create(scene, bpy_mod.context.view_layer)
+            try:
+                ovr = coll.override_hierarchy_create(scene, bpy_mod.context.view_layer, reference=inst)
+            except TypeError:
+                ovr = coll.override_hierarchy_create(scene, bpy_mod.context.view_layer)
         elif hasattr(inst, "override_hierarchy_create"):
-            inst.override_hierarchy_create(scene, bpy_mod.context.view_layer)
+            ovr = inst.override_hierarchy_create(scene, bpy_mod.context.view_layer)
+        if ovr is not None and hasattr(bpy_mod.data.objects, "remove"):
+            bpy_mod.data.objects.remove(inst, do_unlink=True)
         return compute_relative_blend_path(resolved, rel_base)
 
     for m in revision.get("masters", ()):
@@ -212,33 +241,42 @@ def swap_tier_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[str, An
     pre_anim = _collect_anim_snapshot(bpy_mod)
 
     rel_base = Path(job["rel_base_dir"]).resolve()
-    targets_by_coll: dict[str, Path] = {}
+    targets_by_coll: dict[str, tuple[Path, str | None]] = {}
     for m in revision.get("masters", ()):
         p = Path(m["blend_path"])
         if not p.is_absolute():
             p = (rel_base / p).resolve()
-        targets_by_coll[m["collection"]] = p.resolve(strict=True)
+        targets_by_coll[m["collection"]] = (p.resolve(strict=True), m.get("sha256"))
     world_spec = revision.get("world")
     if world_spec:
         wp = Path(world_spec["blend_path"])
         if not wp.is_absolute():
             wp = (rel_base / wp).resolve()
-        targets_by_coll[world_spec["collection"]] = wp.resolve(strict=True)
+        targets_by_coll[world_spec["collection"]] = (wp.resolve(strict=True), world_spec.get("sha256"))
 
     linked_masters: list[str] = []
     rebind_errors: list[str] = []
-    for lib in getattr(bpy_mod.data, "libraries", ()):
+    for lib in list(getattr(bpy_mod.data, "libraries", ())):
         matched_coll = next(
             (c for c in getattr(bpy_mod.data, "collections", ()) if getattr(c, "library", None) is lib and c.name in targets_by_coll),
             None,
         )
         if matched_coll is None:
             continue
-        target_file = targets_by_coll[matched_coll.name]
+        coll_name = matched_coll.name
+        target_file, expected_sha = targets_by_coll[coll_name]
+        if expected_sha and sha256_file(target_file) != expected_sha:
+            rebind_errors.append(f"Target tier blend SHA-256 mismatch for {coll_name}: {target_file}")
+            continue
         lib.filepath = compute_relative_blend_path(target_file, rel_base)
         lib.reload()
-        if matched_coll.name not in bpy_mod.data.collections:
-            rebind_errors.append(f"Collection vanished after reload: {matched_coll.name}")
+        relinked = next(
+            (c for c in getattr(bpy_mod.data, "collections", ()) if getattr(c, "library", None) is lib and c.name == coll_name),
+            None,
+        )
+        lib_avail = getattr(lib, "_available", None)
+        if relinked is None or getattr(relinked, "is_missing", False) or (lib_avail is not None and coll_name not in lib_avail):
+            rebind_errors.append(f"Collection missing after reload: {coll_name}")
         else:
             linked_masters.append(lib.filepath)
 
@@ -247,6 +285,10 @@ def swap_tier_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[str, An
         rebind_errors.append(
             f"Tier swap relinked {len(linked_masters)} collection(s), expected at least {expected_masters} master(s)"
         )
+
+    missing_objs = [o.name for o in getattr(bpy_mod.data, "objects", ()) if getattr(o, "is_missing", False)]
+    if missing_objs:
+        rebind_errors.append(f"Missing objects after tier swap: {missing_objs}")
 
     post_frames = (int(scene.frame_start), int(scene.frame_end))
     post_cam = getattr(scene, "camera", None)

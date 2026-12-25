@@ -30,12 +30,26 @@ def _atomic_frame_path(out_dir: Path, pattern: str, frame: int) -> tuple[Path, P
     return tmp, final
 
 
+def _set_eevee_engine(bpy_mod: Any, scene: Any) -> None:
+    ver = tuple(getattr(bpy_mod.app, "version", (5, 0, 0)))
+    candidates = ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT") if ver >= (5, 0, 0) else ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE")
+    last_exc: Exception | None = None
+    for cand in candidates:
+        try:
+            scene.render.engine = cand
+            return
+        except (TypeError, ValueError) as exc:
+            last_exc = exc
+    raise RuntimeError(f"No compatible EEVEE render engine enum found ({candidates}): {last_exc}")
+
+
 def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     """Open pinned .blend, enforce engine/device/OCIO color, render frames atomically, emit receipt."""
     from blender_runtime import CYCLES_DEVICE_ORDER, require_version
 
     require_version(bpy_mod.app.version)
     t0 = time.monotonic()
+    warnings: list[str] = []
     blend_path = Path(job["blend_path"]).resolve(strict=True)
     need(sha256_file(blend_path) == job["blend_sha256"], f"Scene .blend digest mismatch: {blend_path}")
 
@@ -45,12 +59,14 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     requested_engine = str(job.get("engine", "BLENDER_EEVEE_NEXT")).upper()
     if requested_engine in ("EEVEE", "EEVEE_NEXT", "BLENDER_EEVEE_NEXT"):
         actual_engine = "BLENDER_EEVEE_NEXT"
-        scene.render.engine = actual_engine
+        _set_eevee_engine(bpy_mod, scene)
         actual_device = "GPU_EGL"
         # Verify EGL context explicitly; never silently fall back to Cycles.
         try:
             import gpu
 
+            if hasattr(gpu, "init"):
+                gpu.init()
             off = gpu.types.GPUOffScreen(16, 16)
             off.free()
         except Exception as exc:
@@ -91,7 +107,23 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         denoiser = str(job.get("denoiser", "NONE")).upper()
         scene.cycles.use_denoising = denoiser != "NONE"
         if denoiser in ("OIDN", "OPTIX"):
-            scene.cycles.denoiser = "OPENIMAGEDENOISE" if denoiser == "OIDN" else "OPTIX"
+            has_oidn = True
+            if denoiser == "OIDN":
+                try:
+                    import _cycles
+
+                    has_oidn = bool(getattr(_cycles, "with_openimagedenoise", True))
+                except ImportError:
+                    has_oidn = True
+            if denoiser == "OIDN" and not has_oidn:
+                scene.cycles.use_denoising = False
+                warnings.append("OpenImageDenoise unavailable in this Blender build; denoising disabled.")
+            else:
+                try:
+                    scene.cycles.denoiser = "OPENIMAGEDENOISE" if denoiser == "OIDN" else "OPTIX"
+                except (TypeError, ValueError) as exc:
+                    scene.cycles.use_denoising = False
+                    warnings.append(f"Cycles denoiser {denoiser} unavailable; denoising disabled: {exc}")
     else:
         raise ValueError(f"Unsupported engine: {requested_engine!r}")
 
@@ -146,6 +178,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         "sha256_manifest": sha256_manifest,
         "peak_rss_bytes": peak_rss,
         "elapsed_s": round(time.monotonic() - t0, 4),
+        "warnings": warnings,
     }
 
 

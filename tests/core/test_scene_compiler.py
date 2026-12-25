@@ -405,11 +405,211 @@ class SceneCompilerTests(unittest.TestCase):
 
         self.assertGreaterEqual(publication.MAX_FRAMES, 108000)
         info = publication.clock_info(
-            {"mode": "production", "local": {"start": 1, "end": 720, "fps": "24000/1001"}, "production_interval": [0, 720], "frame_offset": -1},
+            {"mode": "production", "local": {"start": 0, "end": 720, "fps": "24000/1001"}, "production_interval": [0, 720], "frame_offset": 0},
             animated=True,
         )
         self.assertEqual(info["fps"], "24000/1001")
         self.assertEqual(info["interval"], [0, 720])
+
+    def test_live_blender_720f_link_swap_abort_and_render(self) -> None:
+        import json
+        import settings
+        from studio_core.io import SubprocessFailureError
+
+        exe = settings.blender_exe(required=False)
+        if not exe:
+            self.skipTest("Blender 5.x+ unavailable")
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = root / "proj"
+            assets_dir = proj / "assets"
+            worlds_dir = proj / "worlds"
+            assets_dir.mkdir(parents=True)
+            worlds_dir.mkdir(parents=True)
+            cache = root / "cache"
+
+            hero_s0 = assets_dir / "hero_S0.blend"
+            hero_s5 = assets_dir / "hero_S5.blend"
+            hero_bad = assets_dir / "hero_bad.blend"
+            world_w0 = worlds_dir / "world_W0.blend"
+            world_w4 = worlds_dir / "world_W4.blend"
+
+            make_script = root / "make_fixtures.py"
+            make_script.write_text(
+                "import bpy, sys\n"
+                "from pathlib import Path\n"
+                "args = sys.argv[sys.argv.index('--') + 1:]\n"
+                "hero_s0, hero_s5, hero_bad, world_w0, world_w4 = [Path(a) for a in args]\n"
+                "def save_coll(path, cname, oname, verts, faces):\n"
+                "    bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+                "    c = bpy.data.collections.new(cname)\n"
+                "    bpy.context.scene.collection.children.link(c)\n"
+                "    me = bpy.data.meshes.new(oname + 'Mesh')\n"
+                "    me.from_pydata(verts, [], faces)\n"
+                "    me.update()\n"
+                "    ob = bpy.data.objects.new(oname, me)\n"
+                "    c.objects.link(ob)\n"
+                "    bpy.ops.wm.save_as_mainfile(filepath=str(path))\n"
+                "save_coll(hero_s0, 'MASTER_hero', 'HeroObj', [(-1,-1,0),(1,-1,0),(1,1,0),(-1,1,0)], [(0,1,2,3)])\n"
+                "save_coll(hero_s5, 'MASTER_hero', 'HeroObj', [(-1,-1,0),(1,-1,0),(1,1,0),(-1,1,0),(-1,-1,2),(1,-1,2),(1,1,2),(-1,1,2)], [(0,1,2,3),(4,5,6,7)])\n"
+                "save_coll(hero_bad, 'WRONG_hero', 'HeroObj', [(0,0,0)], [])\n"
+                "save_coll(world_w0, 'WORLD_main', 'FloorObj', [(-4,-4,-1),(4,-4,-1),(4,4,-1),(-4,4,-1)], [(0,1,2,3)])\n"
+                "save_coll(world_w4, 'WORLD_main', 'FloorObj', [(-8,-8,-1),(8,-8,-1),(8,8,-1),(-8,8,-1)], [(0,1,2,3)])\n",
+                encoding="utf-8",
+            )
+            blender_runtime.run_managed(
+                make_script,
+                [hero_s0, hero_s5, hero_bad, world_w0, world_w4],
+                project_dir=proj,
+                job_id="make_scene_fixtures",
+                executable=exe,
+                cache_dir=cache,
+            )
+
+            rev = scene_compiler.compile_scene_revision(
+                proj,
+                "sh010",
+                tier="proxy",
+                fps="24000/1001",
+                format_spec="16:9",
+                frame_range=(0, 720),
+                masters=[
+                    {
+                        "subject_id": "hero",
+                        "collection": "MASTER_hero",
+                        "blend_path": str(hero_s0),
+                        "sha256": sha256_file(hero_s0),
+                        "tier_paths": {"proxy": str(hero_s0), "production_native": str(hero_s5)},
+                    }
+                ],
+                world={
+                    "collection": "WORLD_main",
+                    "blend_path": str(world_w0),
+                    "sha256": sha256_file(world_w0),
+                    "tier_paths": {"proxy": str(world_w0), "production_native": str(world_w4)},
+                },
+                render_settings={"engine": "CYCLES", "samples": 2, "allow_cpu_fallback": True},
+            )
+            build_res = native_scene_blender.build_scene(proj, rev, executable=exe, cache_dir=cache)
+            b_rec = build_res["receipt"]
+            self.assertEqual(b_rec["frame_range"], [0, 720])
+            self.assertEqual(b_rec["unresolved_datapaths"], [])
+            self.assertEqual(b_rec["override_rebind_errors"], [])
+            self.assertTrue(b_rec["linked_masters"] and all(p.startswith("//") for p in b_rec["linked_masters"]))
+            blend_path = Path(build_res["blend_path"])
+
+            # Insert camera keyframes + NLA strip (exercises Blender 5.x slotted Actions)
+            nla_script = root / "add_nla.py"
+            nla_script.write_text(
+                "import bpy, sys\n"
+                "bp = sys.argv[sys.argv.index('--') + 1]\n"
+                "bpy.ops.wm.open_mainfile(filepath=bp, load_ui=False, use_scripts=False)\n"
+                "cam = bpy.context.scene.camera\n"
+                "cam.location = (0, -6, 2)\n"
+                "cam.keyframe_insert('location', frame=0)\n"
+                "cam.location = (2, -6, 2)\n"
+                "cam.keyframe_insert('location', frame=24)\n"
+                "act = cam.animation_data.action\n"
+                "tr = cam.animation_data.nla_tracks.new()\n"
+                "tr.name = 'CamTrack'\n"
+                "tr.strips.new('CamStrip', 1, act)\n"
+                "bpy.ops.wm.save_as_mainfile(filepath=bp, compress=False, relative_remap=True)\n",
+                encoding="utf-8",
+            )
+            blender_runtime.run_managed(
+                nla_script,
+                [blend_path],
+                project_dir=proj,
+                job_id="add_nla",
+                executable=exe,
+                cache_dir=cache,
+            )
+
+            # Live swap proxy -> production_native
+            swap_res = native_scene_blender.swap_scene_tier(
+                proj,
+                rev,
+                blend_path,
+                "production_native",
+                executable=exe,
+                cache_dir=cache,
+            )
+            s_rec = swap_res["receipt"]
+            self.assertEqual(s_rec["unresolved_datapaths"], [])
+            self.assertEqual(s_rec["override_rebind_errors"], [])
+            self.assertEqual(s_rec["frame_range"], [0, 720])
+            self.assertEqual(len(s_rec["nla_strips"]), 1)
+            self.assertTrue(s_rec["linked_masters"] and all(p.startswith("//") for p in s_rec["linked_masters"]))
+
+            inspect_out = root / "inspect.json"
+            inspect_script = root / "inspect_blend.py"
+            inspect_script.write_text(
+                "import bpy, json, sys\n"
+                "bp, outp = sys.argv[sys.argv.index('--') + 1:sys.argv.index('--') + 3]\n"
+                "bpy.ops.wm.open_mainfile(filepath=bp, load_ui=False, use_scripts=False)\n"
+                "heroes = [len(o.data.vertices) for o in bpy.context.scene.objects if o.name.startswith('HeroObj') and o.type == 'MESH']\n"
+                "links = [o.name for o in bpy.context.scene.objects if o.name.startswith('LINK_')]\n"
+                "libs = [l.filepath for l in bpy.data.libraries]\n"
+                "open(outp, 'w').write(json.dumps({'heroes': heroes, 'links': links, 'libs': libs}))\n",
+                encoding="utf-8",
+            )
+            blender_runtime.run_managed(
+                inspect_script,
+                [blend_path, inspect_out],
+                project_dir=proj,
+                job_id="inspect_swapped",
+                executable=exe,
+                cache_dir=cache,
+            )
+            insp = json.loads(inspect_out.read_text(encoding="utf-8"))
+            self.assertEqual(insp["heroes"], [8])
+            self.assertEqual(insp["links"], [])
+            self.assertTrue(insp["libs"] and all(p.startswith("//") for p in insp["libs"]))
+
+            # Negative control: broken master aborts swap without overwriting .blend
+            before_sha = sha256_file(blend_path)
+            with self.assertRaises(SubprocessFailureError):
+                native_scene_blender.swap_scene_tier(
+                    proj,
+                    rev,
+                    blend_path,
+                    "production_native",
+                    tier_assets={"hero": {"production_native": str(hero_bad)}},
+                    executable=exe,
+                    cache_dir=cache,
+                )
+            self.assertEqual(sha256_file(blend_path), before_sha)
+
+            # Render frames past old MAX_FRAMES=600 ceiling (718..720) at 160x90 Cycles CPU
+            render_rev = scene_compiler.compile_scene_revision(
+                proj,
+                "sh010",
+                tier="production_native",
+                fps="24000/1001",
+                format_spec="160x90",
+                frame_range=(0, 720),
+                render_settings={"engine": "CYCLES", "samples": 2, "allow_cpu_fallback": True},
+            )
+            r_res = native_scene_blender.render_scene(
+                proj,
+                render_rev,
+                blend_path,
+                frame_range=(718, 720),
+                allow_cpu_fallback=True,
+                executable=exe,
+                cache_dir=cache,
+            )
+            r_rec = r_res["receipt"]
+            self.assertEqual(r_rec["actual_device"], "CPU")
+            self.assertTrue(r_rec["warnings"])
+            self.assertEqual(r_rec["frames_written"], ["frame_000718.png", "frame_000719.png"])
+            fdir = Path(r_res["frames_dir"])
+            for fname in r_rec["frames_written"]:
+                fpath = fdir / fname
+                self.assertEqual(sha256_file(fpath), r_rec["sha256_manifest"][fname])
+                with Image.open(fpath) as im:
+                    self.assertEqual(im.size, (160, 90))
 
 
 if __name__ == "__main__":
