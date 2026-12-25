@@ -28,3 +28,4 @@ __pycache__/
 *.tmp
 .quarantine/
 projects/*/work/
+wheelhouse/

@@ -1,0 +1,303 @@
+"""Shared validation helpers, units, rational FPS, epistemic tags, asset revisions, and logging.
+
+Layer-0 module: standard library only. Zero domain imports.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import logging
+import math
+import re
+import sys
+from enum import StrEnum
+from fractions import Fraction
+from typing import Any
+
+from .io import SchemaError
+
+_IDENT_RE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+_SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
+_FPS_STR_RE = re.compile(r"^\s*(\d+)(?:\s*/\s*(\d+))?\s*$")
+_LOGGER = logging.getLogger("studio_core.types")
+
+
+def need(cond: Any, msg: str, *, exc: type[Exception] = SchemaError) -> None:
+    """Assert ``cond`` is truthy or raise ``exc(msg)``."""
+    if not cond:
+        raise exc(msg)
+
+
+require = need
+
+
+def ident(value: Any, *, label: str = "identifier") -> str:
+    """Validate lowercase studio identifier matching ``[a-z][a-z0-9_]{0,63}``."""
+    if not isinstance(value, str) or not _IDENT_RE.fullmatch(value):
+        raise SchemaError(
+            f"Use a lowercase identifier (letters, digits, underscores) for {label}: {value!r}"
+        )
+    return value
+
+
+def nonempty_text(value: Any, label: str = "text", limit: int = 32768) -> str:
+    """Validate non-empty bounded string."""
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise SchemaError(f"{label}: expected nonempty string (max {limit} chars)")
+    return value
+
+
+def finite(value: Any) -> bool:
+    """Return True iff ``value`` is a finite int/float (excluding bool)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def fields(
+    obj: Any,
+    required: tuple[str, ...] = (),
+    optional: tuple[str, ...] = (),
+    *,
+    label: str = "object",
+) -> dict[str, Any]:
+    """Validate ``obj`` is a dict containing all ``required`` keys and no unknown keys."""
+    if not isinstance(obj, dict):
+        raise SchemaError(f"{label}: expected object")
+    req_set = set(required)
+    allowed = req_set | set(optional)
+    keys = set(obj)
+    missing = sorted(req_set - keys)
+    unknown = sorted(keys - allowed)
+    if missing or unknown:
+        raise SchemaError(f"{label}: missing {missing}; unknown {unknown}")
+    return obj
+
+
+def vec(
+    value: Any,
+    dims: int,
+    *,
+    finite_only: bool = True,
+    lo: float | None = None,
+    hi: float | None = None,
+    label: str = "vec",
+) -> tuple[float, ...]:
+    """Validate numeric sequence of length ``dims`` and return tuple of floats."""
+    if not isinstance(value, (list, tuple)) or len(value) != dims:
+        raise SchemaError(f"{label}: expected {dims}-element numeric sequence")
+    out: list[float] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise SchemaError(f"{label}: non-numeric element {item!r}")
+        if finite_only and not math.isfinite(item):
+            raise SchemaError(f"{label}: nonfinite element {item!r}")
+        f = float(item)
+        if lo is not None and f < lo:
+            raise SchemaError(f"{label}: value {f} below minimum {lo}")
+        if hi is not None and f > hi:
+            raise SchemaError(f"{label}: value {f} above maximum {hi}")
+        out.append(f)
+    return tuple(out)
+
+
+vector = vec
+
+
+@dataclasses.dataclass(frozen=True)
+class MetreBounds:
+    """Axis-aligned 3D bounding box in canonical right-handed +Z-up metres."""
+
+    min_xyz: tuple[float, float, float]
+    max_xyz: tuple[float, float, float]
+    units: str = "m"
+
+    def __post_init__(self) -> None:
+        if self.units != "m":
+            raise SchemaError(f"MetreBounds requires units='m', got {self.units!r}")
+        object.__setattr__(self, "min_xyz", vec(self.min_xyz, 3, label="min_xyz"))
+        object.__setattr__(self, "max_xyz", vec(self.max_xyz, 3, label="max_xyz"))
+
+    @property
+    def size(self) -> tuple[float, float, float]:
+        return (
+            self.max_xyz[0] - self.min_xyz[0],
+            self.max_xyz[1] - self.min_xyz[1],
+            self.max_xyz[2] - self.min_xyz[2],
+        )
+
+    @property
+    def center(self) -> tuple[float, float, float]:
+        return (
+            (self.min_xyz[0] + self.max_xyz[0]) * 0.5,
+            (self.min_xyz[1] + self.max_xyz[1]) * 0.5,
+            (self.min_xyz[2] + self.max_xyz[2]) * 0.5,
+        )
+
+    def is_valid(self) -> bool:
+        return all(lo <= hi for lo, hi in zip(self.min_xyz, self.max_xyz))
+
+    @classmethod
+    def from_studs(
+        cls,
+        bounds: tuple[tuple[float, float, float], tuple[float, float, float]] | dict[str, Any],
+        scale: float = 0.28,
+    ) -> "MetreBounds":
+        """Explicit adapter-only conversion from studs to metres."""
+        if not finite(scale) or scale <= 0:
+            raise SchemaError(f"Invalid studs-to-metres scale: {scale!r}")
+        if isinstance(bounds, dict):
+            lo = vec(bounds["min"], 3, label="stud_bounds.min")
+            hi = vec(bounds["max"], 3, label="stud_bounds.max")
+        else:
+            lo = vec(bounds[0], 3, label="stud_bounds[0]")
+            hi = vec(bounds[1], 3, label="stud_bounds[1]")
+        return cls(
+            min_xyz=(lo[0] * scale, lo[1] * scale, lo[2] * scale),
+            max_xyz=(hi[0] * scale, hi[1] * scale, hi[2] * scale),
+            units="m",
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class RationalFPS:
+    """Exact reduced rational frame rate (1 <= num/den <= 240)."""
+
+    num: int
+    den: int = 1
+
+    def __post_init__(self) -> None:
+        if isinstance(self.num, bool) or not isinstance(self.num, int):
+            raise SchemaError(f"FPS numerator must be int, got {self.num!r}")
+        if isinstance(self.den, bool) or not isinstance(self.den, int):
+            raise SchemaError(f"FPS denominator must be int, got {self.den!r}")
+        if self.den <= 0 or self.num <= 0:
+            raise SchemaError(f"FPS must be strictly positive: {self.num}/{self.den}")
+        g = math.gcd(self.num, self.den)
+        rn, rd = self.num // g, self.den // g
+        ratio = rn / rd
+        if not (1.0 <= ratio <= 240.0):
+            raise SchemaError(f"FPS out of supported range [1, 240]: {rn}/{rd}")
+        object.__setattr__(self, "num", rn)
+        object.__setattr__(self, "den", rd)
+
+    def as_fraction(self) -> Fraction:
+        return Fraction(self.num, self.den)
+
+    def as_str(self) -> str:
+        return f"{self.num}/{self.den}"
+
+    def to_float(self) -> float:
+        return self.num / self.den
+
+    def __str__(self) -> str:
+        return self.as_str()
+
+
+def parse_fps(value: str | int | Fraction | RationalFPS) -> RationalFPS:
+    """Parse rational frame rate from ``RationalFPS``, ``Fraction``, ``int``, or ``'num/den'`` string."""
+    if isinstance(value, RationalFPS):
+        return value
+    if isinstance(value, Fraction):
+        return RationalFPS(value.numerator, value.denominator)
+    if isinstance(value, bool):
+        raise SchemaError(f"Boolean is not a valid FPS: {value!r}")
+    if isinstance(value, int):
+        return RationalFPS(value, 1)
+    if isinstance(value, str):
+        m = _FPS_STR_RE.fullmatch(value)
+        if not m:
+            raise SchemaError(f"Invalid rational FPS string: {value!r}")
+        num = int(m.group(1))
+        den = int(m.group(2)) if m.group(2) is not None else 1
+        return RationalFPS(num, den)
+    raise SchemaError(f"Unsupported FPS type ({type(value).__name__}): {value!r}")
+
+
+class EpistemicTag(StrEnum):
+    """Canonical provenance tags on breakdown and asset claims."""
+
+    OBSERVED = "observed"
+    STATED = "stated"
+    INFERRED = "inferred"
+    AUTHORED = "authored"
+
+
+def migrate_epistemic_tag(tag: str) -> EpistemicTag:
+    """Normalize epistemic tag, migrating legacy ``'estimated'`` to ``INFERRED`` with warning."""
+    if not isinstance(tag, str):
+        raise SchemaError(f"Epistemic tag must be a string, got {type(tag).__name__}")
+    norm = tag.strip().lower()
+    if norm == "estimated":
+        _LOGGER.warning("deprecated_epistemic_tag old=estimated new=inferred")
+        return EpistemicTag.INFERRED
+    try:
+        return EpistemicTag(norm)
+    except ValueError as exc:
+        raise SchemaError(f"Unknown epistemic tag: {tag!r}") from exc
+
+
+@dataclasses.dataclass(frozen=True)
+class AssetRevision:
+    """Canonical content-addressed blob descriptor (cas-blob/v1)."""
+
+    sha256: str
+    size_bytes: int
+    media_type: str
+    schema: str = "cas-blob/v1"
+    producer_id: str = "studio@1.0.0"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.sha256, str) or not _SHA256_RE.fullmatch(self.sha256):
+            raise SchemaError(f"Invalid CAS sha256 digest: {self.sha256!r}")
+        if isinstance(self.size_bytes, bool) or not isinstance(self.size_bytes, int) or self.size_bytes < 0:
+            raise SchemaError(f"Invalid CAS size_bytes: {self.size_bytes!r}")
+        nonempty_text(self.media_type, "media_type", limit=256)
+        nonempty_text(self.schema, "schema", limit=128)
+        nonempty_text(self.producer_id, "producer_id", limit=256)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "sha256": self.sha256,
+            "size_bytes": self.size_bytes,
+            "media_type": self.media_type,
+            "schema": self.schema,
+            "producer_id": self.producer_id,
+        }
+
+    @classmethod
+    def from_dict(cls, doc: dict[str, Any]) -> "AssetRevision":
+        fields(doc, ("sha256", "size_bytes", "media_type", "schema", "producer_id"), label="AssetRevision")
+        return cls(
+            sha256=doc["sha256"],
+            size_bytes=doc["size_bytes"],
+            media_type=doc["media_type"],
+            schema=doc["schema"],
+            producer_id=doc["producer_id"],
+        )
+
+
+class _StructuredFormatter(logging.Formatter):
+    def __init__(self, *, json_stream: bool) -> None:
+        super().__init__()
+        self._json_stream = json_stream
+
+    def format(self, record: logging.LogRecord) -> str:
+        msg = record.getMessage()
+        if self._json_stream:
+            return json.dumps(
+                {"level": record.levelname, "logger": record.name, "message": msg},
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+        return f"level={record.levelname} logger={record.name} msg={msg}"
+
+
+def configure_logging(level: str = "INFO", *, json_stream: bool = False) -> logging.Logger:
+    """Configure single-line structured logging on stderr so stdout stays JSON-clean."""
+    logger = logging.getLogger("studio")
+    logger.setLevel(getattr(logging, str(level).upper(), logging.INFO))
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(_StructuredFormatter(json_stream=json_stream))
+    logger.handlers = [handler]
+    logger.propagate = False
+    return logger

@@ -11,11 +11,7 @@ from cinematic_engine import config as cine_config
 from cinematic_engine.post import vignette
 from production_engine import cache
 
-def audio_stream(info): return next((s for s in info['streams'] if s['codec_type']=='audio'),None)
-def video_stream(info): return next(s for s in info['streams'] if s['codec_type']=='video' and not s.get('disposition',{}).get('attached_pic'))
-def stream_start(stream): return float(stream.get('start_time') or 0)
-def audio_hash(path):
-    return run(['ffmpeg','-v','error','-i',path,'-map','0:a:0','-c:a','pcm_s32le','-f','hash','-hash','sha256','-'],capture_output=True,text=True).stdout.strip()
+from studio_core.io import audio_stream, video_stream, stream_start, audio_hash
 
 def mux(silent,source,out):
     silent,source,out=map(Path,(silent,source,out)); src=probe(source); base=probe(silent)

@@ -66,22 +66,8 @@ def local_plan(plan,cast,available):
 
 
 def request_model(endpoint,model,key_env,messages,timeout=120):
-    u=urllib.parse.urlparse(endpoint)
-    if u.scheme!='https' and not (u.scheme=='http' and u.hostname in ('localhost','127.0.0.1','::1')):raise ValueError('Use HTTPS or an explicit loopback HTTP endpoint')
-    if u.username or u.password or u.fragment:raise ValueError('Invalid endpoint')
-    headers={'Content-Type':'application/json'}
-    if key_env:
-        token=os.environ.get(key_env)
-        if not token:raise ValueError('Configured model key environment variable is absent')
-        headers['Authorization']='Bearer '+token
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self,*args,**kwargs):return None
-    req=urllib.request.Request(endpoint,data=json.dumps({'model':model,'messages':messages,'temperature':0.2}).encode(),headers=headers,method='POST')
-    with urllib.request.build_opener(NoRedirect()).open(req,timeout=timeout) as resp:
-        raw=resp.read(4_000_001)
-    if len(raw)>4_000_000:raise ValueError('Model response too large')
-    content=json.loads(raw)['choices'][0]['message']['content']
-    return json.loads(content)
+    from studio_core.model_client import request_model as _request_model
+    return _request_model(endpoint,model,key_env,messages,timeout=timeout,allow_egress=True)
 
 
 def model_plan(d,plan,mode,available,endpoint,model,key_env,allow_images):

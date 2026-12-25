@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** None (workflow initialized; studio code not yet modified)
+- **Last Completed:** `P01` MI-1 — `studio_core/{io,types,model_client}.py` + Layer-0 caller rewiring
 - **Next Active:** `P01` — RC2 Foundation, Decoupling, Resource Broker, Unified CLI & Manuals
-- **Active Sub-Step:** Unpack `Roblox_Reference_Studio_Latest_RC2.zip`, initialize git, then begin `P01` 10-step decoupling
-- **Open Blockers:** None
+- **Active Sub-Step:** MI-2 — `time_contracts.py`, `asset_registry.py`, `project_state.py`, `resource_broker.py`, and `cache`/`workspace`/`inventory` fixes
+- **Open Blockers:** None (note: `blender` absent on this headless VM; core Python deps + `ffmpeg 6.1.1` installed)
 - **Last Updated (UTC):** 2026-12-25
 
 ---
@@ -18,7 +18,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 
 | ID | Phase / Milestone | Status | Exit Verification / Artifact | Key Note (1 line) | Updated (UTC) |
 | --- | --- | --- | --- | --- | --- |
-| `P01` | RC2 Foundation, Decoupling, Broker, CLI & Manuals | `todo` | — | Follow `P01.3` 10-step order + directing check | — |
+| `P01` | RC2 Foundation, Decoupling, Broker, CLI & Manuals | `in_progress` | — | MI-1 done; moving to MI-2 core engine contracts | 2026-12-25 |
 | `P02` | Scene Compiler, Master-Linked Shots & `roblox_adapter/` | `todo` | — | Rational `24000/1001` clock, multi-format | — |
 | `M1` | **Early Proof Film** (`8–12 s` shared-world proxy scene) | `todo` | `projects/m1_proof/m1_proxy.mp4` + `DEFECTS.md` | Reverse angle must preserve changed prop/door state | — |
 | `P03` | Full-Res Intake, `rea-video` Pruning & 4-Value Masks | `todo` | — | `mask_0_64_128_255` + `ObservationSet` | — |
@@ -41,6 +41,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | Date (UTC) | Phase | Major Implementation | Files / Modules Changed | Verification Run & Result | Follow-Up / Open Issues |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | Prep | Initialized separate-chat workflow (`IMPLEMENTATION_PROGRESS.md`, `START_IMPLEMENTATION_README.md`) | Drive `Application Blueprints/` | Docs uploaded & verified; studio code untouched | Start `P01` in next chat |
+| 2026-12-25 | `P01` | Pre-Step 0 + MI-1: core offline deps, deleted `requirements_reference.txt`, added `studio_core/{io,types,model_client}.py`, rewired Layer-0 callers | `requirements*.txt`, `.gitignore`, `studio_core/*.py`, `reference_engine/{common,render}.py`, `director_engine/{semantic,planner}.py`, `director_engine/creative/{atelier,review}.py`, `audio_tools/construction_dialogue.py`, `blender/studio_foundation_worker.py`, `tests/core/test_studio_core.py` | `python3 -m unittest discover -s tests/core -p "test_studio_core.py" -v` → PASS (`14/14`); `ffmpeg 6.1.1` + 10 core deps OK | `blender` absent on headless VM |
 
 ---
 

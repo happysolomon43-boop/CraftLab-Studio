@@ -365,7 +365,7 @@ def native_bake(d,plan,ctx):
 def model_score(d,ctx,endpoint,model,key_env=None,allow_external=False,images=False):
     need(allow_external is True and bool(model),'explicit model and external authorization required')
     need(ctx['mode']=='script' or images,'reference/hybrid creative direction needs visual evidence authorization')
-    from director_engine.planner import request_model
+    from studio_core.model_client import request_model
     prompt=(Path(__file__).with_name('model_contract.md')).read_text(encoding='utf8')
     content=[{'type':'text','text':json.dumps(ctx,ensure_ascii=False)}]
     if images:
@@ -382,7 +382,7 @@ def model_score(d,ctx,endpoint,model,key_env=None,allow_external=False,images=Fa
             with Image.open(p) as im:
                 im=im.convert('RGB');im.thumbnail((480,480));buf=io.BytesIO();im.save(buf,format='JPEG',quality=82)
             content.extend([{'type':'text','text':'Source shot '+str(shot['id'])+' evidence; interpret cautiously.'},{'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(buf.getvalue()).decode()}}])
-    result=request_model(endpoint,model,key_env,[{'role':'system','content':prompt},{'role':'user','content':content}])
+    result=request_model(endpoint,model,key_env,[{'role':'system','content':prompt},{'role':'user','content':content}],allow_egress=allow_external)
     if images:need(all(digest(p)==h for p,h in used),'reference images changed during request')
     return result
 

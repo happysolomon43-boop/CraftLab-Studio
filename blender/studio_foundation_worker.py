@@ -6,7 +6,7 @@ if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 import bpy
 from reference_engine.common import digest,read,write
 from rigging_engine.foundation_native import capture,apply_selection,need
-from director_engine.creative.contracts import token
+from studio_core.io import canonical_sha256 as token
 
 
 def main():

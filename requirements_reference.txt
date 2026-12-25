@@ -1,5 +1,0 @@
-# All production modes share one dependency contract.
--r requirements.txt
-Shapely>=2.0,<3
-cairocffi>=1.6,<2
-fonttools>=4,<5

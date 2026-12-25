@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 from reference_engine.common import read,digest,write
 from production_engine import workflow
-from .planner import request_model
+from studio_core.model_client import request_model
 
 
 def validate(result,ids):
@@ -48,7 +48,7 @@ def analyze(d,endpoint,model,key_env=None,allow_external=False):
                 with Image.open(path) as im:
                     im=im.convert('RGB');im.thumbnail((480,480));buf=io.BytesIO();im.save(buf,format='JPEG',quality=80)
                 message.extend([{'type':'text','text':f'Shot {s["id"]} sample {i+1}'},{'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(buf.getvalue()).decode()}}])
-        result=validate(request_model(endpoint,model,key_env,[{'role':'system','content':prompt},{'role':'user','content':message}]),subset)
+        result=validate(request_model(endpoint,model,key_env,[{'role':'system','content':prompt},{'role':'user','content':message}],allow_egress=allow_external),subset)
         verify(ref,measured);rows.extend(result['shots'])
         for row in result['shots']:
             for subject in row['subjects']:

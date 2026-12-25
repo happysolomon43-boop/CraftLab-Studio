@@ -1,8 +1,30 @@
 """Authorized local transcription as source preparation for the scene clock.
 No network, model download, TLS override, installation or automatic approval.
 """
-from visual_asset_engine.construction.contracts import *
+import math, re
 from pathlib import Path
+from studio_core.io import safe_file, sha256_file as sha, write_json_atomic as write
+from studio_core.types import need as require, nonempty_text as text
+
+
+def _num(x, lo=-1e6, hi=1e6):
+    require(type(x) in (int, float) and math.isfinite(x) and lo <= x <= hi, f'Number outside {lo}..{hi}: {x!r}')
+    return float(x)
+
+
+def rel(root, name):
+    text(name, 'path')
+    require('?' not in name and '#' not in name, f'Unsafe path {name!r}')
+    return safe_file(root, name, must_exist=False)
+
+
+def file(root, name):
+    p = rel(root, name)
+    require(p.is_file() and p.stat().st_size > 0, f'Missing/empty file: {name}')
+    return p
+
+
+num = _num
 
 
 def prepare(root,project,audio,output,model,device,language,*,trusted_model=False,loader=None):
