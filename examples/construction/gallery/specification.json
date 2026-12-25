@@ -1,0 +1,363 @@
+{
+  "schema": "studio-construction-spec/v1",
+  "title": "Form Gallery",
+  "purpose": "animation",
+  "policy": "working",
+  "sources": [
+    {
+      "id": "brief",
+      "kind": "statement",
+      "path": "brief.txt",
+      "sha256": "78b6ac8330dc3a1d4eba864dcdb6f243cd5594bd761c1f4cd5a9d9a70f03fc17",
+      "inspection": "Original exercise brief read",
+      "rights": "Original demonstration"
+    }
+  ],
+  "sections": [
+    {
+      "id": "architecture",
+      "domain": "architecture",
+      "label": "Gallery shell",
+      "intent": "Measured room envelope and genuine openings",
+      "components": [
+        "floor",
+        "rear",
+        "left"
+      ],
+      "depends_on": [],
+      "techniques": [
+        "measured-architecture",
+        "minimalist-style"
+      ]
+    },
+    {
+      "id": "fixtures",
+      "domain": "object",
+      "label": "Exhibit and supports",
+      "intent": "Physically supported crafted objects",
+      "components": [
+        "pedestal",
+        "pedestal_top",
+        "vessel",
+        "carrier"
+      ],
+      "depends_on": [
+        "architecture"
+      ],
+      "techniques": [
+        "complex-assembly",
+        "set-dressing"
+      ]
+    },
+    {
+      "id": "information",
+      "domain": "surface",
+      "label": "Graphic identity",
+      "intent": "Exact physical lettering and changing image on the mounted panel",
+      "components": [
+        "display",
+        "nameplate"
+      ],
+      "depends_on": [
+        "architecture",
+        "fixtures"
+      ],
+      "techniques": [
+        "exact-graphics",
+        "lighting"
+      ]
+    },
+    {
+      "id": "actor",
+      "domain": "character",
+      "label": "Flexible mascot",
+      "intent": "Continuous stylized body, separate eyes and expression, evaluated bend",
+      "components": [
+        "mascot",
+        "eye_a",
+        "eye_b",
+        "smile"
+      ],
+      "depends_on": [
+        "architecture"
+      ],
+      "techniques": [
+        "organic-construction",
+        "cartoon-style",
+        "deformation-audit",
+        "face-performance"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "check_floor",
+      "section": "architecture",
+      "component": "floor",
+      "stage": "structure",
+      "description": "Author and verify the specified floor in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": [
+        {
+          "kind": "dimension",
+          "axis": 0,
+          "value": 6,
+          "tolerance": 0.001
+        }
+      ]
+    },
+    {
+      "id": "check_rear",
+      "section": "architecture",
+      "component": "rear",
+      "stage": "structure",
+      "description": "Author and verify the specified rear in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_left",
+      "section": "architecture",
+      "component": "left",
+      "stage": "structure",
+      "description": "Author and verify the specified left in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_pedestal",
+      "section": "fixtures",
+      "component": "pedestal",
+      "stage": "structure",
+      "description": "Author and verify the specified pedestal in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_pedestal_top",
+      "section": "fixtures",
+      "component": "pedestal_top",
+      "stage": "detail",
+      "description": "Author and verify the specified pedestal_top in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_vessel",
+      "section": "fixtures",
+      "component": "vessel",
+      "stage": "detail",
+      "description": "Author and verify the specified vessel in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": [
+        {
+          "kind": "relation",
+          "id": "vessel_support"
+        }
+      ]
+    },
+    {
+      "id": "check_carrier",
+      "section": "fixtures",
+      "component": "carrier",
+      "stage": "detail",
+      "description": "Author and verify the specified carrier in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_display",
+      "section": "information",
+      "component": "display",
+      "stage": "performance",
+      "description": "Author and verify the specified display in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": [
+        {
+          "kind": "image",
+          "frame": 1,
+          "sha256": "781132c44d29f9e0b04dc0543fd3c09bf38a369249ca1c188c9082f04ee0b42e"
+        },
+        {
+          "kind": "image",
+          "frame": 12,
+          "sha256": "539c2845b5ce15cac3ca36537bbba4799d5ecf28ef0f7df1ad052874e32baf10"
+        },
+        {
+          "kind": "relation",
+          "id": "screen_mount"
+        }
+      ]
+    },
+    {
+      "id": "check_nameplate",
+      "section": "information",
+      "component": "nameplate",
+      "stage": "surface",
+      "description": "Author and verify the specified nameplate in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": [
+        {
+          "kind": "text",
+          "value": "FORM GALLERY"
+        }
+      ]
+    },
+    {
+      "id": "check_mascot",
+      "section": "actor",
+      "component": "mascot",
+      "stage": "performance",
+      "description": "Author and verify the specified mascot in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": [
+        {
+          "kind": "rig",
+          "id": "mascot_rig"
+        },
+        {
+          "kind": "relation",
+          "id": "actor_clearance"
+        }
+      ]
+    },
+    {
+      "id": "check_eye_a",
+      "section": "actor",
+      "component": "eye_a",
+      "stage": "detail",
+      "description": "Author and verify the specified eye_a in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_eye_b",
+      "section": "actor",
+      "component": "eye_b",
+      "stage": "detail",
+      "description": "Author and verify the specified eye_b in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    },
+    {
+      "id": "check_smile",
+      "section": "actor",
+      "component": "smile",
+      "stage": "detail",
+      "description": "Author and verify the specified smile in its intended physical role.",
+      "basis": "authored",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Original exercise design; no claim of measured external reconstruction.",
+      "mandatory": true,
+      "disposition": "accepted",
+      "test": "Inspect its named geometry, relevant camera and physical relationships; inspect exact content or exercised deformation where declared.",
+      "assertions": []
+    }
+  ],
+  "scene": "scene.json",
+  "inputs": [],
+  "geometry": {
+    "contact_tolerance": 0.002,
+    "max_verts": 250000,
+    "independent_islands": {
+      "lettering": "Separate glyphs are intentional and inspected as one text surface."
+    },
+    "parts": {}
+  },
+  "render": {
+    "engine": "CYCLES",
+    "samples": 32,
+    "diagnostic_resolution": 384
+  },
+  "limitations": [
+    "This is an original executable recipe demonstration; no Blender render or likeness review has been performed."
+  ],
+  "export_glb": true,
+  "trusted_scripts": false
+}

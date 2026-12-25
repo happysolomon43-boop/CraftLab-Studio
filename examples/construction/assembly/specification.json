@@ -1,0 +1,179 @@
+{
+  "schema": "studio-construction-spec/v1",
+  "title": "Measured donor assembly",
+  "purpose": "still",
+  "policy": "working",
+  "sources": [
+    {
+      "id": "brief",
+      "kind": "statement",
+      "path": "brief.txt",
+      "sha256": "1097aa7860814001acbe77243f26e3b5e17c899017a64489debb13f2a8589787",
+      "inspection": "Original fixture design instructions.",
+      "rights": "Original supplied with example."
+    },
+    {
+      "id": "donor_source",
+      "kind": "donor",
+      "path": "donor.glb",
+      "sha256": "37b63df30fa05503bf22746d0861105c8168132a8b2951d2dc9338346eb3fe84",
+      "inspection": "Original generated cube fixture; GLB container and triangle data inspected offline, native import not yet verified.",
+      "rights": "Original fixture authored for this example."
+    }
+  ],
+  "sections": [
+    {
+      "id": "foundation",
+      "domain": "environment",
+      "label": "Floor",
+      "intent": "Physical datum",
+      "components": [
+        "floor"
+      ],
+      "depends_on": [],
+      "techniques": [
+        "blender-modeler"
+      ]
+    },
+    {
+      "id": "assembly",
+      "domain": "object",
+      "label": "Measured assembly",
+      "intent": "Native and imported parts form one assembly",
+      "components": [
+        "left",
+        "right",
+        "connector"
+      ],
+      "depends_on": [
+        "foundation"
+      ],
+      "techniques": [
+        "donor-adaptation",
+        "complex-assembly"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "required_floor",
+      "section": "foundation",
+      "component": "floor",
+      "stage": "structure",
+      "description": "Floor supports fixture",
+      "basis": "stated",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Explicit original fixture design.",
+      "mandatory": true,
+      "test": "Floor supports fixture; inspect mechanical receipt and actual image.",
+      "assertions": [
+        {
+          "kind": "dimension",
+          "axis": 2,
+          "value": 0.1,
+          "tolerance": 0.001
+        }
+      ]
+    },
+    {
+      "id": "required_left",
+      "section": "assembly",
+      "component": "left",
+      "stage": "structure",
+      "description": "Fit actual donor to 0.6 m",
+      "basis": "stated",
+      "sources": [
+        "brief",
+        "donor_source"
+      ],
+      "rationale": "Explicit original fixture design.",
+      "mandatory": true,
+      "test": "Fit actual donor to 0.6 m; inspect mechanical receipt and actual image.",
+      "assertions": [
+        {
+          "kind": "donor",
+          "sha256": "37b63df30fa05503bf22746d0861105c8168132a8b2951d2dc9338346eb3fe84"
+        },
+        {
+          "kind": "dimension",
+          "axis": 2,
+          "value": 0.6,
+          "tolerance": 0.001
+        },
+        {
+          "kind": "relation",
+          "id": "left_on_floor"
+        }
+      ]
+    },
+    {
+      "id": "required_right",
+      "section": "assembly",
+      "component": "right",
+      "stage": "structure",
+      "description": "Measured right support",
+      "basis": "stated",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Explicit original fixture design.",
+      "mandatory": true,
+      "test": "Measured right support; inspect mechanical receipt and actual image.",
+      "assertions": [
+        {
+          "kind": "dimension",
+          "axis": 2,
+          "value": 0.6,
+          "tolerance": 0.001
+        },
+        {
+          "kind": "relation",
+          "id": "right_on_floor"
+        }
+      ]
+    },
+    {
+      "id": "required_connector",
+      "section": "assembly",
+      "component": "connector",
+      "stage": "structure",
+      "description": "Actual member touches both supports",
+      "basis": "stated",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Explicit original fixture design.",
+      "mandatory": true,
+      "test": "Actual member touches both supports; inspect mechanical receipt and actual image.",
+      "assertions": [
+        {
+          "kind": "span",
+          "neighbours": [
+            "left",
+            "right"
+          ]
+        }
+      ]
+    }
+  ],
+  "scene": "scene.json",
+  "inputs": [],
+  "geometry": {
+    "contact_tolerance": 0.002,
+    "max_verts": 250000,
+    "independent_islands": {},
+    "parts": {}
+  },
+  "render": {
+    "engine": "CYCLES",
+    "samples": 32,
+    "diagnostic_resolution": 384
+  },
+  "limitations": [
+    "Original executable fixture, not an accepted or rendered model."
+  ],
+  "trusted_scripts": false,
+  "export_glb": false
+}

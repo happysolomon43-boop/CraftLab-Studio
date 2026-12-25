@@ -1,0 +1,63 @@
+{
+  "cast": {
+    "hero": "coordinated_hero_v1_winter"
+  },
+  "beats": [
+    {
+      "text": "Hello.",
+      "set": "coord_room",
+      "place": {
+        "hero": [
+          0,
+          0,
+          0
+        ]
+      },
+      "do": [],
+      "life": [
+        0,
+        0
+      ],
+      "shots": [
+        {
+          "at": 0,
+          "on": "hero",
+          "size": "medium",
+          "height": "chest",
+          "az": 0,
+          "move": "hold",
+          "amount": 0,
+          "drift": 0
+        }
+      ]
+    },
+    {
+      "text": "Hello again.",
+      "set": "coord_room",
+      "place": {
+        "hero": [
+          0,
+          0,
+          0
+        ]
+      },
+      "do": [],
+      "life": [
+        0,
+        0
+      ],
+      "shots": [
+        {
+          "at": 0,
+          "on": "hero",
+          "size": "medium",
+          "height": "chest",
+          "az": 0,
+          "move": "hold",
+          "amount": 0,
+          "drift": 0
+        }
+      ]
+    }
+  ]
+}

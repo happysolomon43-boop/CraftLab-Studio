@@ -1,0 +1,90 @@
+"""Integrity-bound evaluated mesh sequences from Blender or authored simulation.
+Each frame may have different topology. Publication is independent of live simulation.
+"""
+import math, os, shutil, tempfile
+from pathlib import Path
+from reference_engine.common import ROOT,identifier,read,write,digest
+LIB=ROOT/'assets'/'simulation_library'
+MAX_VERTICES=150000
+MAX_TRIANGLES=300000
+MAX_BYTES=512*1024*1024
+
+
+def validate_frame(frame):
+    vertices=frame['vertices'];faces=frame['triangles']
+    if not isinstance(vertices,list) or not isinstance(faces,list) or len(vertices)>MAX_VERTICES or len(faces)>MAX_TRIANGLES:raise ValueError('Simulation mesh exceeds frame limits')
+    if bool(vertices)!=bool(faces):raise ValueError('A simulation frame must contain both vertices and triangles or be empty')
+    if any(len(v)!=3 or any(type(x) not in (int,float) or not math.isfinite(x) or abs(x)>10000 for x in v) for v in vertices):raise ValueError('Invalid simulation vertex')
+    if any(len(f)!=3 or len(set(f))!=3 or any(type(x) is not int or not 0<=x<len(vertices) for x in f) for f in faces):raise ValueError('Invalid simulation triangle')
+    return frame
+
+
+def register(name,directory,license,author,source):
+    from production_engine.workspace import reservation
+    identifier(name);src=Path(directory).resolve();manifest_path=src/'sequence.json'
+    if manifest_path.is_symlink():raise ValueError('Simulation sequence manifest cannot be a symlink')
+    manifest_hash=digest(manifest_path);doc=read(manifest_path);fps=doc['fps'];files=doc['frames']
+    if doc.get('schema')!='evaluated-mesh-sequence/v1' or type(fps) is not int or not 1<=fps<=120 or not isinstance(files,list) or not 1<=len(files)<=3600 or not all(isinstance(x,str) and x.strip() for x in (license,author,source)):raise ValueError('Invalid simulation sequence or rights metadata')
+    LIB.mkdir(parents=True,exist_ok=True);dest=LIB/name
+    with reservation(LIB/('.'+name+'.lock')):
+        if dest.exists():raise ValueError('Use unused versioned simulation asset ID')
+        stage=Path(tempfile.mkdtemp(dir=LIB,prefix='.sequence-'));hashes={};total=0
+        try:
+            for i,entry in enumerate(files):
+                filename=f'{i+1:06d}.json';path=src/filename
+                if entry.get('file')!=filename or path.is_symlink() or not path.is_file():raise ValueError('Simulation frame list is not contiguous')
+                total+=path.stat().st_size
+                if total>MAX_BYTES:raise ValueError('Simulation cache exceeds 512 MiB')
+                shutil.copyfile(path,stage/filename);h=digest(stage/filename)
+                if h!=entry['sha256']:raise ValueError('Simulation source changed or hash mismatched')
+                validate_frame(read(stage/filename));hashes[filename]=h
+            if digest(manifest_path)!=manifest_hash:raise ValueError('Simulation sequence manifest changed during registration')
+            m={'schema':'simulation-cache/v1','id':name,'fps':fps,'frame_count':len(files),'license':license,'author':author,'source':source,'files':hashes,'source_evidence':doc.get('source_evidence',{})};write(stage/'manifest.json',m);os.rename(stage,dest)
+        finally:
+            if stage.exists():shutil.rmtree(stage)
+    return m
+
+
+def get(name,verify=True):
+    identifier(name);d=LIB/name;m=read(d/'manifest.json')
+    if d.is_symlink() or m.get('schema')!='simulation-cache/v1' or m['id']!=name or type(m['fps']) is not int or not 1<=m['fps']<=120 or type(m['frame_count']) is not int or not 1<=m['frame_count']<=3600:raise ValueError('Invalid simulation asset')
+    expected={f'{i+1:06d}.json' for i in range(m['frame_count'])}
+    if set(m['files'])!=expected or set(p.name for p in d.iterdir())!=expected|{'manifest.json'}:raise ValueError('Simulation sequence file inventory changed')
+    if verify:
+        for n,h in m['files'].items():
+            if (d/n).is_symlink() or digest(d/n)!=h:raise ValueError('Simulation frame hash mismatch')
+    return d,m
+
+
+def frame_at(directory,manifest,index):
+    if type(index) is not int or not 0<=index<manifest['frame_count']:raise ValueError('Simulation index out of bounds')
+    n=f'{index+1:06d}.json';p=directory/n
+    if p.is_symlink() or digest(p)!=manifest['files'][n]:raise ValueError('Simulation frame changed during rendering')
+    return validate_frame(read(p))
+
+
+def compile_entry(spec,frames,fps):
+    d,m=get(spec['asset'])
+    # Exact clock: do not silently interpolate changing topology or loop a short simulation.
+    start=spec.get('start_frame',0)
+    if type(start) is not int or start<0 or type(frames) is not int or frames<1 or m['fps']!=fps or m['frame_count']<start+frames:raise ValueError('Simulation cache must cover the requested source range at the exact beat frame rate')
+    return {**spec,'manifest_sha256':digest(d/'manifest.json'),'frame_count':frames}
+
+
+def install(bpy,scene,caches):
+    records=[];last_index={}
+    for c in caches:
+        d,m=get(c['asset'],verify=False)
+        if digest(d/'manifest.json')!=c['manifest_sha256']:raise ValueError('Simulation cache changed after native bake')
+        mat=bpy.data.materials.new(c['name']+'_surface');mat.diffuse_color=(*c['color'],1);mat.use_nodes=True;bs=mat.node_tree.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(*c['color'],1);bs.inputs['Roughness'].default_value=c['roughness'];bs.inputs['Transmission Weight'].default_value=c.get('transmission',0);bs.inputs['IOR'].default_value=c.get('ior',1.45)
+        mesh=bpy.data.meshes.new(c['name']+'_mesh');obj=bpy.data.objects.new(c['name'],mesh);scene.collection.objects.link(obj);obj.location=c['pos'];obj.scale=(c['scale'],)*3;obj.rotation_euler=(0,0,math.radians(c['yaw']));records.append((obj,mat,d,m,c))
+    def update(frame):
+        for obj,mat,d,m,c in records:
+            i=max(0,min(c['frame_count']-1,frame-1))
+            if last_index.get(c['name'])==i:continue
+            f=frame_at(d,m,c.get('start_frame',0)+i);old=obj.data;mesh=bpy.data.meshes.new(c['name']+'_mesh');mesh.from_pydata(f['vertices'],[],f['triangles']);mesh.update();mesh.materials.append(mat)
+            if c.get('smooth',False) and len(mesh.polygons):mesh.polygons.foreach_set('use_smooth',[True]*len(mesh.polygons))
+            obj.data=mesh
+            if old.users==0:bpy.data.meshes.remove(old)
+            obj.hide_render=not f['triangles'];last_index[c['name']]=i
+    return update

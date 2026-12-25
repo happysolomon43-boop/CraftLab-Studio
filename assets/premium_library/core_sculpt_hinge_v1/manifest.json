@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "asset": "core_sculpt_hinge_v1",
+  "license": "CC0-1.0",
+  "source": "Original two-piece sculpted hinged prop",
+  "author": "Studio integration",
+  "category": "sculpt_assembly",
+  "size": [
+    2.0,
+    2.0,
+    0.8825000000000001
+  ],
+  "files": {
+    "mesh.json": "e90a42c709c5befbbc62f135443700a22562e6417d5d69c057fbd9a3315b8198",
+    "model.glb": "83f9c64c5165099cac61114795dbc13e1b527e70e160b5b286e4c2d9c719bf33",
+    "sculpt_assembly_evidence.json": "8dfec31bbdf1a2fbb4e449451a417c72b2f62beb24f1650022337c5eebcb35a3",
+    "sculpt_source.obj": "61e795b05c0254114d95559ebbc001baab54e490109b053f2b534fc0a25ce729",
+    "sculpt_assembly_recipe.json": "39baa167b5db2b42e80e2accf458ec7d0774e4bcee1222dd01e1813d4a8cc218"
+  },
+  "behavior": {
+    "capabilities": [
+      "attachment"
+    ],
+    "anchors": {
+      "latch": [
+        1,
+        0,
+        0.6
+      ]
+    },
+    "joints": {
+      "hinge": {
+        "node": "lid",
+        "pivot": [
+          -1,
+          0,
+          0.5
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "limits": [
+          -100,
+          0
+        ]
+      }
+    }
+  },
+  "model": {
+    "meters_per_unit": 1,
+    "origin": [
+      0.0,
+      -0.0,
+      0.0
+    ],
+    "studs_per_unit": 1
+  }
+}

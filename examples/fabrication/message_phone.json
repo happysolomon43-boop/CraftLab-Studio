@@ -1,0 +1,531 @@
+{
+  "schema": "studio-fabrication/v1",
+  "asset": "message_phone_v1",
+  "logical_id": "message_phone",
+  "revision": 1,
+  "license": "CC0-1.0 (original example geometry and design; bundled font retains OFL)",
+  "author": "Studio example author",
+  "source": "Original fictional messaging interface",
+  "category": "smartphone",
+  "resources": {
+    "type": {
+      "kind": "font",
+      "studio_font": "montserrat_900",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled Montserrat font",
+      "author": "Montserrat Project Authors"
+    }
+  },
+  "artworks": {
+    "conversation": {
+      "size": [
+        360,
+        680
+      ],
+      "background": "#f4f7fc",
+      "category": "fictional messaging interface",
+      "layers": [
+        {
+          "kind": "rectangle",
+          "id": "statusbar",
+          "bounds": [
+            0,
+            0,
+            360,
+            42
+          ],
+          "fill": "#e4eaf1",
+          "radius": 0
+        },
+        {
+          "kind": "text",
+          "id": "time",
+          "bounds": [
+            16,
+            5,
+            120,
+            32
+          ],
+          "text": "19:42",
+          "font": "type",
+          "font_size": 17,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "header",
+          "bounds": [
+            0,
+            42,
+            360,
+            74
+          ],
+          "fill": "#e4eaf1",
+          "radius": 0
+        },
+        {
+          "kind": "text",
+          "id": "contact",
+          "bounds": [
+            22,
+            52,
+            300,
+            50
+          ],
+          "text": "Daniel",
+          "font": "type",
+          "font_size": 28,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "bubble",
+          "bounds": [
+            14,
+            145,
+            320,
+            94
+          ],
+          "fill": "#e4eaf1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "opening",
+          "bounds": [
+            26,
+            157,
+            292,
+            64
+          ],
+          "text": "Are you on your\nway home?",
+          "font": "type",
+          "font_size": 22,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "reply",
+          "bounds": [
+            118,
+            270,
+            226,
+            64
+          ],
+          "fill": "#225bd1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "yes",
+          "bounds": [
+            130,
+            280,
+            204,
+            44
+          ],
+          "text": "Yes, why?",
+          "font": "type",
+          "font_size": 22,
+          "color": "#ffffff",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "input",
+          "bounds": [
+            12,
+            605,
+            336,
+            48
+          ],
+          "fill": "#e4eaf1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "compose",
+          "bounds": [
+            26,
+            610,
+            280,
+            36
+          ],
+          "text": "Message",
+          "font": "type",
+          "font_size": 17,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "text",
+          "id": "typing",
+          "bounds": [
+            18,
+            375,
+            280,
+            48
+          ],
+          "text": "Typing...",
+          "font": "type",
+          "font_size": 19,
+          "color": "#526078",
+          "valign": "center"
+        }
+      ]
+    },
+    "incoming": {
+      "size": [
+        360,
+        680
+      ],
+      "background": "#f4f7fc",
+      "category": "fictional messaging interface",
+      "layers": [
+        {
+          "kind": "rectangle",
+          "id": "statusbar",
+          "bounds": [
+            0,
+            0,
+            360,
+            42
+          ],
+          "fill": "#e4eaf1",
+          "radius": 0
+        },
+        {
+          "kind": "text",
+          "id": "time",
+          "bounds": [
+            16,
+            5,
+            120,
+            32
+          ],
+          "text": "19:42",
+          "font": "type",
+          "font_size": 17,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "header",
+          "bounds": [
+            0,
+            42,
+            360,
+            74
+          ],
+          "fill": "#e4eaf1",
+          "radius": 0
+        },
+        {
+          "kind": "text",
+          "id": "contact",
+          "bounds": [
+            22,
+            52,
+            300,
+            50
+          ],
+          "text": "Daniel",
+          "font": "type",
+          "font_size": 28,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "bubble",
+          "bounds": [
+            14,
+            145,
+            320,
+            94
+          ],
+          "fill": "#e4eaf1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "opening",
+          "bounds": [
+            26,
+            157,
+            292,
+            64
+          ],
+          "text": "Are you on your\nway home?",
+          "font": "type",
+          "font_size": 22,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "reply",
+          "bounds": [
+            118,
+            270,
+            226,
+            64
+          ],
+          "fill": "#225bd1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "yes",
+          "bounds": [
+            130,
+            280,
+            204,
+            44
+          ],
+          "text": "Yes, why?",
+          "font": "type",
+          "font_size": 22,
+          "color": "#ffffff",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "input",
+          "bounds": [
+            12,
+            605,
+            336,
+            48
+          ],
+          "fill": "#e4eaf1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "compose",
+          "bounds": [
+            26,
+            610,
+            280,
+            36
+          ],
+          "text": "Message",
+          "font": "type",
+          "font_size": 17,
+          "color": "#182338",
+          "valign": "center"
+        },
+        {
+          "kind": "rectangle",
+          "id": "answer",
+          "bounds": [
+            14,
+            368,
+            332,
+            116
+          ],
+          "fill": "#e4eaf1",
+          "radius": 18
+        },
+        {
+          "kind": "text",
+          "id": "message",
+          "bounds": [
+            27,
+            382,
+            306,
+            88
+          ],
+          "text": "Don't come home\ntonight.",
+          "font": "type",
+          "font_size": 21,
+          "color": "#182338",
+          "valign": "center"
+        }
+      ]
+    }
+  },
+  "surfaces": {
+    "housing": {
+      "color": "#202734",
+      "roughness": 0.35,
+      "metallic": 0.35
+    },
+    "bezel": {
+      "color": "#10141b",
+      "roughness": 0.23
+    },
+    "screen": {
+      "artwork": "conversation",
+      "roughness": 0.32,
+      "emission": 0.7
+    },
+    "button": {
+      "color": "#667386",
+      "roughness": 0.35,
+      "metallic": 0.45
+    }
+  },
+  "components": [
+    {
+      "id": "housing",
+      "kind": "box",
+      "center": [
+        0,
+        0,
+        0.49
+      ],
+      "size": [
+        0.56,
+        0.12,
+        0.98
+      ],
+      "surfaces": {
+        "front": "housing",
+        "back": "housing",
+        "left": "housing",
+        "right": "housing",
+        "top": "housing",
+        "bottom": "housing"
+      }
+    },
+    {
+      "id": "bezel",
+      "kind": "box",
+      "center": [
+        0,
+        -0.066,
+        0.49
+      ],
+      "size": [
+        0.53,
+        0.014,
+        0.93
+      ],
+      "surfaces": {
+        "front": "bezel",
+        "back": "bezel",
+        "left": "bezel",
+        "right": "bezel",
+        "top": "bezel",
+        "bottom": "bezel"
+      }
+    },
+    {
+      "id": "screen",
+      "kind": "box",
+      "center": [
+        0,
+        -0.076,
+        0.49
+      ],
+      "size": [
+        0.45,
+        0.008,
+        0.85
+      ],
+      "surfaces": {
+        "front": "screen",
+        "back": "bezel",
+        "left": "bezel",
+        "right": "bezel",
+        "top": "bezel",
+        "bottom": "bezel"
+      }
+    },
+    {
+      "id": "power",
+      "kind": "box",
+      "center": [
+        0.284,
+        0,
+        0.65
+      ],
+      "size": [
+        0.014,
+        0.055,
+        0.14
+      ],
+      "surfaces": {
+        "front": "button",
+        "back": "button",
+        "left": "button",
+        "right": "button",
+        "top": "button",
+        "bottom": "button"
+      }
+    },
+    {
+      "id": "volume",
+      "kind": "box",
+      "center": [
+        -0.284,
+        0,
+        0.63
+      ],
+      "size": [
+        0.014,
+        0.055,
+        0.2
+      ],
+      "surfaces": {
+        "front": "button",
+        "back": "button",
+        "left": "button",
+        "right": "button",
+        "top": "button",
+        "bottom": "button"
+      }
+    },
+    {
+      "id": "rear_camera",
+      "kind": "box",
+      "center": [
+        0.16,
+        0.068,
+        0.82
+      ],
+      "size": [
+        0.16,
+        0.016,
+        0.18
+      ],
+      "surfaces": {
+        "front": "bezel",
+        "back": "bezel",
+        "left": "bezel",
+        "right": "bezel",
+        "top": "bezel",
+        "bottom": "bezel"
+      }
+    }
+  ],
+  "displays": {
+    "screen": {
+      "initial": "typing",
+      "states": {
+        "typing": "conversation",
+        "received": "incoming"
+      }
+    }
+  },
+  "attachment": {
+    "anchors": {
+      "grip": [
+        0,
+        0,
+        0.26
+      ],
+      "touch": [
+        0,
+        -0.076,
+        0.43
+      ]
+    }
+  }
+}

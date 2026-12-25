@@ -1,0 +1,107 @@
+{
+  "schema": "studio-fabrication/v1",
+  "resources": {
+    "display": {
+      "kind": "font",
+      "studio_font": "montserrat_900",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled Montserrat font",
+      "author": "Montserrat Project Authors"
+    }
+  },
+  "artworks": {
+    "letter": {
+      "size": [
+        600,
+        800
+      ],
+      "category": "fictional letter",
+      "background": "#f4e7cd",
+      "layers": [
+        {
+          "kind": "rectangle",
+          "id": "border",
+          "bounds": [
+            24,
+            24,
+            552,
+            752
+          ],
+          "fill": "#00000000",
+          "outline": "#a58a66",
+          "width": 2
+        },
+        {
+          "kind": "text",
+          "id": "salutation",
+          "bounds": [
+            56,
+            70,
+            488,
+            90
+          ],
+          "text": "Dear Daniel,",
+          "font": "display",
+          "font_size": 38,
+          "color": "#3e3329"
+        },
+        {
+          "kind": "text",
+          "id": "body",
+          "bounds": [
+            56,
+            180,
+            488,
+            440
+          ],
+          "text": "Don't come home\ntonight.\n\nMeet me at the gate.",
+          "font": "display",
+          "font_size": 36,
+          "line_spacing": 12,
+          "color": "#3e3329"
+        }
+      ]
+    }
+  },
+  "asset": "daniel_letter_v1",
+  "logical_id": "daniel_letter",
+  "revision": 1,
+  "license": "CC0-1.0 (original example artwork and geometry; bundled font retains OFL)",
+  "author": "Studio example author",
+  "source": "Original fictional example composition",
+  "category": "letter",
+  "surfaces": {
+    "paper": {
+      "artwork": "letter",
+      "roughness": 0.9
+    },
+    "edge": {
+      "color": "#f4e7cd",
+      "roughness": 0.9
+    }
+  },
+  "components": [
+    {
+      "id": "sheet",
+      "kind": "box",
+      "center": [
+        0,
+        0,
+        0.015
+      ],
+      "size": [
+        1.5,
+        2,
+        0.03
+      ],
+      "surfaces": {
+        "front": "edge",
+        "back": "edge",
+        "left": "edge",
+        "right": "edge",
+        "top": "paper",
+        "bottom": "edge"
+      }
+    }
+  ]
+}

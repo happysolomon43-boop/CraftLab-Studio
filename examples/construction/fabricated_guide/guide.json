@@ -1,0 +1,411 @@
+{
+  "schema": "studio-fabrication/v1",
+  "asset": "field_guide_v1",
+  "logical_id": "field_guide",
+  "revision": 1,
+  "license": "CC0-1.0 (original example; bundled fonts retain OFL)",
+  "author": "Studio benchmark author",
+  "source": "Original fictional benchmark composition",
+  "category": "bound field guide",
+  "resources": {
+    "heading": {
+      "kind": "font",
+      "studio_font": "montserrat_900",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled montserrat_900",
+      "author": "Montserrat Project Authors"
+    },
+    "body": {
+      "kind": "font",
+      "studio_font": "fredoka",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled fredoka",
+      "author": "Fredoka Project Authors"
+    }
+  },
+  "artworks": {
+    "face": {
+      "size": [
+        720,
+        960
+      ],
+      "background": "#F5F0E6",
+      "category": "field guide",
+      "layers": [
+        {
+          "kind": "rectangle",
+          "id": "banner",
+          "bounds": [
+            40,
+            35,
+            640,
+            10
+          ],
+          "fill": "#1D514D"
+        },
+        {
+          "kind": "text",
+          "id": "series",
+          "bounds": [
+            40,
+            60,
+            640,
+            42
+          ],
+          "text": "FIELD NOTES  /  03",
+          "font": "heading",
+          "font_size": 24,
+          "color": "#1D514D"
+        },
+        {
+          "kind": "text",
+          "id": "title",
+          "bounds": [
+            40,
+            112,
+            640,
+            132
+          ],
+          "text": "Design for\nreal use",
+          "font": "heading",
+          "font_size": 59,
+          "color": "#182E36",
+          "line_spacing": 0
+        },
+        {
+          "kind": "rectangle",
+          "id": "hero",
+          "bounds": [
+            40,
+            265,
+            640,
+            280
+          ],
+          "fill": "#173E42",
+          "radius": 12
+        },
+        {
+          "kind": "compound_vector",
+          "id": "mark",
+          "bounds": [
+            84,
+            290,
+            245,
+            225
+          ],
+          "fill": "#75C2A9",
+          "operands": [
+            {
+              "operation": "union",
+              "commands": [
+                [
+                  "M",
+                  [
+                    0,
+                    0.5
+                  ]
+                ],
+                [
+                  "C",
+                  [
+                    0,
+                    0.224
+                  ],
+                  [
+                    0.224,
+                    0
+                  ],
+                  [
+                    0.5,
+                    0
+                  ]
+                ],
+                [
+                  "C",
+                  [
+                    0.776,
+                    0
+                  ],
+                  [
+                    1,
+                    0.224
+                  ],
+                  [
+                    1,
+                    0.5
+                  ]
+                ],
+                [
+                  "C",
+                  [
+                    1,
+                    0.776
+                  ],
+                  [
+                    0.776,
+                    1
+                  ],
+                  [
+                    0.5,
+                    1
+                  ]
+                ],
+                [
+                  "C",
+                  [
+                    0.224,
+                    1
+                  ],
+                  [
+                    0,
+                    0.776
+                  ],
+                  [
+                    0,
+                    0.5
+                  ]
+                ]
+              ]
+            },
+            {
+              "operation": "difference",
+              "commands": [
+                [
+                  "M",
+                  [
+                    0.5,
+                    0.22
+                  ]
+                ],
+                [
+                  "L",
+                  [
+                    0.78,
+                    0.5
+                  ]
+                ],
+                [
+                  "L",
+                  [
+                    0.5,
+                    0.78
+                  ]
+                ],
+                [
+                  "L",
+                  [
+                    0.22,
+                    0.5
+                  ]
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "id": "hero_label",
+          "bounds": [
+            358,
+            316,
+            268,
+            174
+          ],
+          "text": "FORM\nMATERIAL\nFUNCTION",
+          "font": "heading",
+          "font_size": 32,
+          "color": "#E8F3E8",
+          "line_spacing": 10
+        },
+        {
+          "kind": "text",
+          "id": "section",
+          "bounds": [
+            40,
+            575,
+            640,
+            40
+          ],
+          "text": "The useful object",
+          "font": "heading",
+          "font_size": 28,
+          "color": "#1D514D"
+        },
+        {
+          "kind": "text",
+          "id": "body",
+          "bounds": [
+            40,
+            633,
+            640,
+            252
+          ],
+          "text": "A useful object communicates its purpose before it is touched. The arrangement of its parts, the surface finish and the visible information should work together.\nA considered design removes uncertainty. Clear controls, honest materials and precise relationships give each action a meaningful response.",
+          "font": "body",
+          "font_size": 24,
+          "color": "#283638",
+          "axes": [
+            300,
+            100
+          ],
+          "flow": {
+            "columns": 2,
+            "gutter": 28,
+            "paragraph_spacing": 8,
+            "widow_lines": 2,
+            "orphan_lines": 2
+          }
+        },
+        {
+          "kind": "rectangle",
+          "id": "rule",
+          "bounds": [
+            40,
+            914,
+            640,
+            2
+          ],
+          "fill": "#1D514D"
+        },
+        {
+          "kind": "text",
+          "id": "footer",
+          "bounds": [
+            40,
+            921,
+            640,
+            28
+          ],
+          "text": "OBJECT STUDIES    /    03",
+          "font": "heading",
+          "font_size": 16,
+          "color": "#1D514D"
+        }
+      ]
+    }
+  },
+  "surfaces": {
+    "cover": {
+      "artwork": "face",
+      "roughness": 0.78
+    },
+    "cloth": {
+      "color": "#1D514D",
+      "roughness": 0.84
+    },
+    "pages": {
+      "color": "#EEE6D6",
+      "roughness": 0.9
+    }
+  },
+  "components": [
+    {
+      "id": "back",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        0.12,
+        1.7
+      ],
+      "size": [
+        2.55,
+        0.055,
+        3.3
+      ],
+      "radius": 0.055,
+      "segments": 12,
+      "surfaces": {
+        "front": "cloth",
+        "back": "cloth",
+        "edge": "cloth"
+      }
+    },
+    {
+      "id": "paper",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        0,
+        1.7
+      ],
+      "size": [
+        2.46,
+        0.185,
+        3.2
+      ],
+      "radius": 0.035,
+      "segments": 12,
+      "surfaces": {
+        "front": "pages",
+        "back": "pages",
+        "edge": "pages"
+      }
+    },
+    {
+      "id": "front",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        -0.12,
+        1.7
+      ],
+      "size": [
+        2.55,
+        0.055,
+        3.3
+      ],
+      "radius": 0.055,
+      "segments": 12,
+      "surfaces": {
+        "front": "cover",
+        "back": "cloth",
+        "edge": "cloth"
+      }
+    }
+  ],
+  "assembly": {
+    "unit": "stud",
+    "parts": {
+      "back": {
+        "role": "structure",
+        "purpose": "Rigid rear cover"
+      },
+      "paper": {
+        "role": "structure",
+        "purpose": "Bound page block"
+      },
+      "front": {
+        "role": "surface",
+        "purpose": "Printed cover"
+      }
+    },
+    "relations": []
+  },
+  "information": {
+    "purpose": "Original bound field guide design with protected visible wording",
+    "sources": {
+      "brief": {
+        "basis": "authored",
+        "description": "Original fictional benchmark text and graphics"
+      }
+    },
+    "protected_content": [
+      {
+        "artwork": "face",
+        "layer": "title",
+        "text": "Design for\nreal use",
+        "source_ids": [
+          "brief"
+        ]
+      },
+      {
+        "artwork": "face",
+        "layer": "series",
+        "text": "FIELD NOTES  /  03",
+        "source_ids": [
+          "brief"
+        ]
+      }
+    ]
+  }
+}

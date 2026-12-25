@@ -1,0 +1,37 @@
+{
+  "kind": "outfit",
+  "identity": "cinema_hero",
+  "version": 1,
+  "outfit_name": "winter",
+  "description": "Same identity, change only wardrobe.",
+  "outfit": {
+    "top": {
+      "style": "hoodie",
+      "color": "#c5c0ae"
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#254c77"
+    }
+  },
+  "clothing": [
+    {
+      "kind": "jacket",
+      "color": "#36566d"
+    },
+    {
+      "kind": "scarf",
+      "color": "#a44239"
+    }
+  ],
+  "accessories": [
+    {
+      "kind": "glasses",
+      "color": "#201f24"
+    }
+  ],
+  "fabric": {
+    "roughness": 0.82,
+    "strength": 0.3
+  }
+}

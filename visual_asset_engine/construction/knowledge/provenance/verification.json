@@ -1,0 +1,25 @@
+{
+  "scope": "Source-archive provenance only: Host-independent regression, schema, numerical, simulated execution, source inventory and archive checks. Neither Blender nor actual Whisper inference was executed.",
+  "tests": {
+    "run": 78,
+    "passed": 78,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "python_files": 22,
+  "python_modules_in_scripts": 20,
+  "handbook_chapters": 9,
+  "catalogue_entries": 104,
+  "distinct_upstream_archives": 7,
+  "additional_original_combined_archive": 1,
+  "source_regular_file_records": 829,
+  "mixed_scene_compiled_components": 36,
+  "native_blender_verified": false,
+  "full_seventh_repo_available": true,
+  "prior_rebuilt_zip_available": false,
+  "donor_assembly_compiled_components": 4,
+  "actual_whisper_inference_verified": false,
+  "base_formcraft_sha256": "3a40be1ed3522fee22cf757224e1e7d0b95abc36df22150f35dc4b8ad68b1511",
+  "full_seventh_repo_inspected_files": 5
+}

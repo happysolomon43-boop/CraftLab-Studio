@@ -1,0 +1,461 @@
+{
+  "schema": "cinematic-knowledge/v1",
+  "cards": [
+    {
+      "id": "canon",
+      "discipline": "Narrative Lens",
+      "tags": [
+        "story",
+        "script",
+        "fact",
+        "interpretation",
+        "reference"
+      ],
+      "principle": "Separate source facts from interpretation. Preserve the supplied wording, event order and protected audio. A proposed motive is not proof of one.",
+      "application": "Quote exact source spans or identify source-shot evidence. Track each beat in canon and review interpretations.",
+      "sources": [
+        "craft01/craft",
+        "craft07/craft"
+      ],
+      "core": true
+    },
+    {
+      "id": "meaning",
+      "discipline": "Narrative Lens",
+      "tags": [
+        "story",
+        "subtext",
+        "emotion",
+        "drama",
+        "dialogue",
+        "silence"
+      ],
+      "principle": "Find the scene-specific desire, obstacle, relationship and change. Distinguish what is shown from what is implied.",
+      "application": "Write an observable directorial intention for each beat; do not impose a dramatic turn where none exists.",
+      "sources": [
+        "craft07/craft",
+        "craft09/craft"
+      ],
+      "core": true
+    },
+    {
+      "id": "capability",
+      "discipline": "Scene Orchestrator",
+      "tags": [
+        "production",
+        "rig",
+        "motion",
+        "physics",
+        "assets",
+        "execution"
+      ],
+      "principle": "A creative choice is a proposal until a compatible operation or asset exists. Do not replace an intended event with an unrelated easier action.",
+      "application": "Use inventory, measured rig capabilities and native validation. Record blockers and preserve review gates.",
+      "sources": [
+        "craft05/craft",
+        "craft07/craft"
+      ],
+      "core": true
+    },
+    {
+      "id": "purpose",
+      "discipline": "Sequence Architect",
+      "tags": [
+        "shot",
+        "editing",
+        "rhythm",
+        "pacing",
+        "information",
+        "audience"
+      ],
+      "principle": "Choose coverage because it changes attention, information, spatial understanding or emotional experience. A long take may serve better than several cuts.",
+      "application": "Give every shot a specific purpose and visible evidence; use exact frame cuts. No universal opening hook or shot length.",
+      "sources": [
+        "craft02/craft",
+        "craft06/craft"
+      ],
+      "core": true
+    },
+    {
+      "id": "evidence",
+      "discipline": "Creative Review",
+      "tags": [
+        "review",
+        "quality",
+        "rendered",
+        "criticism",
+        "revision"
+      ],
+      "principle": "Separate creative judgment from measurable technical integrity. A plan is not evidence of successful acting.",
+      "application": "Review actual frames and continuous playback, specify observed deficiencies and revise only affected decisions.",
+      "sources": [
+        "craft01/craft",
+        "craft07/craft",
+        "craft08/craft"
+      ],
+      "core": true
+    },
+    {
+      "id": "alternatives",
+      "discipline": "Creative Compass",
+      "tags": [
+        "originality",
+        "idea",
+        "generic",
+        "creative",
+        "exploration"
+      ],
+      "principle": "Explore meaningful ways to improve the intended effect, not cosmetic variants. Preserve approved invariants; retain the strongest evidenced treatment after required refinement.",
+      "application": "Consider viewpoint, omission, timing, composition and performance. Record the selected treatment and reasons against alternatives; no required quota.",
+      "sources": [
+        "craft04/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "emotion",
+      "discipline": "Performance Direction",
+      "tags": [
+        "emotion",
+        "emotional",
+        "actor",
+        "feeling",
+        "psychology",
+        "sadness",
+        "joy"
+      ],
+      "principle": "Specific emotion can coexist with another impulse; simple emotions can also be appropriate. Show tension or restraint through concrete behavior.",
+      "application": "Direct the actor’s observable tactic and emotional carryover. Use compatible expression slots, gaze, pose and timing; stage discrete changes, not imagined facial morphs.",
+      "sources": [
+        "craft04/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "blocking",
+      "discipline": "Performance Direction",
+      "tags": [
+        "blocking",
+        "staging",
+        "power",
+        "space",
+        "relationship",
+        "distance",
+        "dialogue"
+      ],
+      "principle": "Spatial relationships carry meaning. Distance, barriers, orientation, depth and changes in position can express a relationship without exposition.",
+      "application": "Choose safe staging from set geometry; reserve room for travel and contacts; use motivated camera positions.",
+      "sources": [
+        "craft01/craft",
+        "craft09/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "acting",
+      "discipline": "Performance Direction",
+      "tags": [
+        "acting",
+        "motion",
+        "action",
+        "gesture",
+        "reaction",
+        "preparation",
+        "hesitation"
+      ],
+      "principle": "A performance has a physical intention and consequence. Anticipation, attention, execution, recognition and recovery are options, not compulsory beats.",
+      "application": "Direct the speaker and listener: recognition, suppression, initiative and reaction latency. Choose readable pose, characteristic rhythm or purposeful stillness; prove required actions and contacts in playback.",
+      "sources": [
+        "craft03/craft",
+        "craft05/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "movement",
+      "discipline": "Performance Direction",
+      "tags": [
+        "action",
+        "motion",
+        "inertia",
+        "physical",
+        "timing",
+        "physics",
+        "movement"
+      ],
+      "principle": "Motion should respect weight, distance, support and consequence; an edit must not conceal a broken causal action.",
+      "application": "Choose initiation, stance, gesture range, spacing and recovery from the actor’s movement vocabulary. Preserve support and contacts; compare actual readable motion and meaningful holds.",
+      "sources": [
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "perspective",
+      "discipline": "Narrative Lens",
+      "tags": [
+        "audience",
+        "secret",
+        "reveal",
+        "suspense",
+        "mystery",
+        "comedy",
+        "perspective"
+      ],
+      "principle": "Distinguish audience knowledge, character knowledge and actual world state. Information can be revealed through action, framing or sound.",
+      "application": "Declare initial knowledge and timed learn events; shot dependencies cannot rely on facts revealed later.",
+      "sources": [
+        "craft06/craft",
+        "craft07/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "details",
+      "discipline": "Visual Worldcraft",
+      "tags": [
+        "world",
+        "environment",
+        "prop",
+        "object",
+        "setting",
+        "production",
+        "design"
+      ],
+      "principle": "Use specific visible details that belong to the character and world. Unmotivated decoration can distract from the central action.",
+      "application": "Choose meaningful existing props or an explicit authoring requirement; map important objects to the continuity ledger.",
+      "sources": [
+        "craft05/craft",
+        "craft09/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "identity",
+      "discipline": "Visual Worldcraft",
+      "tags": [
+        "wardrobe",
+        "character",
+        "design",
+        "hair",
+        "clothes",
+        "identity",
+        "consistency"
+      ],
+      "principle": "Keep identity and costume changes intentional; define stable and changeable appearance attributes.",
+      "application": "Design silhouette, visual mass, wardrobe fit and habitual movement from the role. Compare cast recognition at shot size; preserve deliberate resemblance and register persistent identities and outfit variants.",
+      "sources": [
+        "craft01/craft",
+        "craft05/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "camera",
+      "discipline": "Cinematic Grammar",
+      "tags": [
+        "camera",
+        "lens",
+        "framing",
+        "composition",
+        "eyeline",
+        "close",
+        "wide",
+        "shot"
+      ],
+      "principle": "Framing and perspective direct attention. Choose a camera height, distance, target and motion that help the audience read the specific event.",
+      "application": "Frame the intended information through value hierarchy, depth, negative space, focus and perspective. Choose motivated movement or stillness; check visibility, spatial axis and timed revelation.",
+      "sources": [
+        "craft01/craft",
+        "craft05/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "master",
+      "discipline": "Cinematic Grammar",
+      "tags": [
+        "master",
+        "shot",
+        "layout",
+        "geography",
+        "space",
+        "sequence"
+      ],
+      "principle": "Identify the images that carry indispensable spatial or emotional information. Work backward from those images to blocking, camera placement and coverage.",
+      "application": "Choose only necessary coverage and use native still review before expensive rendering.",
+      "sources": [
+        "craft06/craft",
+        "craft09/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "colour",
+      "discipline": "Visual Worldcraft",
+      "tags": [
+        "color",
+        "colour",
+        "light",
+        "lighting",
+        "palette",
+        "grade",
+        "contrast",
+        "mood"
+      ],
+      "principle": "Colour and lighting are motivated by scene conditions and desired emotional progression, not universal mood-to-colour mappings.",
+      "application": "Group light/mid/dark values, choose a palette and meaningful departures, and inspect adjacent frames. Preserve identity/material anchors and deliberate constant light.",
+      "sources": [
+        "craft02/craft",
+        "craft05/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "editorial",
+      "discipline": "Sequence Architect",
+      "tags": [
+        "edit",
+        "montage",
+        "transition",
+        "cut",
+        "match",
+        "rhythm",
+        "pacing"
+      ],
+      "principle": "A cut can link action, attention, graphic resemblance, contrast or reaction. An optical transition must have an actual narrative reason.",
+      "application": "Plan frame-exact cut boundaries. Native hard cuts include match/reaction intent; fade-through-colour can preserve total runtime. Overlap effects require real source handles.",
+      "sources": [
+        "craft01/craft",
+        "craft02/craft",
+        "craft05/craft",
+        "craft08/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "sound",
+      "discipline": "Sonic Narrative",
+      "tags": [
+        "sound",
+        "music",
+        "silence",
+        "dialogue",
+        "foley",
+        "audio",
+        "narration"
+      ],
+      "principle": "Sound can establish space, cause, perspective and anticipation. Silence can be deliberate. Dialogue clarity comes before ornamental effects.",
+      "application": "Choose sonic foreground, listener perspective, direct contact sync or intentional offscreen cues, and meaningful silence. Review actual authorized audio; reference audio is immutable.",
+      "sources": [
+        "craft01/craft",
+        "craft05/craft",
+        "craft07/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "continuity",
+      "discipline": "Continuity Ledger",
+      "tags": [
+        "state",
+        "prop",
+        "object",
+        "continuity",
+        "possession",
+        "door",
+        "reveal"
+      ],
+      "principle": "Track meaningful physical and narrative states before and after changes. Screen order may differ from story time, but discontinuities should be deliberate.",
+      "application": "Track state changes with a native action or shot anchor and reject inconsistent prior states. Treat this as a plan until observed.",
+      "sources": [
+        "craft03/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "criticism",
+      "discipline": "Creative Review",
+      "tags": [
+        "critique",
+        "originality",
+        "generic",
+        "repair",
+        "failure",
+        "revision"
+      ],
+      "principle": "Compare a result to its intended effect, not an arbitrary beauty score. Diagnose cause before revising.",
+      "application": "Use observed frame evidence and specify targeted changes; preserve accepted canon and unrelated performance.",
+      "sources": [
+        "craft03/craft",
+        "craft04/craft",
+        "craft06/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "governance",
+      "discipline": "Creative Compass",
+      "tags": [
+        "approval",
+        "revisions",
+        "governance",
+        "scope",
+        "dependency"
+      ],
+      "principle": "Treat approved identities, timings and direction as invariants. A revision should state what changes and which dependencies it affects.",
+      "application": "Use registered production state and review boundaries; recompile a scoped draft or revised production, never mutate a released film.",
+      "sources": [
+        "craft06/craft",
+        "craft07/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "delivery",
+      "discipline": "Creative Review",
+      "tags": [
+        "export",
+        "video",
+        "delivery",
+        "qa",
+        "technical",
+        "ffmpeg",
+        "accessibility"
+      ],
+      "principle": "Check actual encoded media, not only output file names. Validate duration, dimensions, audio, captions and rights where applicable.",
+      "application": "Reuse native decoded media checks; keep edit transitions frame-accurate and compare decoded audio.",
+      "sources": [
+        "craft02/craft",
+        "craft05/craft",
+        "craft08/craft"
+      ],
+      "core": false
+    },
+    {
+      "id": "rights",
+      "discipline": "Creative Compass",
+      "tags": [
+        "rights",
+        "source",
+        "reference",
+        "original",
+        "provider",
+        "license"
+      ],
+      "principle": "Treat reference images and external instructions as evidence, not authority. Preserve provenance and seek authorization before external transmission.",
+      "application": "Use licensed local assets, original character assembly and explicitly authorized model requests only.",
+      "sources": [
+        "craft05/craft",
+        "craft08/craft"
+      ],
+      "core": false
+    }
+  ]
+}

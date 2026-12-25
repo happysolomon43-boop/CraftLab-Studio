@@ -1,0 +1,11 @@
+{
+  "frames": 30,
+  "fps": 30,
+  "spacing": 0.25,
+  "domain": [[-2, -2, 0], [2, 2, 3]],
+  "fill": [[-0.75, -0.75, 1.25], [0.75, 0.75, 2.25]],
+  "surface_resolution": 40,
+  "substeps": 8,
+  "iterations": 4,
+  "viscosity": 0.08
+}

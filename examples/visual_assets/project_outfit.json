@@ -1,0 +1,200 @@
+{
+  "reference_set": "visual_assets_example_design",
+  "identity_asset": "cinema_hero_v1",
+  "outfit_name": "visual_assets_example",
+  "description": "Original example navy/teal/gold clothing from flat design panels",
+  "patches": [
+    {
+      "image": "shirt_front",
+      "part": "Torso",
+      "surface": "front",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          319,
+          0
+        ],
+        [
+          319,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "shirt_back",
+      "part": "Torso",
+      "surface": "back",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          319,
+          0
+        ],
+        [
+          319,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "sleeve_l",
+      "part": "Left Arm",
+      "surface": "front",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          159,
+          0
+        ],
+        [
+          159,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "sleeve_r",
+      "part": "Right Arm",
+      "surface": "front",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          159,
+          0
+        ],
+        [
+          159,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "pants_l",
+      "part": "Left Leg",
+      "surface": "front",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          159,
+          0
+        ],
+        [
+          159,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "pants_r",
+      "part": "Right Leg",
+      "surface": "front",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          159,
+          0
+        ],
+        [
+          159,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "pants_l_side",
+      "part": "Left Leg",
+      "surface": "left",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          159,
+          0
+        ],
+        [
+          159,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    },
+    {
+      "image": "pants_r_side",
+      "part": "Right Leg",
+      "surface": "right",
+      "quad": [
+        [
+          0,
+          0
+        ],
+        [
+          159,
+          0
+        ],
+        [
+          159,
+          319
+        ],
+        [
+          0,
+          319
+        ]
+      ],
+      "notes": "Original flat design panel for the named surface. Other sides intentionally retain canonical outfit until authored."
+    }
+  ]
+}

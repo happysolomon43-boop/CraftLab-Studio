@@ -1,0 +1,20 @@
+{
+  "schema": "studio-native-refine/v1",
+  "component": "plate",
+  "strokes": [
+    {
+      "center": [
+        2,
+        2,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "radius": 1.2,
+      "strength": 0.5
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "kind": "identity",
+  "identity": "cinema_hero",
+  "version": 1,
+  "base": "ben",
+  "description": "Example original character; customize independently of story.",
+  "proportions": {
+    "height": 0.95,
+    "width": 0.88,
+    "head": 1.08,
+    "arm_width": 0.9,
+    "leg_width": 0.9
+  },
+  "skin": "#e0ac86",
+  "hair": [
+    {
+      "kind": "braids",
+      "color": "#d36b28"
+    }
+  ],
+  "face": {
+    "iris": "#493022",
+    "eye_size": 1.05,
+    "lashes": true,
+    "freckles": true
+  },
+  "outfit": {
+    "top": {
+      "style": "tee",
+      "color": "#f2f2ef",
+      "badge": {
+        "color": "#276f4a"
+      }
+    },
+    "bottom": {
+      "style": "slacks",
+      "color": "#237245",
+      "side_stripe": "#e7c440",
+      "shoes": "#ffffff"
+    }
+  },
+  "fabric": {
+    "roughness": 0.78,
+    "strength": 0.25
+  }
+}

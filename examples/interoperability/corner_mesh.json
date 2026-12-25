@@ -1,0 +1,103 @@
+{
+  "schema": "studio-corner-mesh/v1",
+  "meshes": {
+    "plate": {
+      "vertices": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          2,
+          3
+        ]
+      ],
+      "uv_layers": {
+        "UVMap": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            0.2,
+            0.1
+          ],
+          [
+            0.8,
+            0.9
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "material_slots": [
+        "copper",
+        "paint"
+      ],
+      "material_indices": [
+        0,
+        1
+      ],
+      "smooth": [
+        false,
+        false
+      ]
+    }
+  },
+  "materials": {
+    "copper": {
+      "base_color": [
+        0.7,
+        0.3,
+        0.1,
+        1
+      ],
+      "metallic": 0.8,
+      "roughness": 0.3
+    },
+    "paint": {
+      "base_color": [
+        0.1,
+        0.3,
+        0.7,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5
+    }
+  }
+}

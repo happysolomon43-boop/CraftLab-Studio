@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "defaults": {
+    "profile": "standard",
+    "preview_resolution": "90x160",
+    "final_resolution": "90x160"
+  },
+  "shots": {}
+}

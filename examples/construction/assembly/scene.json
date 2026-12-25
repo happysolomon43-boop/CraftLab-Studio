@@ -1,0 +1,165 @@
+{
+  "schema": "craft-scene/1",
+  "materials": {
+    "floor": {
+      "color": [
+        0.22,
+        0.22,
+        0.22
+      ]
+    },
+    "metal": {
+      "color": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "metallic": 0.5
+    }
+  },
+  "components": [
+    {
+      "id": "floor",
+      "kind": "box",
+      "group": "floor",
+      "size": [
+        4,
+        2,
+        0.1
+      ],
+      "position": [
+        0,
+        0,
+        -0.05
+      ],
+      "material": "floor"
+    },
+    {
+      "id": "left",
+      "kind": "donor",
+      "group": "assembly",
+      "path": "donor.glb",
+      "parts": {
+        "DonorBlock": "left_block"
+      },
+      "fit": {
+        "axis": 2,
+        "dimension": 0.6,
+        "tolerance": 0.001
+      },
+      "position": [
+        -1,
+        0,
+        0
+      ],
+      "finish": "preserve"
+    },
+    {
+      "id": "right",
+      "kind": "box",
+      "group": "assembly",
+      "size": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "position": [
+        1,
+        0,
+        0.3
+      ],
+      "material": "metal"
+    },
+    {
+      "id": "connector",
+      "kind": "span",
+      "group": "assembly",
+      "material": "metal",
+      "anchors": [
+        {
+          "component": "left",
+          "fraction": [
+            1,
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "component": "right",
+          "fraction": [
+            0,
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "section": [
+        0.16,
+        0.16
+      ],
+      "embed": [
+        0.01,
+        0.01
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "left_on_floor",
+      "kind": "support",
+      "a": "left",
+      "b": "floor",
+      "tolerance": 0.002
+    },
+    {
+      "id": "right_on_floor",
+      "kind": "support",
+      "a": "right",
+      "b": "floor",
+      "tolerance": 0.002
+    }
+  ],
+  "cameras": [
+    {
+      "id": "overall",
+      "position": [
+        4,
+        -6,
+        3
+      ],
+      "target": [
+        0,
+        0,
+        0.3
+      ],
+      "projection": "ORTHO",
+      "ortho_scale": 4.8,
+      "size": [
+        640,
+        480
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "id": "key",
+      "position": [
+        0,
+        -3,
+        4
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "energy": 300,
+      "size": 4,
+      "color": [
+        1,
+        1,
+        1
+      ]
+    }
+  ]
+}

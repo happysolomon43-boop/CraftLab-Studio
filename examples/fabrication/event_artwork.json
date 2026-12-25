@@ -1,0 +1,134 @@
+{
+  "schema": "studio-fabrication/v1",
+  "resources": {
+    "display": {
+      "kind": "font",
+      "studio_font": "montserrat_900",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled Montserrat font",
+      "author": "Montserrat Project Authors"
+    }
+  },
+  "artworks": {
+    "poster": {
+      "size": [
+        768,
+        1024
+      ],
+      "background": "#281b43",
+      "category": "event poster",
+      "layers": [
+        {
+          "id": "gradient",
+          "kind": "gradient",
+          "bounds": [
+            0,
+            0,
+            768,
+            1024
+          ],
+          "from": "#251536",
+          "to": "#724b95",
+          "axis": "y"
+        },
+        {
+          "id": "frame",
+          "kind": "rectangle",
+          "bounds": [
+            28,
+            28,
+            712,
+            968
+          ],
+          "fill": "#00000000",
+          "outline": "#e6c5f4",
+          "width": 3,
+          "radius": 24
+        },
+        {
+          "id": "sun",
+          "kind": "ellipse",
+          "bounds": [
+            220,
+            326,
+            328,
+            328
+          ],
+          "fill": "#cc8fb8"
+        },
+        {
+          "id": "ribbon",
+          "kind": "polygon",
+          "points": [
+            [
+              90,
+              615
+            ],
+            [
+              678,
+              615
+            ],
+            [
+              650,
+              675
+            ],
+            [
+              118,
+              675
+            ]
+          ],
+          "fill": "#1d1231"
+        },
+        {
+          "id": "name",
+          "kind": "text",
+          "bounds": [
+            62,
+            100,
+            644,
+            180
+          ],
+          "text": "LYRA",
+          "font": "display",
+          "font_size": 156,
+          "color": "#fff1fb",
+          "align": "center",
+          "tracking": 5,
+          "valign": "center"
+        },
+        {
+          "id": "event",
+          "kind": "text",
+          "bounds": [
+            104,
+            615,
+            560,
+            60
+          ],
+          "text": "FAN MEET",
+          "font": "display",
+          "font_size": 49,
+          "color": "#fdf4ff",
+          "align": "center",
+          "valign": "center"
+        },
+        {
+          "id": "footer",
+          "kind": "text",
+          "bounds": [
+            60,
+            810,
+            648,
+            100
+          ],
+          "text": "LIVE \u2022 TOGETHER",
+          "font": "display",
+          "font_size": 42,
+          "color": "#fdf4ff",
+          "align": "center",
+          "valign": "center"
+        }
+      ]
+    }
+  }
+}

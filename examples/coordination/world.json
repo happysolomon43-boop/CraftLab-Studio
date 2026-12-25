@@ -1,0 +1,7 @@
+{
+  "name": "coord_room",
+  "kind": "room",
+  "width": 40,
+  "depth": 40,
+  "density": 0
+}

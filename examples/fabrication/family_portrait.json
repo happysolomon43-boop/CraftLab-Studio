@@ -1,0 +1,65 @@
+{
+  "schema": "studio-photograph/v1",
+  "asset": "family_portrait_v1",
+  "logical_id": "family_portrait",
+  "revision": 1,
+  "license": "Original illustrative photograph; use only authorized character resources",
+  "author": "Studio operator",
+  "source": "Fictional family illustration; not documentary evidence",
+  "cast": {
+    "parent": {
+      "identity": "ben",
+      "place": [
+        -1.4,
+        0,
+        0
+      ],
+      "pose": {
+        "head.turn": 8
+      },
+      "facial": {
+        "emotion": "happy",
+        "strength": 0.7,
+        "blink": 0
+      }
+    },
+    "child": {
+      "identity": "lily",
+      "place": [
+        1.4,
+        0,
+        0
+      ],
+      "pose": {
+        "head.turn": -8
+      },
+      "facial": {
+        "emotion": "happy",
+        "strength": 0.7,
+        "blink": 0
+      }
+    }
+  },
+  "set": "baseplate",
+  "camera": {
+    "tx": 0,
+    "ty": 0,
+    "tz": 3,
+    "dist": 13,
+    "az": 0,
+    "el": 5,
+    "fov": 45
+  },
+  "resolution": [
+    960,
+    720
+  ],
+  "cinematic": {
+    "profile": "cinematic",
+    "motion_blur": 0,
+    "lighting": {
+      "rig": "portrait",
+      "strength": 0.65
+    }
+  }
+}

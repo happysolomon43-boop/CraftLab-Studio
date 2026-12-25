@@ -1,0 +1,62 @@
+{
+  "schema": "studio-native-capture/v1",
+  "subject": "seamed_plate",
+  "source": {
+    "kind": "mesh",
+    "path": "corner_mesh.json",
+    "attachments": []
+  },
+  "components": {
+    "plate": "plate"
+  },
+  "coordinates": {
+    "unit": "metre",
+    "studs_per_unit": 2,
+    "rotation": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "translation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "frames": [
+    1
+  ],
+  "rights": {
+    "source": "Native interoperability reference fixture",
+    "license": "CC0-1.0",
+    "author": "Studio integration"
+  },
+  "interfaces": {
+    "plate_anchor": {
+      "component": "plate",
+      "kind": "anchor",
+      "point": [
+        0,
+        0,
+        0
+      ],
+      "direction": [
+        0,
+        0,
+        1
+      ]
+    }
+  }
+}

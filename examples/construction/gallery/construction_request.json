@@ -1,0 +1,50 @@
+{
+  "schema": "studio-construction-request/v1",
+  "subject": "gallery",
+  "specification": "specification.json",
+  "coordinates": {
+    "unit": "metre",
+    "studs_per_unit": 2,
+    "rotation": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "translation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "clock": {
+    "mode": "production",
+    "start_frame": 0
+  },
+  "requirement_map": {
+    "check_floor": "check_floor",
+    "check_rear": "check_rear",
+    "check_left": "check_left",
+    "check_pedestal": "check_pedestal",
+    "check_pedestal_top": "check_pedestal_top",
+    "check_vessel": "check_vessel",
+    "check_carrier": "check_carrier",
+    "check_display": "check_display",
+    "check_nameplate": "check_nameplate",
+    "check_mascot": "check_mascot",
+    "check_eye_a": "check_eye_a",
+    "check_eye_b": "check_eye_b",
+    "check_smile": "check_smile"
+  }
+}

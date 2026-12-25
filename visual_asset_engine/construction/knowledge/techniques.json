@@ -1,0 +1,1078 @@
+{
+  "blender-director": {
+    "role": "workflow",
+    "stage": "structure",
+    "method": "Fix brief, target, source evidence, representation and dependency order before authoring.",
+    "review": "Trace each planned section to a source and measurable or visible requirement.",
+    "source": "arjun988-blender-skills/.claude/skills/blender-director/SKILL.md",
+    "requires": []
+  },
+  "blender-modeler": {
+    "role": "discipline",
+    "stage": "structure",
+    "method": "Use explicit units and named collections; primary forms precede detail; apply transform deliberately and order Boolean, bevel and normals by function.",
+    "review": "Inspect evaluated dimensions, axes, clean ownership and repeatable source.",
+    "source": "arjun988-blender-skills/.claude/skills/blender-modeler/SKILL.md",
+    "requires": []
+  },
+  "hard-surface": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Construct manufacturing seams, recesses and distinct panel tiers; size bevels by physical scale; preserve cutters until reviewed.",
+    "review": "Inspect real openings, panel hierarchy, Boolean integrity and edge highlights.",
+    "source": "arjun988-blender-skills/.claude/skills/hard-surface/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "prop-artist": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Design the use, grip, pivot and silhouette; separate structural parts and meaningful surface content; choose low/high detail from camera distance.",
+    "review": "Inspect all important viewpoints, attachments, grip or placement and finish.",
+    "source": "arjun988-blender-skills/.claude/skills/prop-artist/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "vehicle-artist": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Lock wheelbase or overall length, major body volumes and cabin; use separate wheels, steering or moving panels with explicit pivots.",
+    "review": "Compare profile, track width, clearance, moving part origin and structural silhouette.",
+    "source": "arjun988-blender-skills/.claude/skills/vehicle-artist/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "environment-artist": {
+    "role": "discipline",
+    "stage": "structure",
+    "method": "Compose actual envelope, structural rhythm and reusable modules with common grid, datum and functional circulation; retain asymmetry.",
+    "review": "Check measured openings, module joins, scale anchors, layout and actor access.",
+    "source": "arjun988-blender-skills/.claude/skills/environment-artist/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "character-artist": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Establish style, head-to-body ratio, shape language, silhouette and working anatomy; choose continuous or articulated topology and an explicit target triangle budget. Validate modular primary masses before face, hair, wardrobe and performance.",
+    "review": "Compare front, side, rear and perspective identity, proportions, topology and material-zone boundaries at relevant review stages.",
+    "source": "arjun988-blender-skills/.claude/skills/character-artist/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "creature-artist": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Establish skeleton, locomotion and plausible load-bearing anatomy; build muscles and skin around function; preserve designed asymmetry.",
+    "review": "Inspect limb attachment, foot grounding, negative space and exercised joint range.",
+    "source": "arjun988-blender-skills/.claude/skills/creature-artist/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "sculpting": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Move from primary mass to secondary anatomy to fine marks; choose voxel or multiresolution only if appropriate; protect silhouette and preserve source.",
+    "review": "Compare unclothed or isolated neutral forms and evaluate topology before rigging or export.",
+    "source": "arjun988-blender-skills/.claude/skills/sculpting/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "retopology": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Create a new cage following deformation and silhouette; preserve edge flow at joints, facial regions and hard creases; project to reviewed source.",
+    "review": "Compare source deviation and silhouette, inspect open/nonmanifold edges and posing after remap.",
+    "source": "arjun988-blender-skills/.claude/skills/retopology/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "procedural-modeling": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Expose deterministic parameters and seeds; use reusable profiles, repeats, instances and generated meshes with bounded counts.",
+    "review": "Rebuild with same parameters; compare evaluated geometry and module boundaries.",
+    "source": "arjun988-blender-skills/.claude/skills/procedural-modeling/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "geometry-nodes": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Build named node groups with explicit sockets and seeds; keep instancing until realization is necessary; bound density and target output.",
+    "review": "Inspect evaluated instances, node inputs, determinism and exported realized geometry where required.",
+    "source": "arjun988-blender-skills/.claude/skills/geometry-nodes/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "vegetation-artist": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Use species-informed branching, leaf scale and silhouette; distribute density by biome, terrain and light; choose cards or volumes at intended distance.",
+    "review": "Inspect attachment, silhouette, alpha behavior, density, repetition and target cost.",
+    "source": "arjun988-blender-skills/.claude/skills/vegetation-artist/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "scene-assembly": {
+    "role": "discipline",
+    "stage": "structure",
+    "method": "Compose reviewed modules with stable transforms, named ownership, supports and collision/clearance rules; separate hero, background and helpers.",
+    "review": "Check world boundaries, object counts, support and intentional intersections.",
+    "source": "arjun988-blender-skills/.claude/skills/scene-assembly/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "set-dressing": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Dress for actual function and story; select focal, contextual and ambient elements and avoid uniform random scatter.",
+    "review": "Inspect circulation, believable support, contextual identity and hero composition.",
+    "source": "arjun988-blender-skills/.claude/skills/set-dressing/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "archviz": {
+    "role": "discipline",
+    "stage": "final",
+    "method": "Preserve scale, structural apertures and credible finishes; compare verticals and lens; use motivated daylight and practicals.",
+    "review": "Inspect matched elevations, perspective, material scale, actual interior/exterior light and delivery resolution.",
+    "source": "arjun988-blender-skills/.claude/skills/archviz/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "materials": {
+    "role": "discipline",
+    "stage": "surface",
+    "method": "Choose named physical surface roles and linear color/roughness/metal/transmission; distinguish shaders from texture assets and isolate animated emission.",
+    "review": "Inspect assigned slots, shader connections, neutral and grazing renders; no shared structural emission animation.",
+    "source": "arjun988-blender-skills/.claude/skills/materials/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "uv-workflow": {
+    "role": "discipline",
+    "stage": "surface",
+    "method": "Plan seams from physical joints and occluded regions, maintain orientation, texel density and padding; intentional overlap must be recorded.",
+    "review": "Inspect checker texture, actual UV islands, seam discontinuity and target map resolution.",
+    "source": "arjun988-blender-skills/.claude/skills/uv-workflow/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "texture-workflow": {
+    "role": "discipline",
+    "stage": "surface",
+    "method": "Author or bake mapped color, roughness, normal and other maps with correct color space, scale and padding; preserve real wording.",
+    "review": "Inspect material-node inputs, map rights, seams, image identity and readable graphic surfaces.",
+    "source": "arjun988-blender-skills/.claude/skills/texture-workflow/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "hair-groom": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Design crown, hairline, lock masses and flow before strand detail; choose cards, curves or solids and bind roots to evaluated scalp.",
+    "review": "Inspect head without hair, root contact, rear volume, strand radius, alpha and posed silhouette.",
+    "source": "arjun988-blender-skills/.claude/skills/hair-groom/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "cloth-sim": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Build garment topology, pin groups and collision proxies; choose scale-dependent settings and bake only the approved range.",
+    "review": "Inspect actual pin weights, collision/penetration, settling, cache repeatability and posed cloth.",
+    "source": "arjun988-blender-skills/.claude/skills/cloth-sim/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "physics-sim": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Choose rigid/soft/fluid simulation by function; set units, substeps, collision geometry and a reproducible cache range.",
+    "review": "Inspect exercised contacts, stable rest, cache playback and failure frames; never infer dynamics from stills.",
+    "source": "arjun988-blender-skills/.claude/skills/physics-sim/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "rigging": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Build named bones in working rest pose, explicit region eligibility, normalized weights and meaningful constraints; separate deformation from controls.",
+    "review": "Check actual rest drift, sampled edge ratios, skin weights, joint range and visual pose/contact.",
+    "source": "arjun988-blender-skills/.claude/skills/rigging/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "animation": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Use a canonical frame clock, purposeful poses, anticipation and grounded contacts; coordinate face, body and camera without resetting state.",
+    "review": "Review actual exercise frames, foot/hand contacts, timing, loops and continuous playback if required.",
+    "source": "arjun988-blender-skills/.claude/skills/animation/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "vfx-fx": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Separate effects from carrier materials; choose bounded particle/mesh/volume representation and motivated timing.",
+    "review": "Inspect effect start/end, occlusion, scale, visibility and performance cost at intended camera.",
+    "source": "arjun988-blender-skills/.claude/skills/vfx-fx/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "camera-cinematography": {
+    "role": "discipline",
+    "stage": "structure",
+    "method": "Match projection, lens and framing from landmarks before altering geometry; separate reference cameras from authored presentation and camera motion.",
+    "review": "Compare named view and measured landmarks; inspect actual framing, focus and move continuity.",
+    "source": "arjun988-blender-skills/.claude/skills/camera-cinematography/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "lighting": {
+    "role": "discipline",
+    "stage": "surface",
+    "method": "Establish motivated key, fill and rim/practicals with reference direction and exposure; inspect neutrals before dramatic grading.",
+    "review": "Verify readable silhouette, shadow direction, highlights, glare and content legibility.",
+    "source": "arjun988-blender-skills/.claude/skills/lighting/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "lookdev": {
+    "role": "discipline",
+    "stage": "surface",
+    "method": "Use neutral diagnostic look then intended palette, lighting and material hierarchy; compare the same geometry under both.",
+    "review": "Inspect material response, consistent color management and camera-scale surface detail.",
+    "source": "arjun988-blender-skills/.claude/skills/lookdev/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "rendering": {
+    "role": "discipline",
+    "stage": "final",
+    "method": "Choose renderer, resolution, samples and passes by target; separate inexpensive diagnostics from final output; preserve camera and clock.",
+    "review": "Verify saved/reopened candidate and actual named images; inspect noise, clipping, alpha and output metadata.",
+    "source": "arjun988-blender-skills/.claude/skills/rendering/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "camera-cinematography",
+      "lighting"
+    ]
+  },
+  "compositing": {
+    "role": "discipline",
+    "stage": "final",
+    "method": "Use explicit pass stack, controlled grade and effects; do not use grading to repair wrong geometry or missing content.",
+    "review": "Compare raw and composed picture; verify output format, alpha and protected information.",
+    "source": "arjun988-blender-skills/.claude/skills/compositing/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "rendering"
+    ]
+  },
+  "asset-optimization": {
+    "role": "discipline",
+    "stage": "final",
+    "method": "Measure evaluated triangles, material slots, texture memory and target budgets; preserve silhouette and deformation before reducing geometry.",
+    "review": "Compare before/after model, budget report, UVs and target runtime fit.",
+    "source": "arjun988-blender-skills/.claude/skills/asset-optimization/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "lod-pipeline": {
+    "role": "discipline",
+    "stage": "final",
+    "method": "Design distance-based LODs from projected silhouette and feature importance, not one blind decimate ratio.",
+    "review": "Inspect each LOD, transitions, material parity, rig compatibility and actual target thresholds.",
+    "source": "arjun988-blender-skills/.claude/skills/lod-pipeline/SKILL.md",
+    "requires": [
+      "asset-optimization",
+      "blender-modeler"
+    ]
+  },
+  "collision-proxy": {
+    "role": "discipline",
+    "stage": "final",
+    "method": "Author simple shapes or convex hulls with target naming conventions and transforms; do not use render detail as an untested collision mesh.",
+    "review": "Inspect proxy coverage, forbidden blocked spaces, export and target collision response.",
+    "source": "arjun988-blender-skills/.claude/skills/collision-proxy/SKILL.md",
+    "requires": [
+      "asset-optimization",
+      "blender-modeler"
+    ]
+  },
+  "export-pipeline": {
+    "role": "target",
+    "stage": "final",
+    "method": "Select target format with explicit scale, axes, topology, material, rig and animation policy; export from the checked saved candidate.",
+    "review": "Inspect export and target reimport; file existence alone is not compatibility.",
+    "source": "arjun988-blender-skills/.claude/skills/export-pipeline/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "godot-export": {
+    "role": "target",
+    "stage": "final",
+    "method": "Choose Godot-compatible GLB, node hierarchy, animation and collision conventions; compare transforms and imported materials.",
+    "review": "Open in the actual target Godot version; check size, orientation, animation and material support.",
+    "source": "arjun988-blender-skills/.claude/skills/godot-export/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "export-pipeline"
+    ]
+  },
+  "unity-export": {
+    "role": "target",
+    "stage": "final",
+    "method": "Author target scale, pivots, mesh/rig and animation settings for Unity; separate collider and render roles.",
+    "review": "Import into the specified Unity version and inspect rig, clips, size and material conversion.",
+    "source": "arjun988-blender-skills/.claude/skills/unity-export/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "export-pipeline"
+    ]
+  },
+  "unreal-export": {
+    "role": "target",
+    "stage": "final",
+    "method": "Use explicit Unreal scale/axes, collision conventions, LODs and material slots; check static or skeletal target path.",
+    "review": "Import into specified Unreal version; verify scale, collision, skeleton and texture mappings.",
+    "source": "arjun988-blender-skills/.claude/skills/unreal-export/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "export-pipeline"
+    ]
+  },
+  "qa-review": {
+    "role": "workflow",
+    "stage": "final",
+    "method": "Reconcile actual picture, evaluated reports, source scope and target-use evidence; isolate root causes and repeat checks on revisions.",
+    "review": "Every required record must bind current bytes and actual inspected outputs, with unresolved gaps explicit.",
+    "source": "arjun988-blender-skills/.claude/skills/qa-review/SKILL.md",
+    "requires": [
+      "rendering"
+    ]
+  },
+  "realistic-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use observed proportions and physically plausible material hierarchy; resolve photographic shadows separately from color; detail density follows distance.",
+    "review": "Compare scale, material response, surface features and source lighting without inventing measured facts.",
+    "source": "arjun988-blender-skills/.claude/skills/realistic-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "stylized-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use deliberate shape language, controlled exaggeration and palette hierarchy; maintain visible silhouette and intentional texture simplification.",
+    "review": "Check style consistency across character, props and environment; reject accidental realism or noise.",
+    "source": "arjun988-blender-skills/.claude/skills/stylized-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "anime-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use clean silhouettes, simplified anatomy and controlled two-to-four tonal bands; graphic highlights and contour lines where source supports them.",
+    "review": "Inspect eye/hair shape, hard shadow boundaries, line clarity and target shader compatibility.",
+    "source": "arjun988-blender-skills/.claude/skills/anime-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "cartoon-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Emphasize bold forms, expressive proportions and limited accents; choose soft or graphic shading explicitly.",
+    "review": "Inspect readable silhouette and expressive poses at final scale without unnecessary microdetail.",
+    "source": "arjun988-blender-skills/.claude/skills/cartoon-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "chibi-style": {
+    "role": "style",
+    "stage": "detail",
+    "method": "Use explicit large-head/short-body ratios and simplified extremities where reference supports them; keep actual proportions consistent across views.",
+    "review": "Compare head/body ratios, silhouette and balance in working poses.",
+    "source": "arjun988-blender-skills/.claude/skills/chibi-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "lowpoly-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Choose intentional planar faces and triangle budgets; limit texture detail to target era and use consistent silhouette hierarchy.",
+    "review": "Inspect facet readability, texture filtering, silhouettes and budget at intended distance.",
+    "source": "arjun988-blender-skills/.claude/skills/lowpoly-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "voxel-style": {
+    "role": "style",
+    "stage": "detail",
+    "method": "Declare voxel grid and occupancy scale; snap components; preserve block steps and palette atlas instead of smoothing away style.",
+    "review": "Check grid alignment, intentional occupancy, silhouette and exported chunk dimensions.",
+    "source": "arjun988-blender-skills/.claude/skills/voxel-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "pixel-art-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Lock texel density, palette and nearest sampling; use stable camera/scale to avoid shimmer; reserve subpixel effects for chosen presentation.",
+    "review": "Check native-resolution pixels, edge shimmer and texture filtering.",
+    "source": "arjun988-blender-skills/.claude/skills/pixel-art-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "retro-8bit-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use severe palette and texture budget, simple silhouettes and dithered rather than smooth gradation where appropriate.",
+    "review": "Inspect palette consistency and readability at actual target resolution.",
+    "source": "arjun988-blender-skills/.claude/skills/retro-8bit-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "retro-16bit-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use richer palette and deliberate stepped gradients/dither while preserving texel scale and sprite-like readability.",
+    "review": "Check pixel registration, palette and controlled gradients under final camera.",
+    "source": "arjun988-blender-skills/.claude/skills/retro-16bit-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "hd-2d-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Combine pixel-disciplined actors with authored three-dimensional stage; choose theatrical angle, scale and depth-of-field deliberately.",
+    "review": "Inspect sprite scale, depth ordering, texel consistency and actual focus.",
+    "source": "arjun988-blender-skills/.claude/skills/hd-2d-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "hand-painted-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Paint values and texture flow at intended scale; use soft edge geometry and restrained micro-PBR to support the brush language.",
+    "review": "Compare albedo without lighting and final material; inspect brush seams and repeated patterns.",
+    "source": "arjun988-blender-skills/.claude/skills/hand-painted-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "painterly-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Choose pigment/watercolor/oil surface language; control soft terminators and brush or paper grain as motivated by reference.",
+    "review": "Inspect painted texture and composition; avoid arbitrary photoreal specular/noise.",
+    "source": "arjun988-blender-skills/.claude/skills/painterly-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "comic-book-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use graphic contour, contrast and deliberate hatch/halftone scale; stage hero silhouettes and optional effect lines.",
+    "review": "Check contour breakup, value separation and readability at intended output size.",
+    "source": "arjun988-blender-skills/.claude/skills/comic-book-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "manga-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Choose monochrome or limited tones, purposeful ink silhouettes and screentone density; preserve readable graphic composition.",
+    "review": "Inspect shadow/ink alignment, tone moire and final frame contrast.",
+    "source": "arjun988-blender-skills/.claude/skills/manga-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "vector-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use clean graphic fills, precise curves and deliberate edge transitions; avoid unrequested physical noise or gradients.",
+    "review": "Check flat-color separation and clean silhouettes at final scale.",
+    "source": "arjun988-blender-skills/.claude/skills/vector-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "minimalist-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Reduce geometry and palette to identity-bearing forms, negative space and intentional accents; preserve actual necessary function.",
+    "review": "Inspect silhouette, spacing and meaningful details rather than decorating empty areas.",
+    "source": "arjun988-blender-skills/.claude/skills/minimalist-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "isometric-style": {
+    "role": "style",
+    "stage": "structure",
+    "method": "Use explicitly matched orthographic or axonometric framing and modular scale; maintain silhouette and readable depth ordering.",
+    "review": "Compare grid/projection and screen-space overlaps at intended camera.",
+    "source": "arjun988-blender-skills/.claude/skills/isometric-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "stop-motion-craft-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Choose clay, paper, felt, wood or puppet language; use believable construction seams and restrained authored irregularity.",
+    "review": "Inspect material-specific texture and joints; if animating, verify intended cadence.",
+    "source": "arjun988-blender-skills/.claude/skills/stop-motion-craft-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "frutiger-aero-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Use authored glossy rounded forms, aqua/green palette and nature-technology motifs; keep interface and visual identity coherent.",
+    "review": "Inspect transparency, gloss, graphic readability and environment continuity.",
+    "source": "arjun988-blender-skills/.claude/skills/frutiger-aero-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "psx-horror-style": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Set low triangle and texture budgets, nearest sampling and deliberate fog/analog cues; preserve essential structure despite reduced detail.",
+    "review": "Check silhouette, readable props, filtering, fog visibility and actual target budget.",
+    "source": "arjun988-blender-skills/.claude/skills/psx-horror-style/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "visual-console-eras": {
+    "role": "style",
+    "stage": "surface",
+    "method": "Choose a concrete target era and its lighting, texture and polygon constraints; avoid mixing incompatible era effects by default.",
+    "review": "Inspect target-like resolution, texture filter, material and geometry budget.",
+    "source": "arjun988-blender-skills/.claude/skills/visual-console-eras/SKILL.md",
+    "requires": [
+      "blender-modeler",
+      "materials"
+    ]
+  },
+  "analog-found-footage-horror": {
+    "role": "mood",
+    "stage": "final",
+    "method": "Use motivated handheld or locked documentary camera and restrained tape/CRT defects; preserve narrative readability and distinguish overlays.",
+    "review": "Inspect actual framing, temporal damage and readable required content before and after post.",
+    "source": "arjun988-blender-skills/.claude/skills/analog-found-footage-horror/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "body-horror-style": {
+    "role": "mood",
+    "stage": "detail",
+    "method": "Use deliberately altered anatomy and coherent material transitions only within the requested design; preserve identifiable forms and attachments.",
+    "review": "Inspect sculpted transitions, anatomy and actual silhouette; do not substitute random surface noise.",
+    "source": "arjun988-blender-skills/.claude/skills/body-horror-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "cosmic-eldritch-horror": {
+    "role": "mood",
+    "stage": "structure",
+    "method": "Convey scale contrast, void and deliberate spatial wrongness; maintain an authored structural plan even where perception is surreal.",
+    "review": "Inspect landmark scale, framing and intentional versus accidental spatial contradictions.",
+    "source": "arjun988-blender-skills/.claude/skills/cosmic-eldritch-horror/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "cozy-wholesome-mood": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Use warm motivated light, soft forms and believable comfort-oriented dressing; retain functional routes.",
+    "review": "Inspect warmth, human-scale supports, uncluttered movement and material coherence.",
+    "source": "arjun988-blender-skills/.claude/skills/cozy-wholesome-mood/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "dark-gritty-mood": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Show wear and industrial or melancholy cues through actual material history, not uniform grime; keep subject readable.",
+    "review": "Inspect wear location, neutral geometry and motivated low-key lighting.",
+    "source": "arjun988-blender-skills/.claude/skills/dark-gritty-mood/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "dream-surreal-mood": {
+    "role": "mood",
+    "stage": "structure",
+    "method": "Author symbolic objects, scale shifts and controlled spatial anomalies; distinguish intended surreal design from unsupported reconstruction.",
+    "review": "Inspect intentional relationships and composition against the brief.",
+    "source": "arjun988-blender-skills/.claude/skills/dream-surreal-mood/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "dream-weirdcore-style": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Combine nostalgic objects, displaced scale and restrained surreal atmosphere; author any captions or screens explicitly.",
+    "review": "Inspect identity of familiar props, intended distortions and caption readability.",
+    "source": "arjun988-blender-skills/.claude/skills/dream-weirdcore-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "folk-horror-style": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Use pastoral setting, handmade recurring motifs and unsettling but purposeful contrasts; daylight can carry tension.",
+    "review": "Inspect landscape/context, motif placement, materials and actual framing.",
+    "source": "arjun988-blender-skills/.claude/skills/folk-horror-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "horror-style": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Build familiar places with deliberate anomalies, sparse focal objects and motivated visibility; darkness must not hide missing construction.",
+    "review": "Inspect actual structural details and focal readability in neutral and intended light.",
+    "source": "arjun988-blender-skills/.claude/skills/horror-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "indie-horror-aesthetics": {
+    "role": "mood",
+    "stage": "final",
+    "method": "Choose a specific independent-horror visual vocabulary: modest geometry budget, restrained light and atmosphere, readable interactive forms.",
+    "review": "Review full frame and intended viewing/playback scale; distinguish technical defects from chosen texture grit.",
+    "source": "arjun988-blender-skills/.claude/skills/indie-horror-aesthetics/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "liminal-space-style": {
+    "role": "mood",
+    "stage": "structure",
+    "method": "Use repetition, vacancy, transitional architecture and controlled scale cues; construct actual openings and coherent circulation.",
+    "review": "Inspect emptiness, sightlines, proportions and intentional repetition.",
+    "source": "arjun988-blender-skills/.claude/skills/liminal-space-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "mascot-puppet-horror": {
+    "role": "mood",
+    "stage": "detail",
+    "method": "Design recognizable mascot or puppet silhouette and material/joint language; use controlled pose and uncanny variation.",
+    "review": "Inspect actual mechanism/garment seams, silhouette and posed behavior.",
+    "source": "arjun988-blender-skills/.claude/skills/mascot-puppet-horror/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "noir-style": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Compose hard motivated keys, negative fill, silhouettes and controlled reflections; keep critical shadow detail readable.",
+    "review": "Inspect contrast, motivated light and focal information in final frame.",
+    "source": "arjun988-blender-skills/.claude/skills/noir-style/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "neon-retrofuturism": {
+    "role": "mood",
+    "stage": "surface",
+    "method": "Use restricted luminous accents, retro-tech forms and controlled color; isolate emissive signs from shared structural materials.",
+    "review": "Inspect emission hierarchy, readable typography and material/lighting balance.",
+    "source": "arjun988-blender-skills/.claude/skills/neon-retrofuturism/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "brutalist-mood": {
+    "role": "mood",
+    "stage": "structure",
+    "method": "Use measured monumental masses, exposed concrete and austere rhythm with clear structural intent.",
+    "review": "Inspect actual scale anchors, aperture depth, repetition and surface joins.",
+    "source": "arjun988-blender-skills/.claude/skills/brutalist-mood/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "apocalypse-worlds": {
+    "role": "world",
+    "stage": "detail",
+    "method": "Choose specific collapse/control state and material history; construct repairs, scavenged assemblies and occupied/abandoned functional zones.",
+    "review": "Inspect coherent world history, structural plausibility and contextual object identity.",
+    "source": "arjun988-blender-skills/.claude/skills/apocalypse-worlds/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "biome-worlds": {
+    "role": "world",
+    "stage": "detail",
+    "method": "Derive vegetation, terrain, weather, palette and material wear from explicit climate and environmental conditions.",
+    "review": "Inspect distribution, terrain transitions, species/scale consistency and visible material behavior.",
+    "source": "arjun988-blender-skills/.claude/skills/biome-worlds/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "fantasy-worlds": {
+    "role": "world",
+    "stage": "detail",
+    "method": "Select technological and magical rules, building methods and material culture; make factions and objects recognizable without stock labels.",
+    "review": "Inspect shared architectural and character motifs, material availability and world coherence.",
+    "source": "arjun988-blender-skills/.claude/skills/fantasy-worlds/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "historical-worlds": {
+    "role": "world",
+    "stage": "detail",
+    "method": "Document period, region, actual silhouettes, construction and materials; distinguish source evidence from plausible completion.",
+    "review": "Compare supported period details and avoid anachronism; record uncertain reconstruction.",
+    "source": "arjun988-blender-skills/.claude/skills/historical-worlds/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "sci-fi-punk-worlds": {
+    "role": "world",
+    "stage": "detail",
+    "method": "Choose explicit technological language and infrastructure; coordinate panel seams, material and signage across environment, props and character gear.",
+    "review": "Inspect consistent system identity and functional construction, not arbitrary greebles.",
+    "source": "arjun988-blender-skills/.claude/skills/sci-fi-punk-worlds/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "character-archetypes": {
+    "role": "world",
+    "stage": "detail",
+    "method": "Translate occupation, role or species into silhouette, wardrobe, tool and material choices without overwriting reference identity.",
+    "review": "Compare recognizable role features and actual body, gear and attachment fit.",
+    "source": "arjun988-blender-skills/.claude/skills/character-archetypes/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-action-combat": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Design readable arena geometry, actor-scale maneuver space and distinct interactive silhouettes.",
+    "review": "Inspect clearance, sightlines and intended camera during actual movement.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-action-combat/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-card-party-idle": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Provide a readable presentation plane, clear icon/graphic identity and low-distraction staging for UI-like objects.",
+    "review": "Inspect native output readability and framing of content-bearing surfaces.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-card-party-idle/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-metroidvania-roguelike": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Use modular spaces and distinct passage/ability gates and biome cues; maintain actual traversal constraints.",
+    "review": "Inspect route connectivity, measured passage dimensions and visual gate distinction.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-metroidvania-roguelike/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-narrative-vn": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Stage emotional view axes and coherent background plates with sparse meaningful props and controlled interaction cues.",
+    "review": "Compare intended shot framing, content recognition and continuity between views.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-narrative-vn/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-open-world-sandbox": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Establish landmarks, biome transitions and traversal space; assemble reusable modules without obscuring exploration routes.",
+    "review": "Inspect orientation landmarks, clear paths and target-scale repeated assets.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-open-world-sandbox/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-puzzle-platformer": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Differentiate functional platforms, hazards and interactables through silhouette and material; measure gaps and step heights.",
+    "review": "Inspect actual traversal dimensions and gameplay readability in target camera.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-puzzle-platformer/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-racing-sports": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Set route width, track/field boundaries, team identity and high-speed landmarks; maintain scale against vehicle or athlete.",
+    "review": "Inspect actual path clearance and readability at intended camera and speed.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-racing-sports/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-rpg": {
+    "role": "genre",
+    "stage": "detail",
+    "method": "Build region identity, quest landmarks and role-distinct objects with consistent material culture and meaningful signs.",
+    "review": "Inspect identity cues, practical zones and prop/character coherence.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-rpg/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-shooter": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "For game-scene design, coordinate camera-height sightlines, abstract cover geometry and visual landmarks with target requirements.",
+    "review": "Inspect game-engine scale and abstract collision/visibility requirements in the actual target.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-shooter/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-soulslike": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Use monumental scale, strong landmarks and visible route/threshold cues; preserve readable actor silhouettes.",
+    "review": "Inspect environmental navigation, silhouette contrast and intentional atmosphere.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-soulslike/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-stealth": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "For fictional game levels, author readable occlusion zones, routes and visual affordances consistent with target design.",
+    "review": "Inspect target game visibility and abstract collision/route geometry.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-stealth/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-strategy-sim": {
+    "role": "genre",
+    "stage": "structure",
+    "method": "Use camera-scale iconic building silhouettes, distinct functional modules and coherent tile/placement language.",
+    "review": "Inspect projected readability, grid fits and category distinction.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-strategy-sim/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "genre-survival": {
+    "role": "genre",
+    "stage": "detail",
+    "method": "Make resource, shelter and tool identities legible and construct plausible functional zones with contextual wear.",
+    "review": "Inspect actual interaction carriers, resource recognition and routes.",
+    "source": "arjun988-blender-skills/.claude/skills/genre-survival/SKILL.md",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "measured-architecture": {
+    "role": "discipline",
+    "stage": "structure",
+    "method": "Compile true apertures, structural levels, frames and glazing using measured wall or authored mesh components.",
+    "review": "Inspect real holes, supports, levels and circulation against source.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler",
+      "environment-artist",
+      "scene-assembly"
+    ]
+  },
+  "complex-assembly": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Plan the connection graph before construction; use evaluated neighbour bounds for fitted spanning members, explicit cross-sections and justified embedding, and check both real contacts.",
+    "review": "Inspect measured member anchors, actual geometry, both neighbour contacts, assembly groups and prototype views.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler",
+      "prop-artist",
+      "scene-assembly"
+    ]
+  },
+  "exact-graphics": {
+    "role": "discipline",
+    "stage": "surface",
+    "method": "Use real lettering or authorized mapped image resources and explicit panel states; attach them to physical carriers.",
+    "review": "Check authored content receipts and actual readability in matched camera.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler",
+      "materials",
+      "texture-workflow"
+    ]
+  },
+  "organic-construction": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Use sculpt, continuous metaball/voxel form or explicit authored mesh; fit facial and hair layers to the current evaluated surface.",
+    "review": "Inspect grey head/body without obstructing layers, silhouettes and connections.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler",
+      "character-artist",
+      "sculpting"
+    ]
+  },
+  "deformation-audit": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Use explicit region-eligible normalized weights, working rest pose and exercised frames; measure local edge ratios and rest drift.",
+    "review": "Inspect actual rig report, each exercised pose and continuity.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler",
+      "rigging"
+    ]
+  },
+  "host-fit": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Measure immutable host and construct only owned features; use channel and cut checks for true internal voids.",
+    "review": "Inspect host fingerprint, cavity/contact checks and section views.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler",
+      "complex-assembly"
+    ]
+  },
+  "donor-adaptation": {
+    "role": "discipline",
+    "stage": "detail",
+    "method": "Acquire or generate only with authorization. Inspect and register donor source; use static GLB donor fitting for supported local geometry or a reviewed custom route for topology, deformation or complex adaptation. Choose preserved or explicitly replaced finishes.",
+    "review": "Verify donor source fingerprint, part mapping, measured fit and assigned material receipts; inspect actual silhouette, UVs, surfaces, fragment disposition and changes.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "blender-modeler"
+    ]
+  },
+  "face-performance": {
+    "role": "discipline",
+    "stage": "performance",
+    "method": "Use named gaze, lid, brow, jaw and facial shape controls on the shared frame clock; map reviewed local dialogue timestamps to the audio clock when needed and author actual viseme timing.",
+    "review": "Inspect facial and oral motion, neutral and exercising frames, attachment stability, actual audio synchronization and expression continuity.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "animation",
+      "blender-modeler",
+      "character-artist",
+      "rigging"
+    ]
+  },
+  "reference-camera": {
+    "role": "workflow",
+    "stage": "structure",
+    "method": "Record source dimensions, measured landmarks and projection; match camera before changing geometry.",
+    "review": "Inspect source-associated view and actual reprojection diagnostics where supplied.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "camera-cinematography"
+    ]
+  },
+  "evidence-review": {
+    "role": "workflow",
+    "stage": "final",
+    "method": "Use exact input, geometry and picture fingerprints; reopen and recheck actual candidate; verify export in target when required.",
+    "review": "Review every declared requirement and unresolved limitation against current outputs.",
+    "source": "Cross-source authored integration",
+    "requires": [
+      "qa-review"
+    ]
+  }
+}

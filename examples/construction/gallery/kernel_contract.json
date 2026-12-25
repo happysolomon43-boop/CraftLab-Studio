@@ -1,0 +1,593 @@
+{
+  "schema": "studio-unified-contract/v1",
+  "authority": {
+    "mode": "script",
+    "sources": [
+      {
+        "id": "brief",
+        "role": "primary",
+        "path": "brief.txt",
+        "sha256": "78b6ac8330dc3a1d4eba864dcdb6f243cd5594bd761c1f4cd5a9d9a70f03fc17"
+      }
+    ],
+    "scope": "Original construction diagnostic fixture; not a film production",
+    "rights": "Original fixture only",
+    "clock": {
+      "fps_num": 24,
+      "fps_den": 1,
+      "frames": 24
+    }
+  },
+  "subjects": [
+    {
+      "id": "gallery",
+      "kind": "assembly",
+      "description": "Form Gallery"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "check_floor",
+      "description": "Author and verify the specified floor in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_rear",
+      "description": "Author and verify the specified rear in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_left",
+      "description": "Author and verify the specified left in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_pedestal",
+      "description": "Author and verify the specified pedestal in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_pedestal_top",
+      "description": "Author and verify the specified pedestal_top in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_vessel",
+      "description": "Author and verify the specified vessel in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_carrier",
+      "description": "Author and verify the specified carrier in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_display",
+      "description": "Author and verify the specified display in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_nameplate",
+      "description": "Author and verify the specified nameplate in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_mascot",
+      "description": "Author and verify the specified mascot in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_eye_a",
+      "description": "Author and verify the specified eye_a in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_eye_b",
+      "description": "Author and verify the specified eye_b in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "check_smile",
+      "description": "Author and verify the specified smile in its intended physical role.",
+      "mandatory": true,
+      "basis": "authored",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "gallery"
+    },
+    {
+      "id": "fixture_understand",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "fixture_previsualize",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "fixture_elevate",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "fixture_accept",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    }
+  ],
+  "obligations": [
+    {
+      "id": "fixture_understand",
+      "requirement": "fixture_understand",
+      "pass": "understand",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_understand.json"
+        }
+      ]
+    },
+    {
+      "id": "fixture_previsualize",
+      "requirement": "fixture_previsualize",
+      "pass": "previsualize",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_previsualize.json"
+        }
+      ]
+    },
+    {
+      "id": "fixture_elevate",
+      "requirement": "fixture_elevate",
+      "pass": "elevate",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_elevate.json"
+        }
+      ]
+    },
+    {
+      "id": "fixture_accept",
+      "requirement": "fixture_accept",
+      "pass": "accept",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_accept.json"
+        }
+      ]
+    },
+    {
+      "id": "m0",
+      "requirement": "check_floor",
+      "pass": "engineer",
+      "maturity": 0,
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m0.json"
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "requirement": "check_floor",
+      "pass": "manufacture",
+      "maturity": 1,
+      "depends_on": [
+        {
+          "producer": "m0",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m1.json"
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "requirement": "check_floor",
+      "pass": "manufacture",
+      "maturity": 2,
+      "depends_on": [
+        {
+          "producer": "m1",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m2.json"
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "requirement": "check_floor",
+      "pass": "manufacture",
+      "maturity": 3,
+      "depends_on": [
+        {
+          "producer": "m2",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m3.json"
+        }
+      ]
+    },
+    {
+      "id": "m4",
+      "requirement": "check_floor",
+      "pass": "manufacture",
+      "maturity": 4,
+      "depends_on": [
+        {
+          "producer": "m3",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m4.json"
+        }
+      ]
+    },
+    {
+      "id": "m5",
+      "requirement": "check_floor",
+      "pass": "manufacture",
+      "maturity": 5,
+      "depends_on": [
+        {
+          "producer": "m4",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m5.json"
+        }
+      ]
+    },
+    {
+      "id": "m6",
+      "requirement": "check_floor",
+      "pass": "integrate",
+      "maturity": 6,
+      "depends_on": [
+        {
+          "producer": "m5",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m6.json"
+        }
+      ]
+    },
+    {
+      "id": "m7",
+      "requirement": "check_floor",
+      "pass": "realize",
+      "maturity": 7,
+      "depends_on": [
+        {
+          "producer": "m6",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m7.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_rear",
+      "requirement": "check_rear",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_rear.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_left",
+      "requirement": "check_left",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_left.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_pedestal",
+      "requirement": "check_pedestal",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_pedestal.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_pedestal_top",
+      "requirement": "check_pedestal_top",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_pedestal_top.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_vessel",
+      "requirement": "check_vessel",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_vessel.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_carrier",
+      "requirement": "check_carrier",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_carrier.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_display",
+      "requirement": "check_display",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_display.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_nameplate",
+      "requirement": "check_nameplate",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_nameplate.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_mascot",
+      "requirement": "check_mascot",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_mascot.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_eye_a",
+      "requirement": "check_eye_a",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_eye_a.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_eye_b",
+      "requirement": "check_eye_b",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_eye_b.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_check_smile",
+      "requirement": "check_smile",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/ob_check_smile.json"
+        }
+      ]
+    }
+  ]
+}

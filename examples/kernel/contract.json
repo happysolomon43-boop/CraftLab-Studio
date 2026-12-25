@@ -1,0 +1,364 @@
+{
+  "schema": "studio-unified-contract/v1",
+  "authority": {
+    "mode": "script",
+    "sources": [
+      {
+        "id": "source",
+        "role": "primary",
+        "path": "source.txt",
+        "sha256": "9c5980c7ce1bdf26666095797a38c15712d4a0655dc77bf4e2eb4e82850f0337"
+      }
+    ],
+    "scope": "Fixture only; not native acceptance",
+    "rights": "Authored fixture",
+    "clock": {
+      "fps_num": 30,
+      "fps_den": 1,
+      "frames": 120
+    }
+  },
+  "subjects": [
+    {
+      "id": "chest",
+      "kind": "prop",
+      "description": "Articulated chest fixture"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "r_understand",
+      "kind": "technical",
+      "description": "understand",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "r_previsualize",
+      "kind": "technical",
+      "description": "previsualize",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "r_elevate",
+      "kind": "technical",
+      "description": "elevate",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "r_accept",
+      "kind": "technical",
+      "description": "accept",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "chest",
+      "kind": "geometry",
+      "description": "Chest fixture with complete lifecycle",
+      "mandatory": true,
+      "basis": "stated",
+      "source_ids": [
+        "source"
+      ],
+      "subject": "chest",
+      "interval": [
+        0,
+        120
+      ]
+    }
+  ],
+  "obligations": [
+    {
+      "id": "t_understand",
+      "requirement": "r_understand",
+      "pass": "understand",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "result",
+          "kind": "nonempty_file",
+          "path": "t_understand.txt"
+        }
+      ]
+    },
+    {
+      "id": "t_previsualize",
+      "requirement": "r_previsualize",
+      "pass": "previsualize",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "result",
+          "kind": "nonempty_file",
+          "path": "t_previsualize.txt"
+        }
+      ]
+    },
+    {
+      "id": "t_elevate",
+      "requirement": "r_elevate",
+      "pass": "elevate",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "result",
+          "kind": "nonempty_file",
+          "path": "t_elevate.txt"
+        }
+      ]
+    },
+    {
+      "id": "t_accept",
+      "requirement": "r_accept",
+      "pass": "accept",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "result",
+          "kind": "nonempty_file",
+          "path": "t_accept.txt"
+        }
+      ]
+    },
+    {
+      "id": "m0",
+      "requirement": "chest",
+      "pass": "engineer",
+      "maturity": 0,
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m0.json",
+          "key": [
+            "value"
+          ],
+          "expected": 0
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "requirement": "chest",
+      "pass": "manufacture",
+      "maturity": 1,
+      "depends_on": [
+        {
+          "producer": "m0",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 0,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m0.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m1.json",
+          "key": [
+            "value"
+          ],
+          "expected": 1
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "requirement": "chest",
+      "pass": "manufacture",
+      "maturity": 2,
+      "depends_on": [
+        {
+          "producer": "m1",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 1,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m1.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m2.json",
+          "key": [
+            "value"
+          ],
+          "expected": 2
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "requirement": "chest",
+      "pass": "manufacture",
+      "maturity": 3,
+      "depends_on": [
+        {
+          "producer": "m2",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 2,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m2.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m3.json",
+          "key": [
+            "value"
+          ],
+          "expected": 3
+        }
+      ]
+    },
+    {
+      "id": "m4",
+      "requirement": "chest",
+      "pass": "manufacture",
+      "maturity": 4,
+      "depends_on": [
+        {
+          "producer": "m3",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 3,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m3.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m4.json",
+          "key": [
+            "value"
+          ],
+          "expected": 4
+        }
+      ]
+    },
+    {
+      "id": "m5",
+      "requirement": "chest",
+      "pass": "manufacture",
+      "maturity": 5,
+      "depends_on": [
+        {
+          "producer": "m4",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 4,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m4.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m5.json",
+          "key": [
+            "value"
+          ],
+          "expected": 5
+        }
+      ]
+    },
+    {
+      "id": "m6",
+      "requirement": "chest",
+      "pass": "integrate",
+      "maturity": 6,
+      "depends_on": [
+        {
+          "producer": "m5",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 5,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m5.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m6.json",
+          "key": [
+            "value"
+          ],
+          "expected": 6
+        }
+      ]
+    },
+    {
+      "id": "m7",
+      "requirement": "chest",
+      "pass": "realize",
+      "maturity": 7,
+      "depends_on": [
+        {
+          "producer": "m6",
+          "kind": "dimension",
+          "interface": "stage_value",
+          "check": "value",
+          "expected": 6,
+          "tolerance": 0
+        }
+      ],
+      "inputs": [
+        "m6.json"
+      ],
+      "checks": [
+        {
+          "id": "value",
+          "kind": "json_equals",
+          "path": "m7.json",
+          "key": [
+            "value"
+          ],
+          "expected": 7
+        }
+      ]
+    }
+  ]
+}

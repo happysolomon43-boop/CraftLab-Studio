@@ -1,0 +1,50 @@
+{
+  "bones": [
+    {
+      "name": "upper",
+      "parent": null,
+      "from": "shoulder",
+      "to": "elbow",
+      "rest_rotation": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "lower",
+      "parent": "upper",
+      "from": "elbow",
+      "to": "wrist",
+      "rest_rotation": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ]
+}

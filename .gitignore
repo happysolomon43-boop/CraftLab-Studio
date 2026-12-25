@@ -1,0 +1,30 @@
+# your private stuff
+keys.env
+settings.json
+# made while rendering
+__pycache__/
+bounce/clips/*/
+!bounce/clips/.keep
+bounce/out/
+cast_lineup.png
+*.log
+
+# your own recording notes
+FILMING_NOTES.md
+
+# Private visual asset engine references and local visual reconstruction work
+assets/visual_references/
+visual_work/
+
+# Licensed private Starter Rig / face sources and derived local review sheets
+assets/private_starter/
+# Local caches, secrets, and heavy externalized archives (added at git baseline init)
+assets/cache/
+keys.env
+.env
+vendor/blender_source/*.zip
+__pycache__/
+*.py[cod]
+*.tmp
+.quarantine/
+projects/*/work/

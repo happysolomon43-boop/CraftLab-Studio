@@ -1,0 +1,4195 @@
+[
+  {
+    "archive": "JCaraballo113-agent-skills-dfbd905.zip",
+    "sha256": "ab80529b844f39ffff67d1d01f70d1eb284b044d74e1a82ddbb8be4abad6ff85",
+    "files": [
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/.claude-plugin/marketplace.json",
+        "bytes": 362,
+        "sha256": "94bbafa3b2c547e410f1cf471a75ae2bcbe429de42a1e4f61192e27fc3cf6e02"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/.claude-plugin/plugin.json",
+        "bytes": 293,
+        "sha256": "989470367d6e08d6d547d1e92b154475c9cf685bb6f13f5ff273b245aba35117"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/.codex-plugin/plugin.json",
+        "bytes": 948,
+        "sha256": "c95780db810f160799d78054123befce5c6ff7118b3fc353423334bc4de7230d"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/.github/workflows/check.yml",
+        "bytes": 697,
+        "sha256": "10e67c3d5f54faf1fea30b72f1696e56eee3f34b471ba2fb183373d50ca40634"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/README.md",
+        "bytes": 12752,
+        "sha256": "2c7039aed864f987919a9066c61bef27b7b6f9c68bb8672b555ade7a331db960"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/THIRD_PARTY_NOTICES.md",
+        "bytes": 1260,
+        "sha256": "718364de22cca784ad35b50768b5845f16408c502ac83306feea6fee1686155a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/SKILL.md",
+        "bytes": 4947,
+        "sha256": "89e3df7b3a96987cb4e043e744738a4225ba708829d4524677b0db350231b90b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/agent-summaries.md",
+        "bytes": 1660,
+        "sha256": "b2eb0ab096d2b019cd32e3f71111462785415bbcb8fea624d49574738c04424a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/code-review.md",
+        "bytes": 484,
+        "sha256": "69735778ec013352f135f61a310013f09cdd7827c1496535f73b01043622a6e0"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/coding-standard-updates.md",
+        "bytes": 4130,
+        "sha256": "a98e992447a6ac66cb7042efba336857ac3c2d47e30d3315478bd11c723c73ce"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/design-system.md",
+        "bytes": 4568,
+        "sha256": "590e35e4795051130a5ef0a42333106d518ddee8038e1e1a500622a25288dbaa"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/guarded-state.md",
+        "bytes": 3278,
+        "sha256": "f258a6b8a3724695d9f2ee23bf9be493f8b0fa8c0f0990d008518fce8238c2f1"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/improve-the-territory.md",
+        "bytes": 1549,
+        "sha256": "c2f1c63e976030f7bcabd9fcd3087e522abe4acd1f04a774c442848de308f39e"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/intent-before-mechanism.md",
+        "bytes": 535,
+        "sha256": "06e6795bc1f9e2b1c2f27c4245b6fcddc9f1354018ad8b8711554ddcdfcc1fe5"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/migrations.md",
+        "bytes": 623,
+        "sha256": "17076003acde330f9eb39bc3ce0f2fa108e322edc2db8b56cdfae3842ccfce2a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/round-trips.md",
+        "bytes": 1466,
+        "sha256": "f3f19828a12eff4a21354d45438fac98ee28400e7284c31073414e40e6249bc4"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/subagent-model-tiering.md",
+        "bytes": 3600,
+        "sha256": "bef99b1a8f67e8584fb5a74e703b94cdfc8d1426c9b165c23f52e3374263a721"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/testing.md",
+        "bytes": 2270,
+        "sha256": "434b2a3cb67a3a55367c66faf1a0131c6ac8c08da1d4d492900e23519671e07c"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/rules/voice.md",
+        "bytes": 2220,
+        "sha256": "4cf85cade8a75b03b47247d09a3211f595d050bdc28d40fcd4f2db70fd63e47b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/agent-rules/skill.deps.json",
+        "bytes": 276,
+        "sha256": "ee30f07edaaab80e3b2296e7a2a915c07750a553d846e0b13b90271c9c9cc326"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/ANIMATION.md",
+        "bytes": 2519,
+        "sha256": "cf9f0d340c31264fa73648e1e32433522c56b93d10a75501b245fc7f0c8f901b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/FACE.md",
+        "bytes": 6508,
+        "sha256": "ad296c089e09e9837f0421b27886ded27a52805615411115ab33772a415c89da"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/MODELING.md",
+        "bytes": 4010,
+        "sha256": "5708a8800efdb238629937d63b0d990a463f62d143ebbef4cf17431942b394e6"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/PIPELINE.md",
+        "bytes": 4605,
+        "sha256": "287a9187f5b2e21da8033c094cb8055c9a74530401de2251c08a29dd2ef380c3"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/RIGGING.md",
+        "bytes": 3751,
+        "sha256": "c11cf09eb5a9bbedb2cf19c611f54a5b908c33e13bd5f26901c63995fa36d5f0"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/SKILL.md",
+        "bytes": 4609,
+        "sha256": "c79341abfd6c514e0f6a6522caa4bfce87e37c6141a6c5631dfc946e88d1c983"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/README.md",
+        "bytes": 1640,
+        "sha256": "482c31b54bd724c60d470613e202af7ca3c3f47dc392c63638c0826c84afde3b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_body.py",
+        "bytes": 6327,
+        "sha256": "c6999a9cefaa955dd5d07e0a8d60cf59d3a7731ae1339fc647b87d93c1a2ecd7"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_eyes.py",
+        "bytes": 2164,
+        "sha256": "1df9337194b8d27a5a05ca21f0d909832d431caf416f1475804fdb19efa29700"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_face.py",
+        "bytes": 1881,
+        "sha256": "085f2e7e34b8f077df0c0ff4194aabd31349b30dfc8b86dd8cb12b34c4a00b8f"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_mouth.py",
+        "bytes": 6074,
+        "sha256": "649faa4f04c1c467dee3876b5ed6296cc3f2333494027d93eeba4923db320486"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_mouthdepth.py",
+        "bytes": 5150,
+        "sha256": "2cf09ed2fd33a981683f981662d9e8feccd8a8e8fe46aa31e119da9ae4a71fed"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_performance.py",
+        "bytes": 20106,
+        "sha256": "c6022d797276d03b8a3324a85f3287e98d5618c90954261bdb43f882a866c3b2"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_rebuild.py",
+        "bytes": 2751,
+        "sha256": "3017ed7afbffa1708f9a7c527283cc4d7ff3cfdebacd8e2d0f9bde72ff7aa54a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_rig.py",
+        "bytes": 5340,
+        "sha256": "41a206699b6059354a585615bb221f1fd4449554fe849929c2bd5b5b4c6e7743"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_shapekeys.py",
+        "bytes": 3414,
+        "sha256": "aa5b0a31608d0e336f04218bea36a48155db48376721aa192be1278815458626"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_tongue.py",
+        "bytes": 3386,
+        "sha256": "2fb449c8970deb6ddc226bdd3a899ff5c2ab017588cc836f8cb8fbc8f278893f"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_weights.py",
+        "bytes": 5354,
+        "sha256": "02758f97f3695907bf7dfef75e9bd0f312695eeb07e86157a071f15989dc1f01"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/gecko_wrinkles.py",
+        "bytes": 1345,
+        "sha256": "c1d20859289fe4a82be207730608a3ae867203f6e9345d1ec921076338ca8b71"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/examples/gecko/lizard_helpers.py",
+        "bytes": 3815,
+        "sha256": "097b6dfa69f57010702859626fc7a4415842277460c403fc3a6cb33f273505d5"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/research/cartoon-mouth.md",
+        "bytes": 59099,
+        "sha256": "52067b9f7a4eb44904496473fab79507b378d3ec35bf880e91e61147689b26b8"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/research/eye-animation.md",
+        "bytes": 54237,
+        "sha256": "c7f1ba4e89eb19c716fbdab0045e1690805ad084dfaa5f701a826a2489a0cdac"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/skill.deps.json",
+        "bytes": 540,
+        "sha256": "a0ddb9d59150eaf3ccafccb685cebebd6a5f3fe4fba048405747376fc89fba5f"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/styles/PIXAR.md",
+        "bytes": 2477,
+        "sha256": "19fdc7ad9078e8d8daf2d081199f837612879ea2abc2a91dd88f4126f1bf07c4"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/tools/gate.py",
+        "bytes": 4873,
+        "sha256": "05013110f709cf9ebf4bd99726ca4e424395cf9c3e3e55c4f531355a6b4aa2d6"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/tools/lipsync.sh",
+        "bytes": 570,
+        "sha256": "82e06a9b443f6a191064adda6eff1b98bd83e2ad3d6b7852c38c0369963fc70e"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/tools/render.sh",
+        "bytes": 1543,
+        "sha256": "e9915980a3d9b28c5308536d72fc0266c4358c2922698cd3db36d9b483bbda6f"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/tools/rhubarb-build.sh",
+        "bytes": 996,
+        "sha256": "3a6109d703c8bb95c7258c503b1b625bb7c42cc31459a265ed58a86c637d0260"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/tools/sheet.sh",
+        "bytes": 1101,
+        "sha256": "07c53dd99b3a658b37adf9e5c8719254703889ed6c48124e97bbed6804971d84"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/blender-character/tools/still.py",
+        "bytes": 804,
+        "sha256": "f9ef85c5fe78e84c7f54e1947bb46d61a98a19209f582c1a3de297147608bfb7"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/claude-cloud-sessions-setup/CLOUD-FACTS.md",
+        "bytes": 8725,
+        "sha256": "a8ddb18c9a277c64dc7047431b08197210d2ed6a479480fe709f2a4bd4e1d91c"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/claude-cloud-sessions-setup/SKILL.md",
+        "bytes": 6502,
+        "sha256": "0f491bdd75b578d10fd2f167840d9049d1a721822734a9f944695ca9fb6ea533"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/claude-cloud-sessions-setup/skill.deps.json",
+        "bytes": 293,
+        "sha256": "a0481097a1dacc1d8e5a4b87c1912c04dc5a6dca934a86f81714cb8ae682eeac"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/clean-mac-hdd/OFFENDERS.md",
+        "bytes": 4216,
+        "sha256": "e3040cf365d100383f0cd07b17abe525ee5278ddc09ffc261299434ee52d1daa"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/clean-mac-hdd/SKILL.md",
+        "bytes": 2893,
+        "sha256": "5bdba24393a6dd3930eebd0af1cfcb909e9cfc51aeb1b962355f4443238d12dc"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/clean-windows-hdd/OFFENDERS.md",
+        "bytes": 7024,
+        "sha256": "b7236fff1dfb98f58fc6bf7f25ae517190191a1dd7e3f6d78175645dec91ebc0"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/clean-windows-hdd/SKILL.md",
+        "bytes": 4020,
+        "sha256": "02961ce27682d86b555e599ded5d36750f2ae10f1c0e062a4085cd99ff2f691e"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/clean-wsl/OFFENDERS.md",
+        "bytes": 4076,
+        "sha256": "7355168402a44c673c29a5bf73f57849bf1a2e6331eadd0370f6337494db704d"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/clean-wsl/SKILL.md",
+        "bytes": 4658,
+        "sha256": "b26083d588590520e0c3e1116088d1d52fcbcab46841d2cee38315dec2b4ec50"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/control-cli/SKILL.md",
+        "bytes": 4420,
+        "sha256": "d2c5bed65be9b8c02c4cd183414783a5970bab84f037f58431dfbf31d9046080"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/control-ui/SKILL.md",
+        "bytes": 4934,
+        "sha256": "3abbf5ed436fc24eaf74a80ef23e1170d2b7f5bd2dcfeb9f191deef00d481325"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/SKILL.md",
+        "bytes": 12699,
+        "sha256": "fe353b6795969eaf9895b627d4145889784e91f6032a21b5b9d17c47cbeb41ef"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/bots/art.mjs",
+        "bytes": 17972,
+        "sha256": "a4fdc65628063bb70769e5fa7534857c515048a17f33433a71146e474380cf88"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/bots/board-widget.mjs",
+        "bytes": 3363,
+        "sha256": "58e73a5ac1e77ed03568bc96d40506407c70fa1be0f1dcddae85fdf9a41d238f"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/bots/bots.test.mjs",
+        "bytes": 3118,
+        "sha256": "c1438ec4c2a9c877a11b4dbbb2aaca9fea195dfa7c71cc2cb3790e92b6bbebff"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/bots/sample.json",
+        "bytes": 1507,
+        "sha256": "6af72817b820dce07f1ba2ac11398482c4ae30971eb1ed852cd64001d0e95251"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/bots/sheet.mjs",
+        "bytes": 2042,
+        "sha256": "7b7cf79dbefbfe4711a6b92628c7b966267b78d10f6cf115fb7654e4a85130f0"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/conflicts.md",
+        "bytes": 3639,
+        "sha256": "c0079b5b17007823b75771f6c1c697b1736555c0b6be437890d34ec01310187a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/design-pass.md",
+        "bytes": 2468,
+        "sha256": "3dc9f0ef17d2b446bd2aaba773267409d4ba2dd8082e13def6a144656a7b2889"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/gate.md",
+        "bytes": 10904,
+        "sha256": "a260492aa75cf8e37a1f934d4600464504b76d4bd134ff2789bd70d269bdf18c"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/main-health.md",
+        "bytes": 2670,
+        "sha256": "519e92803655a35321e1a4546a6179cee3047c895c4342c17d69472f93b0be98"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/morning-board.md",
+        "bytes": 9429,
+        "sha256": "33d22939530f9f7e1bd8ad2f7cdfde07f9272ca4267a547eed9bb52c59bbd0c4"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/playbook-review.md",
+        "bytes": 2822,
+        "sha256": "4c81a671c072a3b3740dad925e20abe0da5d144c2c9894bd6a577472394d20fe"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/ship.md",
+        "bytes": 11030,
+        "sha256": "186658339a4709b6d2d075c538367778b5c95a4d7db696b17cea88c058e76e86"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/prompts/triage.md",
+        "bytes": 6860,
+        "sha256": "7ba8c8a8362b25ab801739a7351164fa54e093aa177e54b6a94411db2c678da6"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/scripts/proof.sh",
+        "bytes": 1614,
+        "sha256": "6c45cd5661a5b9ade8a47f7bc112e27a0c5013a7e5f2d9a5d1ee007670202d0b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/scripts/shot.mjs",
+        "bytes": 5498,
+        "sha256": "69ab55f3f451487c3ab2a3bab2cb630bbb3ac31c5580bc2d8b4d9ec300330dec"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/create-agent-team/skill.deps.json",
+        "bytes": 391,
+        "sha256": "3dbca0d19142a786026809004eee0a6aaf6245858c9da9f5e2db6511174ad47c"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/design-tooling/FIGMA.md",
+        "bytes": 837,
+        "sha256": "3fb4e1db5f00d7e1769df63fb6fa311a0b50f0ffa470e2af089ef6ee70d545e0"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/design-tooling/PENCIL.md",
+        "bytes": 724,
+        "sha256": "7a5003e2513dc17f47149c58f64808e5ce3354c0527f4544cafbc7871158550e"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/design-tooling/SKILL.md",
+        "bytes": 2400,
+        "sha256": "985b4548e049050c3e5efdfbfffa49c563cab2e04cabe8a14fc75204481480b1"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/design-tooling/skill.deps.json",
+        "bytes": 323,
+        "sha256": "c065c27bccc57097ea6bf5d425bcf66c1c70cddd096ecad12efaf3865de4df66"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/deslop/SKILL.md",
+        "bytes": 969,
+        "sha256": "655ed2960e7b4f2d9146f5f57f1bc5ce10a14ccea44fafe17a4a30c7aa18cc2b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/guided-review/SKILL.md",
+        "bytes": 7921,
+        "sha256": "d94e1da5d1a5c1b83844ce0d2faaa0bdc9324693fbe9ba63b27cf9488eac4291"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/guided-review/collect.mjs",
+        "bytes": 4365,
+        "sha256": "0d8ae951c591abdd6d819241d2a2edac8aa322e703df5f07cb7ad9bc4a439b52"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/guided-review/render.mjs",
+        "bytes": 3958,
+        "sha256": "f6d00e340734aaa2105b7458294773e7f480d97372d134a014c296cb5950e624"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/guided-review/skill.deps.json",
+        "bytes": 339,
+        "sha256": "2d9bc2d27f5d0f61c2ee18ceaeab99b3660171da9b59c2b869a246b62ce6423d"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/guided-review/template.html",
+        "bytes": 79437,
+        "sha256": "66f93aaa171ef95a78658b7a5f3874266d2c16a0e016501187783a0cb21e19b1"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/BRIDGE-DESIGN.md",
+        "bytes": 4648,
+        "sha256": "01f9fa78d37f48cbb7195635e0dca6decc2f7c6c21edbd3d1797b59ea6e9085a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/BRIDGING.md",
+        "bytes": 3889,
+        "sha256": "582efaa3be63506d0c13ed04a806b8542d136297f057b08da2d2d280f976b87a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/DECISION-RECORD.md",
+        "bytes": 2059,
+        "sha256": "4f36aecbea57f3badb633afd225a7c50816be2e51ce83697f49b4e37f701d259"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/DELIGHT.md",
+        "bytes": 2685,
+        "sha256": "7ad4049f734df203d745c32d2471c404394f65aba98462ede096c726e4c1d513"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/JOURNEY-REPORT.md",
+        "bytes": 6588,
+        "sha256": "98d4b866727c28136e7bd1b58c7e9374ac1742703479c3d42797d0cc7599df50"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/LANGUAGE.md",
+        "bytes": 5289,
+        "sha256": "3ffa4bb5b887ce403445e84f59846e56b026162ca23bee59fade9208c309444d"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/SKILL.md",
+        "bytes": 11060,
+        "sha256": "2f57dc28e352c5a57c4e9ad4110d5b8a66a1f1c0f49842b4a1410a0dddb86845"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/improve-user-experience/skill.deps.json",
+        "bytes": 202,
+        "sha256": "30ad6f9f2e4ccc915a4f08e2a5abda99f074eab0337aa445dd4545e07dd5a1cb"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/lint-guardrails/ESLINT.md",
+        "bytes": 7150,
+        "sha256": "e98d5f644f24d7a4a5e41b9fde37b5be7afca1abd89adbcf61cc70d021b15ef8"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/lint-guardrails/SKILL.md",
+        "bytes": 3460,
+        "sha256": "0ecaa65a57131314dad301e904c803b5ff0895ad2378133098dd107ce1a18d1b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/lint-guardrails/skill.deps.json",
+        "bytes": 127,
+        "sha256": "cf32e0b9efde7594c4bdc199fee26d4407af65e4313732db6cefad112919a844"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/BRIEF-TEMPLATE.md",
+        "bytes": 4570,
+        "sha256": "516417cf41ed288fa4aca768ea141f5154c7279fb45aafcae7a597bc904cab70"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/CRAFT.md",
+        "bytes": 3929,
+        "sha256": "11ea618f72842239f69429623971c9ae7cfab74b9facb92d7b6287a110b0aa95"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/SKILL.md",
+        "bytes": 6736,
+        "sha256": "e0a3a452f69d1092a56351391ed4c309567cc89fa62ce36e0d28c0ddc7e54800"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/scripts/audio-hit.mjs",
+        "bytes": 2457,
+        "sha256": "310c09e220bf370cd701a416b99dc5db6d7cd17adcb9318afa76a4330c96baeb"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/scripts/brief-check.mjs",
+        "bytes": 9274,
+        "sha256": "85a3845596698091da86f4ee8f95b3a0add642eecf05d0954707eb03fa6d38c6"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/scripts/media.mjs",
+        "bytes": 3236,
+        "sha256": "afd8952a4fef6413c3a48289752da4733de5da527f6fdfd8087873aa203a223b"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/scripts/motion-brief.test.mjs",
+        "bytes": 5832,
+        "sha256": "fc58a8d4566290f2990f47aa71ca6c2877964e7caabc2af9f5343f7d457ec175"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/scripts/reference.mjs",
+        "bytes": 8548,
+        "sha256": "6b98ce947d557acddebffcc2878b58f3d4ddaa342aacb08200dc5f819cdb94d8"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/motion-brief/skill.deps.json",
+        "bytes": 428,
+        "sha256": "932cbf980ef73d217efbd05927b7b0406bb769db412d3914018ce3e202301ff9"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-animation-tooling/SKILL.md",
+        "bytes": 4112,
+        "sha256": "f44e361205fb56f8f61b7aacbc4be40bf1f53db153fb6fb1fbb796c5b0aeae4d"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-animation-tooling/skill.deps.json",
+        "bytes": 459,
+        "sha256": "2b930024b669048f5b5d290cc93f55074fa051491495759894d9d48eea8d44be"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-evm-stack/FIXTURE-TRANSPORT.md",
+        "bytes": 3751,
+        "sha256": "dc6488468a26341faadb5b41f3d1f9a5c17c569f3101cae00c93972a44da971e"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-evm-stack/FORK-TRIAL.md",
+        "bytes": 4469,
+        "sha256": "57623c9c1872d5303bcde521dd408dd0bc83ae43d27a9c14a6925d3dde23b038"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-evm-stack/SKILL.md",
+        "bytes": 5059,
+        "sha256": "e99bf699e331dfa253d73b4a23e28e560b31fe6e42091a8fc58050d874bc9e6c"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-evm-stack/skill.deps.json",
+        "bytes": 304,
+        "sha256": "81b614788bd98da4bcef31d22908cdba87ea811d0ce10cfcc18137b37221ef8a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-expo-stack/SKILL.md",
+        "bytes": 5725,
+        "sha256": "94bb1364f2ae2ae422aaeffe240954a124bfd2d81c5fb8cc07ebda196234d603"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-expo-stack/skill.deps.json",
+        "bytes": 217,
+        "sha256": "15d983a566775c95e1f373bb67388ba6116b7bb1fb61ed3ebccf21777efe21d9"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-game-dev-tools/BLENDER.md",
+        "bytes": 4495,
+        "sha256": "61e91f98255b8c3ade267bccae40dbcc320a1f37d5033b2dc3333b9d1d44d6a9"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-game-dev-tools/RESEARCH.md",
+        "bytes": 47443,
+        "sha256": "f7c0baa4ede6df9280b5f91a345867309434c75cb74ce3422dec5e81e9ac91fa"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-game-dev-tools/SKILL.md",
+        "bytes": 3123,
+        "sha256": "b2766c03e180e51509b719ade6c39f5225d8756c2b6b26dd7d233d4513e9c5a4"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-game-dev-tools/UNITY.md",
+        "bytes": 6632,
+        "sha256": "e6f495000b0572cf1356237167e37e677a85d426c7c41a5a81352702b6a585dd"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-game-dev-tools/skill.deps.json",
+        "bytes": 595,
+        "sha256": "a22e8f33e175ae9ec79105496e50faeab08eb36686df087b3982a5245e3a2b38"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-js-stack/SKILL.md",
+        "bytes": 6213,
+        "sha256": "4f1ee49e3cc83b6a2f8726628433f8844ac3c9a524d6e9fc5459e9174c4fa1cf"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-js-stack/skill.deps.json",
+        "bytes": 326,
+        "sha256": "d057f985cfd3a396528dffbf685b34d8d7c4a3a3f3a71c2283afbe4d3fbbaa1a"
+      },
+      {
+        "path": "JCaraballo113-agent-skills-dfbd905/skills/setup-tooling/SKILL.md",
+        "bytes": 3183,
+        "sha256": "37da7ae5517e7f70e4b8e35e74f6c7ed54da3ad0bcf3bc6a72c410fb1001f4f2"
+      }
+    ]
+  },
+  {
+    "archive": "JZatJZDesign-reference-scene-modeling-980c877.zip",
+    "sha256": "a9b6b6ad276ec05d99165b550e4eb1f0e568c6a98cb73cf7e5d678752a4fb17c",
+    "files": [
+      {
+        "path": "JZatJZDesign-reference-scene-modeling-980c877/README.md",
+        "bytes": 7713,
+        "sha256": "b059ddb5640ebad6920976fc8838fe9078af5effd52a711941bfe879f5b1ead1"
+      },
+      {
+        "path": "JZatJZDesign-reference-scene-modeling-980c877/SKILL.md",
+        "bytes": 7189,
+        "sha256": "b33220bc32ba2797f31001f29c012548cfed2568480d96262941b505bd7f2953"
+      },
+      {
+        "path": "JZatJZDesign-reference-scene-modeling-980c877/agents/openai.yaml",
+        "bytes": 355,
+        "sha256": "58eaa39464777f190338e191eb0b2891624e10645d9d63d1c1b47884ec171549"
+      },
+      {
+        "path": "JZatJZDesign-reference-scene-modeling-980c877/assets/scene-workbook.md",
+        "bytes": 1900,
+        "sha256": "f90221492906698dad981e22f87a4aee1a583e21cd9f775b2619184bd9b2c06c"
+      },
+      {
+        "path": "JZatJZDesign-reference-scene-modeling-980c877/references/blender-mcp.md",
+        "bytes": 5544,
+        "sha256": "dc109ca1379c2956458af6de8704d19a186e86acae54c8820f377ed18965b555"
+      },
+      {
+        "path": "JZatJZDesign-reference-scene-modeling-980c877/references/complex-objects.md",
+        "bytes": 3692,
+        "sha256": "cf9cd18992040bffba1ea32f801234b870e832159daf32abc5772ae39baeda84"
+      }
+    ]
+  },
+  {
+    "archive": "arjun988-blender-skills-904f095.zip",
+    "sha256": "33f09f2e242a8ba71065ecc953410607560b676291e98fdbb22b0b9a7f5a9672",
+    "files": [
+      {
+        "path": "arjun988-blender-skills-904f095/.claude-plugin/marketplace.json",
+        "bytes": 1466,
+        "sha256": "87af60326b1ce7ed30c655270788f62c2dd06e7994da085c947410f824f49592"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude-plugin/plugin.json",
+        "bytes": 1178,
+        "sha256": "3c3d570c03123e1118dbc9525bcae74bbf4a951e8266d91ac79e952325dac31e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/analog-found-footage-horror/SKILL.md",
+        "bytes": 813,
+        "sha256": "d847723638791210fa207b08fa97c6b32a096ab2bda779fe4c9aeb475fcd84ae"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/analog-found-footage-horror/references/found-footage-camera.md",
+        "bytes": 101,
+        "sha256": "70d39bcc7c6908247a32a15424964e8028ae77e2541f6eea7c7d414e925bfce8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/analog-found-footage-horror/references/vhs-comp.md",
+        "bytes": 107,
+        "sha256": "5f7774dfd77ffbd3118d1216653c14dea0d3a618b63ada9d85afaa7caf0fbf60"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/animation/SKILL.md",
+        "bytes": 3528,
+        "sha256": "a7c5fcef13d4f68c017a3f5052194cea3b359e38fb0807eb308f8075b1f398d6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/animation/references/combat-animation.md",
+        "bytes": 1113,
+        "sha256": "9db8019516af22e7b5ec8a2cb7fcc4f4631029bcfeb01a4cb7be8dbb74b36c3f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/animation/references/walk-cycle.md",
+        "bytes": 553,
+        "sha256": "5ac01bfacc8d3daa864362a70b3751cfd32a17710708f6f2c93bd1afee77dd6a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/anime-style/SKILL.md",
+        "bytes": 2144,
+        "sha256": "db0cd6332505265cca20828f5a4042db8fb5db5751fb3fc020c49b97f31ea74f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/anime-style/references/anime-proportion.md",
+        "bytes": 255,
+        "sha256": "da1491ff6ab873a6b3caf0d61be916d667fc50c5a8cb6f45259c1cf13d13aee1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/anime-style/references/cel-shader-setup.md",
+        "bytes": 225,
+        "sha256": "33358afbcd5a35a5768d206ee84d771369ef6d7542443cc6da652a677cd34c49"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/apocalypse-worlds/SKILL.md",
+        "bytes": 769,
+        "sha256": "20231b4b129f9c07fa169e47a53193152dbaa5b5a861ca283e7c3f63a849ac88"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/apocalypse-worlds/references/dystopia-utopia.md",
+        "bytes": 122,
+        "sha256": "bed1a7e8b4217d3d9546818f6f804843caecd66f3617f67242b2a67b6366bbac"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/apocalypse-worlds/references/wasteland.md",
+        "bytes": 88,
+        "sha256": "947d36ff9b2d24d55c1f98d289a88b72b07737868ee166c924520b2bd882c374"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/archviz/SKILL.md",
+        "bytes": 2000,
+        "sha256": "3b74d2914d7ff31a017d1948fca6c746676f71b4ab80bc87c25c9a7aca1d28b8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/archviz/references/archviz-camera.md",
+        "bytes": 127,
+        "sha256": "6c3697c0419fe740f653469cf9dd43bd303ae61bcc9f4c02402886fb1d021837"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/archviz/references/archviz-lighting.md",
+        "bytes": 138,
+        "sha256": "96a6f30417469bebb2181fde5ed8bae122164d4a7884219dd8d0b8075f686fcb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/asset-optimization/SKILL.md",
+        "bytes": 3750,
+        "sha256": "37a0f4a04b9015ca892a4c87529737e900e77e58f3022b886e932ab5cb28533c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/asset-optimization/references/lod-strategies.md",
+        "bytes": 514,
+        "sha256": "3aeb430c3f00a7be39318d2959a9bc0fcbfa53e113fc3034ac0d1496c9830cc7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/biome-worlds/SKILL.md",
+        "bytes": 579,
+        "sha256": "3989f679d289b1d4455fe9b40804a6351d61587caf893c90f04e25469a799423"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/biome-worlds/references/biome-cheatsheet.md",
+        "bytes": 308,
+        "sha256": "5472b732b9da60a1e24221d486fb8782d87179b82a8137c02d2d1311994328a1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/blender-director/SKILL.md",
+        "bytes": 19704,
+        "sha256": "ba10ae3243590f94fb114b6cb1e476f8f0510f0a99de100e8c14651d081bc008"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/blender-director/references/skill-routing.md",
+        "bytes": 4234,
+        "sha256": "8ab89973765d191ecd3c31f26f1c04c3ac77d55f6984244e34b2402d2ee94a04"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/blender-modeler/SKILL.md",
+        "bytes": 5158,
+        "sha256": "00835b5d2281ae056e4bd4b167540a10c39ae95d9a9a4f12828ce875dce8c12c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/blender-modeler/references/modifier-stack.md",
+        "bytes": 1412,
+        "sha256": "705b242c0c4f187ef76287a5048f7a28ea7f153c134ca48edcc015af796c900a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/blender-modeler/references/scene-organization.md",
+        "bytes": 980,
+        "sha256": "fa659b29d4be872918c3cb45bce294e535e99baa6acb27c6bf3829d381cf21e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/body-horror-style/SKILL.md",
+        "bytes": 779,
+        "sha256": "a4fb0440ef386441a98eaafdae5b80e9488eae2ec7e8490036fbedfde05317d3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/body-horror-style/references/mutation-cues.md",
+        "bytes": 112,
+        "sha256": "a0f709aaf05e8902006966b1df03d587f27914afffe365b4d095759e06d550d0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/brutalist-mood/SKILL.md",
+        "bytes": 569,
+        "sha256": "b59a857a600d8c7c38ae7bf6663dad494ce64f30a03edae527bdb449774e3141"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/brutalist-mood/references/brutalist-forms.md",
+        "bytes": 107,
+        "sha256": "38f291c3036d6c4c90550764fd841c7e2de62cb561759cab97fa0ce52903e00a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/camera-cinematography/SKILL.md",
+        "bytes": 2673,
+        "sha256": "0838fe51a882af69b47d598b09ef3c921852e498a394d35b793d607826e43ece"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/camera-cinematography/references/camera-move-library.md",
+        "bytes": 355,
+        "sha256": "928db1846e42139845360bc5e6c5f8ec0165445ba15c7a262b01a2e175fcaf5b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/camera-cinematography/references/dof-guide.md",
+        "bytes": 177,
+        "sha256": "4824aa3465476b94ea76070e33c4c0ae7d78065f71b4da88517e6fba38995b29"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/camera-cinematography/references/lens-and-composition.md",
+        "bytes": 326,
+        "sha256": "5d706c214dba9fa7f630f5e0634bb9b93ea76a7c77995d2d95d8633006a78375"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cartoon-style/SKILL.md",
+        "bytes": 1056,
+        "sha256": "9825cdd0501fed306ee94f05820d1a84198b9a007c50a16bf3a5aee4ea43b0fe"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cartoon-style/references/cartoon-shape-language.md",
+        "bytes": 167,
+        "sha256": "79b93e6725c7b3dd0e7a314b7fd94bf0f5cb84d06850766b5d39c524fcc54d54"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-archetypes/SKILL.md",
+        "bytes": 860,
+        "sha256": "8a105e03c2b67e6d129cc72016640b0ba0e2cafd36bc8560b1d1c993bebf57d4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-archetypes/references/fantasy-ancestries.md",
+        "bytes": 163,
+        "sha256": "271843960d85c73d5fa906f9e9631f9095fcbf68901e056c8b246a9d435d5999"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-archetypes/references/horror-bodies.md",
+        "bytes": 194,
+        "sha256": "73285b1fd654e71dc072e3708c482e5f5388f7f8c10753a116b9155aea4d700a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-archetypes/references/role-kits.md",
+        "bytes": 171,
+        "sha256": "77a6c3dafde029fbf45aaf4958e99be8daba2a40b977e11157d26b3ac371881f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-archetypes/references/scifi-bodies.md",
+        "bytes": 136,
+        "sha256": "c25128d42c574b2038e1197b45ff8a5d49423359a9b50de57b47bd502cddd8fb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-artist/SKILL.md",
+        "bytes": 4151,
+        "sha256": "bf51f1a2be3e8804b83a7ef97278e37308870aaff81c7aa2a3e012ff8c837054"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-artist/references/body-proportions.md",
+        "bytes": 484,
+        "sha256": "1e4b4259377a3e3d75047609ad54455978a5ac0fb44ef1e83765ebf18bc5be54"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/character-artist/references/facial-topology.md",
+        "bytes": 1115,
+        "sha256": "4374fbe740605e9b736d92c15a51371e3bb8a068f32d4a3eb21d73a47a400d8e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/chibi-style/SKILL.md",
+        "bytes": 601,
+        "sha256": "8359bbfaba12b298c4028c7a0bb1d1ed9a0c28ab40ea18d44e021c1ea28030fd"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/chibi-style/references/chibi-proportions.md",
+        "bytes": 102,
+        "sha256": "456405076c0acae6ae3bc6186faa1839f9c2c17635070bd498daf7bd043eaa5d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cloth-sim/SKILL.md",
+        "bytes": 2499,
+        "sha256": "adc458f300a734c647ff3d4f83ea8c06fbb73859f0be89693d7057848175ea22"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cloth-sim/references/bake-targets.md",
+        "bytes": 239,
+        "sha256": "b22280b49535d0adb569cc8ae8d9787c3816a7b6f34ef0277d00845d06a5da58"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cloth-sim/references/cloth-settings-presets.md",
+        "bytes": 436,
+        "sha256": "ab3b21ac096692aaeba8699d609afcd5ee9d2431af719fb8aac1ed5b70bc0515"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cloth-sim/references/pin-and-collide.md",
+        "bytes": 375,
+        "sha256": "2a67fb37f134ea44df0c2790d33b75c6f9aabc1229338fe367f466fc9abb12d6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/collision-proxy/SKILL.md",
+        "bytes": 2301,
+        "sha256": "35c3b05ea2b31591cfe9c480730e2963887d7dcc88c80eb891d0c4abdc820af6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/collision-proxy/references/collider-recipes.md",
+        "bytes": 299,
+        "sha256": "28e5048f5b87f80e608e0dda668ff3b94dafb6c040e8a0b7afea803f27d2b4e9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/collision-proxy/references/engine-naming.md",
+        "bytes": 201,
+        "sha256": "1fb5d09885ce99f4ede53f3f9c9506217aa0e3d95e74adf0d7408a48f4c3358d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/comic-book-style/SKILL.md",
+        "bytes": 883,
+        "sha256": "82833b34215774d2ee2df3f2ef3055340322e3b0112f869e60fd6f6c4cd09735"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/comic-book-style/references/ink-tone.md",
+        "bytes": 152,
+        "sha256": "82e66dc1bc846836e762bbd54de742ef36d0be3e084569300ad2535e7ff0829b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/compositing/SKILL.md",
+        "bytes": 2308,
+        "sha256": "d33e636d269511fb3b4bb5769562ded33533d9d4b2dce7c67b128d6cbe65ddbd"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/compositing/references/delivery-outputs.md",
+        "bytes": 142,
+        "sha256": "9376ba656e36b8cf3d9b3ce09bc4ea357d2b4ef918c86ae06269af24938b0d39"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/compositing/references/grade-presets.md",
+        "bytes": 382,
+        "sha256": "b35116d7b8b4d4dfe379fbc7b37ee64b7adc4272a49fe04b7f8ece27261e3183"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/compositing/references/pass-stack.md",
+        "bytes": 181,
+        "sha256": "cd94dee28491713a5b08cf36f119586f77296b7b2f764a190bc530f4dba17e3b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cosmic-eldritch-horror/SKILL.md",
+        "bytes": 828,
+        "sha256": "e8300004e948d25dfe22fd203234b5788797790e81b71f2bdb8af27f5ba28621"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cosmic-eldritch-horror/references/eldritch-forms.md",
+        "bytes": 177,
+        "sha256": "0faeb5fdaade59864d6551548caeef39e5b336afc6864a9f4aa3d5b2433777da"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cozy-wholesome-mood/SKILL.md",
+        "bytes": 652,
+        "sha256": "66acfd75a99beb56174e5b318a8af23d364daede3f81999a0525d767ecd2e9c3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/cozy-wholesome-mood/references/cozy-palette.md",
+        "bytes": 104,
+        "sha256": "d52c4e2a8b2081d30466a0808b2df1905e4db4768e149a3d32ad5dd0c5170181"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/creature-artist/SKILL.md",
+        "bytes": 4135,
+        "sha256": "06176b12ab1b84fcfc0bc0d15952ff744948496908461a947da42c6f5ec3a0c7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/creature-artist/references/flying-creatures.md",
+        "bytes": 1154,
+        "sha256": "9fa9803d5c51c987ebc7e71d6b7a82a3b5d7eaf2b6c109f8d3ca076c220d99c4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/creature-artist/references/quadruped-anatomy.md",
+        "bytes": 1171,
+        "sha256": "04b15116073da0bf31e1c8824e6915cb811bbd7d1b1892fbf19d8204e3370641"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/dark-gritty-mood/SKILL.md",
+        "bytes": 567,
+        "sha256": "30de630a0278f4b0e8690bca0858f127448cfbb4b3884d45b54853f2a5f9c53e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/dark-gritty-mood/references/gritty-materials.md",
+        "bytes": 125,
+        "sha256": "25ec84b1a6637c831f66f58de351a9b44e085383390ef6fc51e340de030b9aa5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/dream-surreal-mood/SKILL.md",
+        "bytes": 519,
+        "sha256": "610484250488b7f5ce6ed0dc0ef2a5567a792550cda8de1209b84ebf65dc1003"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/dream-surreal-mood/references/surreal-devices.md",
+        "bytes": 125,
+        "sha256": "6a50e62a43322c61e5a25b2ea75f3aa0b7878e40edefef4698dfffac97a7ccbc"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/dream-weirdcore-style/SKILL.md",
+        "bytes": 789,
+        "sha256": "0d932dc319e043ae748bd99bee57b4a35d587f70633ce396ff6868a38ccb7d72"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/dream-weirdcore-style/references/dreamcore-cues.md",
+        "bytes": 113,
+        "sha256": "8edb025ed97b053a524fea93390b327e8d404ed3dc9ee01984ec54b94ebfab89"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/environment-artist/SKILL.md",
+        "bytes": 5041,
+        "sha256": "989c55a26e5db78bf719bfbbe0ba00e0fb1319a4816bce07c08a11472b2cd321"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/environment-artist/references/composition.md",
+        "bytes": 1241,
+        "sha256": "422dd5075cf943a3b506fbcd8ae806458f9a0811c14880ee84c9213f50a21277"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/environment-artist/references/modular-kits.md",
+        "bytes": 890,
+        "sha256": "90cf2c12a88065bb787a6748ce2178a7d73bf02d159aeac0907ece203690bd9b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/export-pipeline/SKILL.md",
+        "bytes": 4185,
+        "sha256": "5e754b14b0cad83a6a9fa939c64082be3b2358c74f4cdad637c8bd179d3314e1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/export-pipeline/references/engine-import.md",
+        "bytes": 753,
+        "sha256": "a3df6b555aa8d55c2ae851537622804234f1613cab54003dfe93f307192cd153"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/fantasy-worlds/SKILL.md",
+        "bytes": 812,
+        "sha256": "6586b1353684f32be7a5aee74e7e0746b67d706d155e05395c69622b22412887"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/fantasy-worlds/references/dark-fantasy.md",
+        "bytes": 90,
+        "sha256": "7e1408aa4ffa6d1a55c40472d4de5265d3b2a25aa9654cfdc161001e61bf9165"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/fantasy-worlds/references/high-fantasy.md",
+        "bytes": 102,
+        "sha256": "4f9a16a88d970891d624b6fc1dcc202703f5fd01feab768d60302aebfa0399ad"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/fantasy-worlds/references/medieval.md",
+        "bytes": 91,
+        "sha256": "2a23cfce2b16c31cf0bdccfbe7a196bb3464ee35a0bfe87414ecd9b047cc3d08"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/fantasy-worlds/references/urban-fantasy.md",
+        "bytes": 92,
+        "sha256": "e70df9f50760789a916778611954347405b555c25b91efeae97d7a8c19a295da"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/folk-horror-style/SKILL.md",
+        "bytes": 741,
+        "sha256": "2244503d14789a67ef575110b5021532903649ee057b3d6b41d78cd93bce9987"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/folk-horror-style/references/folk-motifs.md",
+        "bytes": 103,
+        "sha256": "076d99093765dc3fe0a546ded7f55ee687dd24406e7dd1c304d2df84e4d18a19"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/frutiger-aero-style/SKILL.md",
+        "bytes": 570,
+        "sha256": "df1f254eb43008ec596929bf5a4637edca7890efacff01175b0ad29c08be8d4d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/frutiger-aero-style/references/aero-cues.md",
+        "bytes": 119,
+        "sha256": "c20a6844fc591a645ef50ccc2f67142791912fd30ed2ed7d2076af1595864735"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-action-combat/SKILL.md",
+        "bytes": 586,
+        "sha256": "ddc4f4337e4393a719686fbb361ea301068117785d437bc3786bd84dae6a5874"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-action-combat/references/combat-readability.md",
+        "bytes": 155,
+        "sha256": "7bbd09cc139f4a601245f4f94a62431d9ddd3c1187088115ee381a677d122a56"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-card-party-idle/SKILL.md",
+        "bytes": 626,
+        "sha256": "c99cc3778d6116478fb5e429145fbbf547f146caa49a61d2fbc7bd903a84b4ae"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-card-party-idle/references/table-stage.md",
+        "bytes": 121,
+        "sha256": "6cdf98f0183ee8184c4c32bc8a15a314656fb8efe024520b6a4ef3d9e18f0d27"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-metroidvania-roguelike/SKILL.md",
+        "bytes": 586,
+        "sha256": "76a2081f80e1cae07e0965de51a5598f27faa202c5bfa24dc6dc5ae7ab1d0adf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-metroidvania-roguelike/references/module-kits.md",
+        "bytes": 130,
+        "sha256": "7a864671fa732d9f5cb758c2abd011b46bfb120da286317da243aa797d88d70a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-narrative-vn/SKILL.md",
+        "bytes": 588,
+        "sha256": "1735186be7eac4a163bb386710935303140b9b643f9595a5e3597eb93f49f122"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-narrative-vn/references/vn-backgrounds.md",
+        "bytes": 111,
+        "sha256": "9b4f95ec8568d9503de95e9c0c82804da7d7796e65568d3d6bc463755ef600a7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-open-world-sandbox/SKILL.md",
+        "bytes": 595,
+        "sha256": "13ecd9b25663d115e5295df190c1660c64e467362588ef7c7bd7f34ebf4bc589"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-open-world-sandbox/references/open-world-landmarks.md",
+        "bytes": 117,
+        "sha256": "6dff673303ddef0d804a9ac739fad9fab9be60099bcdf4b5a301d4c4bbd710b2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-puzzle-platformer/SKILL.md",
+        "bytes": 562,
+        "sha256": "bc84121ef1cbaa8848d7f896e7de50984cafada33781d9cae949ad5b044b6fef"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-puzzle-platformer/references/platform-readability.md",
+        "bytes": 143,
+        "sha256": "d97342f588a5d80d391b6a16e3ef0b66f15557f95d2b98a41b6f6fe1b93f2392"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-racing-sports/SKILL.md",
+        "bytes": 548,
+        "sha256": "76d5979443d3c1064453a1d93c5c99668f7d98fff5081a7c12437b4cb04532c8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-racing-sports/references/speed-readability.md",
+        "bytes": 111,
+        "sha256": "5ce588434b65f3d19f33e4e9a3a10e7cc5627ed9dd82119964ebd3ed6eb751d8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-rpg/SKILL.md",
+        "bytes": 545,
+        "sha256": "677769b0c5ecaa6d88922a9f0e388ab78311f600480d076d459dbdd0dc7ef2d9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-rpg/references/rpg-subtypes.md",
+        "bytes": 196,
+        "sha256": "c127cfb9dbea69b24d1487f848cbdef5fb2adfe74ef95f9846cfc3fd3ed71337"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-shooter/SKILL.md",
+        "bytes": 592,
+        "sha256": "2e26afab8838150687ed3120b5f9b62d8bf14f0ad7522f730699fc30ecd5f12e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-shooter/references/br-extraction.md",
+        "bytes": 130,
+        "sha256": "c21db93205a3ebfcfb47fe5d99f9c4a5e44495ef9d7171dd4b8e97ecd0045786"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-shooter/references/fps-tps.md",
+        "bytes": 117,
+        "sha256": "e50e2e2f538a85b7bdd622765e5ba523bf1ca7d42ddbae6c2dff5fa4823927c2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-soulslike/SKILL.md",
+        "bytes": 609,
+        "sha256": "5aed9670100a27af1873f29eef7f0438d41c23b46711bac26d5399ca006352c4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-soulslike/references/souls-spaces.md",
+        "bytes": 123,
+        "sha256": "978f32f4ce746bd1b881082a2eb50c56b7ac4e1051890fd68c73827d94003482"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-stealth/SKILL.md",
+        "bytes": 522,
+        "sha256": "c0f465acb37d661ee9712d85e2a164f8f4f4a2c4a4cdbabe2441ca499385737e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-stealth/references/stealth-layout.md",
+        "bytes": 124,
+        "sha256": "e5d8b693ffac5cd335a9ed06601f92a90c18b19c2c5f6f7e10c60e18dd2db9ec"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-strategy-sim/SKILL.md",
+        "bytes": 640,
+        "sha256": "18caa20a9f0b306a2bcd72377b5bb82f2dc1a97d0de647e83caaf5269cdea1e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-strategy-sim/references/sim-props.md",
+        "bytes": 114,
+        "sha256": "2c516e4fd208cca4bed7f22ca19396334f45860660d3c44537b37bb97cd2512a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-strategy-sim/references/strategy-cameras.md",
+        "bytes": 106,
+        "sha256": "7bc94f6d3bbd99352d4d55a5185445eabd9d59e4292ac0cdf7dd6f521fd48357"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-survival/SKILL.md",
+        "bytes": 579,
+        "sha256": "489f09af57c57bfb89a7c08ed37f05ee68a25715953515465cf87859ff31fd53"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/genre-survival/references/survival-reads.md",
+        "bytes": 134,
+        "sha256": "8bb42faa63a060d15d59132342d52324850db4eba56ae45890b1fe6d5aaa0d9c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/geometry-nodes/SKILL.md",
+        "bytes": 3905,
+        "sha256": "f04add65d17201c3d58d09575fc1da7408e95e270b35614e66bf0928663196d9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/geometry-nodes/references/building-generators.md",
+        "bytes": 1090,
+        "sha256": "18fbd0a59cfb4fd6bc8b15e838699c389b8db48042145d211559839ea2f3ee83"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/geometry-nodes/references/scatter-systems.md",
+        "bytes": 596,
+        "sha256": "e5554a81f75cf9efb14d59d7be204a7e10e9720c9f693777b3c844f8c17a6957"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/godot-export/SKILL.md",
+        "bytes": 1892,
+        "sha256": "262eeeffea3a67c7ab5c8165f8ec92f7605b63fd97c878acc92e4c25812ee96b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/godot-export/references/godot-checklist.md",
+        "bytes": 160,
+        "sha256": "9949c5db48c5dcfb59d62869fe5c5429fea2ce6d5985f2f1b224ca3f98e98db2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hair-groom/SKILL.md",
+        "bytes": 2666,
+        "sha256": "e812c1c8a205515a811dbbd405e2529250bacee7726e8efa222bbd5b58400476"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hair-groom/references/cinematic-vs-game.md",
+        "bytes": 336,
+        "sha256": "038314ddd43e5488df1c2fb989cea30376f2e97a8ea280299bdc42d0ceeae684"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hair-groom/references/groom-flow-regions.md",
+        "bytes": 233,
+        "sha256": "b7324d260b110ee3806ed148ab5ba689ac481778964d54fe51b69cc34dfe6959"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hair-groom/references/hair-card-atlas.md",
+        "bytes": 368,
+        "sha256": "0644d49318c0cd12a75790e9b1041051916360fedb01fe4f703d250cb87b2e0f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hand-painted-style/SKILL.md",
+        "bytes": 712,
+        "sha256": "fd8c4418c2f3c51ddb494d51a558b935dc6c3de7aa9bf65f45349e4b1aa0022f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hand-painted-style/references/paint-workflow.md",
+        "bytes": 133,
+        "sha256": "e1bd3e0cc8c7e64c8702df3f8f582365ffe2d47551a838e3ba166cbbaf1b0cda"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hard-surface/SKILL.md",
+        "bytes": 5599,
+        "sha256": "353ea5be095fd3cc9d3b4651a23087e3b20b43eb8a0759f99c227031ae96cb37"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hard-surface/references/boolean-workflow.md",
+        "bytes": 1039,
+        "sha256": "ee7a74ab530d40741864218f8604861d70b856ce478943b784235b6c7831df0c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hard-surface/references/greeble-patterns.md",
+        "bytes": 808,
+        "sha256": "289815eab3a92ac2ebb071f75423945f5d00015b29e693dafa37fc3bd857cdb3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hd-2d-style/SKILL.md",
+        "bytes": 705,
+        "sha256": "99e8833cee66d720b662643f51eb5ca42643ed35228d953a178eafe86c25b9c3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/hd-2d-style/references/hd2d-stack.md",
+        "bytes": 97,
+        "sha256": "e89724747037ac869dd941e96ad027b54d4becac7036aa916a58d7ac8857ec29"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/historical-worlds/SKILL.md",
+        "bytes": 795,
+        "sha256": "4c1dfa736de10462bd362e4f438ce3d8f1862aeb04502d7a3cfbd8b1b3cbb2d3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/historical-worlds/references/military-eras.md",
+        "bytes": 138,
+        "sha256": "ff9fe32020c23210f460b7b016de7e3a20b8f73a7531d13cc684f45a872487de"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/historical-worlds/references/period-materials.md",
+        "bytes": 183,
+        "sha256": "7d2a678f234c48419f38c249aa26b8fb28c6c9464dba2b9a137434799bffbb7a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/horror-style/SKILL.md",
+        "bytes": 5056,
+        "sha256": "ba007d86309da1569e30972f04d67ff2f2ed405b3c6d6a806642c0180ecae847"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/horror-style/references/analog-props.md",
+        "bytes": 1359,
+        "sha256": "b7559517815ef381d275ebd2ca93981b363041e8f0a806ffbf79458f5b69373f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/horror-style/references/horror-layouts.md",
+        "bytes": 612,
+        "sha256": "5a344c78d4c45433647323b853156705a128290ceb78a474f9677d80f3f94192"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/indie-horror-aesthetics/SKILL.md",
+        "bytes": 845,
+        "sha256": "1017c5f6adf8b3b6cc83a7a41ce4fda573f662be6d026641ae6905da509f0e1e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/indie-horror-aesthetics/references/corporate-horror.md",
+        "bytes": 107,
+        "sha256": "f7f9ad64c458b5c5335b11753fa511ccfa88b8a03c0b728c284c6235c5c16335"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/indie-horror-aesthetics/references/fear-to-fathom.md",
+        "bytes": 109,
+        "sha256": "a34dbadf1b6690824aa5a31d98e61cfaf65b7b69795d309a7819419a67c6019c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/indie-horror-aesthetics/references/location-horror.md",
+        "bytes": 193,
+        "sha256": "88b729ffe460c015f102d380f9899a005193fe9ddfa903dbc8212484458cd977"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/indie-horror-aesthetics/references/puppet-combo.md",
+        "bytes": 102,
+        "sha256": "194b8e70bd71ac6d373b363d0f31798186caefa2eda1fcacdda9c0ffd3e248b2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/indie-horror-aesthetics/references/silent-hill.md",
+        "bytes": 109,
+        "sha256": "64a6dd8966bd68f3fbfb5287ba9bda2f375810ab4391dbc3b4bbc12a94d5c78b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/isometric-style/SKILL.md",
+        "bytes": 2024,
+        "sha256": "e6d15bb0b630709116109a60176c96e284a6a7760aacd53c6578c1f6c3e04a91"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/isometric-style/references/iso-camera.md",
+        "bytes": 167,
+        "sha256": "c1fc1882705994c7945f66863b6d274c6e5790b113e470abbd719dfcf32f0ba3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/isometric-style/references/tile-footprints.md",
+        "bytes": 201,
+        "sha256": "024eefec04a0e56d01e61419bb06307d7c8a2cfe6192947712963b5bdce15669"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lighting/SKILL.md",
+        "bytes": 3716,
+        "sha256": "a9ad1a183a4294c3e87101b63d26303ea499cfe8edc25c3b9a4c73f5e7b34232"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lighting/references/cinematic-light-rigs.md",
+        "bytes": 968,
+        "sha256": "651883fdad2ebba49f12514e01fce10d8e465c047f6e820d3f3a689c23b31e5b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lighting/references/horror-lighting-setups.md",
+        "bytes": 1180,
+        "sha256": "5b1b4767983ede817e27d63b5c772bf101842618d9cb4f023a4bf73561250c90"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/liminal-space-style/SKILL.md",
+        "bytes": 893,
+        "sha256": "b048ac56ef898ef3a4c528cc91581f51bb73e8a43442abf9d00a71f7ab31c6eb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/liminal-space-style/references/backrooms.md",
+        "bytes": 97,
+        "sha256": "d3469dfc4f8e3ae3ac7c5a19c1e37d75a1c93403cd1080c1826bb94eb95f9c37"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/liminal-space-style/references/empty-public.md",
+        "bytes": 121,
+        "sha256": "42254744fd7a8bafc76caa0506640f1d70476c9bfbf75ac554c83b0c83f82f49"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lod-pipeline/SKILL.md",
+        "bytes": 2363,
+        "sha256": "8025238b3ef5238e9d5304d8014645df2889e0fc09aa5d86de5fea57eafd5b0e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lod-pipeline/references/lod-budgets.md",
+        "bytes": 304,
+        "sha256": "188a4f4f8d9859cf1fa06629921569a86ac3902eb1c9fe60bc80f73ee18432c8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lod-pipeline/references/lod-validation.md",
+        "bytes": 164,
+        "sha256": "8d49b435f95e690dbc1e94995bc6c4fc6070bb551fe24c08baefc16675e8dbfe"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lookdev/SKILL.md",
+        "bytes": 2015,
+        "sha256": "7eb0de0bebf2c3235f46272f93aafc66c72b10493e0e84d42a5cb7c79395e6ce"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lookdev/references/lookdev-checklist.md",
+        "bytes": 195,
+        "sha256": "e32e5e812c5988fcdd4a88893c6df6a88158531b32349c46d642cd55ab785c57"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lookdev/references/lookdev-rig.md",
+        "bytes": 132,
+        "sha256": "9ac339934e95926aa795742b97d4d28566550cff18118571800a854aa9eb5a56"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lowpoly-style/SKILL.md",
+        "bytes": 3839,
+        "sha256": "614123f0f61c42963be1fc854b87d6f4f57a1ac601c724bb81355dd83230d57f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/lowpoly-style/references/ps1-aesthetic.md",
+        "bytes": 1197,
+        "sha256": "f893f3290c8cdf8bc4fa8590a21c88abd3146404e7f100bb86c57b7f89335c94"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/manga-style/SKILL.md",
+        "bytes": 852,
+        "sha256": "32895485256920528b4d56794f4dfbbf4a317e6b5f0d328ea5088df438b6da08"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/manga-style/references/manga-value-design.md",
+        "bytes": 132,
+        "sha256": "7061dffe244006547aef61afe9d2b4bbcefc2c21212340ef97939b8da9a89a53"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/mascot-puppet-horror/SKILL.md",
+        "bytes": 844,
+        "sha256": "21de6064e1a8dafea6be9a4050f033d47b49db93db604dbd58f35eae075efd47"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/mascot-puppet-horror/references/mascot-cues.md",
+        "bytes": 104,
+        "sha256": "89b042062fba08685d05840fec75240dc683889ca966f7f6f1b25d0b9a39b55c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/materials/SKILL.md",
+        "bytes": 3867,
+        "sha256": "fc86c8f2e292791a3bc4f238ae0f2120c52d61b393ef922c55860dd2b78e43b6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/materials/references/procedural-patterns.md",
+        "bytes": 1042,
+        "sha256": "e425b825109d850269192b5c6a856c33a422974b94b03c1bf2df256376edeb40"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/materials/references/surface-recipes.md",
+        "bytes": 608,
+        "sha256": "ca3213fd8943042fc4f32c01912ba3c98e04fd836f074b05d6678f96ffa204e7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/minimalist-style/SKILL.md",
+        "bytes": 647,
+        "sha256": "cd4cf9141a1c5c0b16b25c53c7fa9958addaddb4051e8eb9ce24f95565001b6d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/minimalist-style/references/reduction-rules.md",
+        "bytes": 89,
+        "sha256": "12aa72a9f171c7a0fc89747bf85221c8e0f022b44aada31902700d427f8ac15d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/neon-retrofuturism/SKILL.md",
+        "bytes": 563,
+        "sha256": "06cf7b0d833b698e2129bf4285791ff616c45a738af84f3212fdbc4c45a4aed5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/neon-retrofuturism/references/synthwave.md",
+        "bytes": 96,
+        "sha256": "29fd2f3c100e8e8b5711cd9b2a1116407c36c279889263db78f97e7219feae6f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/neon-retrofuturism/references/vaporwave.md",
+        "bytes": 86,
+        "sha256": "daa1bcd4e13f68a983c4ef0bada121565c9fc8ac044dbbb0b9421d97a2c71eaf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/noir-style/SKILL.md",
+        "bytes": 706,
+        "sha256": "f8179d4612fa288606116dfa42ac95bdba5cc9117677dc092ef716070616e039"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/noir-style/references/noir-lighting.md",
+        "bytes": 102,
+        "sha256": "6a241fd94eb4b7f1592733c9c2fb7cc6fcc9aaef2434697de42b81ecb035ede4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/painterly-style/SKILL.md",
+        "bytes": 820,
+        "sha256": "a5b263460a1a384d56151bedf7163611df1df6bcb9fe298b74066c87ffbadbbe"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/painterly-style/references/oil-painting.md",
+        "bytes": 109,
+        "sha256": "b3da6cd3f6565bc6ad3f1946a95d7e5b76175e46239f2f2662bea671d8fc98c5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/painterly-style/references/watercolor.md",
+        "bytes": 104,
+        "sha256": "5974fc5e46330809e5fdbf305181d012b5e258c46f92863005eb43c18ef5cbf0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/physics-sim/SKILL.md",
+        "bytes": 2496,
+        "sha256": "fa6a137145e5917b819b9948fcbae3614d3373190175193269ad152c67082d7c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/physics-sim/references/destruction-pipeline.md",
+        "bytes": 219,
+        "sha256": "d27703a48f8bd34f551a7cf1c304b838e68dcf30cb07dff4e7745cdbd89526e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/physics-sim/references/rigid-body-presets.md",
+        "bytes": 317,
+        "sha256": "f1a1bd9a809ca365b4f3d3093fbbc202d98777568f60f6853045865cd61d6411"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/physics-sim/references/sim-bake-checklist.md",
+        "bytes": 162,
+        "sha256": "643f42157009f8b653abee9382d126d5d49b7d9bbf46d49c1e434ad08ee8c406"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/pixel-art-style/SKILL.md",
+        "bytes": 834,
+        "sha256": "456abb3101ed885ec733ecbdeb9b9834b77d48e3fdb0b13a10e0040d54f15a34"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/pixel-art-style/references/texel-rules.md",
+        "bytes": 153,
+        "sha256": "766896b1e93681d63cfa56e2ff2704c90dfb66b752033baccdac1c7e87ebac24"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/procedural-modeling/SKILL.md",
+        "bytes": 3594,
+        "sha256": "143556702f08e2bcab1d61dc38c0ee953bf90835483ebbaf1058c9e8c2364e03"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/prop-artist/SKILL.md",
+        "bytes": 2911,
+        "sha256": "f8db44db9707474893cf265592242148cbe7b4a597eed1f017c25131fb2b91ff"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/prop-artist/references/everyday-prop-checklist.md",
+        "bytes": 331,
+        "sha256": "e62b07c0c62be963ba101bf1c91340204c750fc244a37f0a156618bc436920c6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/prop-artist/references/kitbash-library.md",
+        "bytes": 422,
+        "sha256": "e1c50514a674920efe7ed745d1f21ebc1fb1bdde38ace132909e5524759fc5ea"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/prop-artist/references/prop-tiers.md",
+        "bytes": 743,
+        "sha256": "8f3427f8c38bc97780ab5f11c86a07d66c08c13b20ba4e7f995859e77eb4af56"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/psx-horror-style/SKILL.md",
+        "bytes": 2383,
+        "sha256": "50e981f2544c40cebd765d13ea487568b9ff50ac173e38d167d5373fa303d815"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/psx-horror-style/references/psx-horror-budgets.md",
+        "bytes": 239,
+        "sha256": "052625a244d6b32ca228de8cb36718251298ea3697bf51e607d47523d46f815e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/psx-horror-style/references/psx-horror-palette.md",
+        "bytes": 147,
+        "sha256": "3981ce818a6eb5f658da8e5e32a5f8ae02323ae0e0fd1133d22471350a6baa68"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/qa-review/SKILL.md",
+        "bytes": 2335,
+        "sha256": "14bd366e4c7831973d67e74580ebfeafb1749ce1530ef64ba900d097ac38fce0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/qa-review/references/qa-verdict-template.md",
+        "bytes": 239,
+        "sha256": "25ed0cd39ebb15385287b41f3f2ababe871b52e80887846013b6d7db5dc6e15f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/qa-review/references/screenshot-angles.md",
+        "bytes": 141,
+        "sha256": "5134187e427027fc6fd4187df6be9168e8db361801b08683899ac6c89dfa4091"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/realistic-style/SKILL.md",
+        "bytes": 4132,
+        "sha256": "1e61757ec4f9fed5502e7a2c145bf1a8b01da3a6e0988b32c042d1eeeab1b491"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/realistic-style/references/pbr-values.md",
+        "bytes": 1487,
+        "sha256": "1da57036ca3897796b40c2c802fb0f8fe3a3300b101c78964a51366ce003954d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/realistic-style/references/scan-cleanup.md",
+        "bytes": 1421,
+        "sha256": "afedf1eed50739af7d1868155cd3c56356770638c6a49d477adb459498d6d266"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/asset-pipeline.md",
+        "bytes": 5195,
+        "sha256": "f395dd0ca860c8021743b96fdb5d04af97d578cdfba3e7b2630cd5a56cfa8d05"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/mcp-integration.md",
+        "bytes": 3455,
+        "sha256": "7a57483e961f901d0c0e611163615649b26383a55415c88286f962aa8fd9e29f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/mcp-tools.md",
+        "bytes": 3420,
+        "sha256": "88edc2aef19f075d5566cd13bb74c32968a149bc6462ebffabfe7ed43df5ddfb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/naming-conventions.md",
+        "bytes": 2064,
+        "sha256": "3573b3dfecf813c18821922c62e815d9969a0c68349813769a7c3f526aafb3e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/polycount-budgets.md",
+        "bytes": 2457,
+        "sha256": "7745680c18fdc83ef06698b590c6af442a604766186a49a14861fa8d487a0a75"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/reference-analysis-template.md",
+        "bytes": 2857,
+        "sha256": "757ea985ff38840b2c734d44b4c6cdaed38840271a794b393c2a5e8e950f253c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/reference-image-match.md",
+        "bytes": 8976,
+        "sha256": "3d43bbb8d05c0219a965b033012995efa62d3f6b85fb25dbffe6bdd44f48aa14"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/validation-checklist.md",
+        "bytes": 3391,
+        "sha256": "f865c62f1ac66881d67734bd72849d26f81fbeced5bc0bfd1e7b9506a8baf148"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/references/visual-match-checklist.md",
+        "bytes": 3505,
+        "sha256": "6b8e4431a718a314ae80cdb87cdec4b237f6a15b5d5debcbf088b8c685a31b79"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/rendering/SKILL.md",
+        "bytes": 4725,
+        "sha256": "abf41a30b17a29cc09efcbecf9e163e7f0d30a2b5d6c2f2700acf85a788deff1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/rendering/references/npr-rendering.md",
+        "bytes": 897,
+        "sha256": "9fef29b76905d04dbe5ab905b0073a14465531ef7d750491637d91563c1618ff"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/rendering/references/render-passes.md",
+        "bytes": 1002,
+        "sha256": "3bd1590431349b76ccb82a3d3589779baa29b1426c42f900cca19c1332f1a313"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retopology/SKILL.md",
+        "bytes": 3885,
+        "sha256": "cbb994cb58dae09252fada1304f1de9f01a4eff1faec6dac5120427d10fff083"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retopology/references/facial-retopo.md",
+        "bytes": 1076,
+        "sha256": "84803d2408683f77ecdf56048c73232e85a5ae5fceeb8bc361809d8875149c2b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retopology/references/game-cinematic-topo.md",
+        "bytes": 1063,
+        "sha256": "86a6325f1f6417fb2d944e6c7cc11cf05ec5c6ab254294a1028b9df667f95390"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retro-16bit-style/SKILL.md",
+        "bytes": 518,
+        "sha256": "ed44909913fc534a1960533b82381a35baca326830a52f2969af2a52997f7223"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retro-16bit-style/references/sixteen-bit-notes.md",
+        "bytes": 120,
+        "sha256": "21165b16ecc4ad3a14e2a5ae6cc2dd5d1cf3d58bff301e45c3c593906b7e9d26"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retro-8bit-style/SKILL.md",
+        "bytes": 596,
+        "sha256": "0a079ab1525070e824d19da58f691a42ea9768e7ed17b37e6a0c2cf9d45eaa4a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/retro-8bit-style/references/eight-bit-constraints.md",
+        "bytes": 125,
+        "sha256": "91181be429d6d86c1f5224e32bfe2c8ae3dbfadb4107a65476f7397e3f209f2e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/rigging/SKILL.md",
+        "bytes": 3811,
+        "sha256": "a5469b3a46f46e659b17e0afd0fb0b1c41751e60246205af785d1dc316a32f9a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/rigging/references/humanoid-rig.md",
+        "bytes": 1044,
+        "sha256": "975f962367b681d879273671fbc26c111bbfd370eb2751bee3f6ea6a045659b8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/rigging/references/mechanical-rig.md",
+        "bytes": 1100,
+        "sha256": "d6f9cbb73e44f0e54ec1d31ededf58b48c9a016ffc7051b6a543f083ef42410c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/scene-assembly/SKILL.md",
+        "bytes": 2293,
+        "sha256": "9aad0ebdeac897304989b9a06efdaa566a76962ef9409e6e4076474dec23e34f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/scene-assembly/references/collection-template.md",
+        "bytes": 201,
+        "sha256": "cac0ee86159b18a1acacfc90d04c16261a5ddbe89dfcae5a813331ae603555e6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/scene-assembly/references/linking-overrides.md",
+        "bytes": 272,
+        "sha256": "dabce0052c44b45b530430577e857f012b5edb22824f04dddd37e8c7aaeff0c1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sci-fi-punk-worlds/SKILL.md",
+        "bytes": 804,
+        "sha256": "e1aaeddf86711bad2547b8ef445347a3f51c1e580472a06c91612fc60e2356f9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sci-fi-punk-worlds/references/cyberpunk.md",
+        "bytes": 104,
+        "sha256": "9bbe9d9f2c63fcaa17a3381f89b47f29ab47dce5ae2a7022ba546f8f079e2514"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sci-fi-punk-worlds/references/diesel-atom.md",
+        "bytes": 127,
+        "sha256": "da418e28eb332691a712316de1059e6961b5cf21ba8dbd6e39c4aba8da526a22"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sci-fi-punk-worlds/references/hard-space.md",
+        "bytes": 107,
+        "sha256": "24c30fe300fa1a516a2a5c7033284d85e1ed8d57bc95406fb12fa74d4b2b1906"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sci-fi-punk-worlds/references/solar-bio-clock.md",
+        "bytes": 169,
+        "sha256": "c2576dbd0deaf7f0b8b10ee518737db4e3e22535c750fdd45f91263b4d227677"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sci-fi-punk-worlds/references/steampunk.md",
+        "bytes": 90,
+        "sha256": "2ff823e9b2404803fb9af32c0bd038f55efc409d5dbf5235c18f7b07877a916e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sculpting/SKILL.md",
+        "bytes": 4250,
+        "sha256": "fa84c5b530fe66ab335c6c766ffb10e49152b05b45adfbe316b0de306e3a98a0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/sculpting/references/brush-guide.md",
+        "bytes": 1127,
+        "sha256": "84fe39b75498e31709e2f9b98b62eb671e1e4b6eecb6a949e1270fbc210e0f80"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/set-dressing/SKILL.md",
+        "bytes": 2043,
+        "sha256": "c35d19573a97282de73f1fe1e1ab9e447d279052a98db76c8faec8a3cd3fbd6b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/set-dressing/references/density-map.md",
+        "bytes": 98,
+        "sha256": "cd0cf82bb1da84a5919ef27c197650116f6967cfb8256c44d3d7af10ff1132ad"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/set-dressing/references/story-clusters.md",
+        "bytes": 193,
+        "sha256": "6749d8e2abfdd2ecb59bfb976b893ed1e5fe618e64810866c27ea1c5da2a3714"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/stop-motion-craft-style/SKILL.md",
+        "bytes": 836,
+        "sha256": "4459f37cfbbd0f9c812fa9c36c1a7206296413ec998ddb5d25f5299c29443cce"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/stop-motion-craft-style/references/claymation.md",
+        "bytes": 109,
+        "sha256": "48a8cb12df2d092d53ff63433e77ce949dea8be34388cda5e40f218727e7c6d1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/stop-motion-craft-style/references/paper-craft.md",
+        "bytes": 104,
+        "sha256": "a003368df85a64fd21c5638ab71124fb391aa2ad3b7e9812d0cd24b8e6765baa"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/stylized-style/SKILL.md",
+        "bytes": 4404,
+        "sha256": "3e819081e503a6de37ae4f2e9ffc2fa54ba4b08808eeb764c2f2a19519094129"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/stylized-style/references/npr-shaders.md",
+        "bytes": 1121,
+        "sha256": "acba8c1818ab1099f4ad0ad7cacd8126b3274fd0ba6da55a30001b391e0d519c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/stylized-style/references/palette-examples.md",
+        "bytes": 1036,
+        "sha256": "31dfc76206c76ad5831636e56020879573eda56a695948860b5b235a6e85fa9a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/texture-workflow/SKILL.md",
+        "bytes": 4026,
+        "sha256": "9f8b86bc7fb7350d3195c7a641fa6fc33e6350fbf1364ed55330ff8b04249a9b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/texture-workflow/references/bake-troubleshooting.md",
+        "bytes": 1136,
+        "sha256": "13d12f59de2a70e76b02f6e611acd9582c283ba6d829cbe3fa513f361d04a026"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/texture-workflow/references/orm-packing.md",
+        "bytes": 891,
+        "sha256": "9b8b1cac124820d8d0fe0e6d4f610d55532caaffd446e6a3aed1a47f26eb5d6c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/unity-export/SKILL.md",
+        "bytes": 2407,
+        "sha256": "a3d58deb6512e979a4a3cdcfeafde97c6bfb5c743975025bd58279a73bcb452a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/unity-export/references/unity-checklist.md",
+        "bytes": 242,
+        "sha256": "07828d5975162227f2324d723e58deff43821e488da33b3772cd517a5c7d9a92"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/unity-export/references/unity-materials.md",
+        "bytes": 181,
+        "sha256": "90b3edb37a5b1d535c8bddb02df9d28eeaad2ea16d0b931294c8366d74fc728b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/unreal-export/SKILL.md",
+        "bytes": 2452,
+        "sha256": "9109f7964bb14d3bbad2a5f97fc7a0612317f5790dff638642801d1ea81f5a01"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/unreal-export/references/ucx-naming.md",
+        "bytes": 115,
+        "sha256": "dbe9bcb9f1ac477c0b0dccc912e15e5c9eb221c7e1abe678d5b3aa2e22191a65"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/unreal-export/references/unreal-checklist.md",
+        "bytes": 249,
+        "sha256": "5b8c6f5cbeac3bd7c7c8d18df65d0a16f8e4b39a54876625cf7bd0d88ce531c8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/uv-workflow/SKILL.md",
+        "bytes": 4240,
+        "sha256": "1e55a08843199640cc9d6a957ff40f96d077c00d74d6e1d95b81da8adceaba8b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/uv-workflow/references/texel-density.md",
+        "bytes": 542,
+        "sha256": "3b0b6bcb6468f1f630496176fe28ecd128f1638028260ba6f546324ddf9f3dcf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/uv-workflow/references/trim-sheets.md",
+        "bytes": 951,
+        "sha256": "5b16006a6b4fe5107404ec404b9c27f9393613e2d6fdbdd63ab04dd2458b08e4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vector-style/SKILL.md",
+        "bytes": 500,
+        "sha256": "ed736c9aaeb13152087dd743e3b3d9dadbbc14b10f764545413bb596338767e9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vector-style/references/vector-rules.md",
+        "bytes": 97,
+        "sha256": "cbe438c8cdeb66a345c8754782fde60004e03fe657dc02d71b4c6d8dc69689ce"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vegetation-artist/SKILL.md",
+        "bytes": 1992,
+        "sha256": "3b1f43f0f456b95f5c00f1372f64db75f34967c581b02068d80ee6ef63d476ec"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vegetation-artist/references/leaf-atlas.md",
+        "bytes": 111,
+        "sha256": "40b60d3d2ea7ac44feb1641574fb96c6929d84e4379ea7c43db21fede26ff677"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vegetation-artist/references/tree-lod.md",
+        "bytes": 129,
+        "sha256": "658a4689ef1071cfbe3330dce7b44b5641f54971274bdb450a32a4097bef3a9c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vegetation-artist/references/wind-vertex-colors.md",
+        "bytes": 118,
+        "sha256": "d4c65000899c94ca72fc7c701ce87c21db859927b6ba41ecfba6feb6e2fb16a9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vehicle-artist/SKILL.md",
+        "bytes": 2999,
+        "sha256": "5a2414566399167883d947e0cbf5149ca056b52334d2a5ad341948f6241db6b8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vehicle-artist/references/proportion-blockout.md",
+        "bytes": 528,
+        "sha256": "19b62ebf639cb0a8f920f19b3e5563b9fce34640900b84b75a121dc8627e3008"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vehicle-artist/references/vehicle-lod-targets.md",
+        "bytes": 291,
+        "sha256": "fee8c1c527aaef49787339537b5e1cc162dfdd0fdb5b1603c6d96607816f74e6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vehicle-artist/references/vehicle-object-split.md",
+        "bytes": 369,
+        "sha256": "fbe75056f19a9f2a13ea3ed200cb23a2be0401a68c2c884d0412c5c88a4ed79b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vfx-fx/SKILL.md",
+        "bytes": 2487,
+        "sha256": "4ea783380362cab44aa635f5cc967e46d6b1bf74061341a576aa4f37b3c72b0c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vfx-fx/references/fx-timing-brief.md",
+        "bytes": 227,
+        "sha256": "e230decf5efb23bf26310a1ff63175f3ec156b7a9052f88af4888a809f2aa821"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vfx-fx/references/game-fx-export.md",
+        "bytes": 282,
+        "sha256": "bfe4e4e16350ebafcea1a2c3264d909df06bf24f5a58b3d4e8f6cd909b5bba09"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/vfx-fx/references/volume-domain-rules.md",
+        "bytes": 248,
+        "sha256": "d52798361bd001faf7a578143f6dded239f064600093a43f63e0d594be72be54"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/visual-console-eras/SKILL.md",
+        "bytes": 627,
+        "sha256": "1f8b5bd4909902ae48f3408cc8f5aa15f027fe95a35dc4929318a15ba315be6a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/visual-console-eras/references/crt-vhs-film.md",
+        "bytes": 183,
+        "sha256": "ef930b57e4fb88e674b9124393ab19180e8abac3a09abb1bb87d9d018214a6e7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/visual-console-eras/references/ps1-ps2.md",
+        "bytes": 145,
+        "sha256": "4a3a75bcbf8c806a9330cae49cb8f1a38eb72e79092d908065847e3961d118df"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/visual-console-eras/references/ps3-ps5.md",
+        "bytes": 172,
+        "sha256": "7570e9bacc5eb1ad09a1a8624b497af6064cdb416ae77b0aa336823f239dd48b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/voxel-style/SKILL.md",
+        "bytes": 1974,
+        "sha256": "1c1f73db79a3b1bab0a6ca90805a766328b1200965c6b4d70a34268514e52309"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/voxel-style/references/voxel-characters.md",
+        "bytes": 137,
+        "sha256": "1e83c229b038898335710cbe6d0101eaa29d243114d91df0f72f55564c3f528b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.claude/skills/voxel-style/references/voxel-grid.md",
+        "bytes": 154,
+        "sha256": "70d5feccae4eba8f329c0ea959e50c3535bb2d71d2bdce5fe23bb7488c2ec190"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/mcp.json",
+        "bytes": 361,
+        "sha256": "44066bddaf90393ae4d65a7598e719e8cf3ebf66b044e8f4b7ae9bd799d7b3bf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/analog-found-footage-horror/SKILL.md",
+        "bytes": 813,
+        "sha256": "d847723638791210fa207b08fa97c6b32a096ab2bda779fe4c9aeb475fcd84ae"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/analog-found-footage-horror/references/found-footage-camera.md",
+        "bytes": 101,
+        "sha256": "70d39bcc7c6908247a32a15424964e8028ae77e2541f6eea7c7d414e925bfce8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/analog-found-footage-horror/references/vhs-comp.md",
+        "bytes": 107,
+        "sha256": "5f7774dfd77ffbd3118d1216653c14dea0d3a618b63ada9d85afaa7caf0fbf60"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/animation/SKILL.md",
+        "bytes": 3528,
+        "sha256": "a7c5fcef13d4f68c017a3f5052194cea3b359e38fb0807eb308f8075b1f398d6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/animation/references/combat-animation.md",
+        "bytes": 1113,
+        "sha256": "9db8019516af22e7b5ec8a2cb7fcc4f4631029bcfeb01a4cb7be8dbb74b36c3f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/animation/references/walk-cycle.md",
+        "bytes": 553,
+        "sha256": "5ac01bfacc8d3daa864362a70b3751cfd32a17710708f6f2c93bd1afee77dd6a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/anime-style/SKILL.md",
+        "bytes": 2144,
+        "sha256": "db0cd6332505265cca20828f5a4042db8fb5db5751fb3fc020c49b97f31ea74f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/anime-style/references/anime-proportion.md",
+        "bytes": 255,
+        "sha256": "da1491ff6ab873a6b3caf0d61be916d667fc50c5a8cb6f45259c1cf13d13aee1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/anime-style/references/cel-shader-setup.md",
+        "bytes": 225,
+        "sha256": "33358afbcd5a35a5768d206ee84d771369ef6d7542443cc6da652a677cd34c49"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/apocalypse-worlds/SKILL.md",
+        "bytes": 769,
+        "sha256": "20231b4b129f9c07fa169e47a53193152dbaa5b5a861ca283e7c3f63a849ac88"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/apocalypse-worlds/references/dystopia-utopia.md",
+        "bytes": 122,
+        "sha256": "bed1a7e8b4217d3d9546818f6f804843caecd66f3617f67242b2a67b6366bbac"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/apocalypse-worlds/references/wasteland.md",
+        "bytes": 88,
+        "sha256": "947d36ff9b2d24d55c1f98d289a88b72b07737868ee166c924520b2bd882c374"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/archviz/SKILL.md",
+        "bytes": 2000,
+        "sha256": "3b74d2914d7ff31a017d1948fca6c746676f71b4ab80bc87c25c9a7aca1d28b8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/archviz/references/archviz-camera.md",
+        "bytes": 127,
+        "sha256": "6c3697c0419fe740f653469cf9dd43bd303ae61bcc9f4c02402886fb1d021837"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/archviz/references/archviz-lighting.md",
+        "bytes": 138,
+        "sha256": "96a6f30417469bebb2181fde5ed8bae122164d4a7884219dd8d0b8075f686fcb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/asset-optimization/SKILL.md",
+        "bytes": 3750,
+        "sha256": "37a0f4a04b9015ca892a4c87529737e900e77e58f3022b886e932ab5cb28533c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/asset-optimization/references/lod-strategies.md",
+        "bytes": 514,
+        "sha256": "3aeb430c3f00a7be39318d2959a9bc0fcbfa53e113fc3034ac0d1496c9830cc7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/biome-worlds/SKILL.md",
+        "bytes": 579,
+        "sha256": "3989f679d289b1d4455fe9b40804a6351d61587caf893c90f04e25469a799423"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/biome-worlds/references/biome-cheatsheet.md",
+        "bytes": 308,
+        "sha256": "5472b732b9da60a1e24221d486fb8782d87179b82a8137c02d2d1311994328a1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/blender-director/SKILL.md",
+        "bytes": 19704,
+        "sha256": "ba10ae3243590f94fb114b6cb1e476f8f0510f0a99de100e8c14651d081bc008"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/blender-director/references/skill-routing.md",
+        "bytes": 4234,
+        "sha256": "8ab89973765d191ecd3c31f26f1c04c3ac77d55f6984244e34b2402d2ee94a04"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/blender-modeler/SKILL.md",
+        "bytes": 5158,
+        "sha256": "00835b5d2281ae056e4bd4b167540a10c39ae95d9a9a4f12828ce875dce8c12c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/blender-modeler/references/modifier-stack.md",
+        "bytes": 1412,
+        "sha256": "705b242c0c4f187ef76287a5048f7a28ea7f153c134ca48edcc015af796c900a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/blender-modeler/references/scene-organization.md",
+        "bytes": 980,
+        "sha256": "fa659b29d4be872918c3cb45bce294e535e99baa6acb27c6bf3829d381cf21e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/body-horror-style/SKILL.md",
+        "bytes": 779,
+        "sha256": "a4fb0440ef386441a98eaafdae5b80e9488eae2ec7e8490036fbedfde05317d3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/body-horror-style/references/mutation-cues.md",
+        "bytes": 112,
+        "sha256": "a0f709aaf05e8902006966b1df03d587f27914afffe365b4d095759e06d550d0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/brutalist-mood/SKILL.md",
+        "bytes": 569,
+        "sha256": "b59a857a600d8c7c38ae7bf6663dad494ce64f30a03edae527bdb449774e3141"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/brutalist-mood/references/brutalist-forms.md",
+        "bytes": 107,
+        "sha256": "38f291c3036d6c4c90550764fd841c7e2de62cb561759cab97fa0ce52903e00a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/camera-cinematography/SKILL.md",
+        "bytes": 2673,
+        "sha256": "0838fe51a882af69b47d598b09ef3c921852e498a394d35b793d607826e43ece"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/camera-cinematography/references/camera-move-library.md",
+        "bytes": 355,
+        "sha256": "928db1846e42139845360bc5e6c5f8ec0165445ba15c7a262b01a2e175fcaf5b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/camera-cinematography/references/dof-guide.md",
+        "bytes": 177,
+        "sha256": "4824aa3465476b94ea76070e33c4c0ae7d78065f71b4da88517e6fba38995b29"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/camera-cinematography/references/lens-and-composition.md",
+        "bytes": 326,
+        "sha256": "5d706c214dba9fa7f630f5e0634bb9b93ea76a7c77995d2d95d8633006a78375"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cartoon-style/SKILL.md",
+        "bytes": 1056,
+        "sha256": "9825cdd0501fed306ee94f05820d1a84198b9a007c50a16bf3a5aee4ea43b0fe"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cartoon-style/references/cartoon-shape-language.md",
+        "bytes": 167,
+        "sha256": "79b93e6725c7b3dd0e7a314b7fd94bf0f5cb84d06850766b5d39c524fcc54d54"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-archetypes/SKILL.md",
+        "bytes": 860,
+        "sha256": "8a105e03c2b67e6d129cc72016640b0ba0e2cafd36bc8560b1d1c993bebf57d4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-archetypes/references/fantasy-ancestries.md",
+        "bytes": 163,
+        "sha256": "271843960d85c73d5fa906f9e9631f9095fcbf68901e056c8b246a9d435d5999"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-archetypes/references/horror-bodies.md",
+        "bytes": 194,
+        "sha256": "73285b1fd654e71dc072e3708c482e5f5388f7f8c10753a116b9155aea4d700a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-archetypes/references/role-kits.md",
+        "bytes": 171,
+        "sha256": "77a6c3dafde029fbf45aaf4958e99be8daba2a40b977e11157d26b3ac371881f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-archetypes/references/scifi-bodies.md",
+        "bytes": 136,
+        "sha256": "c25128d42c574b2038e1197b45ff8a5d49423359a9b50de57b47bd502cddd8fb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-artist/SKILL.md",
+        "bytes": 4151,
+        "sha256": "bf51f1a2be3e8804b83a7ef97278e37308870aaff81c7aa2a3e012ff8c837054"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-artist/references/body-proportions.md",
+        "bytes": 484,
+        "sha256": "1e4b4259377a3e3d75047609ad54455978a5ac0fb44ef1e83765ebf18bc5be54"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/character-artist/references/facial-topology.md",
+        "bytes": 1115,
+        "sha256": "4374fbe740605e9b736d92c15a51371e3bb8a068f32d4a3eb21d73a47a400d8e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/chibi-style/SKILL.md",
+        "bytes": 601,
+        "sha256": "8359bbfaba12b298c4028c7a0bb1d1ed9a0c28ab40ea18d44e021c1ea28030fd"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/chibi-style/references/chibi-proportions.md",
+        "bytes": 102,
+        "sha256": "456405076c0acae6ae3bc6186faa1839f9c2c17635070bd498daf7bd043eaa5d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cloth-sim/SKILL.md",
+        "bytes": 2499,
+        "sha256": "adc458f300a734c647ff3d4f83ea8c06fbb73859f0be89693d7057848175ea22"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cloth-sim/references/bake-targets.md",
+        "bytes": 239,
+        "sha256": "b22280b49535d0adb569cc8ae8d9787c3816a7b6f34ef0277d00845d06a5da58"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cloth-sim/references/cloth-settings-presets.md",
+        "bytes": 436,
+        "sha256": "ab3b21ac096692aaeba8699d609afcd5ee9d2431af719fb8aac1ed5b70bc0515"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cloth-sim/references/pin-and-collide.md",
+        "bytes": 375,
+        "sha256": "2a67fb37f134ea44df0c2790d33b75c6f9aabc1229338fe367f466fc9abb12d6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/collision-proxy/SKILL.md",
+        "bytes": 2301,
+        "sha256": "35c3b05ea2b31591cfe9c480730e2963887d7dcc88c80eb891d0c4abdc820af6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/collision-proxy/references/collider-recipes.md",
+        "bytes": 299,
+        "sha256": "28e5048f5b87f80e608e0dda668ff3b94dafb6c040e8a0b7afea803f27d2b4e9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/collision-proxy/references/engine-naming.md",
+        "bytes": 201,
+        "sha256": "1fb5d09885ce99f4ede53f3f9c9506217aa0e3d95e74adf0d7408a48f4c3358d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/comic-book-style/SKILL.md",
+        "bytes": 883,
+        "sha256": "82833b34215774d2ee2df3f2ef3055340322e3b0112f869e60fd6f6c4cd09735"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/comic-book-style/references/ink-tone.md",
+        "bytes": 152,
+        "sha256": "82e66dc1bc846836e762bbd54de742ef36d0be3e084569300ad2535e7ff0829b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/compositing/SKILL.md",
+        "bytes": 2308,
+        "sha256": "d33e636d269511fb3b4bb5769562ded33533d9d4b2dce7c67b128d6cbe65ddbd"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/compositing/references/delivery-outputs.md",
+        "bytes": 142,
+        "sha256": "9376ba656e36b8cf3d9b3ce09bc4ea357d2b4ef918c86ae06269af24938b0d39"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/compositing/references/grade-presets.md",
+        "bytes": 382,
+        "sha256": "b35116d7b8b4d4dfe379fbc7b37ee64b7adc4272a49fe04b7f8ece27261e3183"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/compositing/references/pass-stack.md",
+        "bytes": 181,
+        "sha256": "cd94dee28491713a5b08cf36f119586f77296b7b2f764a190bc530f4dba17e3b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cosmic-eldritch-horror/SKILL.md",
+        "bytes": 828,
+        "sha256": "e8300004e948d25dfe22fd203234b5788797790e81b71f2bdb8af27f5ba28621"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cosmic-eldritch-horror/references/eldritch-forms.md",
+        "bytes": 177,
+        "sha256": "0faeb5fdaade59864d6551548caeef39e5b336afc6864a9f4aa3d5b2433777da"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cozy-wholesome-mood/SKILL.md",
+        "bytes": 652,
+        "sha256": "66acfd75a99beb56174e5b318a8af23d364daede3f81999a0525d767ecd2e9c3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/cozy-wholesome-mood/references/cozy-palette.md",
+        "bytes": 104,
+        "sha256": "d52c4e2a8b2081d30466a0808b2df1905e4db4768e149a3d32ad5dd0c5170181"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/creature-artist/SKILL.md",
+        "bytes": 4135,
+        "sha256": "06176b12ab1b84fcfc0bc0d15952ff744948496908461a947da42c6f5ec3a0c7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/creature-artist/references/flying-creatures.md",
+        "bytes": 1154,
+        "sha256": "9fa9803d5c51c987ebc7e71d6b7a82a3b5d7eaf2b6c109f8d3ca076c220d99c4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/creature-artist/references/quadruped-anatomy.md",
+        "bytes": 1171,
+        "sha256": "04b15116073da0bf31e1c8824e6915cb811bbd7d1b1892fbf19d8204e3370641"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/dark-gritty-mood/SKILL.md",
+        "bytes": 567,
+        "sha256": "30de630a0278f4b0e8690bca0858f127448cfbb4b3884d45b54853f2a5f9c53e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/dark-gritty-mood/references/gritty-materials.md",
+        "bytes": 125,
+        "sha256": "25ec84b1a6637c831f66f58de351a9b44e085383390ef6fc51e340de030b9aa5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/dream-surreal-mood/SKILL.md",
+        "bytes": 519,
+        "sha256": "610484250488b7f5ce6ed0dc0ef2a5567a792550cda8de1209b84ebf65dc1003"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/dream-surreal-mood/references/surreal-devices.md",
+        "bytes": 125,
+        "sha256": "6a50e62a43322c61e5a25b2ea75f3aa0b7878e40edefef4698dfffac97a7ccbc"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/dream-weirdcore-style/SKILL.md",
+        "bytes": 789,
+        "sha256": "0d932dc319e043ae748bd99bee57b4a35d587f70633ce396ff6868a38ccb7d72"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/dream-weirdcore-style/references/dreamcore-cues.md",
+        "bytes": 113,
+        "sha256": "8edb025ed97b053a524fea93390b327e8d404ed3dc9ee01984ec54b94ebfab89"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/environment-artist/SKILL.md",
+        "bytes": 5041,
+        "sha256": "989c55a26e5db78bf719bfbbe0ba00e0fb1319a4816bce07c08a11472b2cd321"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/environment-artist/references/composition.md",
+        "bytes": 1241,
+        "sha256": "422dd5075cf943a3b506fbcd8ae806458f9a0811c14880ee84c9213f50a21277"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/environment-artist/references/modular-kits.md",
+        "bytes": 890,
+        "sha256": "90cf2c12a88065bb787a6748ce2178a7d73bf02d159aeac0907ece203690bd9b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/export-pipeline/SKILL.md",
+        "bytes": 4185,
+        "sha256": "5e754b14b0cad83a6a9fa939c64082be3b2358c74f4cdad637c8bd179d3314e1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/export-pipeline/references/engine-import.md",
+        "bytes": 753,
+        "sha256": "a3df6b555aa8d55c2ae851537622804234f1613cab54003dfe93f307192cd153"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/fantasy-worlds/SKILL.md",
+        "bytes": 812,
+        "sha256": "6586b1353684f32be7a5aee74e7e0746b67d706d155e05395c69622b22412887"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/fantasy-worlds/references/dark-fantasy.md",
+        "bytes": 90,
+        "sha256": "7e1408aa4ffa6d1a55c40472d4de5265d3b2a25aa9654cfdc161001e61bf9165"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/fantasy-worlds/references/high-fantasy.md",
+        "bytes": 102,
+        "sha256": "4f9a16a88d970891d624b6fc1dcc202703f5fd01feab768d60302aebfa0399ad"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/fantasy-worlds/references/medieval.md",
+        "bytes": 91,
+        "sha256": "2a23cfce2b16c31cf0bdccfbe7a196bb3464ee35a0bfe87414ecd9b047cc3d08"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/fantasy-worlds/references/urban-fantasy.md",
+        "bytes": 92,
+        "sha256": "e70df9f50760789a916778611954347405b555c25b91efeae97d7a8c19a295da"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/folk-horror-style/SKILL.md",
+        "bytes": 741,
+        "sha256": "2244503d14789a67ef575110b5021532903649ee057b3d6b41d78cd93bce9987"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/folk-horror-style/references/folk-motifs.md",
+        "bytes": 103,
+        "sha256": "076d99093765dc3fe0a546ded7f55ee687dd24406e7dd1c304d2df84e4d18a19"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/frutiger-aero-style/SKILL.md",
+        "bytes": 570,
+        "sha256": "df1f254eb43008ec596929bf5a4637edca7890efacff01175b0ad29c08be8d4d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/frutiger-aero-style/references/aero-cues.md",
+        "bytes": 119,
+        "sha256": "c20a6844fc591a645ef50ccc2f67142791912fd30ed2ed7d2076af1595864735"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-action-combat/SKILL.md",
+        "bytes": 586,
+        "sha256": "ddc4f4337e4393a719686fbb361ea301068117785d437bc3786bd84dae6a5874"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-action-combat/references/combat-readability.md",
+        "bytes": 155,
+        "sha256": "7bbd09cc139f4a601245f4f94a62431d9ddd3c1187088115ee381a677d122a56"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-card-party-idle/SKILL.md",
+        "bytes": 626,
+        "sha256": "c99cc3778d6116478fb5e429145fbbf547f146caa49a61d2fbc7bd903a84b4ae"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-card-party-idle/references/table-stage.md",
+        "bytes": 121,
+        "sha256": "6cdf98f0183ee8184c4c32bc8a15a314656fb8efe024520b6a4ef3d9e18f0d27"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-metroidvania-roguelike/SKILL.md",
+        "bytes": 586,
+        "sha256": "76a2081f80e1cae07e0965de51a5598f27faa202c5bfa24dc6dc5ae7ab1d0adf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-metroidvania-roguelike/references/module-kits.md",
+        "bytes": 130,
+        "sha256": "7a864671fa732d9f5cb758c2abd011b46bfb120da286317da243aa797d88d70a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-narrative-vn/SKILL.md",
+        "bytes": 588,
+        "sha256": "1735186be7eac4a163bb386710935303140b9b643f9595a5e3597eb93f49f122"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-narrative-vn/references/vn-backgrounds.md",
+        "bytes": 111,
+        "sha256": "9b4f95ec8568d9503de95e9c0c82804da7d7796e65568d3d6bc463755ef600a7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-open-world-sandbox/SKILL.md",
+        "bytes": 595,
+        "sha256": "13ecd9b25663d115e5295df190c1660c64e467362588ef7c7bd7f34ebf4bc589"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-open-world-sandbox/references/open-world-landmarks.md",
+        "bytes": 117,
+        "sha256": "6dff673303ddef0d804a9ac739fad9fab9be60099bcdf4b5a301d4c4bbd710b2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-puzzle-platformer/SKILL.md",
+        "bytes": 562,
+        "sha256": "bc84121ef1cbaa8848d7f896e7de50984cafada33781d9cae949ad5b044b6fef"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-puzzle-platformer/references/platform-readability.md",
+        "bytes": 143,
+        "sha256": "d97342f588a5d80d391b6a16e3ef0b66f15557f95d2b98a41b6f6fe1b93f2392"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-racing-sports/SKILL.md",
+        "bytes": 548,
+        "sha256": "76d5979443d3c1064453a1d93c5c99668f7d98fff5081a7c12437b4cb04532c8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-racing-sports/references/speed-readability.md",
+        "bytes": 111,
+        "sha256": "5ce588434b65f3d19f33e4e9a3a10e7cc5627ed9dd82119964ebd3ed6eb751d8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-rpg/SKILL.md",
+        "bytes": 545,
+        "sha256": "677769b0c5ecaa6d88922a9f0e388ab78311f600480d076d459dbdd0dc7ef2d9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-rpg/references/rpg-subtypes.md",
+        "bytes": 196,
+        "sha256": "c127cfb9dbea69b24d1487f848cbdef5fb2adfe74ef95f9846cfc3fd3ed71337"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-shooter/SKILL.md",
+        "bytes": 592,
+        "sha256": "2e26afab8838150687ed3120b5f9b62d8bf14f0ad7522f730699fc30ecd5f12e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-shooter/references/br-extraction.md",
+        "bytes": 130,
+        "sha256": "c21db93205a3ebfcfb47fe5d99f9c4a5e44495ef9d7171dd4b8e97ecd0045786"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-shooter/references/fps-tps.md",
+        "bytes": 117,
+        "sha256": "e50e2e2f538a85b7bdd622765e5ba523bf1ca7d42ddbae6c2dff5fa4823927c2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-soulslike/SKILL.md",
+        "bytes": 609,
+        "sha256": "5aed9670100a27af1873f29eef7f0438d41c23b46711bac26d5399ca006352c4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-soulslike/references/souls-spaces.md",
+        "bytes": 123,
+        "sha256": "978f32f4ce746bd1b881082a2eb50c56b7ac4e1051890fd68c73827d94003482"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-stealth/SKILL.md",
+        "bytes": 522,
+        "sha256": "c0f465acb37d661ee9712d85e2a164f8f4f4a2c4a4cdbabe2441ca499385737e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-stealth/references/stealth-layout.md",
+        "bytes": 124,
+        "sha256": "e5d8b693ffac5cd335a9ed06601f92a90c18b19c2c5f6f7e10c60e18dd2db9ec"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-strategy-sim/SKILL.md",
+        "bytes": 640,
+        "sha256": "18caa20a9f0b306a2bcd72377b5bb82f2dc1a97d0de647e83caaf5269cdea1e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-strategy-sim/references/sim-props.md",
+        "bytes": 114,
+        "sha256": "2c516e4fd208cca4bed7f22ca19396334f45860660d3c44537b37bb97cd2512a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-strategy-sim/references/strategy-cameras.md",
+        "bytes": 106,
+        "sha256": "7bc94f6d3bbd99352d4d55a5185445eabd9d59e4292ac0cdf7dd6f521fd48357"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-survival/SKILL.md",
+        "bytes": 579,
+        "sha256": "489f09af57c57bfb89a7c08ed37f05ee68a25715953515465cf87859ff31fd53"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/genre-survival/references/survival-reads.md",
+        "bytes": 134,
+        "sha256": "8bb42faa63a060d15d59132342d52324850db4eba56ae45890b1fe6d5aaa0d9c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/geometry-nodes/SKILL.md",
+        "bytes": 3905,
+        "sha256": "f04add65d17201c3d58d09575fc1da7408e95e270b35614e66bf0928663196d9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/geometry-nodes/references/building-generators.md",
+        "bytes": 1090,
+        "sha256": "18fbd0a59cfb4fd6bc8b15e838699c389b8db48042145d211559839ea2f3ee83"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/geometry-nodes/references/scatter-systems.md",
+        "bytes": 596,
+        "sha256": "e5554a81f75cf9efb14d59d7be204a7e10e9720c9f693777b3c844f8c17a6957"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/godot-export/SKILL.md",
+        "bytes": 1892,
+        "sha256": "262eeeffea3a67c7ab5c8165f8ec92f7605b63fd97c878acc92e4c25812ee96b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/godot-export/references/godot-checklist.md",
+        "bytes": 160,
+        "sha256": "9949c5db48c5dcfb59d62869fe5c5429fea2ce6d5985f2f1b224ca3f98e98db2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hair-groom/SKILL.md",
+        "bytes": 2666,
+        "sha256": "e812c1c8a205515a811dbbd405e2529250bacee7726e8efa222bbd5b58400476"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hair-groom/references/cinematic-vs-game.md",
+        "bytes": 336,
+        "sha256": "038314ddd43e5488df1c2fb989cea30376f2e97a8ea280299bdc42d0ceeae684"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hair-groom/references/groom-flow-regions.md",
+        "bytes": 233,
+        "sha256": "b7324d260b110ee3806ed148ab5ba689ac481778964d54fe51b69cc34dfe6959"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hair-groom/references/hair-card-atlas.md",
+        "bytes": 368,
+        "sha256": "0644d49318c0cd12a75790e9b1041051916360fedb01fe4f703d250cb87b2e0f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hand-painted-style/SKILL.md",
+        "bytes": 712,
+        "sha256": "fd8c4418c2f3c51ddb494d51a558b935dc6c3de7aa9bf65f45349e4b1aa0022f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hand-painted-style/references/paint-workflow.md",
+        "bytes": 133,
+        "sha256": "e1bd3e0cc8c7e64c8702df3f8f582365ffe2d47551a838e3ba166cbbaf1b0cda"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hard-surface/SKILL.md",
+        "bytes": 5599,
+        "sha256": "353ea5be095fd3cc9d3b4651a23087e3b20b43eb8a0759f99c227031ae96cb37"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hard-surface/references/boolean-workflow.md",
+        "bytes": 1039,
+        "sha256": "ee7a74ab530d40741864218f8604861d70b856ce478943b784235b6c7831df0c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hard-surface/references/greeble-patterns.md",
+        "bytes": 808,
+        "sha256": "289815eab3a92ac2ebb071f75423945f5d00015b29e693dafa37fc3bd857cdb3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hd-2d-style/SKILL.md",
+        "bytes": 705,
+        "sha256": "99e8833cee66d720b662643f51eb5ca42643ed35228d953a178eafe86c25b9c3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/hd-2d-style/references/hd2d-stack.md",
+        "bytes": 97,
+        "sha256": "e89724747037ac869dd941e96ad027b54d4becac7036aa916a58d7ac8857ec29"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/historical-worlds/SKILL.md",
+        "bytes": 795,
+        "sha256": "4c1dfa736de10462bd362e4f438ce3d8f1862aeb04502d7a3cfbd8b1b3cbb2d3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/historical-worlds/references/military-eras.md",
+        "bytes": 138,
+        "sha256": "ff9fe32020c23210f460b7b016de7e3a20b8f73a7531d13cc684f45a872487de"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/historical-worlds/references/period-materials.md",
+        "bytes": 183,
+        "sha256": "7d2a678f234c48419f38c249aa26b8fb28c6c9464dba2b9a137434799bffbb7a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/horror-style/SKILL.md",
+        "bytes": 5056,
+        "sha256": "ba007d86309da1569e30972f04d67ff2f2ed405b3c6d6a806642c0180ecae847"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/horror-style/references/analog-props.md",
+        "bytes": 1359,
+        "sha256": "b7559517815ef381d275ebd2ca93981b363041e8f0a806ffbf79458f5b69373f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/horror-style/references/horror-layouts.md",
+        "bytes": 612,
+        "sha256": "5a344c78d4c45433647323b853156705a128290ceb78a474f9677d80f3f94192"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/indie-horror-aesthetics/SKILL.md",
+        "bytes": 845,
+        "sha256": "1017c5f6adf8b3b6cc83a7a41ce4fda573f662be6d026641ae6905da509f0e1e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/indie-horror-aesthetics/references/corporate-horror.md",
+        "bytes": 107,
+        "sha256": "f7f9ad64c458b5c5335b11753fa511ccfa88b8a03c0b728c284c6235c5c16335"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/indie-horror-aesthetics/references/fear-to-fathom.md",
+        "bytes": 109,
+        "sha256": "a34dbadf1b6690824aa5a31d98e61cfaf65b7b69795d309a7819419a67c6019c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/indie-horror-aesthetics/references/location-horror.md",
+        "bytes": 193,
+        "sha256": "88b729ffe460c015f102d380f9899a005193fe9ddfa903dbc8212484458cd977"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/indie-horror-aesthetics/references/puppet-combo.md",
+        "bytes": 102,
+        "sha256": "194b8e70bd71ac6d373b363d0f31798186caefa2eda1fcacdda9c0ffd3e248b2"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/indie-horror-aesthetics/references/silent-hill.md",
+        "bytes": 109,
+        "sha256": "64a6dd8966bd68f3fbfb5287ba9bda2f375810ab4391dbc3b4bbc12a94d5c78b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/isometric-style/SKILL.md",
+        "bytes": 2024,
+        "sha256": "e6d15bb0b630709116109a60176c96e284a6a7760aacd53c6578c1f6c3e04a91"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/isometric-style/references/iso-camera.md",
+        "bytes": 167,
+        "sha256": "c1fc1882705994c7945f66863b6d274c6e5790b113e470abbd719dfcf32f0ba3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/isometric-style/references/tile-footprints.md",
+        "bytes": 201,
+        "sha256": "024eefec04a0e56d01e61419bb06307d7c8a2cfe6192947712963b5bdce15669"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lighting/SKILL.md",
+        "bytes": 3716,
+        "sha256": "a9ad1a183a4294c3e87101b63d26303ea499cfe8edc25c3b9a4c73f5e7b34232"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lighting/references/cinematic-light-rigs.md",
+        "bytes": 968,
+        "sha256": "651883fdad2ebba49f12514e01fce10d8e465c047f6e820d3f3a689c23b31e5b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lighting/references/horror-lighting-setups.md",
+        "bytes": 1180,
+        "sha256": "5b1b4767983ede817e27d63b5c772bf101842618d9cb4f023a4bf73561250c90"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/liminal-space-style/SKILL.md",
+        "bytes": 893,
+        "sha256": "b048ac56ef898ef3a4c528cc91581f51bb73e8a43442abf9d00a71f7ab31c6eb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/liminal-space-style/references/backrooms.md",
+        "bytes": 97,
+        "sha256": "d3469dfc4f8e3ae3ac7c5a19c1e37d75a1c93403cd1080c1826bb94eb95f9c37"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/liminal-space-style/references/empty-public.md",
+        "bytes": 121,
+        "sha256": "42254744fd7a8bafc76caa0506640f1d70476c9bfbf75ac554c83b0c83f82f49"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lod-pipeline/SKILL.md",
+        "bytes": 2363,
+        "sha256": "8025238b3ef5238e9d5304d8014645df2889e0fc09aa5d86de5fea57eafd5b0e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lod-pipeline/references/lod-budgets.md",
+        "bytes": 304,
+        "sha256": "188a4f4f8d9859cf1fa06629921569a86ac3902eb1c9fe60bc80f73ee18432c8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lod-pipeline/references/lod-validation.md",
+        "bytes": 164,
+        "sha256": "8d49b435f95e690dbc1e94995bc6c4fc6070bb551fe24c08baefc16675e8dbfe"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lookdev/SKILL.md",
+        "bytes": 2015,
+        "sha256": "7eb0de0bebf2c3235f46272f93aafc66c72b10493e0e84d42a5cb7c79395e6ce"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lookdev/references/lookdev-checklist.md",
+        "bytes": 195,
+        "sha256": "e32e5e812c5988fcdd4a88893c6df6a88158531b32349c46d642cd55ab785c57"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lookdev/references/lookdev-rig.md",
+        "bytes": 132,
+        "sha256": "9ac339934e95926aa795742b97d4d28566550cff18118571800a854aa9eb5a56"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lowpoly-style/SKILL.md",
+        "bytes": 3839,
+        "sha256": "614123f0f61c42963be1fc854b87d6f4f57a1ac601c724bb81355dd83230d57f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/lowpoly-style/references/ps1-aesthetic.md",
+        "bytes": 1197,
+        "sha256": "f893f3290c8cdf8bc4fa8590a21c88abd3146404e7f100bb86c57b7f89335c94"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/manga-style/SKILL.md",
+        "bytes": 852,
+        "sha256": "32895485256920528b4d56794f4dfbbf4a317e6b5f0d328ea5088df438b6da08"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/manga-style/references/manga-value-design.md",
+        "bytes": 132,
+        "sha256": "7061dffe244006547aef61afe9d2b4bbcefc2c21212340ef97939b8da9a89a53"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/mascot-puppet-horror/SKILL.md",
+        "bytes": 844,
+        "sha256": "21de6064e1a8dafea6be9a4050f033d47b49db93db604dbd58f35eae075efd47"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/mascot-puppet-horror/references/mascot-cues.md",
+        "bytes": 104,
+        "sha256": "89b042062fba08685d05840fec75240dc683889ca966f7f6f1b25d0b9a39b55c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/materials/SKILL.md",
+        "bytes": 3867,
+        "sha256": "fc86c8f2e292791a3bc4f238ae0f2120c52d61b393ef922c55860dd2b78e43b6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/materials/references/procedural-patterns.md",
+        "bytes": 1042,
+        "sha256": "e425b825109d850269192b5c6a856c33a422974b94b03c1bf2df256376edeb40"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/materials/references/surface-recipes.md",
+        "bytes": 608,
+        "sha256": "ca3213fd8943042fc4f32c01912ba3c98e04fd836f074b05d6678f96ffa204e7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/minimalist-style/SKILL.md",
+        "bytes": 647,
+        "sha256": "cd4cf9141a1c5c0b16b25c53c7fa9958addaddb4051e8eb9ce24f95565001b6d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/minimalist-style/references/reduction-rules.md",
+        "bytes": 89,
+        "sha256": "12aa72a9f171c7a0fc89747bf85221c8e0f022b44aada31902700d427f8ac15d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/neon-retrofuturism/SKILL.md",
+        "bytes": 563,
+        "sha256": "06cf7b0d833b698e2129bf4285791ff616c45a738af84f3212fdbc4c45a4aed5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/neon-retrofuturism/references/synthwave.md",
+        "bytes": 96,
+        "sha256": "29fd2f3c100e8e8b5711cd9b2a1116407c36c279889263db78f97e7219feae6f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/neon-retrofuturism/references/vaporwave.md",
+        "bytes": 86,
+        "sha256": "daa1bcd4e13f68a983c4ef0bada121565c9fc8ac044dbbb0b9421d97a2c71eaf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/noir-style/SKILL.md",
+        "bytes": 706,
+        "sha256": "f8179d4612fa288606116dfa42ac95bdba5cc9117677dc092ef716070616e039"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/noir-style/references/noir-lighting.md",
+        "bytes": 102,
+        "sha256": "6a241fd94eb4b7f1592733c9c2fb7cc6fcc9aaef2434697de42b81ecb035ede4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/painterly-style/SKILL.md",
+        "bytes": 820,
+        "sha256": "a5b263460a1a384d56151bedf7163611df1df6bcb9fe298b74066c87ffbadbbe"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/painterly-style/references/oil-painting.md",
+        "bytes": 109,
+        "sha256": "b3da6cd3f6565bc6ad3f1946a95d7e5b76175e46239f2f2662bea671d8fc98c5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/painterly-style/references/watercolor.md",
+        "bytes": 104,
+        "sha256": "5974fc5e46330809e5fdbf305181d012b5e258c46f92863005eb43c18ef5cbf0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/physics-sim/SKILL.md",
+        "bytes": 2496,
+        "sha256": "fa6a137145e5917b819b9948fcbae3614d3373190175193269ad152c67082d7c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/physics-sim/references/destruction-pipeline.md",
+        "bytes": 219,
+        "sha256": "d27703a48f8bd34f551a7cf1c304b838e68dcf30cb07dff4e7745cdbd89526e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/physics-sim/references/rigid-body-presets.md",
+        "bytes": 317,
+        "sha256": "f1a1bd9a809ca365b4f3d3093fbbc202d98777568f60f6853045865cd61d6411"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/physics-sim/references/sim-bake-checklist.md",
+        "bytes": 162,
+        "sha256": "643f42157009f8b653abee9382d126d5d49b7d9bbf46d49c1e434ad08ee8c406"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/pixel-art-style/SKILL.md",
+        "bytes": 834,
+        "sha256": "456abb3101ed885ec733ecbdeb9b9834b77d48e3fdb0b13a10e0040d54f15a34"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/pixel-art-style/references/texel-rules.md",
+        "bytes": 153,
+        "sha256": "766896b1e93681d63cfa56e2ff2704c90dfb66b752033baccdac1c7e87ebac24"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/procedural-modeling/SKILL.md",
+        "bytes": 3594,
+        "sha256": "143556702f08e2bcab1d61dc38c0ee953bf90835483ebbaf1058c9e8c2364e03"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/prop-artist/SKILL.md",
+        "bytes": 2911,
+        "sha256": "f8db44db9707474893cf265592242148cbe7b4a597eed1f017c25131fb2b91ff"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/prop-artist/references/everyday-prop-checklist.md",
+        "bytes": 331,
+        "sha256": "e62b07c0c62be963ba101bf1c91340204c750fc244a37f0a156618bc436920c6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/prop-artist/references/kitbash-library.md",
+        "bytes": 422,
+        "sha256": "e1c50514a674920efe7ed745d1f21ebc1fb1bdde38ace132909e5524759fc5ea"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/prop-artist/references/prop-tiers.md",
+        "bytes": 743,
+        "sha256": "8f3427f8c38bc97780ab5f11c86a07d66c08c13b20ba4e7f995859e77eb4af56"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/psx-horror-style/SKILL.md",
+        "bytes": 2383,
+        "sha256": "50e981f2544c40cebd765d13ea487568b9ff50ac173e38d167d5373fa303d815"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/psx-horror-style/references/psx-horror-budgets.md",
+        "bytes": 239,
+        "sha256": "052625a244d6b32ca228de8cb36718251298ea3697bf51e607d47523d46f815e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/psx-horror-style/references/psx-horror-palette.md",
+        "bytes": 147,
+        "sha256": "3981ce818a6eb5f658da8e5e32a5f8ae02323ae0e0fd1133d22471350a6baa68"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/qa-review/SKILL.md",
+        "bytes": 2335,
+        "sha256": "14bd366e4c7831973d67e74580ebfeafb1749ce1530ef64ba900d097ac38fce0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/qa-review/references/qa-verdict-template.md",
+        "bytes": 239,
+        "sha256": "25ed0cd39ebb15385287b41f3f2ababe871b52e80887846013b6d7db5dc6e15f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/qa-review/references/screenshot-angles.md",
+        "bytes": 141,
+        "sha256": "5134187e427027fc6fd4187df6be9168e8db361801b08683899ac6c89dfa4091"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/realistic-style/SKILL.md",
+        "bytes": 4132,
+        "sha256": "1e61757ec4f9fed5502e7a2c145bf1a8b01da3a6e0988b32c042d1eeeab1b491"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/realistic-style/references/pbr-values.md",
+        "bytes": 1487,
+        "sha256": "1da57036ca3897796b40c2c802fb0f8fe3a3300b101c78964a51366ce003954d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/realistic-style/references/scan-cleanup.md",
+        "bytes": 1421,
+        "sha256": "afedf1eed50739af7d1868155cd3c56356770638c6a49d477adb459498d6d266"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/asset-pipeline.md",
+        "bytes": 5195,
+        "sha256": "f395dd0ca860c8021743b96fdb5d04af97d578cdfba3e7b2630cd5a56cfa8d05"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/mcp-integration.md",
+        "bytes": 3455,
+        "sha256": "7a57483e961f901d0c0e611163615649b26383a55415c88286f962aa8fd9e29f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/mcp-tools.md",
+        "bytes": 3420,
+        "sha256": "88edc2aef19f075d5566cd13bb74c32968a149bc6462ebffabfe7ed43df5ddfb"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/naming-conventions.md",
+        "bytes": 2064,
+        "sha256": "3573b3dfecf813c18821922c62e815d9969a0c68349813769a7c3f526aafb3e5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/polycount-budgets.md",
+        "bytes": 2457,
+        "sha256": "7745680c18fdc83ef06698b590c6af442a604766186a49a14861fa8d487a0a75"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/reference-analysis-template.md",
+        "bytes": 2857,
+        "sha256": "757ea985ff38840b2c734d44b4c6cdaed38840271a794b393c2a5e8e950f253c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/reference-image-match.md",
+        "bytes": 8976,
+        "sha256": "3d43bbb8d05c0219a965b033012995efa62d3f6b85fb25dbffe6bdd44f48aa14"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/validation-checklist.md",
+        "bytes": 3391,
+        "sha256": "f865c62f1ac66881d67734bd72849d26f81fbeced5bc0bfd1e7b9506a8baf148"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/references/visual-match-checklist.md",
+        "bytes": 3505,
+        "sha256": "6b8e4431a718a314ae80cdb87cdec4b237f6a15b5d5debcbf088b8c685a31b79"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/rendering/SKILL.md",
+        "bytes": 4725,
+        "sha256": "abf41a30b17a29cc09efcbecf9e163e7f0d30a2b5d6c2f2700acf85a788deff1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/rendering/references/npr-rendering.md",
+        "bytes": 897,
+        "sha256": "9fef29b76905d04dbe5ab905b0073a14465531ef7d750491637d91563c1618ff"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/rendering/references/render-passes.md",
+        "bytes": 1002,
+        "sha256": "3bd1590431349b76ccb82a3d3589779baa29b1426c42f900cca19c1332f1a313"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retopology/SKILL.md",
+        "bytes": 3885,
+        "sha256": "cbb994cb58dae09252fada1304f1de9f01a4eff1faec6dac5120427d10fff083"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retopology/references/facial-retopo.md",
+        "bytes": 1076,
+        "sha256": "84803d2408683f77ecdf56048c73232e85a5ae5fceeb8bc361809d8875149c2b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retopology/references/game-cinematic-topo.md",
+        "bytes": 1063,
+        "sha256": "86a6325f1f6417fb2d944e6c7cc11cf05ec5c6ab254294a1028b9df667f95390"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retro-16bit-style/SKILL.md",
+        "bytes": 518,
+        "sha256": "ed44909913fc534a1960533b82381a35baca326830a52f2969af2a52997f7223"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retro-16bit-style/references/sixteen-bit-notes.md",
+        "bytes": 120,
+        "sha256": "21165b16ecc4ad3a14e2a5ae6cc2dd5d1cf3d58bff301e45c3c593906b7e9d26"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retro-8bit-style/SKILL.md",
+        "bytes": 596,
+        "sha256": "0a079ab1525070e824d19da58f691a42ea9768e7ed17b37e6a0c2cf9d45eaa4a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/retro-8bit-style/references/eight-bit-constraints.md",
+        "bytes": 125,
+        "sha256": "91181be429d6d86c1f5224e32bfe2c8ae3dbfadb4107a65476f7397e3f209f2e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/rigging/SKILL.md",
+        "bytes": 3811,
+        "sha256": "a5469b3a46f46e659b17e0afd0fb0b1c41751e60246205af785d1dc316a32f9a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/rigging/references/humanoid-rig.md",
+        "bytes": 1044,
+        "sha256": "975f962367b681d879273671fbc26c111bbfd370eb2751bee3f6ea6a045659b8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/rigging/references/mechanical-rig.md",
+        "bytes": 1100,
+        "sha256": "d6f9cbb73e44f0e54ec1d31ededf58b48c9a016ffc7051b6a543f083ef42410c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/scene-assembly/SKILL.md",
+        "bytes": 2293,
+        "sha256": "9aad0ebdeac897304989b9a06efdaa566a76962ef9409e6e4076474dec23e34f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/scene-assembly/references/collection-template.md",
+        "bytes": 201,
+        "sha256": "cac0ee86159b18a1acacfc90d04c16261a5ddbe89dfcae5a813331ae603555e6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/scene-assembly/references/linking-overrides.md",
+        "bytes": 272,
+        "sha256": "dabce0052c44b45b530430577e857f012b5edb22824f04dddd37e8c7aaeff0c1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sci-fi-punk-worlds/SKILL.md",
+        "bytes": 804,
+        "sha256": "e1aaeddf86711bad2547b8ef445347a3f51c1e580472a06c91612fc60e2356f9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sci-fi-punk-worlds/references/cyberpunk.md",
+        "bytes": 104,
+        "sha256": "9bbe9d9f2c63fcaa17a3381f89b47f29ab47dce5ae2a7022ba546f8f079e2514"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sci-fi-punk-worlds/references/diesel-atom.md",
+        "bytes": 127,
+        "sha256": "da418e28eb332691a712316de1059e6961b5cf21ba8dbd6e39c4aba8da526a22"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sci-fi-punk-worlds/references/hard-space.md",
+        "bytes": 107,
+        "sha256": "24c30fe300fa1a516a2a5c7033284d85e1ed8d57bc95406fb12fa74d4b2b1906"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sci-fi-punk-worlds/references/solar-bio-clock.md",
+        "bytes": 169,
+        "sha256": "c2576dbd0deaf7f0b8b10ee518737db4e3e22535c750fdd45f91263b4d227677"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sci-fi-punk-worlds/references/steampunk.md",
+        "bytes": 90,
+        "sha256": "2ff823e9b2404803fb9af32c0bd038f55efc409d5dbf5235c18f7b07877a916e"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sculpting/SKILL.md",
+        "bytes": 4250,
+        "sha256": "fa84c5b530fe66ab335c6c766ffb10e49152b05b45adfbe316b0de306e3a98a0"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/sculpting/references/brush-guide.md",
+        "bytes": 1127,
+        "sha256": "84fe39b75498e31709e2f9b98b62eb671e1e4b6eecb6a949e1270fbc210e0f80"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/set-dressing/SKILL.md",
+        "bytes": 2043,
+        "sha256": "c35d19573a97282de73f1fe1e1ab9e447d279052a98db76c8faec8a3cd3fbd6b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/set-dressing/references/density-map.md",
+        "bytes": 98,
+        "sha256": "cd0cf82bb1da84a5919ef27c197650116f6967cfb8256c44d3d7af10ff1132ad"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/set-dressing/references/story-clusters.md",
+        "bytes": 193,
+        "sha256": "6749d8e2abfdd2ecb59bfb976b893ed1e5fe618e64810866c27ea1c5da2a3714"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/stop-motion-craft-style/SKILL.md",
+        "bytes": 836,
+        "sha256": "4459f37cfbbd0f9c812fa9c36c1a7206296413ec998ddb5d25f5299c29443cce"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/stop-motion-craft-style/references/claymation.md",
+        "bytes": 109,
+        "sha256": "48a8cb12df2d092d53ff63433e77ce949dea8be34388cda5e40f218727e7c6d1"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/stop-motion-craft-style/references/paper-craft.md",
+        "bytes": 104,
+        "sha256": "a003368df85a64fd21c5638ab71124fb391aa2ad3b7e9812d0cd24b8e6765baa"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/stylized-style/SKILL.md",
+        "bytes": 4404,
+        "sha256": "3e819081e503a6de37ae4f2e9ffc2fa54ba4b08808eeb764c2f2a19519094129"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/stylized-style/references/npr-shaders.md",
+        "bytes": 1121,
+        "sha256": "acba8c1818ab1099f4ad0ad7cacd8126b3274fd0ba6da55a30001b391e0d519c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/stylized-style/references/palette-examples.md",
+        "bytes": 1036,
+        "sha256": "31dfc76206c76ad5831636e56020879573eda56a695948860b5b235a6e85fa9a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/texture-workflow/SKILL.md",
+        "bytes": 4026,
+        "sha256": "9f8b86bc7fb7350d3195c7a641fa6fc33e6350fbf1364ed55330ff8b04249a9b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/texture-workflow/references/bake-troubleshooting.md",
+        "bytes": 1136,
+        "sha256": "13d12f59de2a70e76b02f6e611acd9582c283ba6d829cbe3fa513f361d04a026"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/texture-workflow/references/orm-packing.md",
+        "bytes": 891,
+        "sha256": "9b8b1cac124820d8d0fe0e6d4f610d55532caaffd446e6a3aed1a47f26eb5d6c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/unity-export/SKILL.md",
+        "bytes": 2407,
+        "sha256": "a3d58deb6512e979a4a3cdcfeafde97c6bfb5c743975025bd58279a73bcb452a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/unity-export/references/unity-checklist.md",
+        "bytes": 242,
+        "sha256": "07828d5975162227f2324d723e58deff43821e488da33b3772cd517a5c7d9a92"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/unity-export/references/unity-materials.md",
+        "bytes": 181,
+        "sha256": "90b3edb37a5b1d535c8bddb02df9d28eeaad2ea16d0b931294c8366d74fc728b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/unreal-export/SKILL.md",
+        "bytes": 2452,
+        "sha256": "9109f7964bb14d3bbad2a5f97fc7a0612317f5790dff638642801d1ea81f5a01"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/unreal-export/references/ucx-naming.md",
+        "bytes": 115,
+        "sha256": "dbe9bcb9f1ac477c0b0dccc912e15e5c9eb221c7e1abe678d5b3aa2e22191a65"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/unreal-export/references/unreal-checklist.md",
+        "bytes": 249,
+        "sha256": "5b8c6f5cbeac3bd7c7c8d18df65d0a16f8e4b39a54876625cf7bd0d88ce531c8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/uv-workflow/SKILL.md",
+        "bytes": 4240,
+        "sha256": "1e55a08843199640cc9d6a957ff40f96d077c00d74d6e1d95b81da8adceaba8b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/uv-workflow/references/texel-density.md",
+        "bytes": 542,
+        "sha256": "3b0b6bcb6468f1f630496176fe28ecd128f1638028260ba6f546324ddf9f3dcf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/uv-workflow/references/trim-sheets.md",
+        "bytes": 951,
+        "sha256": "5b16006a6b4fe5107404ec404b9c27f9393613e2d6fdbdd63ab04dd2458b08e4"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vector-style/SKILL.md",
+        "bytes": 500,
+        "sha256": "ed736c9aaeb13152087dd743e3b3d9dadbbc14b10f764545413bb596338767e9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vector-style/references/vector-rules.md",
+        "bytes": 97,
+        "sha256": "cbe438c8cdeb66a345c8754782fde60004e03fe657dc02d71b4c6d8dc69689ce"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vegetation-artist/SKILL.md",
+        "bytes": 1992,
+        "sha256": "3b1f43f0f456b95f5c00f1372f64db75f34967c581b02068d80ee6ef63d476ec"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vegetation-artist/references/leaf-atlas.md",
+        "bytes": 111,
+        "sha256": "40b60d3d2ea7ac44feb1641574fb96c6929d84e4379ea7c43db21fede26ff677"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vegetation-artist/references/tree-lod.md",
+        "bytes": 129,
+        "sha256": "658a4689ef1071cfbe3330dce7b44b5641f54971274bdb450a32a4097bef3a9c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vegetation-artist/references/wind-vertex-colors.md",
+        "bytes": 118,
+        "sha256": "d4c65000899c94ca72fc7c701ce87c21db859927b6ba41ecfba6feb6e2fb16a9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vehicle-artist/SKILL.md",
+        "bytes": 2999,
+        "sha256": "5a2414566399167883d947e0cbf5149ca056b52334d2a5ad341948f6241db6b8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vehicle-artist/references/proportion-blockout.md",
+        "bytes": 528,
+        "sha256": "19b62ebf639cb0a8f920f19b3e5563b9fce34640900b84b75a121dc8627e3008"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vehicle-artist/references/vehicle-lod-targets.md",
+        "bytes": 291,
+        "sha256": "fee8c1c527aaef49787339537b5e1cc162dfdd0fdb5b1603c6d96607816f74e6"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vehicle-artist/references/vehicle-object-split.md",
+        "bytes": 369,
+        "sha256": "fbe75056f19a9f2a13ea3ed200cb23a2be0401a68c2c884d0412c5c88a4ed79b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vfx-fx/SKILL.md",
+        "bytes": 2487,
+        "sha256": "4ea783380362cab44aa635f5cc967e46d6b1bf74061341a576aa4f37b3c72b0c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vfx-fx/references/fx-timing-brief.md",
+        "bytes": 227,
+        "sha256": "e230decf5efb23bf26310a1ff63175f3ec156b7a9052f88af4888a809f2aa821"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vfx-fx/references/game-fx-export.md",
+        "bytes": 282,
+        "sha256": "bfe4e4e16350ebafcea1a2c3264d909df06bf24f5a58b3d4e8f6cd909b5bba09"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/vfx-fx/references/volume-domain-rules.md",
+        "bytes": 248,
+        "sha256": "d52798361bd001faf7a578143f6dded239f064600093a43f63e0d594be72be54"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/visual-console-eras/SKILL.md",
+        "bytes": 627,
+        "sha256": "1f8b5bd4909902ae48f3408cc8f5aa15f027fe95a35dc4929318a15ba315be6a"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/visual-console-eras/references/crt-vhs-film.md",
+        "bytes": 183,
+        "sha256": "ef930b57e4fb88e674b9124393ab19180e8abac3a09abb1bb87d9d018214a6e7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/visual-console-eras/references/ps1-ps2.md",
+        "bytes": 145,
+        "sha256": "4a3a75bcbf8c806a9330cae49cb8f1a38eb72e79092d908065847e3961d118df"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/visual-console-eras/references/ps3-ps5.md",
+        "bytes": 172,
+        "sha256": "7570e9bacc5eb1ad09a1a8624b497af6064cdb416ae77b0aa336823f239dd48b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/voxel-style/SKILL.md",
+        "bytes": 1974,
+        "sha256": "1c1f73db79a3b1bab0a6ca90805a766328b1200965c6b4d70a34268514e52309"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/voxel-style/references/voxel-characters.md",
+        "bytes": 137,
+        "sha256": "1e83c229b038898335710cbe6d0101eaa29d243114d91df0f72f55564c3f528b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.cursor/skills/voxel-style/references/voxel-grid.md",
+        "bytes": 154,
+        "sha256": "70d5feccae4eba8f329c0ea959e50c3535bb2d71d2bdce5fe23bb7488c2ec190"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.gitignore",
+        "bytes": 258,
+        "sha256": "074e70b0d4c83ebca12688094cecb4a94224bea09fe56a703f4dfe4e3ccf8aaa"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/.mcp.json",
+        "bytes": 361,
+        "sha256": "44066bddaf90393ae4d65a7598e719e8cf3ebf66b044e8f4b7ae9bd799d7b3bf"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/CHANGELOG.md",
+        "bytes": 4832,
+        "sha256": "0db471e91ffc9a34ce29dfe43ee852d4071eaa8be6bd49a031cf524fc1de3a72"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/CLAUDE.md",
+        "bytes": 1291,
+        "sha256": "2c1c2bfc784e52d4818ecea3104bd0abc7b29ac50d9c27d015147eee5077b4e3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/CONTRIBUTING.md",
+        "bytes": 4352,
+        "sha256": "4c1dbe47d997520740f245c51a470b4903117b98ad17764479ef372d45c70b5f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/LICENSE",
+        "bytes": 1084,
+        "sha256": "693a17a74eacc8ad849d248356fba7fab357b0bef5c94f783029033ab2d950d7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/QUICKSTART.md",
+        "bytes": 3040,
+        "sha256": "a791e2eb43f3ee3c4140362b9fcb8753d0fe15aedb8eb2f7cd66aa3eec2c2fa7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/README.md",
+        "bytes": 10285,
+        "sha256": "204b4251e8b42945851337f45c92855db383323b553a85676aa2ca85c4de0773"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/ROADMAP.md",
+        "bytes": 1750,
+        "sha256": "d5b69ea985bfcf1819c0a1e797d3c9f805cf3f629eb32b1db6003b9468f5bcae"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/SKILLS_GUIDE.md",
+        "bytes": 10743,
+        "sha256": "def3230d222d7aa99d9a180a06858e965598206c115bd2faa23489ce19178ff5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/assets/Blender.png",
+        "bytes": 420273,
+        "sha256": "0082b471d9b97b2a5b54a47580ef0c91ab2bd7686d13d5da7fa38f0ccfac87fa"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/docs/BLENDER_MCP_SETUP.md",
+        "bytes": 4159,
+        "sha256": "bf69aec8b86fefe2f2586aa753df0b88812c27858e6781c18167ee95c7710b5f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/docs/local_skill_development.md",
+        "bytes": 4037,
+        "sha256": "51e6eaf8c8f668c475636a7c6aa1db1c56a84be7fce251543b21d5f4cad99931"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/.gitignore",
+        "bytes": 325,
+        "sha256": "b778d84a881503fe2f15dce3ef18338448f365a874c255e5d36f1db60314b3c7"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/next.config.js",
+        "bytes": 169,
+        "sha256": "9e0b9b954fac58f2e7b5b0008946c397e0d9985119a8b643a8a61f31b0d91d20"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/package-lock.json",
+        "bytes": 56106,
+        "sha256": "cbef98ccd5b160cf3c6164f7b48f39c5f2dbf4ae234e5f36eb59752d39bf795f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/package.json",
+        "bytes": 687,
+        "sha256": "da88f1a8d32e42a4f940b561bda606bde0604ab6423d48e66f395f83250e50ec"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/postcss.config.js",
+        "bytes": 82,
+        "sha256": "251ecddd4672c9cf467547e3dc535de00ad2129df26e7e7ae728fa4e5ac45fc5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/public/banner.png",
+        "bytes": 420273,
+        "sha256": "0082b471d9b97b2a5b54a47580ef0c91ab2bd7686d13d5da7fa38f0ccfac87fa"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/(docs)/getting-started/page.tsx",
+        "bytes": 14156,
+        "sha256": "062bdd2e16a5c4feb9fd66bf3d4151760f3787fcc4d4fe9bee146aa80c821be9"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/(docs)/layout.tsx",
+        "bytes": 328,
+        "sha256": "c5916e67a74bde757511217ba5ba53784336cfd765293d587341b9d88dc0e12b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/(docs)/skills/page.tsx",
+        "bytes": 10762,
+        "sha256": "a07299ddca9f09794507c99b801f5b0a34cdd26749db94dd8c2339468406226d"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/globals.css",
+        "bytes": 2197,
+        "sha256": "b27c24794de6b53d484c1ea6d1f111b2adce7937e13c6bc0f12308c83128fb88"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/layout.tsx",
+        "bytes": 1003,
+        "sha256": "999a22e1eadf00adcfc369556b9360db2db48319f75f49e8b842f7226b35a071"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/page.tsx",
+        "bytes": 15399,
+        "sha256": "4593f73c733dd67ad57f31b27eccd5e2102144c05ec5d0c48a0fae2b9682994b"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/app/privacy/page.tsx",
+        "bytes": 2933,
+        "sha256": "a0855c680ca80a63097d790531a0fc0a381ee7fc39053fd74d1f929569530823"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/components/footer.tsx",
+        "bytes": 1559,
+        "sha256": "e6726a80923876b85f3c464e01e9305bae18b803193fe43fd67c3bf441e94497"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/components/navbar.tsx",
+        "bytes": 3368,
+        "sha256": "c672cdaff8b010dbd0dd2135269635c40f437f286866d2d7daba2e1566995c9c"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/components/sidebar.tsx",
+        "bytes": 1874,
+        "sha256": "6197b45ea2274d5de19f6dfb44106bd9b5f6a178541a4830825f2f26ad3a3f39"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/components/ui/badge.tsx",
+        "bytes": 992,
+        "sha256": "3c050100ba6a63155bdce64323c1792204bfe6ade24c1106cc971b37f4d0aa8f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/components/ui/button.tsx",
+        "bytes": 1522,
+        "sha256": "d3b6c1d867eb412f97e3d96bd68af83f85b16a5b258f010dc196df45c969451f"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/components/ui/card.tsx",
+        "bytes": 1506,
+        "sha256": "7d09da3e290cd049cfca955c954993d14abf13d3da597172fa96d77bd456d0aa"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/lib/nav.ts",
+        "bytes": 1787,
+        "sha256": "5305341c265f7008e6534134a373cf8dd8835f60d90b67b4d3dbd0838e57f283"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/lib/skills-data.ts",
+        "bytes": 20379,
+        "sha256": "3b6e8aa47bda14cd920b59f33be0afe74743854d2e7c91067596a55c1fa56bb8"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/src/lib/utils.ts",
+        "bytes": 166,
+        "sha256": "e46429536f43f5910f5b2b0c50bb2769b510a4558bb4b5d20a3b0a9091dbf7c3"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/tailwind.config.ts",
+        "bytes": 2033,
+        "sha256": "d762699a776753b934ed13a7dd169938dd20fd887d0ef8935fdb8ae23b4e7dc5"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/site/tsconfig.json",
+        "bytes": 542,
+        "sha256": "7f866bd1055e4194349a06f08710a651546606b9c5f139c7605243dbe64820fc"
+      },
+      {
+        "path": "arjun988-blender-skills-904f095/version.json",
+        "bytes": 117,
+        "sha256": "da371b4c01cc172a437509a743e457a1d6158842af6556bc0550d27ff02e0367"
+      }
+    ]
+  },
+  {
+    "archive": "calebrisc-blender-modeler-v0.3.0-0-gc8f2459.zip",
+    "sha256": "af0d8b78ceb152add3d7a985901aabe302b69d74bca8a24da283d19299884130",
+    "files": [
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/.gitignore",
+        "bytes": 59,
+        "sha256": "7da0dfc1532b3aaa57f616d546fb7e5a465d5a902a61685ece144c897d99070d"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/CHANGELOG.md",
+        "bytes": 5068,
+        "sha256": "4e0ae6459648e5b39001307e6ae3ced432d9f4242c3158d7dd0332f7f5588101"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/LICENSE",
+        "bytes": 1069,
+        "sha256": "c15989009ff081eb680776b85c081a511db4648612abcc571ec957669f5bc768"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/README.md",
+        "bytes": 11155,
+        "sha256": "c40e6b91f906c5f879cc65572dbd206958895550dbf81741386dff042cf0d9c3"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/SKILL.md",
+        "bytes": 17088,
+        "sha256": "f89a216a48f132bda5ffba95d61d338ae47d4699602dbceb8b86af0c43dd2ac3"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/docs/example_final.png",
+        "bytes": 1795209,
+        "sha256": "5072cee8a7265935e3697eeac781549df39468a7aa8ac9ab438bf9e2c52fcc68"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/docs/example_review_sheet.png",
+        "bytes": 583095,
+        "sha256": "81dd85c82c732f529484070ce4a0ccd418c12cd2e8e0fed088c0412968370ca3"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/references/existing_models.md",
+        "bytes": 11556,
+        "sha256": "057b17f4435426df2e32688dc067f60d248cb38549520c7204ba49c1b9d8b254"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/references/live_mode.md",
+        "bytes": 5904,
+        "sha256": "e7b59f03861d4da5d2265b9ea6b9d1b08bec31f0fb608fb12f6b83775272e946"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/references/techniques.md",
+        "bytes": 10982,
+        "sha256": "26320212fcccade97ea22fcd792999cc3890d6c359a507158766d19ff693755b"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/bmod.py",
+        "bytes": 7469,
+        "sha256": "013137b1a77921611c0b1dc459cd5a18256745dd40ef1edb80a2f3de8927b6ce"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/check_channels.py",
+        "bytes": 17264,
+        "sha256": "9b7f67359f772686e6b6db4ad6ffc9c2844ab19751169f744ecdbcda11b7b7a8"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/check_geometry.py",
+        "bytes": 18971,
+        "sha256": "02aba95f2ee761ac134458e8d8b606c43fc621a8ea737a297c10e776add82f59"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/hostkit.py",
+        "bytes": 21271,
+        "sha256": "8cef029760a12d10b7bfad9d679cd9ffa88c4b40b9690f81618a85d06a06365f"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/modelkit.py",
+        "bytes": 36063,
+        "sha256": "1bfb3ad508f7f223966d9e22a6f9237b901bfb428a89294166eca7a648ca3192"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/portkit.py",
+        "bytes": 6444,
+        "sha256": "3b817de458e8c96cffa3a3095c332bbe5d5176d65c7f438760afbe088ccb72ea"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/render_views.py",
+        "bytes": 22285,
+        "sha256": "a6c117a1f1747367dc240bc7b5995bb2e8112c04d81a5e8108067b6511044cd5"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/routekit.py",
+        "bytes": 12879,
+        "sha256": "4881990e689461506ccd3e45210cafec6b071783dfe8c7bf8f2ee48c9883455e"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/run_pipeline.py",
+        "bytes": 8062,
+        "sha256": "ecabd38e760be38b8998c54be8d07222d65dd4e183ca03bd4a4c2bd4b469d8cc"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/setup_blender_mcp.py",
+        "bytes": 18686,
+        "sha256": "22a981cb696094ae245f44efe5276b511aa3ca5ea5c0febc77626d208081cd8d"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/scripts/verify_cuts.py",
+        "bytes": 17732,
+        "sha256": "b777c8b5791a41630060d7a17dbc6d5eaf06bbfd124ccc2564fc685c0ce0908b"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/tests/_util.py",
+        "bytes": 957,
+        "sha256": "5c619a24d17f8831099105ae35e27edeadadfcef23e292fb1b5a16cb7b322850"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/tests/fixtures/chair/model.py",
+        "bytes": 1857,
+        "sha256": "8f8dc42508b449a2862017c55bc325927ffb9570aea9a8867357ef61f6fdd6d3"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/tests/fixtures/chair/spec.json",
+        "bytes": 427,
+        "sha256": "d913ecec4f9b349b8bf3fe7a164aa55dfb7a55e852f3553de8f2131e1d4ab3c4"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/tests/run_tests.py",
+        "bytes": 7699,
+        "sha256": "cc0668d0c76583c4a965b9ae484d351153db51a1795e78c63f119ec8c68bfa74"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/tests/test_basics.py",
+        "bytes": 6560,
+        "sha256": "02c9684ca4dbeaca30141adb1ce04cb9a7c8402019b3343c53bea38f76b7fabd"
+      },
+      {
+        "path": "calebrisc-blender-modeler-c8f2459/tests/test_host_pipeline.py",
+        "bytes": 17582,
+        "sha256": "01af5487e61177ceff63d851706a6185b00712f59e51b296d9750b304fdac071"
+      }
+    ]
+  },
+  {
+    "archive": "getodacu-building-to-3d-9219564.zip",
+    "sha256": "750e3817191682ead9ce8e32c8ac1d437854493104e88914c15f96631b9eac09",
+    "files": [
+      {
+        "path": "getodacu-building-to-3d-9219564/.gitignore",
+        "bytes": 33,
+        "sha256": "1f398327758bed124c02230b02344a5bd7a043a707b8270b4a939997a6edf488"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/LICENSE",
+        "bytes": 1065,
+        "sha256": "6b27269d05f1fe4f6e4d9bda5a065ae147c79953a1f5d0da0dfb46c58cb1e951"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/README.md",
+        "bytes": 8545,
+        "sha256": "6af341eaacb1bb71d1ca9abbafcea48590bf1bd7b340b4105f6fe7d79f22fabb"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/SKILL.md",
+        "bytes": 8627,
+        "sha256": "c1cb34991cb202f57b680a238a3eae624ef396b356d452b69a1104d584b04530"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/agents/openai.yaml",
+        "bytes": 256,
+        "sha256": "b7565a6e6690647e4c9d76bb3332344491f1d0456314b4286320784e73aeb04d"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/project.json",
+        "bytes": 471,
+        "sha256": "9dc4759b1380199312c2d590340e62f461427977c6c38309accaf630dffd5715"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/report.css",
+        "bytes": 3950,
+        "sha256": "295318a11907d2d2eddd69b53bbce6ea8d44a507e7afc99f2f783481e9e201fd"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/LICENSE.txt",
+        "bytes": 1081,
+        "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/addons/controls/OrbitControls.js",
+        "bytes": 38703,
+        "sha256": "b97879c748170baadeb3fb84cea1ffdf4674e283dc06042f34e2acb95a76042c"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/addons/loaders/GLTFLoader.js",
+        "bytes": 114739,
+        "sha256": "67ac5551fdafa6e349bd80c8f8e5e39c136d6b2fb1ad647db9abb21dc86f9e4a"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/addons/utils/BufferGeometryUtils.js",
+        "bytes": 35539,
+        "sha256": "fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/three.core.js",
+        "bytes": 1403455,
+        "sha256": "eb077d2417f61d3e6d9264c317cabc4ea35769ed6b0ab533067292a550784c20"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/three.module.js",
+        "bytes": 603113,
+        "sha256": "c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/vendor/version.json",
+        "bytes": 188,
+        "sha256": "31b82cc184b2e00a1b2521a0ed3e5ae3c7d9cbf1104402c885b98261eb95ad35"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/assets/viewer/viewer.js",
+        "bytes": 4160,
+        "sha256": "5963df97917055335e0ce3a9c0edf33e490473b79f060acedf7fdfe81fb02d3a"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/references/manifest.md",
+        "bytes": 10400,
+        "sha256": "73d497821ebc5ebddcfac28de5c5048fdd3ab815c1f569443a71ce812b919f51"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/references/workflow.md",
+        "bytes": 9862,
+        "sha256": "9a44635b266ff2b9b9dc97ebc495c070411c02ae1037dbdcaba7959ebd56c26c"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/scripts/package.py",
+        "bytes": 32123,
+        "sha256": "5e52cb95d5b106559062398406238ea35ca00029f4f3f7b5484ea0d62671900e"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/tests/blender_smoke.py",
+        "bytes": 6160,
+        "sha256": "ff67fc445bc7346f7c51ab1ccf9178270bcefcd7714915a5d766c54e3a6a3cb8"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/tests/browser_smoke.mjs",
+        "bytes": 3139,
+        "sha256": "8e747a19a800f3701785b43d23ffece62020cb205ed40dc50233d234e39d42b2"
+      },
+      {
+        "path": "getodacu-building-to-3d-9219564/tests/test_package.py",
+        "bytes": 21406,
+        "sha256": "3c131bed505b8b7548d6236cffb523ab38ba74152a13a3adb2df954df76931ee"
+      }
+    ]
+  },
+  {
+    "archive": "icesixgod-awesome-astra-blender-characters-2b54222.zip",
+    "sha256": "89d2efa8bdca47c9b2743bc21e800b04453f57d16c49bd726680943fe4feef72",
+    "files": [
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/.github/ISSUE_TEMPLATE/bug_report.yml",
+        "bytes": 1220,
+        "sha256": "900e08d516c94c6048bdedb5c56596afc3f7d72c4493e4530b9aefb20ab604bb"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/.github/ISSUE_TEMPLATE/feature_request.yml",
+        "bytes": 744,
+        "sha256": "d600441de515195f299f1e847124301c2d53f5754fd73e050d124c2ce37bebcf"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/.github/pull_request_template.md",
+        "bytes": 577,
+        "sha256": "5067ab3370e40fae64050d558d361c6373b986c681230aac67649472bb33afe1"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/.github/workflows/validate.yml",
+        "bytes": 582,
+        "sha256": "a20b5057c176e75d5885d5b16a7a38c8c8e06f7c21070b59942d296e9e28b1a7"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/.gitignore",
+        "bytes": 384,
+        "sha256": "764fffc041368e7268d85e8cf540c4c15c10cc1fa3dd98a83d0de299a9146614"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/AGENTS.md",
+        "bytes": 1798,
+        "sha256": "2ea1f8631976cff1dca22e4412823a5482fc9e180a038cb82efc478c07ef2dd7"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/CONTRIBUTING.md",
+        "bytes": 2796,
+        "sha256": "683383dcc06cff2d264e5f4d95be290c2f7b450f747bba797721b029a5a40582"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/LICENSE",
+        "bytes": 1102,
+        "sha256": "6b22acfc697ca35c58aee701812cf0c4c906ce91dc4a7ba41ed232ce990185d0"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/README.en.md",
+        "bytes": 8223,
+        "sha256": "6e84cdaa6adf33c9814547ea85eaecedeb090a803afc7d714bedacf911ad8665"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/README.md",
+        "bytes": 7700,
+        "sha256": "5b98bf8e0a2ad2f6c0f01d2c229dc2eab14be4019d9fc7aa9bacdffcd47fbdb6"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/docs/releasing.md",
+        "bytes": 3536,
+        "sha256": "8daced54e484f65261844b8aabb20cafda1f72ba2d59bcf7ad76c183b209799e"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/requirements-dev.txt",
+        "bytes": 73,
+        "sha256": "7a0152af8b967629802da516115f188bca576dd01b58160602d6ee15b6d8bf91"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/scripts/check_whitespace.py",
+        "bytes": 1944,
+        "sha256": "a3c32fcb052cb966ab9f4ab8238706b91916cf9e3ce5080bfad3cc3ea7610dcf"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/scripts/install.py",
+        "bytes": 2580,
+        "sha256": "9eaf123e5b3af82d623f29d79d84b6851cf5308d0ce1e6f758ceb92a1d6a4aa5"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/scripts/validate.py",
+        "bytes": 4803,
+        "sha256": "dea1614712b5c144cd1f441ea94dfb424c61cbcde5b7a4b07f09082512238c17"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/skills/blender-character-workflow/LICENSE",
+        "bytes": 1102,
+        "sha256": "6b22acfc697ca35c58aee701812cf0c4c906ce91dc4a7ba41ed232ce990185d0"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/skills/blender-character-workflow/SKILL.md",
+        "bytes": 8820,
+        "sha256": "183122ea9b5b0bf5987425926fb905ebd10688b99353f34ce187eda9f03321a8"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/skills/blender-character-workflow/agents/openai.yaml",
+        "bytes": 345,
+        "sha256": "ffebdfe96443f5f86801f1b18697c1586c1b13e4113f2eeac492e1be4ee397ef"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/skills/blender-character-workflow/references/blender-reliability.md",
+        "bytes": 11812,
+        "sha256": "31f8a8b1a94157fabc451ee677b1f36f78dbcf90dd9980fa6718e1fb81965267"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/skills/blender-character-workflow/references/production-workflow.md",
+        "bytes": 13131,
+        "sha256": "e1d948679cc4cc730059fdb6673ce67802f5b8c4721e85a4dab91e4e9c26251a"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/skills/blender-character-workflow/references/static-illustration-finish.md",
+        "bytes": 16890,
+        "sha256": "2334569b6febf2e0153e2b5c039e811b425e8823b1af3ce600e6c2d10d6aad30"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/tests/test_distribution.py",
+        "bytes": 7051,
+        "sha256": "b6dc70f661e2f2029b35dcc8dd858bd721a7f348bfbaa152e6e98e027d71e919"
+      },
+      {
+        "path": "icesixgod-awesome-astra-blender-characters-2b54222/tests/test_whitespace.py",
+        "bytes": 3169,
+        "sha256": "be2eba29cbda890e2d7df4894d5902d6f7ba272afb4b5465e39457956bd47e11"
+      }
+    ]
+  },
+  {
+    "archive": "laxmimerit-Claude-Skills-69b2719.zip",
+    "sha256": "ed184bcd3b803e1a58398e23230c327c6b3148aa1b1f286a8baf29c4ce1ab974",
+    "files": [
+      {
+        "path": "laxmimerit-Claude-Skills-69b2719/README.md",
+        "bytes": 16,
+        "sha256": "a092e84a7e5b22d7adf77d08074bddc3c1a8584e7fcccd6cdb68a7df9afff734"
+      },
+      {
+        "path": "laxmimerit-Claude-Skills-69b2719/blender-skills/SKILL.md",
+        "bytes": 10208,
+        "sha256": "529b9f013cabbedbb1fa0dad2db5db55d4563b3be4dd0897ade85c04f4ba99c6"
+      },
+      {
+        "path": "laxmimerit-Claude-Skills-69b2719/character-image-to-3d/SKILL.md",
+        "bytes": 9922,
+        "sha256": "56e0a5b83d7f5569f86d869f8715bb7c1faea65c264481e5626bdd2739da5bc3"
+      },
+      {
+        "path": "laxmimerit-Claude-Skills-69b2719/hunyuan3d-skill/SKILL.md",
+        "bytes": 10414,
+        "sha256": "97a89f5dfb409e6d6b92e163f9e54d37e049e6e98652618aba5326389a5a9919"
+      },
+      {
+        "path": "laxmimerit-Claude-Skills-69b2719/youtube-transcribe/SKILL.md",
+        "bytes": 7447,
+        "sha256": "776337766bb5dfb055498a6dd61e3b924ff4ff10d73471047c653f28abffcaee"
+      }
+    ]
+  },
+  {
+    "archive": "reference-to-3d.zip",
+    "sha256": "5389fbcd742f491252492bb0a90f2eabfc94017075edc0171eb4f76713a0ad9a",
+    "files": [
+      {
+        "path": "reference-to-3d/references/ai-generation.md",
+        "bytes": 2545,
+        "sha256": "1548047738652b26921c147ce7bea31584069eb8f494f890fe94c90470bddec2"
+      },
+      {
+        "path": "reference-to-3d/references/live_mode.md",
+        "bytes": 5904,
+        "sha256": "e7b59f03861d4da5d2265b9ea6b9d1b08bec31f0fb608fb12f6b83775272e946"
+      },
+      {
+        "path": "reference-to-3d/references/static-illustration-finish.md",
+        "bytes": 16890,
+        "sha256": "2334569b6febf2e0153e2b5c039e811b425e8823b1af3ce600e6c2d10d6aad30"
+      },
+      {
+        "path": "reference-to-3d/references/assembly-rules.md",
+        "bytes": 3007,
+        "sha256": "cbaa7479739a0a437957f3599bcbccf0af8a2882d52bc586a08ffee002c3323c"
+      },
+      {
+        "path": "reference-to-3d/references/blender-mcp.md",
+        "bytes": 5544,
+        "sha256": "dc109ca1379c2956458af6de8704d19a186e86acae54c8820f377ed18965b555"
+      },
+      {
+        "path": "reference-to-3d/references/manifest.md",
+        "bytes": 10761,
+        "sha256": "6475822ca0103cde8de5388feb53991ea2414f8ee98f2cd969dd073dcbf72f4b"
+      },
+      {
+        "path": "reference-to-3d/references/character.md",
+        "bytes": 4225,
+        "sha256": "8b5df06b20c6edaf62a21e77e1095e8d9db464392c32057f53254100cddc0217"
+      },
+      {
+        "path": "reference-to-3d/references/techniques.md",
+        "bytes": 10982,
+        "sha256": "26320212fcccade97ea22fcd792999cc3890d6c359a507158766d19ff693755b"
+      },
+      {
+        "path": "reference-to-3d/references/production-workflow.md",
+        "bytes": 13131,
+        "sha256": "e1d948679cc4cc730059fdb6673ce67802f5b8c4721e85a4dab91e4e9c26251a"
+      },
+      {
+        "path": "reference-to-3d/references/existing_models.md",
+        "bytes": 11556,
+        "sha256": "057b17f4435426df2e32688dc067f60d248cb38549520c7204ba49c1b9d8b254"
+      },
+      {
+        "path": "reference-to-3d/references/hard-surface.md",
+        "bytes": 4193,
+        "sha256": "8321dc17db71f7b67e463e803e6e5c18c944ca723949ea503aee48f93fe3c79f"
+      },
+      {
+        "path": "reference-to-3d/references/building.md",
+        "bytes": 9420,
+        "sha256": "5f1c39f4a7f9250631d333e496b7c51c21e98d69d3832b77e455e8ab5f061fdc"
+      },
+      {
+        "path": "reference-to-3d/references/intake.md",
+        "bytes": 3785,
+        "sha256": "b57e3b828258df791e8ddb7c8966317123ad42d84dbebce3e6f5b02809742d62"
+      },
+      {
+        "path": "reference-to-3d/references/complex-objects.md",
+        "bytes": 3692,
+        "sha256": "cf9cd18992040bffba1ea32f801234b870e832159daf32abc5772ae39baeda84"
+      },
+      {
+        "path": "reference-to-3d/references/blender-reliability.md",
+        "bytes": 11812,
+        "sha256": "31f8a8b1a94157fabc451ee677b1f36f78dbcf90dd9980fa6718e1fb81965267"
+      },
+      {
+        "path": "reference-to-3d/references/scene.md",
+        "bytes": 3874,
+        "sha256": "f42e8c6f76a9b0839d1e055e83db7334b63d6eafc7dd46bac219564f314a5e2c"
+      },
+      {
+        "path": "reference-to-3d/LICENSE-blender-modeler",
+        "bytes": 1069,
+        "sha256": "c15989009ff081eb680776b85c081a511db4648612abcc571ec957669f5bc768"
+      },
+      {
+        "path": "reference-to-3d/assets/scene-workbook.md",
+        "bytes": 1900,
+        "sha256": "f90221492906698dad981e22f87a4aee1a583e21cd9f775b2619184bd9b2c06c"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/three.module.js",
+        "bytes": 603113,
+        "sha256": "c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/three.core.js",
+        "bytes": 1403455,
+        "sha256": "eb077d2417f61d3e6d9264c317cabc4ea35769ed6b0ab533067292a550784c20"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/addons/controls/OrbitControls.js",
+        "bytes": 38703,
+        "sha256": "b97879c748170baadeb3fb84cea1ffdf4674e283dc06042f34e2acb95a76042c"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/addons/loaders/GLTFLoader.js",
+        "bytes": 114739,
+        "sha256": "67ac5551fdafa6e349bd80c8f8e5e39c136d6b2fb1ad647db9abb21dc86f9e4a"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/addons/utils/BufferGeometryUtils.js",
+        "bytes": 35539,
+        "sha256": "fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/version.json",
+        "bytes": 188,
+        "sha256": "31b82cc184b2e00a1b2521a0ed3e5ae3c7d9cbf1104402c885b98261eb95ad35"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/vendor/LICENSE.txt",
+        "bytes": 1081,
+        "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/viewer.js",
+        "bytes": 4160,
+        "sha256": "5963df97917055335e0ce3a9c0edf33e490473b79f060acedf7fdfe81fb02d3a"
+      },
+      {
+        "path": "reference-to-3d/assets/viewer/report.css",
+        "bytes": 3950,
+        "sha256": "295318a11907d2d2eddd69b53bbce6ea8d44a507e7afc99f2f783481e9e201fd"
+      },
+      {
+        "path": "reference-to-3d/assets/project.json",
+        "bytes": 471,
+        "sha256": "9dc4759b1380199312c2d590340e62f461427977c6c38309accaf630dffd5715"
+      },
+      {
+        "path": "reference-to-3d/SKILL.md",
+        "bytes": 9956,
+        "sha256": "60b3fe9b5940433ece3a0e35fb3f8b9aa8dfa013157f0443dbfa9df6f9a05b4e"
+      },
+      {
+        "path": "reference-to-3d/LICENSE-astra-characters",
+        "bytes": 1102,
+        "sha256": "6b22acfc697ca35c58aee701812cf0c4c906ce91dc4a7ba41ed232ce990185d0"
+      },
+      {
+        "path": "reference-to-3d/THIRD_PARTY_NOTICES.md",
+        "bytes": 1160,
+        "sha256": "33b8cd86e240f2ea7eae33381ea07afa9fabe38481d5bccfe6787780e75f5ee1"
+      },
+      {
+        "path": "reference-to-3d/scripts/check_channels.py",
+        "bytes": 17264,
+        "sha256": "9b7f67359f772686e6b6db4ad6ffc9c2844ab19751169f744ecdbcda11b7b7a8"
+      },
+      {
+        "path": "reference-to-3d/scripts/setup_blender_mcp.py",
+        "bytes": 18686,
+        "sha256": "22a981cb696094ae245f44efe5276b511aa3ca5ea5c0febc77626d208081cd8d"
+      },
+      {
+        "path": "reference-to-3d/scripts/render_views.py",
+        "bytes": 22285,
+        "sha256": "a6c117a1f1747367dc240bc7b5995bb2e8112c04d81a5e8108067b6511044cd5"
+      },
+      {
+        "path": "reference-to-3d/scripts/package.py",
+        "bytes": 32156,
+        "sha256": "c073a10179e05f64bd4fb175e27869dcc938e04afb6d53bb47218e0896ebe4a7"
+      },
+      {
+        "path": "reference-to-3d/scripts/routekit.py",
+        "bytes": 12879,
+        "sha256": "4881990e689461506ccd3e45210cafec6b071783dfe8c7bf8f2ee48c9883455e"
+      },
+      {
+        "path": "reference-to-3d/scripts/portkit.py",
+        "bytes": 6444,
+        "sha256": "3b817de458e8c96cffa3a3095c332bbe5d5176d65c7f438760afbe088ccb72ea"
+      },
+      {
+        "path": "reference-to-3d/scripts/hostkit.py",
+        "bytes": 21271,
+        "sha256": "8cef029760a12d10b7bfad9d679cd9ffa88c4b40b9690f81618a85d06a06365f"
+      },
+      {
+        "path": "reference-to-3d/scripts/modelkit.py",
+        "bytes": 36063,
+        "sha256": "1bfb3ad508f7f223966d9e22a6f9237b901bfb428a89294166eca7a648ca3192"
+      },
+      {
+        "path": "reference-to-3d/scripts/check_geometry.py",
+        "bytes": 18971,
+        "sha256": "02aba95f2ee761ac134458e8d8b606c43fc621a8ea737a297c10e776add82f59"
+      },
+      {
+        "path": "reference-to-3d/scripts/bmod.py",
+        "bytes": 7469,
+        "sha256": "013137b1a77921611c0b1dc459cd5a18256745dd40ef1edb80a2f3de8927b6ce"
+      },
+      {
+        "path": "reference-to-3d/scripts/run_pipeline.py",
+        "bytes": 8062,
+        "sha256": "ecabd38e760be38b8998c54be8d07222d65dd4e183ca03bd4a4c2bd4b469d8cc"
+      },
+      {
+        "path": "reference-to-3d/scripts/verify_cuts.py",
+        "bytes": 17732,
+        "sha256": "b777c8b5791a41630060d7a17dbc6d5eaf06bbfd124ccc2564fc685c0ce0908b"
+      },
+      {
+        "path": "reference-to-3d/LICENSE-building-to-3d",
+        "bytes": 1065,
+        "sha256": "6b27269d05f1fe4f6e4d9bda5a065ae147c79953a1f5d0da0dfb46c58cb1e951"
+      }
+    ]
+  }
+]

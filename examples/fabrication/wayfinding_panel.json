@@ -1,0 +1,265 @@
+{
+  "schema": "studio-fabrication/v1",
+  "asset": "wayfinding_panel_v1",
+  "logical_id": "wayfinding_panel",
+  "revision": 1,
+  "license": "CC0-1.0 (original example; bundled fonts retain OFL)",
+  "author": "Studio benchmark author",
+  "source": "Original fictional benchmark composition",
+  "category": "architectural wayfinding",
+  "resources": {
+    "heading": {
+      "kind": "font",
+      "studio_font": "montserrat_900",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled montserrat_900",
+      "author": "Montserrat Project Authors"
+    },
+    "body": {
+      "kind": "font",
+      "studio_font": "fredoka",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled fredoka",
+      "author": "Fredoka Project Authors"
+    }
+  },
+  "artworks": {
+    "face": {
+      "size": [
+        960,
+        480
+      ],
+      "background": "#EAF0EA",
+      "layers": [
+        {
+          "kind": "rectangle",
+          "id": "rail",
+          "bounds": [
+            0,
+            0,
+            960,
+            18
+          ],
+          "fill": "#2A6B5E"
+        },
+        {
+          "kind": "text",
+          "id": "tag",
+          "bounds": [
+            48,
+            48,
+            864,
+            40
+          ],
+          "text": "NORTH WING  /  VISITOR ROUTE",
+          "font": "heading",
+          "font_size": 26,
+          "color": "#2A6B5E"
+        },
+        {
+          "kind": "text",
+          "id": "main",
+          "bounds": [
+            48,
+            115,
+            654,
+            112
+          ],
+          "text": "Care centre",
+          "font": "heading",
+          "font_size": 70,
+          "color": "#193D3A"
+        },
+        {
+          "kind": "text",
+          "id": "sub",
+          "bounds": [
+            48,
+            245,
+            654,
+            62
+          ],
+          "text": "Reception and consultation",
+          "font": "body",
+          "font_size": 32,
+          "color": "#385754",
+          "axes": [
+            400,
+            100
+          ]
+        },
+        {
+          "kind": "polygon",
+          "id": "arrow",
+          "points": [
+            [
+              742,
+              170
+            ],
+            [
+              829,
+              170
+            ],
+            [
+              829,
+              114
+            ],
+            [
+              918,
+              220
+            ],
+            [
+              829,
+              326
+            ],
+            [
+              829,
+              270
+            ],
+            [
+              742,
+              270
+            ]
+          ],
+          "fill": "#2A6B5E"
+        },
+        {
+          "kind": "rectangle",
+          "id": "bottom",
+          "bounds": [
+            48,
+            364,
+            864,
+            2
+          ],
+          "fill": "#8BAC9D"
+        },
+        {
+          "kind": "text",
+          "id": "foot",
+          "bounds": [
+            48,
+            390,
+            864,
+            44
+          ],
+          "text": "FOLLOW THE GREEN ROUTE",
+          "font": "heading",
+          "font_size": 22,
+          "color": "#2A6B5E"
+        }
+      ]
+    }
+  },
+  "surfaces": {
+    "face": {
+      "artwork": "face",
+      "roughness": 0.58,
+      "coat": 0.12
+    },
+    "metal": {
+      "color": "#6B7978",
+      "roughness": 0.32,
+      "metallic": 0.75
+    },
+    "back": {
+      "color": "#1C3835",
+      "roughness": 0.5
+    }
+  },
+  "components": [
+    {
+      "id": "backplate",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        0,
+        1.2
+      ],
+      "size": [
+        4.18,
+        0.12,
+        2.18
+      ],
+      "radius": 0.09,
+      "segments": 12,
+      "surfaces": {
+        "front": "metal",
+        "back": "back",
+        "edge": "metal"
+      }
+    },
+    {
+      "id": "frontplate",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        -0.085,
+        1.2
+      ],
+      "size": [
+        4.02,
+        0.05,
+        2.01
+      ],
+      "radius": 0.065,
+      "segments": 12,
+      "surfaces": {
+        "front": "face",
+        "back": "back",
+        "edge": "back"
+      }
+    }
+  ],
+  "assembly": {
+    "unit": "stud",
+    "parts": {
+      "backplate": {
+        "role": "structure",
+        "purpose": "Brushed mounting plate"
+      },
+      "frontplate": {
+        "role": "surface",
+        "purpose": "Printed directional information"
+      }
+    },
+    "relations": [
+      {
+        "id": "mounted",
+        "kind": "mount",
+        "a": "frontplate",
+        "b": "backplate",
+        "axis": 1,
+        "side": -1,
+        "tolerance": 1e-06
+      }
+    ]
+  },
+  "information": {
+    "purpose": "Original architectural wayfinding design with protected visible wording",
+    "sources": {
+      "brief": {
+        "basis": "authored",
+        "description": "Original fictional benchmark text and graphics"
+      }
+    },
+    "protected_content": [
+      {
+        "artwork": "face",
+        "layer": "main",
+        "text": "Care centre",
+        "source_ids": [
+          "brief"
+        ]
+      },
+      {
+        "artwork": "face",
+        "layer": "sub",
+        "text": "Reception and consultation",
+        "source_ids": [
+          "brief"
+        ]
+      }
+    ]
+  }
+}

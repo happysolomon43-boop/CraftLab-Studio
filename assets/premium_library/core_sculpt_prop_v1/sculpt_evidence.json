@@ -1,0 +1,15 @@
+{
+  "schema": "studio-sculpt/v1",
+  "operation": "sculptgl_ordinary_brush",
+  "upstream": "8e45dafc0f7906e5238dfffc1a2df742bd25f29d",
+  "logical_id": "core_sculpt_prop",
+  "revision_number": 1,
+  "base_geometry_sha256": "fdd4ea984ff7ac6a69a95a9d283c18e06a1b265639728ec31aba7de9667d7f2a",
+  "geometry_sha256": "5b5b8a479b3cab5195c670caa82ab98dc8103313f6d58dd2a80dd9948e5ff1ed",
+  "ordered_topology": "e06b2076887c8ad809e5f470ebd05685f4068288129a25a207d964e7fb940205",
+  "changed_vertices": 5,
+  "max_displacement": 0.16000000000000014,
+  "topology_preserved": true,
+  "coordinate_space": "Blender object XYZ",
+  "studs_per_unit": 1
+}

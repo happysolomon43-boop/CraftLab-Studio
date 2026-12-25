@@ -1,0 +1,131 @@
+{
+  "kind": "identity",
+  "identity": "sculpted_foundation_demo",
+  "version": 1,
+  "base": "ben",
+  "description": "Native rigid body foundation transformation demonstrating actual regional edits and interpolated UVs; not a certified production character.",
+  "body_sculpt": {
+    "base_sha256": "36ffb663f55ea4a66aa229da6b981cf04d841eb27970d15800a4af98d3be184e",
+    "parts": {
+      "Torso": {
+        "regions": {
+          "upper_chest": {
+            "min": [
+              0,
+              0.45,
+              0
+            ],
+            "max": [
+              1,
+              1,
+              1
+            ],
+            "feather": 0.2
+          },
+          "waist": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              1,
+              0.35,
+              1
+            ],
+            "feather": 0.15
+          }
+        },
+        "operations": [
+          {
+            "tool": "subdivide"
+          },
+          {
+            "tool": "scale",
+            "region": "upper_chest",
+            "factor": [
+              1.2,
+              1,
+              1.12
+            ],
+            "strength": 1
+          },
+          {
+            "tool": "scale",
+            "region": "waist",
+            "factor": [
+              0.88,
+              1,
+              0.94
+            ],
+            "strength": 1
+          }
+        ]
+      },
+      "Left Arm": {
+        "regions": {
+          "upper_arm": {
+            "min": [
+              0,
+              0.5,
+              0
+            ],
+            "max": [
+              1,
+              1,
+              1
+            ],
+            "feather": 0.2
+          }
+        },
+        "operations": [
+          {
+            "tool": "subdivide"
+          },
+          {
+            "tool": "scale",
+            "region": "upper_arm",
+            "factor": [
+              1.14,
+              1,
+              1.14
+            ],
+            "strength": 1
+          }
+        ]
+      },
+      "Right Arm": {
+        "regions": {
+          "upper_arm": {
+            "min": [
+              0,
+              0.5,
+              0
+            ],
+            "max": [
+              1,
+              1,
+              1
+            ],
+            "feather": 0.2
+          }
+        },
+        "operations": [
+          {
+            "tool": "subdivide"
+          },
+          {
+            "tool": "scale",
+            "region": "upper_arm",
+            "factor": [
+              1.14,
+              1,
+              1.14
+            ],
+            "strength": 1
+          }
+        ]
+      }
+    }
+  }
+}

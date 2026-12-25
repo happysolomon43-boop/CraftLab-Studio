@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "defaults": {
+    "profile": "cinematic",
+    "grade": "balanced",
+    "device": "auto",
+    "backend": "auto",
+    "preview_resolution": "540x960",
+    "final_resolution": "1080x1920",
+    "lighting": {"rig": "none", "softness": 1.25},
+    "camera": {"smooth_frames": 0, "focus_mode": "native", "collision": "legacy"},
+    "materials": {"auto": true, "rules": []}
+  },
+  "shots": {}
+}

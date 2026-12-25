@@ -1,0 +1,120 @@
+{
+  "schema": "studio-construction-spec/v1",
+  "title": "Fabricated bound field guide",
+  "purpose": "still",
+  "policy": "working",
+  "sources": [
+    {
+      "id": "brief",
+      "kind": "statement",
+      "path": "brief.txt",
+      "sha256": "36368053aff9ed6cd585f8a85f2fd6a1110175b85b035c6e831fca7fb654b562",
+      "inspection": "Original authored design statement and exact title.",
+      "rights": "Original fixture."
+    },
+    {
+      "id": "guide_source",
+      "kind": "design",
+      "path": "guide.json",
+      "sha256": "a0c53123a4ff29ce88d8c032545760385804f91f1dfad51ce195ec2f4edb207e",
+      "inspection": "Authored cover, paper block and material mappings from the original fabrication recipe.",
+      "rights": "Original fixture; bundled fonts retain their licenses."
+    }
+  ],
+  "sections": [
+    {
+      "id": "guide_design",
+      "domain": "object",
+      "label": "Bound editorial guide",
+      "intent": "Construct the physical assembly with continuous surfaces, readable printed artwork and correct dimensions.",
+      "components": [
+        "guide"
+      ],
+      "depends_on": [],
+      "techniques": [
+        "blender-director",
+        "blender-modeler",
+        "camera-cinematography",
+        "materials",
+        "lighting",
+        "lookdev",
+        "rendering",
+        "qa-review",
+        "evidence-review",
+        "prop-artist",
+        "exact-graphics",
+        "uv-workflow",
+        "texture-workflow",
+        "complex-assembly"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "guide_structure",
+      "section": "guide_design",
+      "component": "guide",
+      "stage": "structure",
+      "description": "Preserve physical guide source and height",
+      "basis": "stated",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "The carrier is a measured physical book.",
+      "mandatory": true,
+      "test": "Inspect actual closed parts, source fingerprint and dimensions.",
+      "assertions": [
+        {
+          "kind": "fabrication",
+          "sha256": "a0c53123a4ff29ce88d8c032545760385804f91f1dfad51ce195ec2f4edb207e"
+        },
+        {
+          "kind": "dimension",
+          "axis": 2,
+          "value": 0.495,
+          "tolerance": 1e-05
+        }
+      ]
+    },
+    {
+      "id": "guide_title",
+      "section": "guide_design",
+      "component": "guide",
+      "stage": "surface",
+      "description": "Preserve the authored guide title",
+      "basis": "stated",
+      "sources": [
+        "brief"
+      ],
+      "rationale": "Exact printed content is mandatory.",
+      "mandatory": true,
+      "test": "Inspect packed surface image, corner mapping and rendered title.",
+      "assertions": [
+        {
+          "kind": "fabrication_text",
+          "artwork": "face",
+          "layer": "title",
+          "value": "Design for\nreal use"
+        }
+      ]
+    }
+  ],
+  "scene": "scene.json",
+  "inputs": [],
+  "geometry": {
+    "contact_tolerance": 0.002,
+    "max_verts": 250000,
+    "independent_islands": {},
+    "parts": {}
+  },
+  "render": {
+    "engine": "CYCLES",
+    "samples": 8,
+    "diagnostic_resolution": 256
+  },
+  "limitations": [
+    "Original construction diagnostic. Artistic acceptance and cinematic production require separate actual registered evidence."
+  ],
+  "trusted_scripts": false,
+  "export_glb": false
+}

@@ -1,0 +1,236 @@
+{
+  "schema": "studio-progressive-design/v1",
+  "scope": "Illustrative authored one-beat design only",
+  "rights": "Example uses installed asset IDs for schema study; actual reuse rights must be checked before production.",
+  "thesis": "Waiting expressed through intentional stillness.",
+  "subjects": [
+    {
+      "id": "stage",
+      "kind": "set",
+      "description": "Deliberately spare flat stage for a held moment",
+      "route": "reuse",
+      "asset": "baseplate",
+      "revision": "055e0c26daec039999ed7173dc447dcea50c012ccd42777d391a886ed5a13de5"
+    },
+    {
+      "id": "mira",
+      "kind": "character",
+      "description": "Consistent stylized R6 identity for Mira",
+      "route": "reuse",
+      "asset": "ben",
+      "revision": "b1c0f9cc86db07680552a20a1cc944066839acad3520f3a7db80ad8a4aa394a3"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "stage_form",
+      "kind": "geometry",
+      "description": "Deliberately spare flat stage for a held moment",
+      "basis": "authored",
+      "source_ids": [],
+      "subject": "stage",
+      "interval": [
+        0,
+        48
+      ]
+    },
+    {
+      "id": "mira_form",
+      "kind": "geometry",
+      "description": "Consistent stylized R6 identity for Mira",
+      "basis": "authored",
+      "source_ids": [],
+      "subject": "mira",
+      "interval": [
+        0,
+        48
+      ]
+    },
+    {
+      "id": "waiting",
+      "kind": "narrative",
+      "description": "The viewer sees Mira waiting, without implying an event that is not stated.",
+      "basis": "stated",
+      "source_ids": [
+        "primary"
+      ],
+      "interval": [
+        0,
+        48
+      ]
+    },
+    {
+      "id": "waiting_performance",
+      "kind": "performance",
+      "description": "A held waiting posture with purposeful stillness, not unexplained motion.",
+      "basis": "authored",
+      "source_ids": [],
+      "subject": "mira",
+      "interval": [
+        0,
+        48
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "id": "stage_instance",
+      "subject": "stage",
+      "instance": "baseplate",
+      "interval": [
+        0,
+        48
+      ],
+      "size": [
+        12,
+        12,
+        0.2
+      ],
+      "keys": [
+        {
+          "frame": 0,
+          "position": [
+            0,
+            0,
+            -0.2
+          ]
+        },
+        {
+          "frame": 47,
+          "position": [
+            0,
+            0,
+            -0.2
+          ]
+        }
+      ],
+      "capabilities": []
+    },
+    {
+      "id": "mira_instance",
+      "subject": "mira",
+      "instance": "mira",
+      "interval": [
+        0,
+        48
+      ],
+      "size": [
+        2,
+        1,
+        4
+      ],
+      "keys": [
+        {
+          "frame": 0,
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "frame": 47,
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "capabilities": []
+    }
+  ],
+  "beats": [
+    {
+      "index": 0,
+      "intent": "Communicate waiting without inventing the reason.",
+      "performance": "Held posture, restrained breathing and attentive gaze.",
+      "light": "Soft directional light; keep the face readable.",
+      "sound": "Protect the supplied narration and its silence.",
+      "requirements": [
+        "stage_form",
+        "mira_form",
+        "waiting",
+        "waiting_performance"
+      ],
+      "shots": [
+        {
+          "id": "waiting_shot",
+          "interval": [
+            0,
+            48
+          ],
+          "purpose": "Establish the waiting character and spare space.",
+          "camera": [
+            {
+              "frame": 0,
+              "eye": [
+                6,
+                -10,
+                5
+              ],
+              "target": [
+                0,
+                0,
+                2
+              ],
+              "fov": 48
+            },
+            {
+              "frame": 47,
+              "eye": [
+                6,
+                -10,
+                5
+              ],
+              "target": [
+                0,
+                0,
+                2
+              ],
+              "fov": 48
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interfaces": [],
+  "art_direction": {
+    "visual_identity": {
+      "description": "Coherent stylized scene appropriate to the stated narrative.",
+      "basis": "authored",
+      "source_ids": []
+    },
+    "form": {
+      "description": "Recognizable silhouettes and proportions appropriate to each subject.",
+      "basis": "authored",
+      "source_ids": []
+    },
+    "surface": {
+      "description": "Readable materials with coherent visual treatment.",
+      "basis": "authored",
+      "source_ids": []
+    },
+    "performance": {
+      "description": "Motivated movement with supported interaction and expression.",
+      "basis": "authored",
+      "source_ids": []
+    },
+    "cinematic": {
+      "description": "Framing, lighting and pacing serve the source beats.",
+      "basis": "authored",
+      "source_ids": []
+    },
+    "fidelity": {
+      "description": "Preserve protected source facts and avoid unsupported interpretation.",
+      "basis": "authored",
+      "source_ids": []
+    },
+    "craftsmanship": {
+      "description": "Develop the strongest practical design for its actual screen use.",
+      "basis": "authored",
+      "source_ids": []
+    }
+  }
+}

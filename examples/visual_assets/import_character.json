@@ -1,0 +1,72 @@
+{
+  "identity": "visual_assets_example_model",
+  "version": 1,
+  "base": "ben",
+  "license": "Original procedural demonstration geometry; MIT project example",
+  "source": "generate_fixtures.py",
+  "fit": "shared",
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "scale": 1,
+  "parts": {
+    "Torso": {
+      "mesh": "torso.obj",
+      "axes": "roblox",
+      "texture": "torso_texture.png"
+    },
+    "Head": {
+      "mesh": "head.obj",
+      "axes": "roblox",
+      "texture": "head_texture.png",
+      "pivot": [
+        0,
+        1,
+        0
+      ]
+    },
+    "Left Arm": {
+      "mesh": "left_arm.obj",
+      "axes": "roblox",
+      "texture": "left_arm_texture.png",
+      "pivot": [
+        -1,
+        0.5,
+        0
+      ]
+    },
+    "Right Arm": {
+      "mesh": "right_arm.obj",
+      "axes": "roblox",
+      "texture": "right_arm_texture.png",
+      "pivot": [
+        1,
+        0.5,
+        0
+      ]
+    },
+    "Left Leg": {
+      "mesh": "left_leg.obj",
+      "axes": "roblox",
+      "texture": "left_leg_texture.png",
+      "pivot": [
+        -0.5,
+        -1,
+        0
+      ]
+    },
+    "Right Leg": {
+      "mesh": "right_leg.obj",
+      "axes": "roblox",
+      "texture": "right_leg_texture.png",
+      "pivot": [
+        0.5,
+        -1,
+        0
+      ]
+    }
+  },
+  "description": "Synthetic six-part external OBJ character with unique UV islands; not a Blender render."
+}

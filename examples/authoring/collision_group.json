@@ -1,0 +1,1 @@
+{"collisions":[{"gravity":0,"restitution":1,"friction":0,"bodies":[{"prop":"cup_a","radius":0.5,"mass":1,"velocity":[4,0,0]},{"prop":"cup_b","radius":0.5,"mass":1,"velocity":[0,0,0]}]}]}

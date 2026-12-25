@@ -1,0 +1,15 @@
+---
+name: character-wardrobe
+description: Design versioned reusable R6 character identities, hairstyles, wardrobe variants, custom meshes and identity-specific facial performance for script and reference productions.
+---
+
+> Specialist responsibility within the Studio production lifecycle. Read root `AGENTS.md` and `STUDIO_PROGRESSIVE_WORKFLOW.md` first. Apply these methods to the registered design and compulsory obligations; authoring, asset publication and diagnostics do not grant production acceptance.
+
+Read CHARACTER_README.md and the active production skill. Use character_studio.py to build immutable assets; use existing assets whenever a character recurs. Identify recurring characters and appearance evidence first. Reuse the same identity/version, not visually similar substitutes. Keep face/hair/body fixed across outfit changes. Select procedural meshes only when appropriate; use fitted licensed custom meshes or explicitly acknowledge approximation. Generate texture atlases or supply correct UV assets. Use inspect and sheet to review actual 2D assets; preview in Blender to check fit, texture projection, expressions and framing. Add explicit numeric/word-timed facial tracks as appropriate, with one actor per dialogue track; never pretend the approximate spelling visemes are phonetic alignment. Preserve native script and reference clock/audio. Keep the reference plan's wardrobe declaration and script plan's outfit_assets mapping distinct. Do not edit manifests or bypass approvals. Run the three test suites and both actual Blender smoke tests before claiming rendered acceptance. Distinguish generated 2D assets, pure Python bakes, stand-in encodes, and real Blender frames. Do not invent evidence or missing reference details. Report limitations, pose-fitting warnings and any unverified assets. Use lawful source material and licensed assets.
+
+For Character Atelier identities, read CHARACTER_ATELIER.md. Use a single versioned identity recipe with optional reviewed body foundation, wardrobe, component and portrait composition; cast the identity normally. Respect calibration, capability fallback and actual Blender acceptance. Do not apply a separate legacy rig override to the same role.
+
+### Portrait Composer
+Use the installed `character_studio.py face-list` search and `face-preview` to choose actual facial artwork. Prepare a persistent identity using `atelier.portrait` (`classic_ink` or `collection: hd_faces`), and drive the existing `facial` track. An explicit `face_asset` key selects only an ID prepared on that identity; `auto` returns to its emotion/strength map. Check independent blink, gaze and speech capabilities before directing them. Incompatible controls preserve original artwork. Never declare 2D review to be Blender acceptance. See `PORTRAIT_COMPOSER.md`.
+
+For in-world imagery use native photograph authoring with the same registered cast identity and wardrobe, inspect/publish and bind exact image resource; do not treat a fabricated picture as documentary proof.

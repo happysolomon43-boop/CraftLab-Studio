@@ -1,0 +1,16 @@
+{
+  "kind": "identity",
+  "identity": "atelier_hero",
+  "version": 1,
+  "base": "ben",
+  "description": "Character Atelier example: generated appearance and optional reviewed body foundation",
+  "skin": "#dcae87",
+  "hair": [{"kind": "short", "color": "#332722"}],
+  "identity_accessories": [{"kind": "glasses", "color": "#252a30"}],
+  "outfit": {
+    "top": {"style": "tee", "color": "#37658c"},
+    "bottom": {"style": "slacks", "color": "#333d4c"}
+  },
+  "face": {"ink": "#000000", "ink_style": "classic"},
+  "atelier": {"body_style": "auto", "preferred_styles": ["blocky"], "allow_native_fallback": true}
+}

@@ -1,0 +1,39 @@
+{
+  "schema": "studio-construction-request/v1",
+  "subject": "fabricated_guide",
+  "specification": "specification.json",
+  "coordinates": {
+    "unit": "metre",
+    "studs_per_unit": 6.666666666666667,
+    "rotation": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "translation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "clock": {
+    "mode": "production",
+    "start_frame": 0
+  },
+  "requirement_map": {
+    "guide_structure": "guide_structure",
+    "guide_title": "guide_title"
+  }
+}

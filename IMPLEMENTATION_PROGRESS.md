@@ -1,0 +1,64 @@
+# Implementation Progress
+
+> **Tracker rule:** Update this file after **every major implementation** (not just at the end of a phase), and update the **Resume Pointer** immediately when switching tasks, pausing, or completing a phase/milestone. Keep entries short, factual, and command-verified.
+
+## Resume Pointer
+
+- **Last Completed:** None (workflow initialized; studio code not yet modified)
+- **Next Active:** `P01` — RC2 Foundation, Decoupling, Resource Broker, Unified CLI & Manuals
+- **Active Sub-Step:** Unpack `Roblox_Reference_Studio_Latest_RC2.zip`, initialize git, then begin `P01` 10-step decoupling
+- **Open Blockers:** None
+- **Last Updated (UTC):** 2026-12-25
+
+---
+
+## Phase & Milestone Status (`P01–P12` + `M1`)
+
+Status values: `todo` · `in_progress` · `done` · `blocked`
+
+| ID | Phase / Milestone | Status | Exit Verification / Artifact | Key Note (1 line) | Updated (UTC) |
+| --- | --- | --- | --- | --- | --- |
+| `P01` | RC2 Foundation, Decoupling, Broker, CLI & Manuals | `todo` | — | Follow `P01.3` 10-step order + directing check | — |
+| `P02` | Scene Compiler, Master-Linked Shots & `roblox_adapter/` | `todo` | — | Rational `24000/1001` clock, multi-format | — |
+| `M1` | **Early Proof Film** (`8–12 s` shared-world proxy scene) | `todo` | `projects/m1_proof/m1_proxy.mp4` + `DEFECTS.md` | Reverse angle must preserve changed prop/door state | — |
+| `P03` | Full-Res Intake, `rea-video` Pruning & 4-Value Masks | `todo` | — | `mask_0_64_128_255` + `ObservationSet` | — |
+| `P04` | Creative Director, `ProductionBreakdown` & `studio_registry/` | `todo` | — | Harvest & delete `tool_selection` + `capability_utilization` | — |
+| `P05` | Sandboxed `bpy`, `S0–S5` Sculpt, Donor Repair & UV Bake | `todo` | — | Retire `vendor/forma/` only after `bpy` parity | — |
+| `P06` | Hard-Surface, 3-Tier Props, Garments & Stylized Mediums | `todo` | — | `SW` `0.08`/`0.25` default + story overrides | — |
+| `P07` | Layered World Building (`W0–W6`), Path B & `StateDelta` | `todo` | — | Optional `M1` world refresh after exit | — |
+| `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `todo` | — | Keep `world_engine/blender_backend.py` | — |
+| `P09` | Universal Rigging, IK/Contact, Acting & Adapter Isolation | `todo` | — | Verify `P06.3` garment caps; delete `dog.py` | — |
+| `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `todo` | — | Optional `M1` VFX refresh after exit | — |
+| `P11` | Cinematography, `edl.py`, Streaming Audio & Render Bundles | `todo` | — | `-14 LUFS`, 0-sample PCM drift | — |
+| `P12` | Smart Verify, Critique Packet, Slices & Paired Release | `todo` | — | 6 slices, 8 negative controls, `Latest`/`RRS` parity | — |
+
+---
+
+## Major Implementation Log
+
+> Add one row immediately after completing **every major implementation** (for example: a new core module, a decoupling/caller migration batch, a CLI verb wiring, a manual transfer + directing check, a deleted bloat/test batch, a passing phase gate, or an `M1` render). Do **not** wait until the whole phase ends.
+
+| Date (UTC) | Phase | Major Implementation | Files / Modules Changed | Verification Run & Result | Follow-Up / Open Issues |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | Prep | Initialized separate-chat workflow (`IMPLEMENTATION_PROGRESS.md`, `START_IMPLEMENTATION_README.md`) | Drive `Application Blueprints/` | Docs uploaded & verified; studio code untouched | Start `P01` in next chat |
+
+---
+
+## Optional `M1` Proof Film Refreshes
+
+| Trigger | Output Path | What Improved / Still Broken | Date (UTC) |
+| --- | --- | --- | --- |
+| After `P02` (required) | `projects/m1_proof/m1_proxy.mp4` | Baseline shared-world + reverse-angle + effect proof | — |
+| After `P07` (optional) | `projects/m1_proof/m1_p07_world.mp4` | Real layered `W0–W6` world | — |
+| After `P10` (optional) | `projects/m1_proof/m1_p10_vfx.mp4` | Real composable `vfx_engine/` | — |
+
+---
+
+## Known Baseline Checksums (Immutable Drive Backups)
+
+- `Current System/Roblox_Reference_Studio_Latest_RC2.zip` (Drive ID `1Hbwe4aSmDDUNfn1Yv4BoOv-GrXV7iEss`): `325,524,953` B · SHA-256 `922ff39dcb043e9fe4b85a8f2381fa51015c4adfe6c52b09a390bc830355af21`
+- `Redistributable System/Roblox_Reference_Studio_RRS_RC2.zip` (Drive ID `1jsK5Ks_s5K0aa1BuME6S3Jr8pQE4QTeC`): `300,135,939` B · SHA-256 `f509788b602f87bcb96c4406fe067c2a5a848960754e452d68208467753bc097`
+- Inside both ZIPs:
+  - `Showrunner_Protocol.md`: `1,460L`, `240,064` B, SHA-256 `8dfb95cb8d9ead12fa9bb3afe0644ef3826d39d3a5e2b51e0acec75a46cb2318`
+  - `CINEMATIC_ATELIER.md`: `577L`, `71,221` B, SHA-256 `25411861a87d26fa239e30d3a6b03efff80eca53a7ab137159969b5586080e38`
+  - `director_engine/creative/model_contract.md`: `311L`, `39,181` B, SHA-256 `53868e1160607768f26b736d7434b5b32006fedbf65cd4f7c1fa58d9038da615`

@@ -1,0 +1,11 @@
+{
+  "name": "liquid_drop",
+  "asset": "liquid_drop_v1",
+  "pos": [0, 0, 0],
+  "start_frame": 0,
+  "color": [0.35, 0.7, 0.9],
+  "roughness": 0.1,
+  "transmission": 0.9,
+  "ior": 1.333,
+  "smooth": true
+}

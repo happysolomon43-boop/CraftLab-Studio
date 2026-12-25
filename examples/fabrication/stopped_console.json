@@ -1,0 +1,782 @@
+{
+  "schema": "studio-fabrication/v1",
+  "asset": "stopped_console_v1",
+  "logical_id": "stopped_console",
+  "revision": 1,
+  "license": "CC0-1.0 (original example; bundled typeface retains OFL)",
+  "author": "Studio example author",
+  "source": "Original fictional instrument",
+  "category": "instrument",
+  "resources": {
+    "display": {
+      "kind": "font",
+      "studio_font": "montserrat_800",
+      "license": "SIL Open Font License 1.1",
+      "source": "Bundled Montserrat",
+      "author": "Montserrat Project Authors"
+    }
+  },
+  "artworks": {
+    "console": {
+      "size": [
+        512,
+        320
+      ],
+      "background": "#101B29",
+      "category": "original instrument interface",
+      "tokens": {
+        "ink": "#F2F6FA",
+        "muted": "#94A9BD",
+        "accent": "#66DFBA",
+        "card": "#233649"
+      },
+      "data": {
+        "status": "STANDBY",
+        "progress": 0,
+        "label": "READY"
+      },
+      "components": {
+        "badge": {
+          "id": "badge",
+          "kind": "group",
+          "children": [
+            {
+              "id": "plate",
+              "kind": "rectangle",
+              "fill": {
+                "token": "card"
+              },
+              "radius": 10
+            },
+            {
+              "id": "label",
+              "kind": "text",
+              "text": {
+                "data": "label"
+              },
+              "font": "display",
+              "font_size": 14,
+              "color": {
+                "token": "accent"
+              },
+              "valign": "center",
+              "bounds": [
+                12,
+                4,
+                124,
+                28
+              ]
+            }
+          ]
+        }
+      },
+      "layout": {
+        "id": "root",
+        "kind": "column",
+        "padding": 20,
+        "gap": 12,
+        "children": [
+          {
+            "id": "header",
+            "kind": "row",
+            "extent": 42,
+            "gap": 12,
+            "children": [
+              {
+                "id": "titlebox",
+                "kind": "column",
+                "gap": 0,
+                "children": [
+                  {
+                    "id": "title",
+                    "kind": "text",
+                    "text": "FIELD CONTROL",
+                    "font": "display",
+                    "font_size": 24,
+                    "color": {
+                      "token": "ink"
+                    },
+                    "valign": "center",
+                    "extent": 30
+                  },
+                  {
+                    "id": "subtitle",
+                    "kind": "text",
+                    "text": "SYSTEM MONITOR",
+                    "font": "display",
+                    "font_size": 10,
+                    "color": {
+                      "token": "muted"
+                    },
+                    "valign": "center",
+                    "extent": 12
+                  }
+                ]
+              },
+              {
+                "id": "statebadge",
+                "kind": "component",
+                "component": "badge",
+                "extent": 148,
+                "data": {
+                  "label": {
+                    "data": "status"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "monitor",
+            "kind": "group",
+            "children": [
+              {
+                "id": "background_panel",
+                "kind": "rectangle",
+                "fill": "#182738",
+                "radius": 14
+              },
+              {
+                "id": "chart_title",
+                "kind": "text",
+                "text": "SIGNAL ACTIVITY",
+                "font": "display",
+                "font_size": 13,
+                "color": {
+                  "token": "muted"
+                },
+                "valign": "center",
+                "bounds": [
+                  16,
+                  10,
+                  300,
+                  22
+                ]
+              },
+              {
+                "id": "gridline1",
+                "kind": "rectangle",
+                "bounds": [
+                  16,
+                  50,
+                  440,
+                  1
+                ],
+                "fill": "#365165"
+              },
+              {
+                "id": "gridline2",
+                "kind": "rectangle",
+                "bounds": [
+                  16,
+                  82,
+                  440,
+                  1
+                ],
+                "fill": "#365165"
+              },
+              {
+                "id": "trace",
+                "kind": "vector",
+                "bounds": [
+                  16,
+                  38,
+                  440,
+                  66
+                ],
+                "fill": {
+                  "token": "accent"
+                },
+                "width": 3,
+                "commands": [
+                  [
+                    "M",
+                    [
+                      0,
+                      0.82
+                    ]
+                  ],
+                  [
+                    "C",
+                    [
+                      0.09,
+                      0.82
+                    ],
+                    [
+                      0.14,
+                      0.82
+                    ],
+                    [
+                      0.22,
+                      0.62
+                    ]
+                  ],
+                  [
+                    "C",
+                    [
+                      0.29,
+                      0.32
+                    ],
+                    [
+                      0.32,
+                      0.95
+                    ],
+                    [
+                      0.39,
+                      0.6
+                    ]
+                  ],
+                  [
+                    "C",
+                    [
+                      0.49,
+                      0.05
+                    ],
+                    [
+                      0.51,
+                      0.85
+                    ],
+                    [
+                      0.58,
+                      0.52
+                    ]
+                  ],
+                  [
+                    "C",
+                    [
+                      0.65,
+                      0.2
+                    ],
+                    [
+                      0.74,
+                      0.76
+                    ],
+                    [
+                      0.81,
+                      0.4
+                    ]
+                  ],
+                  [
+                    "C",
+                    [
+                      0.88,
+                      0.08
+                    ],
+                    [
+                      0.94,
+                      0.5
+                    ],
+                    [
+                      1,
+                      0.18
+                    ]
+                  ]
+                ]
+              },
+              {
+                "id": "metric",
+                "kind": "group",
+                "bounds": [
+                  16,
+                  115,
+                  440,
+                  38
+                ],
+                "children": [
+                  {
+                    "id": "process",
+                    "kind": "text",
+                    "text": "PROCESS",
+                    "font": "display",
+                    "font_size": 13,
+                    "color": {
+                      "token": "muted"
+                    },
+                    "valign": "center",
+                    "bounds": [
+                      0,
+                      0,
+                      100,
+                      22
+                    ]
+                  },
+                  {
+                    "id": "track",
+                    "kind": "rectangle",
+                    "bounds": [
+                      110,
+                      6,
+                      320,
+                      10
+                    ],
+                    "fill": "#344B5E",
+                    "radius": 5
+                  },
+                  {
+                    "id": "fill",
+                    "kind": "rectangle",
+                    "bounds": [
+                      110,
+                      6,
+                      {
+                        "data": "progress"
+                      },
+                      10
+                    ],
+                    "fill": {
+                      "token": "accent"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "footer",
+            "kind": "row",
+            "extent": 34,
+            "gap": 12,
+            "children": [
+              {
+                "id": "unit",
+                "kind": "text",
+                "text": "CONTROL UNIT  /  01",
+                "font": "display",
+                "font_size": 13,
+                "color": {
+                  "token": "muted"
+                },
+                "valign": "center"
+              },
+              {
+                "id": "footer_status",
+                "kind": "text",
+                "text": {
+                  "data": "status"
+                },
+                "font": "display",
+                "font_size": 14,
+                "color": {
+                  "token": "accent"
+                },
+                "valign": "center",
+                "align": "right"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "surfaces": {
+    "display": {
+      "artwork": "console",
+      "roughness": 0.28,
+      "emission": 0.65,
+      "coat": 0.22,
+      "coat_roughness": 0.16,
+      "ior": 1.47
+    },
+    "housing": {
+      "color": "#283847",
+      "roughness": 0.38,
+      "metallic": 0.55,
+      "anisotropy": 0.2
+    },
+    "trim": {
+      "color": "#13212C",
+      "roughness": 0.31,
+      "coat": 0.18
+    },
+    "rear": {
+      "color": "#263340",
+      "roughness": 0.62
+    },
+    "lever": {
+      "color": "#BD9251",
+      "metallic": 0.68,
+      "roughness": 0.31
+    }
+  },
+  "components": [
+    {
+      "id": "body",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        0,
+        1.13
+      ],
+      "size": [
+        3.5,
+        0.26,
+        2.2
+      ],
+      "radius": 0.15,
+      "segments": 10,
+      "surfaces": {
+        "front": "housing",
+        "back": "rear",
+        "edge": "housing"
+      }
+    },
+    {
+      "id": "screen",
+      "kind": "rounded_panel",
+      "center": [
+        0,
+        -0.15,
+        1.13
+      ],
+      "size": [
+        3.28,
+        0.04,
+        1.98
+      ],
+      "radius": 0.095,
+      "segments": 10,
+      "surfaces": {
+        "front": "display",
+        "back": "trim",
+        "edge": "trim"
+      }
+    },
+    {
+      "id": "lever",
+      "kind": "rounded_panel",
+      "center": [
+        1.86,
+        0,
+        1.1
+      ],
+      "size": [
+        0.18,
+        0.16,
+        0.8
+      ],
+      "radius": 0.06,
+      "segments": 8,
+      "surfaces": {
+        "front": "lever",
+        "back": "lever",
+        "edge": "lever"
+      }
+    },
+    {
+      "id": "pointer",
+      "kind": "rounded_panel",
+      "center": [
+        1.86,
+        0,
+        1.61
+      ],
+      "size": [
+        0.14,
+        0.14,
+        0.24
+      ],
+      "radius": 0.045,
+      "segments": 6,
+      "surfaces": {
+        "front": "lever",
+        "back": "lever",
+        "edge": "lever"
+      }
+    },
+    {
+      "id": "stop",
+      "kind": "rounded_panel",
+      "center": [
+        2.46,
+        0,
+        1.1
+      ],
+      "size": [
+        0.2,
+        0.3,
+        1.8
+      ],
+      "radius": 0.04,
+      "segments": 6,
+      "surfaces": {
+        "front": "housing",
+        "back": "rear",
+        "edge": "housing"
+      }
+    }
+  ],
+  "assembly": {
+    "unit": "stud",
+    "parts": {
+      "body": {
+        "role": "structure",
+        "purpose": "Rounded rigid enclosure and backplate"
+      },
+      "screen": {
+        "role": "surface",
+        "purpose": "Front-mounted information panel with optical finish"
+      },
+      "lever": {
+        "role": "mechanism",
+        "purpose": "Actuated indicator lever"
+      },
+      "pointer": {
+        "role": "mechanism",
+        "purpose": "Secondary geared pointer"
+      },
+      "stop": {
+        "role": "structure",
+        "purpose": "Physical travel stop for geared indicator"
+      }
+    },
+    "relations": [
+      {
+        "id": "panel_mount",
+        "kind": "mount",
+        "a": "screen",
+        "b": "body",
+        "axis": 1,
+        "side": -1,
+        "tolerance": 1e-06
+      }
+    ]
+  },
+  "information": {
+    "purpose": "Display an original instrument status and deterministic process progress",
+    "sources": {
+      "brief": {
+        "basis": "authored",
+        "description": "Original fictional instrument design and protected labels"
+      }
+    },
+    "protected_content": [
+      {
+        "artwork": "console",
+        "layer": "title",
+        "text": "FIELD CONTROL",
+        "source_ids": [
+          "brief"
+        ]
+      },
+      {
+        "artwork": "console",
+        "layer": "chart_title",
+        "text": "SIGNAL ACTIVITY",
+        "source_ids": [
+          "brief"
+        ]
+      }
+    ]
+  },
+  "programs": {
+    "display": {
+      "frames": 24,
+      "fps": 24,
+      "initial": {
+        "status": "STANDBY",
+        "progress": 1,
+        "angle": 0,
+        "pointer_angle": 0
+      },
+      "states": {
+        "standby": {
+          "status": "STANDBY"
+        },
+        "active": {
+          "status": "RUNNING"
+        },
+        "complete": {
+          "status": "COMPLETE"
+        }
+      },
+      "initial_state": "standby",
+      "events": [
+        {
+          "frame": 3,
+          "event": "start"
+        },
+        {
+          "frame": 21,
+          "event": "finish"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "standby",
+          "event": "start",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "finish",
+          "to": "complete"
+        }
+      ],
+      "tracks": {
+        "progress": {
+          "keys": [
+            [
+              0,
+              1
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              21,
+              320
+            ],
+            [
+              23,
+              320
+            ]
+          ],
+          "interpolation": "smoothstep",
+          "round": 0
+        },
+        "angle": {
+          "keys": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              21,
+              70
+            ],
+            [
+              23,
+              70
+            ]
+          ],
+          "interpolation": "smoothstep"
+        },
+        "pointer_angle": {
+          "keys": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              21,
+              35
+            ],
+            [
+              23,
+              35
+            ]
+          ],
+          "interpolation": "smoothstep"
+        }
+      },
+      "delivery": "stream"
+    }
+  },
+  "mechanisms": {
+    "indicator": {
+      "component": "lever",
+      "kind": "hinge",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "pivot": [
+        1.86,
+        0,
+        0.7
+      ],
+      "limits": [
+        0,
+        90
+      ],
+      "program": "display",
+      "field": "angle"
+    },
+    "pointer": {
+      "component": "pointer",
+      "kind": "hinge",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "pivot": [
+        1.86,
+        0,
+        1.49
+      ],
+      "limits": [
+        0,
+        90
+      ],
+      "program": "display",
+      "field": "pointer_angle"
+    }
+  },
+  "mechanism_system": {
+    "substeps": 8,
+    "parents": {
+      "pointer": "indicator"
+    },
+    "couplings": {
+      "pointer": {
+        "driver": "indicator",
+        "ratio": 0.5,
+        "offset": 0
+      }
+    },
+    "servos": {
+      "indicator": {
+        "mass": 1,
+        "stiffness": 360,
+        "damping": 36,
+        "initial_velocity": 0
+      }
+    },
+    "clearances": [
+      {
+        "id": "screen_clearance",
+        "a": "lever",
+        "b": "screen",
+        "distance": 0.02
+      },
+      {
+        "id": "pointer_clearance",
+        "a": "pointer",
+        "b": "screen",
+        "distance": 0.02
+      },
+      {
+        "id": "lever_stop",
+        "a": "lever",
+        "b": "stop",
+        "distance": 0.02
+      },
+      {
+        "id": "pointer_stop",
+        "a": "pointer",
+        "b": "stop",
+        "distance": 0.02
+      }
+    ],
+    "max_interpolation_error": 0.002,
+    "contact_stops": {
+      "lever_stop": {
+        "restitution": 0.1
+      },
+      "pointer_stop": {
+        "restitution": 0.1
+      }
+    }
+  }
+}

@@ -1,0 +1,1343 @@
+{
+  "schema": "studio-construction-absorption/v1",
+  "source_archive_sha256": "956db9a0ae0f24754aa90953a72d42f7bd25a4322c291cb1790c1a4d129ada7a",
+  "modules": {
+    "contracts": {
+      "source_sha256": "a51b0ece927da611bc6f1ebcebc64830bf774c134dc97ac7e8a3a784c9286af7",
+      "target": "visual_asset_engine/construction/contracts.py",
+      "disposition": "absorbed",
+      "responsibility": "shared construction validation vocabulary",
+      "native_verified": false
+    },
+    "recipe": {
+      "source_sha256": "8d3550056fe9fe673ae10e8aef56a6cf1026195226ac7d7a051205da2e1715fd",
+      "target": "visual_asset_engine/construction/recipe.py",
+      "disposition": "absorbed",
+      "responsibility": "expanded native scene recipe, source files and component validation",
+      "native_verified": false
+    },
+    "techniques": {
+      "source_sha256": "11434a9366b0370fb6af3bcece18fbd6b71d20eb52355253f1771f56566d9e0e",
+      "target": "visual_asset_engine/construction/techniques.py",
+      "disposition": "absorbed",
+      "responsibility": "104-entry dependency and review catalogue",
+      "native_verified": false
+    },
+    "native": {
+      "source_sha256": "4dac3dae1bbb3c466d406a5dbac0c9a4745fa9682c0cb5f4e19cd99003818555",
+      "target": "visual_asset_engine/construction/native.py",
+      "disposition": "absorbed",
+      "responsibility": "native construction worker, explicit stable identities, configured runtime",
+      "native_verified": false
+    },
+    "assertions": {
+      "source_sha256": "a04c84db6af26b1e7435bce1754168f8f03dec8b18601e8aa8294d4b5f492fc9",
+      "target": "visual_asset_engine/construction/assertions.py",
+      "disposition": "absorbed",
+      "responsibility": "native exact content, geometry, donor and rig assertions",
+      "native_verified": false
+    },
+    "check_geometry": {
+      "source_sha256": "b7996b8a71ae9d43b8ac9a6d7eaa965f7c7c851cf72d3dd7d9c554f4c446a3cb",
+      "target": "visual_asset_engine/construction/check_geometry.py",
+      "disposition": "absorbed",
+      "responsibility": "evaluated geometry and part/contact diagnostics",
+      "native_verified": false
+    },
+    "check_channels": {
+      "source_sha256": "9b7f67359f772686e6b6db4ad6ffc9c2844ab19751169f744ecdbcda11b7b7a8",
+      "target": "visual_asset_engine/construction/check_channels.py",
+      "disposition": "absorbed",
+      "responsibility": "channel/route clearance diagnostics",
+      "native_verified": false
+    },
+    "verify_cuts": {
+      "source_sha256": "b777c8b5791a41630060d7a17dbc6d5eaf06bbfd124ccc2564fc685c0ce0908b",
+      "target": "visual_asset_engine/construction/verify_cuts.py",
+      "disposition": "absorbed",
+      "responsibility": "physical cutting/opening/cavity verification (not editorial cuts)",
+      "native_verified": false
+    },
+    "render_views": {
+      "source_sha256": "a6c117a1f1747367dc240bc7b5995bb2e8112c04d81a5e8108067b6511044cd5",
+      "target": "visual_asset_engine/construction/render_views.py",
+      "disposition": "absorbed",
+      "responsibility": "native clay/shaded diagnostic views",
+      "native_verified": false
+    },
+    "geometry": {
+      "source_sha256": "61659d23e45571b0466d64bee8fca41039e0db68c180918f084b54abc78a3108",
+      "target": "visual_asset_engine/modeling/construction_geometry.py",
+      "disposition": "absorbed",
+      "responsibility": "pure geometry, bounds, wall cells, spans and weights",
+      "native_verified": false
+    },
+    "modelkit": {
+      "source_sha256": "1bfb3ad508f7f223966d9e22a6f9237b901bfb428a89294166eca7a648ca3192",
+      "target": "visual_asset_engine/modeling/construction_modelkit.py",
+      "disposition": "absorbed",
+      "responsibility": "native mesh and surface construction utilities",
+      "native_verified": false
+    },
+    "hostkit": {
+      "source_sha256": "8cef029760a12d10b7bfad9d679cd9ffa88c4b40b9690f81618a85d06a06365f",
+      "target": "visual_asset_engine/modeling/construction_hostkit.py",
+      "disposition": "absorbed",
+      "responsibility": "host surface and fitting helpers",
+      "native_verified": false
+    },
+    "routekit": {
+      "source_sha256": "4881990e689461506ccd3e45210cafec6b071783dfe8c7bf8f2ee48c9883455e",
+      "target": "visual_asset_engine/modeling/construction_routekit.py",
+      "disposition": "absorbed",
+      "responsibility": "routing and placement utilities",
+      "native_verified": false
+    },
+    "portkit": {
+      "source_sha256": "3b817de458e8c96cffa3a3095c332bbe5d5176d65c7f438760afbe088ccb72ea",
+      "target": "visual_asset_engine/modeling/construction_portkit.py",
+      "disposition": "absorbed",
+      "responsibility": "native port preparation helpers",
+      "native_verified": false
+    },
+    "donors": {
+      "source_sha256": "60910fb64f6b85f21e38ee08554024fdb34a47a9617086823138a667921857d0",
+      "target": "visual_asset_engine/modeling/construction_donors.py",
+      "disposition": "absorbed",
+      "responsibility": "bounded GLB donor validation, import, fitting and finish",
+      "native_verified": false
+    },
+    "rigging": {
+      "source_sha256": "7dd32cb0f64956ef95c318ac0ba90dd336961c76ab084f9f8528d40fc3cf8dcd",
+      "target": "rigging_engine/construction.py",
+      "disposition": "absorbed",
+      "responsibility": "authored skeletal construction, weighting, shape keys and deformation",
+      "native_verified": false
+    },
+    "motion": {
+      "source_sha256": "27fc2adcaee89dac8fd5532b98d93453cacfa5aea7e1fd8bdcdff7fd2e46e66a",
+      "target": "production_engine/construction_timing.py",
+      "disposition": "absorbed",
+      "responsibility": "diagnostic sequence, frame/camera mapping and dialogue receipts",
+      "native_verified": false
+    },
+    "dialogue": {
+      "source_sha256": "a52a10c0c79726749f1926fcebaf4d4da1ac41a71330b86f8e9ff23c4670b729",
+      "target": "audio_tools/construction_dialogue.py",
+      "disposition": "absorbed",
+      "responsibility": "explicitly authorized local transcription input preparation",
+      "native_verified": false
+    },
+    "workshop": {
+      "source_sha256": "ba4036342c5e7a340196604c44afe0dea74d8719e74f478cd1e44b22e0e87cf8",
+      "target": "visual_asset_engine/construction/service.py",
+      "disposition": "authority_replaced",
+      "responsibility": "Studio candidate transactions; split specification and evidence validation; no independent review/approval or final publication",
+      "additional_targets": [
+        "visual_asset_engine/construction/specification.py",
+        "visual_asset_engine/construction/evidence.py",
+        "production_engine/kernel.py"
+      ],
+      "native_verified": false
+    },
+    "bmod": {
+      "source_sha256": "cb5aea8e5d4d4db6383461ceb64213346f87b38f7e476806943238f9694caa7f",
+      "target": "visual_asset_engine/modeling/native_host.py",
+      "disposition": "authority_replaced",
+      "responsibility": "shared configured Studio Blender runtime, no separate finder or installation",
+      "additional_targets": [
+        "blender_runtime.py",
+        "settings.py"
+      ],
+      "native_verified": false
+    }
+  },
+  "techniques": {
+    "blender-director": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "workflow",
+      "requires": [],
+      "review": "Trace each planned section to a source and measurable or visible requirement.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "blender-modeler": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "discipline",
+      "requires": [],
+      "review": "Inspect evaluated dimensions, axes, clean ownership and repeatable source.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "hard-surface": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect real openings, panel hierarchy, Boolean integrity and edge highlights.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "prop-artist": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect all important viewpoints, attachments, grip or placement and finish.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "vehicle-artist": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare profile, track width, clearance, moving part origin and structural silhouette.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "environment-artist": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Check measured openings, module joins, scale anchors, layout and actor access.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "character-artist": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare front, side, rear and perspective identity, proportions, topology and material-zone boundaries at relevant review stages.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "creature-artist": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect limb attachment, foot grounding, negative space and exercised joint range.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "sculpting": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare unclothed or isolated neutral forms and evaluate topology before rigging or export.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "retopology": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare source deviation and silhouette, inspect open/nonmanifold edges and posing after remap.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "procedural-modeling": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Rebuild with same parameters; compare evaluated geometry and module boundaries.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "geometry-nodes": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect evaluated instances, node inputs, determinism and exported realized geometry where required.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "vegetation-artist": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect attachment, silhouette, alpha behavior, density, repetition and target cost.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "scene-assembly": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Check world boundaries, object counts, support and intentional intersections.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "set-dressing": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect circulation, believable support, contextual identity and hero composition.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "archviz": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect matched elevations, perspective, material scale, actual interior/exterior light and delivery resolution.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "materials": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect assigned slots, shader connections, neutral and grazing renders; no shared structural emission animation.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "uv-workflow": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect checker texture, actual UV islands, seam discontinuity and target map resolution.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "texture-workflow": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect material-node inputs, map rights, seams, image identity and readable graphic surfaces.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "hair-groom": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect head without hair, root contact, rear volume, strand radius, alpha and posed silhouette.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "cloth-sim": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual pin weights, collision/penetration, settling, cache repeatability and posed cloth.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "physics-sim": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect exercised contacts, stable rest, cache playback and failure frames; never infer dynamics from stills.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "rigging": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Check actual rest drift, sampled edge ratios, skin weights, joint range and visual pose/contact.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "animation": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Review actual exercise frames, foot/hand contacts, timing, loops and continuous playback if required.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "vfx-fx": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect effect start/end, occlusion, scale, visibility and performance cost at intended camera.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "camera-cinematography": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare named view and measured landmarks; inspect actual framing, focus and move continuity.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "lighting": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Verify readable silhouette, shadow direction, highlights, glare and content legibility.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "lookdev": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect material response, consistent color management and camera-scale surface detail.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "rendering": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "camera-cinematography",
+        "lighting"
+      ],
+      "review": "Verify saved/reopened candidate and actual named images; inspect noise, clipping, alpha and output metadata.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "compositing": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "rendering"
+      ],
+      "review": "Compare raw and composed picture; verify output format, alpha and protected information.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "asset-optimization": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare before/after model, budget report, UVs and target runtime fit.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "lod-pipeline": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "discipline",
+      "requires": [
+        "asset-optimization",
+        "blender-modeler"
+      ],
+      "review": "Inspect each LOD, transitions, material parity, rig compatibility and actual target thresholds.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "collision-proxy": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "discipline",
+      "requires": [
+        "asset-optimization",
+        "blender-modeler"
+      ],
+      "review": "Inspect proxy coverage, forbidden blocked spaces, export and target collision response.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "export-pipeline": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "target",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect export and target reimport; file existence alone is not compatibility.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "godot-export": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "target",
+      "requires": [
+        "blender-modeler",
+        "export-pipeline"
+      ],
+      "review": "Open in the actual target Godot version; check size, orientation, animation and material support.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "unity-export": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "target",
+      "requires": [
+        "blender-modeler",
+        "export-pipeline"
+      ],
+      "review": "Import into the specified Unity version and inspect rig, clips, size and material conversion.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "unreal-export": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "target",
+      "requires": [
+        "blender-modeler",
+        "export-pipeline"
+      ],
+      "review": "Import into specified Unreal version; verify scale, collision, skeleton and texture mappings.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "qa-review": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "workflow",
+      "requires": [
+        "rendering"
+      ],
+      "review": "Every required record must bind current bytes and actual inspected outputs, with unresolved gaps explicit.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "realistic-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Compare scale, material response, surface features and source lighting without inventing measured facts.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "stylized-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Check style consistency across character, props and environment; reject accidental realism or noise.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "anime-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect eye/hair shape, hard shadow boundaries, line clarity and target shader compatibility.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "cartoon-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect readable silhouette and expressive poses at final scale without unnecessary microdetail.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "chibi-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "style",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare head/body ratios, silhouette and balance in working poses.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "lowpoly-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect facet readability, texture filtering, silhouettes and budget at intended distance.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "voxel-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "style",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Check grid alignment, intentional occupancy, silhouette and exported chunk dimensions.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "pixel-art-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Check native-resolution pixels, edge shimmer and texture filtering.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "retro-8bit-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect palette consistency and readability at actual target resolution.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "retro-16bit-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Check pixel registration, palette and controlled gradients under final camera.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "hd-2d-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect sprite scale, depth ordering, texel consistency and actual focus.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "hand-painted-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Compare albedo without lighting and final material; inspect brush seams and repeated patterns.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "painterly-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect painted texture and composition; avoid arbitrary photoreal specular/noise.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "comic-book-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Check contour breakup, value separation and readability at intended output size.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "manga-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect shadow/ink alignment, tone moire and final frame contrast.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "vector-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Check flat-color separation and clean silhouettes at final scale.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "minimalist-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect silhouette, spacing and meaningful details rather than decorating empty areas.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "isometric-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "style",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare grid/projection and screen-space overlaps at intended camera.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "stop-motion-craft-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect material-specific texture and joints; if animating, verify intended cadence.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "frutiger-aero-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect transparency, gloss, graphic readability and environment continuity.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "psx-horror-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Check silhouette, readable props, filtering, fog visibility and actual target budget.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "visual-console-eras": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "style",
+      "requires": [
+        "blender-modeler",
+        "materials"
+      ],
+      "review": "Inspect target-like resolution, texture filter, material and geometry budget.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "analog-found-footage-horror": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual framing, temporal damage and readable required content before and after post.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "body-horror-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect sculpted transitions, anatomy and actual silhouette; do not substitute random surface noise.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "cosmic-eldritch-horror": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect landmark scale, framing and intentional versus accidental spatial contradictions.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "cozy-wholesome-mood": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect warmth, human-scale supports, uncluttered movement and material coherence.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "dark-gritty-mood": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect wear location, neutral geometry and motivated low-key lighting.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "dream-surreal-mood": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect intentional relationships and composition against the brief.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "dream-weirdcore-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect identity of familiar props, intended distortions and caption readability.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "folk-horror-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect landscape/context, motif placement, materials and actual framing.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "horror-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual structural details and focal readability in neutral and intended light.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "indie-horror-aesthetics": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Review full frame and intended viewing/playback scale; distinguish technical defects from chosen texture grit.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "liminal-space-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect emptiness, sightlines, proportions and intentional repetition.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "mascot-puppet-horror": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual mechanism/garment seams, silhouette and posed behavior.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "noir-style": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect contrast, motivated light and focal information in final frame.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "neon-retrofuturism": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect emission hierarchy, readable typography and material/lighting balance.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "brutalist-mood": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "mood",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual scale anchors, aperture depth, repetition and surface joins.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "apocalypse-worlds": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "world",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect coherent world history, structural plausibility and contextual object identity.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "biome-worlds": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "world",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect distribution, terrain transitions, species/scale consistency and visible material behavior.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "fantasy-worlds": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "world",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect shared architectural and character motifs, material availability and world coherence.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "historical-worlds": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "world",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare supported period details and avoid anachronism; record uncertain reconstruction.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "sci-fi-punk-worlds": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "world",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect consistent system identity and functional construction, not arbitrary greebles.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "character-archetypes": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "world",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare recognizable role features and actual body, gear and attachment fit.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-action-combat": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect clearance, sightlines and intended camera during actual movement.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-card-party-idle": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect native output readability and framing of content-bearing surfaces.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-metroidvania-roguelike": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect route connectivity, measured passage dimensions and visual gate distinction.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-narrative-vn": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Compare intended shot framing, content recognition and continuity between views.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-open-world-sandbox": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect orientation landmarks, clear paths and target-scale repeated assets.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-puzzle-platformer": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual traversal dimensions and gameplay readability in target camera.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-racing-sports": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual path clearance and readability at intended camera and speed.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-rpg": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect identity cues, practical zones and prop/character coherence.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-shooter": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect game-engine scale and abstract collision/visibility requirements in the actual target.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-soulslike": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect environmental navigation, silhouette contrast and intentional atmosphere.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-stealth": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect target game visibility and abstract collision/route geometry.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-strategy-sim": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect projected readability, grid fits and category distinction.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "genre-survival": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "genre",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Inspect actual interaction carriers, resource recognition and routes.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "measured-architecture": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "environment-artist",
+        "scene-assembly"
+      ],
+      "review": "Inspect real holes, supports, levels and circulation against source.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "complex-assembly": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "prop-artist",
+        "scene-assembly"
+      ],
+      "review": "Inspect measured member anchors, actual geometry, both neighbour contacts, assembly groups and prototype views.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "exact-graphics": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "surface",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "materials",
+        "texture-workflow"
+      ],
+      "review": "Check authored content receipts and actual readability in matched camera.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "organic-construction": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "character-artist",
+        "sculpting"
+      ],
+      "review": "Inspect grey head/body without obstructing layers, silhouettes and connections.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "deformation-audit": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "rigging"
+      ],
+      "review": "Inspect actual rig report, each exercised pose and continuity.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "host-fit": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler",
+        "complex-assembly"
+      ],
+      "review": "Inspect host fingerprint, cavity/contact checks and section views.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "donor-adaptation": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "detail",
+      "role": "discipline",
+      "requires": [
+        "blender-modeler"
+      ],
+      "review": "Verify donor source fingerprint, part mapping, measured fit and assigned material receipts; inspect actual silhouette, UVs, surfaces, fragment disposition and changes.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "face-performance": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "performance",
+      "role": "discipline",
+      "requires": [
+        "animation",
+        "blender-modeler",
+        "character-artist",
+        "rigging"
+      ],
+      "review": "Inspect facial and oral motion, neutral and exercising frames, attachment stability, actual audio synchronization and expression continuity.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "reference-camera": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "structure",
+      "role": "workflow",
+      "requires": [
+        "camera-cinematography"
+      ],
+      "review": "Inspect source-associated view and actual reprojection diagnostics where supplied.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    },
+    "evidence-review": {
+      "disposition": "preserved_specialist_methodology",
+      "stage": "final",
+      "role": "workflow",
+      "requires": [
+        "qa-review"
+      ],
+      "review": "Review every declared requirement and unresolved limitation against current outputs.",
+      "execution_claim": "authored or native operation as appropriate; catalogue entry is not an autonomous algorithm",
+      "enforcement": "intrinsic_craftsmanship"
+    }
+  },
+  "authority": "production_studio.py; registered production design; construction and intrinsic craftsmanship under the unified kernel",
+  "runtime_verified": false,
+  "limitations": [
+    "rigged metre-space bridge unsupported; native actors use the supported native collection representation",
+    "construction candidates alone do not confer artistic acceptance or final release authority"
+  ]
+}

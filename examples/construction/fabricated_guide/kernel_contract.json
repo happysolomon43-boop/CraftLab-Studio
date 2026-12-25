@@ -1,0 +1,324 @@
+{
+  "schema": "studio-unified-contract/v1",
+  "authority": {
+    "mode": "script",
+    "sources": [
+      {
+        "id": "brief",
+        "role": "primary",
+        "path": "brief.txt",
+        "sha256": "36368053aff9ed6cd585f8a85f2fd6a1110175b85b035c6e831fca7fb654b562"
+      },
+      {
+        "id": "guide_source",
+        "role": "supporting",
+        "path": "guide.json",
+        "sha256": "a0c53123a4ff29ce88d8c032545760385804f91f1dfad51ce195ec2f4edb207e"
+      }
+    ],
+    "scope": "Original fabricated guide construction diagnostic; not film approval",
+    "rights": "Original fixture only",
+    "clock": {
+      "fps_num": 24,
+      "fps_den": 1,
+      "frames": 1
+    }
+  },
+  "subjects": [
+    {
+      "id": "fabricated_guide",
+      "kind": "prop",
+      "description": "Original bound editorial field guide"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "guide_structure",
+      "description": "Preserve physical guide source and height",
+      "mandatory": true,
+      "basis": "stated",
+      "kind": "geometry",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "fabricated_guide"
+    },
+    {
+      "id": "guide_title",
+      "description": "Preserve the authored guide title",
+      "mandatory": true,
+      "basis": "stated",
+      "kind": "content",
+      "source_ids": [
+        "brief"
+      ],
+      "subject": "fabricated_guide"
+    },
+    {
+      "id": "fixture_understand",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "fixture_previsualize",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "fixture_elevate",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    },
+    {
+      "id": "fixture_accept",
+      "kind": "technical",
+      "description": "Structural fixture, not production approval",
+      "mandatory": true,
+      "basis": "authored",
+      "source_ids": []
+    }
+  ],
+  "obligations": [
+    {
+      "id": "fixture_understand",
+      "requirement": "fixture_understand",
+      "pass": "understand",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_understand.json"
+        }
+      ]
+    },
+    {
+      "id": "fixture_previsualize",
+      "requirement": "fixture_previsualize",
+      "pass": "previsualize",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_previsualize.json"
+        }
+      ]
+    },
+    {
+      "id": "fixture_elevate",
+      "requirement": "fixture_elevate",
+      "pass": "elevate",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_elevate.json"
+        }
+      ]
+    },
+    {
+      "id": "fixture_accept",
+      "requirement": "fixture_accept",
+      "pass": "accept",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/fixture_accept.json"
+        }
+      ]
+    },
+    {
+      "id": "m0",
+      "requirement": "guide_structure",
+      "pass": "engineer",
+      "maturity": 0,
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m0.json"
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "requirement": "guide_structure",
+      "pass": "manufacture",
+      "maturity": 1,
+      "depends_on": [
+        {
+          "producer": "m0",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m1.json"
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "requirement": "guide_structure",
+      "pass": "manufacture",
+      "maturity": 2,
+      "depends_on": [
+        {
+          "producer": "m1",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m2.json"
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "requirement": "guide_structure",
+      "pass": "manufacture",
+      "maturity": 3,
+      "depends_on": [
+        {
+          "producer": "m2",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m3.json"
+        }
+      ]
+    },
+    {
+      "id": "m4",
+      "requirement": "guide_structure",
+      "pass": "manufacture",
+      "maturity": 4,
+      "depends_on": [
+        {
+          "producer": "m3",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m4.json"
+        }
+      ]
+    },
+    {
+      "id": "m5",
+      "requirement": "guide_structure",
+      "pass": "manufacture",
+      "maturity": 5,
+      "depends_on": [
+        {
+          "producer": "m4",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m5.json"
+        }
+      ]
+    },
+    {
+      "id": "m6",
+      "requirement": "guide_structure",
+      "pass": "integrate",
+      "maturity": 6,
+      "depends_on": [
+        {
+          "producer": "m5",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m6.json"
+        }
+      ]
+    },
+    {
+      "id": "m7",
+      "requirement": "guide_structure",
+      "pass": "realize",
+      "maturity": 7,
+      "depends_on": [
+        {
+          "producer": "m6",
+          "kind": "constraint",
+          "interface": "maturity"
+        }
+      ],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/m7.json"
+        }
+      ]
+    },
+    {
+      "id": "ob_guide_title",
+      "requirement": "guide_title",
+      "pass": "manufacture",
+      "depends_on": [],
+      "inputs": [],
+      "checks": [
+        {
+          "id": "check",
+          "kind": "nonempty_file",
+          "path": "unbuilt/guide_title.json"
+        }
+      ]
+    }
+  ]
+}

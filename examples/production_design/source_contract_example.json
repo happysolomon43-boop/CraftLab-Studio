@@ -1,0 +1,19 @@
+{
+  "mode": "script",
+  "clock": {
+    "fps": 24,
+    "total_frames": 48
+  },
+  "beats": [
+    {
+      "start_frame": 0,
+      "end_frame": 48,
+      "text": "Mira waits."
+    }
+  ],
+  "sources": [
+    {
+      "id": "primary"
+    }
+  ]
+}

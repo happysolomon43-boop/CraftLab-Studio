@@ -1,0 +1,62 @@
+{
+  "schema": "studio-native-capture/v1",
+  "subject": "hinged_candidate",
+  "source": {
+    "kind": "managed_glb",
+    "asset": "core_sculpt_hinge_v1"
+  },
+  "components": {
+    "body": "body",
+    "lid": "lid"
+  },
+  "coordinates": {
+    "unit": "metre",
+    "studs_per_unit": 1.0,
+    "rotation": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "translation": [
+      -0.0,
+      0.0,
+      -0.0
+    ]
+  },
+  "frames": [
+    1
+  ],
+  "rights": {
+    "source": "Original two-piece sculpted hinged prop",
+    "license": "CC0-1.0",
+    "author": "Studio integration"
+  },
+  "interfaces": {
+    "hinge": {
+      "component": "lid",
+      "kind": "pivot",
+      "point": [
+        -1,
+        0,
+        0.5
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    }
+  }
+}

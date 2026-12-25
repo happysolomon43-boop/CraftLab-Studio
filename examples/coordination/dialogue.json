@@ -1,0 +1,22 @@
+{
+  "segments": [
+    {
+      "actor": "hero",
+      "speech": "speech.json",
+      "beat": 0,
+      "offset": 0.05,
+      "phonemes": [
+        {
+          "phoneme": "HH",
+          "start": 0.03,
+          "end": 0.09
+        },
+        {
+          "phoneme": "AY",
+          "start": 0.09,
+          "end": 0.25
+        }
+      ]
+    }
+  ]
+}

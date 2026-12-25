@@ -1,0 +1,8 @@
+{
+  "text": "We found the puppy. Now we can take him home!",
+  "provider": "espeak",
+  "voice": "en-us",
+  "emotion": "joyful",
+  "intensity": 0.7,
+  "speed": 1.0
+}

@@ -1,0 +1,620 @@
+{
+  "name": "lyra_event_venue_v1",
+  "kind": "architecture",
+  "use": "Fan event: ticket entry, clear audience aisle, side merchandise counter and stage with graphic display wall",
+  "bounds": [
+    -20,
+    -18,
+    20,
+    18
+  ],
+  "look": "hall",
+  "surface": "tile",
+  "materials": {
+    "plaster": {
+      "color": "#e8dfec",
+      "roughness": 0.78,
+      "bump": 0.015,
+      "scale": 14
+    },
+    "trim": {
+      "color": "#523654",
+      "roughness": 0.45
+    },
+    "metal": {
+      "color": "#8b8294",
+      "metallic": 0.72,
+      "roughness": 0.3
+    },
+    "glazing": {
+      "color": "#e6f1ff",
+      "transmission": 1,
+      "roughness": 0.08,
+      "ior": 1.45
+    },
+    "tile": {
+      "color": "#c7bfc9",
+      "roughness": 0.4
+    },
+    "grout": {
+      "color": "#827b85",
+      "roughness": 0.85
+    },
+    "carpet": {
+      "color": "#6d477e",
+      "roughness": 0.9,
+      "bump": 0.025,
+      "scale": 70
+    },
+    "wood": {
+      "color": "#56384b",
+      "roughness": 0.5,
+      "bump": 0.018,
+      "scale": 9
+    },
+    "lamp": {
+      "color": "#f8e2f6",
+      "emission": 1.5,
+      "roughness": 0.25
+    }
+  },
+  "floor": {
+    "material": "tile",
+    "pattern": "running_bond",
+    "tile_size": [
+      4,
+      3
+    ],
+    "joint": {
+      "width": 0.035,
+      "material": "grout"
+    }
+  },
+  "zones": [
+    {
+      "id": "audience",
+      "bounds": [
+        -10,
+        -5,
+        10,
+        7
+      ],
+      "use": "Audience waiting and meet-and-greet circulation",
+      "floor": {
+        "material": "carpet",
+        "surface": "carpet"
+      }
+    },
+    {
+      "id": "merchandise",
+      "bounds": [
+        -18,
+        -13,
+        -11,
+        5
+      ],
+      "use": "Merchandise counter and display fixtures",
+      "floor": {
+        "material": "tile",
+        "surface": "tile"
+      }
+    }
+  ],
+  "walls": [
+    {
+      "id": "back",
+      "start": [
+        -20,
+        18
+      ],
+      "end": [
+        20,
+        18
+      ],
+      "height": 12,
+      "thickness": 0.4,
+      "material": "plaster",
+      "baseboard": {
+        "material": "trim",
+        "height": 0.25,
+        "depth": 0.06,
+        "side": "both"
+      },
+      "cornice": {
+        "material": "trim",
+        "height": 0.35,
+        "depth": 0.12,
+        "side": "both"
+      },
+      "openings": [
+        {
+          "id": "display_window",
+          "kind": "window",
+          "center": 6,
+          "width": 5,
+          "bottom": 4,
+          "height": 5,
+          "frame": {
+            "material": "metal",
+            "width": 0.12,
+            "depth": 0.48
+          },
+          "glazing": {
+            "material": "glazing",
+            "thickness": 0.07,
+            "mullions": 2,
+            "mullion_material": "metal",
+            "mullion_width": 0.12
+          }
+        }
+      ]
+    },
+    {
+      "id": "west",
+      "start": [
+        -20,
+        -18
+      ],
+      "end": [
+        -20,
+        18
+      ],
+      "height": 12,
+      "thickness": 0.4,
+      "material": "plaster",
+      "baseboard": {
+        "material": "trim",
+        "height": 0.25,
+        "depth": 0.06,
+        "side": "both"
+      },
+      "cornice": {
+        "material": "trim",
+        "height": 0.35,
+        "depth": 0.12,
+        "side": "both"
+      }
+    },
+    {
+      "id": "east",
+      "start": [
+        20,
+        -18
+      ],
+      "end": [
+        20,
+        18
+      ],
+      "height": 12,
+      "thickness": 0.4,
+      "material": "plaster",
+      "baseboard": {
+        "material": "trim",
+        "height": 0.25,
+        "depth": 0.06,
+        "side": "both"
+      },
+      "cornice": {
+        "material": "trim",
+        "height": 0.35,
+        "depth": 0.12,
+        "side": "both"
+      }
+    },
+    {
+      "id": "lobby",
+      "start": [
+        -20,
+        -9
+      ],
+      "end": [
+        20,
+        -9
+      ],
+      "height": 12,
+      "thickness": 0.4,
+      "material": "plaster",
+      "baseboard": {
+        "material": "trim",
+        "height": 0.25,
+        "depth": 0.06,
+        "side": "both"
+      },
+      "cornice": {
+        "material": "trim",
+        "height": 0.35,
+        "depth": 0.12,
+        "side": "both"
+      },
+      "openings": [
+        {
+          "id": "entry",
+          "kind": "passage",
+          "center": 20,
+          "width": 7,
+          "bottom": 0,
+          "height": 8,
+          "frame": {
+            "material": "metal",
+            "width": 0.15,
+            "depth": 0.55
+          }
+        }
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "stage",
+      "origin": [
+        0,
+        12,
+        0
+      ],
+      "components": [
+        {
+          "id": "platform",
+          "center": [
+            0,
+            0,
+            0.65
+          ],
+          "size": [
+            18,
+            8,
+            1.3
+          ],
+          "material": "wood"
+        },
+        {
+          "id": "front_trim",
+          "center": [
+            0,
+            -4.04,
+            0.65
+          ],
+          "size": [
+            18,
+            0.08,
+            0.3
+          ],
+          "material": "metal"
+        },
+        {
+          "id": "fascia",
+          "center": [
+            0,
+            -4.12,
+            0.38
+          ],
+          "size": [
+            17,
+            0.08,
+            0.18
+          ],
+          "material": "lamp"
+        },
+        {
+          "id": "steps",
+          "center": [
+            0,
+            -4.8,
+            0.2
+          ],
+          "size": [
+            6,
+            1.5,
+            0.4
+          ],
+          "material": "wood"
+        },
+        {
+          "id": "step_two",
+          "center": [
+            0,
+            -4.42,
+            0.55
+          ],
+          "size": [
+            6,
+            0.7,
+            0.3
+          ],
+          "material": "wood"
+        }
+      ]
+    },
+    {
+      "id": "merch",
+      "origin": [
+        -15,
+        0,
+        0
+      ],
+      "components": [
+        {
+          "id": "countertop",
+          "center": [
+            0,
+            0,
+            3.1
+          ],
+          "size": [
+            6,
+            2.6,
+            0.25
+          ],
+          "material": "wood",
+          "support": true
+        },
+        {
+          "id": "base",
+          "center": [
+            0,
+            0,
+            1.5
+          ],
+          "size": [
+            5.6,
+            2.1,
+            3
+          ],
+          "material": "trim"
+        },
+        {
+          "id": "kickplate",
+          "center": [
+            0,
+            -1.12,
+            0.25
+          ],
+          "size": [
+            5.5,
+            0.14,
+            0.3
+          ],
+          "material": "metal"
+        },
+        {
+          "id": "shelf",
+          "center": [
+            0,
+            0.8,
+            5
+          ],
+          "size": [
+            5.8,
+            0.65,
+            0.15
+          ],
+          "material": "wood",
+          "support": true
+        },
+        {
+          "id": "upright_l",
+          "center": [
+            -2.65,
+            0.9,
+            4.2
+          ],
+          "size": [
+            0.16,
+            0.18,
+            2.1
+          ],
+          "material": "metal"
+        },
+        {
+          "id": "upright_r",
+          "center": [
+            2.65,
+            0.9,
+            4.2
+          ],
+          "size": [
+            0.16,
+            0.18,
+            2.1
+          ],
+          "material": "metal"
+        }
+      ]
+    },
+    {
+      "id": "ticket",
+      "origin": [
+        13,
+        -13,
+        0
+      ],
+      "components": [
+        {
+          "id": "counter",
+          "center": [
+            0,
+            0,
+            2.75
+          ],
+          "size": [
+            5,
+            2.5,
+            0.2
+          ],
+          "material": "wood",
+          "support": true
+        },
+        {
+          "id": "cabinet",
+          "center": [
+            0,
+            0,
+            1.3
+          ],
+          "size": [
+            4.6,
+            2,
+            2.6
+          ],
+          "material": "trim"
+        },
+        {
+          "id": "lightstrip",
+          "center": [
+            0,
+            -1.1,
+            2.4
+          ],
+          "size": [
+            4.6,
+            0.12,
+            0.12
+          ],
+          "material": "lamp"
+        }
+      ]
+    },
+    {
+      "id": "backdrop",
+      "origin": [
+        0,
+        16.9,
+        0
+      ],
+      "components": [
+        {
+          "id": "left",
+          "center": [
+            -8,
+            0,
+            5.5
+          ],
+          "size": [
+            0.24,
+            0.24,
+            11
+          ],
+          "material": "metal"
+        },
+        {
+          "id": "right",
+          "center": [
+            8,
+            0,
+            5.5
+          ],
+          "size": [
+            0.24,
+            0.24,
+            11
+          ],
+          "material": "metal"
+        },
+        {
+          "id": "beam",
+          "center": [
+            0,
+            0,
+            10.85
+          ],
+          "size": [
+            16.24,
+            0.24,
+            0.3
+          ],
+          "material": "metal"
+        },
+        {
+          "id": "light_l",
+          "center": [
+            -6,
+            -0.12,
+            10.2
+          ],
+          "size": [
+            1,
+            0.6,
+            0.8
+          ],
+          "material": "lamp"
+        },
+        {
+          "id": "light_r",
+          "center": [
+            6,
+            -0.12,
+            10.2
+          ],
+          "size": [
+            1,
+            0.6,
+            0.8
+          ],
+          "material": "lamp"
+        }
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "id": "stage_left",
+      "pos": [
+        -6,
+        14,
+        10
+      ],
+      "color": "#ffd8f4",
+      "energy": 900,
+      "radius": 2
+    },
+    {
+      "id": "stage_right",
+      "pos": [
+        6,
+        14,
+        10
+      ],
+      "color": "#dac9ff",
+      "energy": 850,
+      "radius": 2
+    },
+    {
+      "id": "entry_fill",
+      "pos": [
+        0,
+        -13,
+        9
+      ],
+      "color": "#fff1e3",
+      "energy": 450,
+      "radius": 2
+    }
+  ],
+  "routes": [
+    {
+      "id": "entry_to_audience",
+      "start": [
+        0,
+        -15
+      ],
+      "goal": [
+        0,
+        3
+      ],
+      "clearance": 0.8,
+      "step": 0.5
+    },
+    {
+      "id": "audience_to_merch",
+      "start": [
+        0,
+        3
+      ],
+      "goal": [
+        -10,
+        0
+      ],
+      "clearance": 0.8,
+      "step": 0.5
+    }
+  ]
+}

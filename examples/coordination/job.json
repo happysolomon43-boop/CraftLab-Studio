@@ -1,0 +1,64 @@
+{
+  "schema": "studio-production/v1",
+  "project": "coordinated_demo",
+  "mode": "script",
+  "source": "script.txt",
+  "direction": {
+    "kind": "manual",
+    "plan": "plan.json"
+  },
+  "voice": {
+    "kind": "prepared",
+    "audio": "narration.wav",
+    "timings": "timings.json"
+  },
+  "worlds": [
+    "world.json"
+  ],
+  "cinematic": "cinematic.json",
+  "simulations": [
+    {
+      "kind": "convex",
+      "recipe": "simulation.json",
+      "asset": "coordinated_collision_v1",
+      "license": "CC0-1.0",
+      "author": "Studio numerical fixture",
+      "source": "Bundled synthetic geometry",
+      "placements": [
+        {
+          "beat": 0,
+          "name": "collision",
+          "pos": [
+            6,
+            0,
+            0
+          ]
+        },
+        {
+          "beat": 1,
+          "name": "collision",
+          "pos": [
+            6,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "deliverable": "release",
+  "jobs": 1,
+  "characters": [
+    {
+      "kind": "managed",
+      "recipe": "outfit.json"
+    },
+    {
+      "kind": "managed",
+      "recipe": "identity.json"
+    }
+  ],
+  "dialogue": {
+    "recipe": "dialogue.json"
+  }
+}
