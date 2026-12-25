@@ -105,14 +105,22 @@ def requires_replay(plan):
 def replay(root,s,doc,plan,reports):
     """Recheck full actual native receipts, using the normal scene baker."""
     if not requires_replay(plan):return None
-    from production_engine import progressive_native as N,kernel as K
+    from production_engine import kernel as K
+    from reference_engine.common import digest
     from .publication import token
     require(len(reports)==len(doc['clock']['segments']),'Carrier receipt beat count differs')
-    registered,event=N.verify_rehearsal(root,s,full=True)
-    folder=K.safe_file(root,event['path']+'/report.json').parent
+    event=next((e for e in reversed(s.get('history',[])) if e.get('event')=='progressive_rehearsal'),None)
+    require(event is not None,'No controller-registered native rehearsal')
+    report_path=K.safe_file(root,event['path']+'/report.json')
+    require(digest(report_path)==event['report_sha256'],'Rehearsal report changed')
+    registered=K.read(report_path)
+    folder=report_path.parent
+    require(len(registered.get('beats',[]))==len(doc['clock']['segments']),'Missing rehearsal beats')
     result=[]
-    for seg,row,report in zip(doc['clock']['segments'],registered['beats'],reports):
-        bake=K.read(K.safe_file(folder,row['file']))
+    for i,(seg,row,report) in enumerate(zip(doc['clock']['segments'],registered['beats'],reports)):
+        bake_path=K.safe_file(folder,row['file'])
+        require(row.get('beat')==i and row.get('interval')==[seg['start_frame'],seg['end_frame']] and row.get('frames')==seg['end_frame']-seg['start_frame'] and digest(bake_path)==row.get('sha256'),'Native rehearsal artifact changed')
+        bake=K.read(bake_path)
         length=len(bake['frames'])
         require(report.get('still_frames') is None and report.get('rendered_frame_range')==[0,length],'Carrier production proof requires complete native frame range')
         verify_bake_contract(bake,first=seg['start_frame']);verify_bake(bake,report)

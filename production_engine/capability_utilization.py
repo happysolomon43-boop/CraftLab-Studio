@@ -10,7 +10,7 @@ import argparse
 import re
 from collections import Counter
 from reference_engine.common import ROOT, digest, project
-from . import kernel as K, progressive_native as N, tool_selection as T
+from . import kernel as K, tool_selection as T
 
 PLAN = 'studio-capability-plan/v1'
 AUDIT = 'studio-capability-audit/v1'

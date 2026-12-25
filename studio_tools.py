@@ -265,12 +265,12 @@ def main(argv=None):
         from director_engine.creative.atelier import source_context
         ctx=source_context(project(x.name),brief=x.brief);write(x.output,ctx);result={'output':x.output,'source_token':ctx['source_token'],'clock':ctx['clock']}
     elif c=='creative-direct':
-        from production_engine import progressive_native as native, kernel
-        from director_engine.creative.atelier import source_context, model_score
+        from production_engine import kernel
+        from director_engine.creative.atelier import source_context, model_score, apply as atelier_apply
         d=project(x.name);kernel.require_production(d)
         if bool(x.score)==bool(x.endpoint):raise ValueError('Choose one authored score or authorized model endpoint')
         score=read(x.score) if x.score else model_score(d,source_context(d,brief=x.brief),x.endpoint,x.model,x.key_env,x.allow_external,x.images)
-        result=native.apply(d,score,x.revise)
+        result=atelier_apply(d,score=score,revise=x.revise)
     elif c=='creative-inspect':
         from director_engine.creative.atelier import verify
         result=verify(project(x.name))

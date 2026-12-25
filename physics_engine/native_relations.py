@@ -180,15 +180,31 @@ def verify_render(data,report):
         K.need(r['id']==spec['id'] and r['kind']==spec['kind'] and r['interval']==spec['interval'] and r['samples']==spec['interval'][1]-spec['interval'][0] and math.isfinite(r['minimum']) and math.isfinite(r['maximum']) and spec['minimum']-EPS<=r['minimum']<=r['maximum']<=spec['maximum']+EPS,'Native evaluated mesh relationship receipt differs')
 
 
-def beat_specs(root,bindings,start,end):
-    """Build exact native relation participants from governed design and compiled bindings."""
+def beat_specs(root,bindings,start,end,*,scene_revision=None):
+    """Build exact native relation participants from SceneRevision or governed kernel design and compiled bindings."""
+    from pathlib import Path
     from visual_asset_engine.construction.publication import native_metadata
     from reference_engine.common import digest
-    if not K.enrolled(root):return []
-    s,_=K.load(root);p=s['contract'].get('progressive');out=[]
-    if not p:return out
+    from studio_core.io import read_json_strict
+    interfaces=None
+    if scene_revision is not None:
+        if hasattr(scene_revision,'to_dict'):
+            rev_doc=scene_revision.to_dict()
+        elif isinstance(scene_revision,(str,Path)):
+            rev_doc=read_json_strict(scene_revision)
+        else:
+            rev_doc=scene_revision
+        interfaces=rev_doc.get('interfaces')
+        if interfaces is None:
+            interfaces=(rev_doc.get('overrides') or {}).get('interfaces',[])
+    else:
+        if not K.enrolled(root):return []
+        s,_=K.load(root);p=s['contract'].get('progressive')
+        if not p:return []
+        interfaces=p['design']['interfaces']
+    out=[]
     bound={r['id']:r for r in bindings}
-    for spec in p['design']['interfaces']:
+    for spec in interfaces:
         if spec['kind'] not in KINDS:continue
         a,z=max(start,spec['interval'][0]),min(end,spec['interval'][1])
         if a>=z:continue

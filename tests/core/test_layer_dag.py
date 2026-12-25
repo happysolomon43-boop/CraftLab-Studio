@@ -29,6 +29,7 @@ RETIRED_PRODUCTION = frozenset(
         "construction_timing",
         "acceptance",
         "review",
+        "progressive_native",
     }
 )
 FORBIDDEN_UPWARD = frozenset(
@@ -56,6 +57,9 @@ P01_CORE_MODULES = (
     "production_engine/inventory.py",
     "production_engine/editions.py",
     "production_engine/runtime/resource_broker.py",
+    "production_engine/runtime/scene_compiler.py",
+    "production_engine/runtime/native_scene_blender.py",
+    "production_engine/runtime/progressive_previs.py",
     "production_engine/verify/audit.py",
 )
 
@@ -132,7 +136,6 @@ class LayerDagTests(unittest.TestCase):
         skip = {
             "blender_runtime.py",
             "visual_asset_engine/modeling/native_host.py",
-            "tools/find_models.py",  # scheduled for deletion in P02
         }
         rx = re.compile(r"subprocess\.(?:run|Popen|call|check_output|check_call)\([^\n]*(?:blender|exe)", re.I)
         bad = []
