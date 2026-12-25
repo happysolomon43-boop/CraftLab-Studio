@@ -48,7 +48,7 @@ def register(d,name,source,kind,authorization):
             if kind=='video':
                 w,h=int(stream['width']),int(stream['height']);need(2<=w<=4096 and 2<=h<=4096 and w*h<=4096*2160,'unsupported editorial video dimensions');need(duration*fps*w*h<=2_000_000_000,'editorial media pixel budget exceeded')
                 dest=p/'video.mp4';run(['ffmpeg','-v','error','-xerror','-y','-i',source,'-map',f"0:{stream['index']}",'-an','-vf',f'fps={fps},scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1','-c:v','libx264','-threads','2','-crf','15','-pix_fmt','yuv420p',dest],capture_output=True)
-                from production_engine.audit import video_report
+                from production_engine.verify.audit import video_report
                 r=video_report(dest);need(r['fps']==str(fps) and not r['audio_present'] and r['frames']>0,'editorial video normalization failed');doc.update(frames=r['frames'],fps=fps,size=r['size'])
             else:
                 dest=p/'audio.wav';run(['ffmpeg','-v','error','-xerror','-y','-i',source,'-map',f"0:{stream['index']}",'-vn','-ar','48000','-ac','2','-c:a','pcm_s16le',dest],capture_output=True)

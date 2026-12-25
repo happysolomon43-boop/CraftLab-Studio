@@ -7,6 +7,7 @@ from pathlib import Path
 from blender_runtime import run_native
 from PIL import Image
 from reference_engine.common import ROOT, write, digest
+from studio_core.io import write_json_atomic
 from reference_engine.runtime import town
 from physics_engine import assets
 from cinematic_engine import config
@@ -41,7 +42,7 @@ def render(output, cpu=False):
             p = assets.resolve(name, 'assembly', [0,0,0]); p['components'] = assets.joint_tracks(p, {'hinge': [[0,0],[3/30,90]]}, float, 4/30); s.props.append(p)
             s.cut(0, tx=0, ty=0, tz=1, dist=9, az=35, el=12, fov=48)
             bake = s.bake(30); bake['cinematic'] = config.resolve({'profile':'cinematic', **({'backend':'cycles','device':'cpu'} if cpu else {})})
-            write(stage/'bake.json', bake)
+            write_json_atomic(stage/'bake.json', bake)
             try:
                 with (stage/'render.log').open('w') as log:
                     run_native([exe,'-b','--python-exit-code','1','--python',str(ROOT/'bounce/render/blender_render.py'),'--',str(stage/'bake.json'),str(frames),'--res','270x480','--samples','16','--quality','preview'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)

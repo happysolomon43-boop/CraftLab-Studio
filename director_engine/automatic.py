@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 from reference_engine.common import read, write, digest, identifier
 from . import planner, brief, semantic
-from production_engine.coordination import fields, need
+from studio_core.types import fields, need
 
 WORLD_KINDS=('room','corridor','street','forest','courtyard','architecture')
 EFFECTS={'liquid_drop':('liquid','liquid_volume_fit.json'),'soft_block':('soft_body','soft_block.json'),'convex_transfer':('convex','convex_transfer.json'),'impact_break':('impact','impact_break.json')}

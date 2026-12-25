@@ -7,12 +7,14 @@ import math
 from .contracts import fields, require, identifier, number, text, integer
 from visual_asset_engine.modeling.construction_geometry import aabb, relation
 
+ART_DIRECTION_DIMENSIONS=('visual_identity','form','surface','performance','cinematic','fidelity','craftsmanship')
+
 def validate_contract(spec):
     from .publication import token
     from .surfaces import triangles
     result={}
     if 'art_direction' in spec:
-        from production_engine.art_direction import DIMENSIONS
+        DIMENSIONS=ART_DIRECTION_DIMENSIONS
         direction=spec['art_direction']
         fields(direction,DIMENSIONS,label='carrier artistic direction')
         for k,row in direction.items():

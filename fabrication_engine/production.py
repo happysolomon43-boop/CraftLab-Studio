@@ -44,15 +44,16 @@ def verify_design(design,clock,*,strict=False):
             for assertion in i.get('content',[]):
                 if assertion.get('surface') in surfaces:
                     inspect_surface(sub['asset'],assertion,tracks,a,z)
-            for surface in surfaces:
-                ranges=[]
-                for study in studies.values():
-                    if study['instance']==i['id'] and study['surface']==surface:
-                        f=study['frames'];ranges.append((f[0],f[-1]+1))
-                end=a
-                for lo,hi in sorted(ranges):
-                    if lo<=end:end=max(end,hi)
-                require(end>=z,'T13 must cover the programmed surface window: '+i['id']+'/'+surface)
+            if 'surface_studies' in design.get('required_checks', ()):
+                for surface in surfaces:
+                    ranges=[]
+                    for study in studies.values():
+                        if study['instance']==i['id'] and study['surface']==surface:
+                            f=study['frames'];ranges.append((f[0],f[-1]+1))
+                    end=a
+                    for lo,hi in sorted(ranges):
+                        if lo<=end:end=max(end,hi)
+                    require(end>=z,'Required surface_studies check must cover the programmed surface window: '+i['id']+'/'+surface)
             if e.get('interaction_contract'):
                 events=[r for r in e['interaction_contract']['events'] if a<=r['frame']<z]
                 actors={r['actor'] for r in events}

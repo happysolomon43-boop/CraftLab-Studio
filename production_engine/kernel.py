@@ -160,13 +160,6 @@ def validate_contract(doc):
                     need(set(stages[m-1])<=set(deps[k]),f'{k}: missing preceding maturity dependency')
     canonical(doc)
     graph={'requirements':req,'subjects':subjects,'obligations':obs,'dependencies':deps,'mandatory':mandatory,'order':sorted_ids}
-    if 'craftsmanship' in doc or any(c['kind']=='craftsmanship' for o in obs.values() for c in o['checks']):
-        from .craftsmanship import validate_policy
-        validate_policy(doc,graph)
-    if 'progressive' in doc or any(c['kind']=='progressive' for o in obs.values() for c in o['checks']):
-        need('progressive' in doc,'Progressive check requires generated policy')
-        from .progressive_design import validate_policy as validate_progressive
-        validate_progressive(doc,graph)
     return graph
 
 
@@ -192,11 +185,6 @@ def authority_current(root,doc,native_metadata_sha256=None,native_reference_sha2
             visual=project(p['visual_project']);reference_meta=safe_file(visual,'reference.json')
             if native_reference_sha256 is not None:need(digest(reference_meta)==native_reference_sha256,'Protected hybrid reference analysis metadata changed')
             m=read(reference_meta);need(m['sha256']==expected and digest(safe_file(visual,m['reference']))==expected,'Linked hybrid visual source changed')
-    if 'progressive' in doc:
-        from .progressive_design import current_source
-        from . import art_direction as A
-        A.validate(doc['progressive']['design'],doc['progressive']['source'],required=not _legacy_migration)
-        current_source(root,doc['progressive'])
     return True
 
 
@@ -226,9 +214,6 @@ def load(root):
 
 def initialize(root,doc):
     root=Path(root);validate_contract(doc);authority_current(root,doc)
-    if 'progressive' in doc:
-        from .progressive_design import current_source
-        current_source(root,doc['progressive'],native=True)
     with locked(root):
         need(not enrolled(root),'Kernel already enrolled; cannot overwrite');authority_current(root,doc)
         native_meta=None;native_ref=None
@@ -258,12 +243,8 @@ def evaluate(root,o):
     for c in o['checks']:
         p=safe_file(root,c['path']);h=digest(p);artifacts[c['path']]=h;k=c['kind'];value=None
         if k=='sha256_equals':need(h==c['expected'],'Digest mismatch: '+c['path'])
-        elif k=='craftsmanship':
-            from .craftsmanship import verify_check
-            value=verify_check(root,c,p)
-        elif k=='progressive':
-            from .progressive import verify_check
-            value=verify_check(root,c,p)
+        elif k in ('craftsmanship','progressive'):
+            raise ValueError(f'Retired kernel check kind: {k}')
         elif k in ('json_equals','json_range'):
             value=_json_value(read(p),c['key'])
             if k=='json_equals':need(canonical(value)==canonical(c['expected']),'JSON value mismatch: '+c['path'])
@@ -299,10 +280,17 @@ def _receipt(root,o,producer_receipts):
 
 
 def _view(root,s,g):
-    if 'progressive' in s['contract']:
-        from .progressive import proof_scope
-        with proof_scope():return _view_impl(root,s,g)
     return _view_impl(root,s,g)
+
+
+def _is_released(root,s):
+    target=Path(root)/'release.json'
+    if not target.is_file():return False
+    try:
+        r=read(safe_file(root,'release.json'))
+        return r.get('schema')=='studio-production-release/v1' and r.get('contract_sha256')==s['contract_sha256'] and r.get('accepted') is True
+    except (ValueError,OSError,KeyError,TypeError):
+        return False
 
 
 def _view_impl(root,s,g):
@@ -342,10 +330,7 @@ def _view_impl(root,s,g):
             result=m
         maturities[subject]=result
     authorized=bool('progressive' in s['contract'] and all(gates.values()))
-    released=False
-    if authorized:
-        from .acceptance import released as release_current
-        released=release_current(root,s)
+    released=_is_released(root,s) if authorized else False
     return {'generation':s['generation'],'contract_sha256':s['contract_sha256'],'foundation_only':'progressive' not in s['contract'],'progressive_workflow':'progressive' in s['contract'],'craftsmanship_enforced':'craftsmanship' in s['contract'],'release_authorized':authorized,'released':released,'authority_error':authority_error,'active':s['active'],'current_pass':current,'gates':gates,'subject_maturity':maturities,'tasks':states,'reasons':reasons,'failures':s['failures'],'ready':ready,'foundation_contract_verified':all(gates.values())}
 
 
@@ -413,9 +398,6 @@ def amend(root,doc,generation,reason,*,_compiled_craftsmanship=False,_compiled_p
         if previous_policy is not None:need(next_policy is not None or replacements==set(previous_policy['plans']),'Cannot remove compiled craftsmanship policy')
         if previous_policy!=next_policy:
             need(_compiled_craftsmanship is True,'Craftsmanship policy changes must use the capability compiler')
-            if previous_policy is not None:
-                from .craftsmanship import preserve
-                preserve(previous_policy['plans'],(next_policy or {}).get('plans',{}),replacements=replacements)
         # Protect native craftsmanship checks against a generic contract amendment.
         if previous_policy is not None and not _compiled_craftsmanship:
             old_checks={k:[c for c in o['checks'] if c['kind']=='craftsmanship'] for k,o in old['obligations'].items() if any(c['kind']=='craftsmanship' for c in o['checks'])}

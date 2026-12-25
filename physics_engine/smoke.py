@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 from blender_runtime import run_native
 from reference_engine.common import ROOT,write,read
+from studio_core.io import write_json_atomic
 from motion_engine.smoke import fixture as motion_fixture
 from cinematic_engine import config
 from .runtime import bind
@@ -17,7 +18,7 @@ def run_smoke(out,cpu=False):
     if not exe:raise RuntimeError('Blender unavailable; no actual render was run')
     out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True);frames=out/'frames';frames.mkdir(exist_ok=True)
     for p in frames.glob('*.png'):p.unlink()
-    data=fixture().bake(30);data['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});write(out/'bake.json',data)
+    data=fixture().bake(30);data['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});write_json_atomic(out/'bake.json',data)
     cmd=[exe,'-b','--python-exit-code','1','--python',str(ROOT/'bounce'/'render'/'blender_render.py'),'--',str(out/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
     with (out/'render.log').open('w') as log:run_native(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
     files=sorted(frames.glob('*.png'))

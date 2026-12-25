@@ -336,7 +336,7 @@ def main(argv=None):
         from production_engine.tool_selection import inspect_project
         result=inspect_project(project(x.name),x.output,x.motion_frames,x.still_frames)
     elif c=='preflight-stills':
-        from production_engine.still_preflight import render
+        from production_engine.verify.still_preflight import render
         result=render(project(x.name),x.output,x.quality,x.budget)
     elif c in ('align-words','reconcile-words'):
         from audio_tools import word_alignment as wa

@@ -25,7 +25,8 @@ def main():
         else:
             if not 1<=a.fps<=120:raise ValueError('fps must be 1..120')
             fps=a.fps;scene=p.build_beat(p.Plan(str(d),fps=fps),a.beat)
-        out=Path(a.out);out.mkdir(parents=True,exist_ok=True);data=scene.bake(fps);write(out/'bake.json',data);report=data.get('motion_report',{'metrics':[],'issues':[],'passed':True,'note':'No motion engine motion tracks'});write(out/'motion_report.json',report);print(json.dumps(report,indent=2))
+        from studio_core.io import write_json_atomic
+        out=Path(a.out);out.mkdir(parents=True,exist_ok=True);data=scene.bake(fps);write_json_atomic(out/'bake.json',data);report=data.get('motion_report',{'metrics':[],'issues':[],'passed':True,'note':'No motion engine motion tracks'});write(out/'motion_report.json',report);print(json.dumps(report,indent=2))
         if a.strict and not report['passed']:raise RuntimeError('Motion validation failed; see motion_report.json')
     else:
         from motion_engine.smoke import run_smoke

@@ -124,7 +124,8 @@ def publish(path):
     with tempfile.TemporaryDirectory(prefix='.photograph-',dir=LIB) as tmp:
         work=Path(tmp);stage=work/'publication';stage.mkdir();frames=work/'frames';frames.mkdir()
         from character_engine.atelier import prepare_portraits
-        bake=work/'bake.json';prepare_portraits(data,bake);write(bake,data)
+        from studio_core.io import write_json_atomic
+        bake=work/'bake.json';prepare_portraits(data,bake);write_json_atomic(bake,data)
         env=dict(os.environ);env.pop('PAINTED',None);res='x'.join(map(str,raw['resolution']))
         with (work/'render.log').open('wb') as log:
             run_native([str(exe),'-b','--disable-autoexec','--python-exit-code','1','--python',str(B/'render'/'blender_render.py'),'--',str(bake),str(frames),'--res',res,'--samples','64','--quality','final','--blur','0','--still-frames','0'],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
@@ -132,7 +133,7 @@ def publish(path):
         require(source_dependencies(raw)==deps,'Photograph dependencies changed during rendering')
         image=frames/'0001.png';require(list(frames.iterdir())==[image],'Expected one native photograph frame')
         with Image.open(image) as im:require(list(im.size)==raw['resolution'] and im.format=='PNG','Photograph image differs from recipe');im.verify()
-        shutil.copyfile(image,stage/'image.png');write(stage/'recipe.json',raw);write(stage/'render_report.json',report);write(stage/'bake.json',data)
+        shutil.copyfile(image,stage/'image.png');write(stage/'recipe.json',raw);write(stage/'render_report.json',report);write_json_atomic(stage/'bake.json',data)
         manifest={'schema':SCHEMA,'asset':raw['asset'],'license':raw['license'],'author':raw['author'],'source':raw['source'],'dependencies':deps,'resolution':raw['resolution'],'files':{n:digest(stage/n) for n in sorted(FILES)},'origin':'native_rendered_illustration','visual_review':'pending'}
         write(stage/'manifest.json',manifest);_check(stage,raw['asset'])
         with reservation(LIB/('.'+raw['asset']+'.photo_lock')):

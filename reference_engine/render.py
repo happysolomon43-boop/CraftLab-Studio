@@ -81,7 +81,7 @@ def render(d,quality='preview',jobs=1,resume=False):
 
 def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
     import settings
-    from production_engine.acceptance import require_worker
+    from production_engine.workflow import require_worker
     require_worker(d,quality,_token)
     from PIL import Image, ImageDraw, ImageOps
     d=Path(d); m=read(d/'reference.json'); p=read(d/'reference_plan.json'); validate(d); sig=signature(d)

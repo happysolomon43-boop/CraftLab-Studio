@@ -3,19 +3,20 @@
 import argparse,json,sys,subprocess,shutil,importlib.util
 from pathlib import Path
 from reference_engine.common import project,ROOT,read,run
-from production_engine import workflow,evidence,review,audit,inventory
+from production_engine import workflow,evidence,inventory
+from production_engine.verify import audit
 
 
 def main():
     stages=('source','template','init','revise','art-direction-template','migrate-art-direction','understanding','previsualize','review-previs','design-selection','enroll-craft','verify-task','advance','bindings','apply','review-direction','rehearse','preview','review-preview','publish','candidate','restore-candidate','critique','review-attempt','resolve','refinement-status','final','review-final','release')
     if len(sys.argv)>1 and sys.argv[1] in stages:
-        from production_engine.progressive import main as production_main
-        return production_main(sys.argv[1:])
+        print('ERROR: Legacy progressive CLI retired in P01; unified 12-verb CLI lands in MI-4.',file=sys.stderr)
+        return 2
     if len(sys.argv)>1 and sys.argv[1] in ('recover','block','unblock'):
         from production_engine.kernel import main as state_main
         return state_main(sys.argv[1:])
     if len(sys.argv)>1 and sys.argv[1]=='regression':
-        from production_engine.regression import main as regression_main
+        from tests.regression_runner import main as regression_main
         return regression_main(sys.argv[2:])
     if len(sys.argv)>1 and sys.argv[1]=='fabrication-benchmark':
         from fabrication_engine import benchmark
@@ -26,8 +27,8 @@ def main():
         from production_engine.capability_utilization import main as capabilities_main
         return capabilities_main(sys.argv[2:])
     if len(sys.argv)>1 and sys.argv[1]=='craftsmanship':
-        from production_engine.craftsmanship import main as craftsmanship_main
-        return craftsmanship_main(sys.argv[2:])
+        print('ERROR: craftsmanship module retired in P01.',file=sys.stderr)
+        return 2
     if len(sys.argv)>1 and sys.argv[1]=='construction':
         from visual_asset_engine.construction.service import main as construction_main
         return construction_main(sys.argv[2:])
@@ -100,7 +101,7 @@ def main():
             with workflow.lock(d):
                 e=evidence.build(d);result={'shots':len(e['shots']),'candidate_cuts':len(e['candidate_cuts']),'path':str(d/'production_evidence/evidence.json')}
         elif c=='track':
-            from production_engine.tracking import build
+            from reference_engine.tracking import build
             with workflow.lock(d):result=str(build(d,a.shot,a.role,a.box,a.start,a.end))
         elif c in ('propose-grade','apply-grade'):
             from cinematic_engine import match

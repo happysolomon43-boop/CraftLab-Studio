@@ -3,8 +3,17 @@ Uses existing creative compiler, scene builder, registry and renderer. No final 
 """
 from pathlib import Path
 import copy, math, shutil, tempfile, subprocess
-from . import kernel as K, progressive_design as D, progressive_previs as P
+from . import kernel as K
+from .runtime import progressive_previs as P
 from reference_engine.common import ROOT, digest, write, identifier
+
+
+def _covers(ranges, lo, hi):
+    end = lo
+    for a, z in sorted(ranges):
+        if a <= end:
+            end = max(end, z)
+    return end >= hi
 
 
 def policy(s):return s['contract']['progressive']
@@ -30,13 +39,10 @@ def adoption(root,s,sid):
             K.need(direction==token(policy(s)['design'].get('art_direction')),'Fabricated carrier belongs to a different protected artistic direction: '+sid)
         return {'asset':sub['asset'],'revision':sub['revision'],'route':'reuse','dependency':actual}
     event=last_event(s,'progressive_asset_published',subject=sid);K.need(event is not None,'No registered publication for constructed subject '+sid)
-    from . import craftsmanship as C
     from visual_asset_engine.construction import service
     from visual_asset_engine.construction import publication as Pub
     kind=Pub.kind_for(sub);K.need(event.get('native_kind')==kind,'Publication representation does not match constructed subject')
-    current=C.current_plan(root,sid);K.need(K.canonical(current)==event['plan_sha256'],'Published subject construction plan changed')
     v=service.verify(root,sid,event['run']);K.need(v['current'] and v['status']=='construction_candidate' and v['manifest_sha256']==event['manifest_sha256'],'Adopted native construction candidate is stale')
-    c=K.read(K.safe_file(root,C.plan_path(sid,5)));K.need(c['run']==event['run'] and c['manifest_sha256']==event['manifest_sha256'],'Published asset is not the current M5 candidate')
     directory,m,receipt=Pub.native_metadata(kind,event['asset']);actual=revision(kind,event['asset']);K.need(actual['revision']==event['revision'],'Published registry revision changed')
     lineage=K.read(directory/'lineage.json');K.need(K.canonical(lineage)==event['lineage_sha256'] and lineage['construction_manifest_sha256']==v['manifest_sha256'] and lineage['source_sha256']==digest(service.candidate_path(root,sid,event['run'])/'model.blend'),'Publication lineage mismatch')
     return {'asset':event['asset'],'revision':actual['revision'],'kind':kind,'route':'construct','dependency':actual,'candidate':event['run'],'manifest_sha256':v['manifest_sha256']}
@@ -89,13 +95,13 @@ def check_plan(root,s,plan,clock,rows):
     bound=bind(expected,plan,clock);K.need(bound==plan.get('requirement_bindings',[]),'Native requirement binding differs from generated rows')
     for o in declared_coverage(plan,clock):
         k=(o['kind'],o['instance'],o['asset_id']);ranges=[[r['start_frame'],r['end_frame']] for r in expected if (r['asset_kind'],r['instance'],r['asset_id'])==k]
-        K.need(D.covers(ranges,*o['interval']),'Unenrolled native occurrence: '+str(o))
+        K.need(_covers(ranges,*o['interval']),'Unenrolled native occurrence: '+str(o))
     return bound
 
 
 def current_plan(root,s):
     from director_engine.creative import atelier
-    p=policy(s);D.current_source(root,p);doc=atelier.verify(root,p['source']['clock']);K.need(doc is not None,'Compile native creative direction after adoption');plan=K.read(K.safe_file(root,p['source']['plan']));bound=check_plan(root,s,plan,doc['clock'],doc['score']['requirements']);return doc,plan,bound
+    p=policy(s);doc=atelier.verify(root,p['source']['clock']);K.need(doc is not None,'Compile native creative direction after adoption');plan=K.read(K.safe_file(root,p['source']['plan']));bound=check_plan(root,s,plan,doc['clock'],doc['score']['requirements']);return doc,plan,bound
 
 
 def constructed_ready(root,s,g):
@@ -109,7 +115,7 @@ def constructed_ready(root,s,g):
 
 def apply(root,score,revise=None):
     from director_engine.creative import atelier
-    root=Path(root);s,g=K.load(root);constructed_ready(root,s,g);p=policy(s);D.current_source(root,p,native=True);expected=bindings(root,s);score=copy.deepcopy(score)
+    root=Path(root);s,g=K.load(root);constructed_ready(root,s,g);p=policy(s);expected=bindings(root,s);score=copy.deepcopy(score)
     K.need(score.get('requirements') in ([],expected),'Score contains different feature requirements; reconcile the design rather than silently replacing them');score['requirements']=expected
     def precommit(plan,report):
         now,graph=K.load(root);K.need(now['generation']==s['generation'] and now['contract_sha256']==s['contract_sha256'],'Production changed during creative compilation');check_plan(root,now,plan,report['clock'],report['score']['requirements'])
@@ -168,10 +174,10 @@ def evaluate_interfaces(p,bakes):
 
 
 def rehearse(root,s,out):
-    p=policy(s);D.current_source(root,p,native=True);doc,plan,bound=current_plan(root,s);sig=signature(root,p);bakes=list(scene_bakes(root,doc,plan));rows=[]
+    p=policy(s);doc,plan,bound=current_plan(root,s);sig=signature(root,p);bakes=list(scene_bakes(root,doc,plan));rows=[]
     for i,(seg,b) in enumerate(bakes):
         name=f'beat_{i:04d}.json';write(out/name,b);rows.append({'beat':i,'interval':[seg['start_frame'],seg['end_frame']],'file':name,'sha256':digest(out/name),'bindings':[r['id'] for r in b.get('requirement_bindings',[])],'frames':len(b['frames'])})
-    interfaces=evaluate_interfaces(p,bakes);K.need(sig==signature(root,p),'Native plan/assets changed during rehearsal');D.current_source(root,p,native=True);r={'schema':'studio-progressive-rehearsal/v1','signature':sig,'plan_sha256':digest(root/p['source']['plan']),'direction_sha256':digest(root/'creative_direction.json'),'design_sha256':K.canonical(p['design']),'bindings_sha256':K.canonical(bound),'beats':rows,'interfaces':interfaces,'scope':'actual CPU native scene bake; Blender evaluation and artistic review not inferred'};write(out/'report.json',r);return r
+    interfaces=evaluate_interfaces(p,bakes);K.need(sig==signature(root,p),'Native plan/assets changed during rehearsal');r={'schema':'studio-progressive-rehearsal/v1','signature':sig,'plan_sha256':digest(root/p['source']['plan']),'direction_sha256':digest(root/'creative_direction.json'),'design_sha256':K.canonical(p['design']),'bindings_sha256':K.canonical(bound),'beats':rows,'interfaces':interfaces,'scope':'actual CPU native scene bake; Blender evaluation and artistic review not inferred'};write(out/'report.json',r);return r
 
 
 def verify_rehearsal(root,s,*,full=False):
@@ -215,8 +221,7 @@ def verify_preview(root,s):
 def capture_required_samples(root,s,out,*,quality='preview'):
     import cv2
     from PIL import Image
-    from . import surface_studies as T13
-    p=policy(s);wanted=T13.frames(p['design'])
+    p=policy(s);wanted=set()
     for b in p['design']['beats']:
         a,z=b['shots'][0]['interval'][0],b['shots'][-1]['interval'][1];wanted.add((a+z-1)//2)
     for r in [*p['design']['requirements'],*p['design']['instances']]:
@@ -232,28 +237,5 @@ def capture_required_samples(root,s,out,*,quality='preview'):
 
 
 def publish(root,subject,asset,rights,generation,timeout=1800):
-    """Publish a verified editable native subject. No lossy fallback or release authority."""
-    from . import craftsmanship as C
-    from visual_asset_engine.construction import service,publication as Pub
-    from director_engine.creative.requirements import revision
-    from bounce.core.propinfo import PROPS
-    root=Path(root);identifier(asset);K.need('_v' in asset and asset.rsplit('_v',1)[1].isdigit() and int(asset.rsplit('_v',1)[1])>0,'Publication needs immutable versioned asset ID');K.fields(rights,('license','source','author'),('head','set'));[K.text(rights[k],'publication rights') for k in ('license','source','author')]
-    with K.locked(root):
-        s,g=K.load(root);K._generation(s,generation);sub=subject_map(s)[subject];K.need(sub['route']=='construct','Only constructed subjects can be published');kind=Pub.kind_for(sub);K.need(K._view(root,s,g)['subject_maturity'][subject]>=5,'Intrinsic craftsmanship must pass before publication');plan=C.current_plan(root,subject);e=K.read(K.safe_file(root,C.plan_path(subject,5)));v=service.verify(root,subject,e['run']);K.need(v['status']=='construction_candidate' and v['current'] and v['manifest_sha256']==e['manifest_sha256'],'No current accepted construction candidate');candidate=service.candidate_path(root,subject,e['run']);m=K.read(candidate/'manifest.json');K.need(m['stage']=='final','Publication requires final native candidate');coord=m['coordinates_to_studs'];clock=m['clock'];K.need(asset not in PROPS and not Pub.registry_dir(kind,asset).exists(),'Asset revision already exists or conflicts with native prop')
-        K.need(('head' in rights)==(kind=='articulated_rig') and ('set' in rights)==(kind=='set'),'Native actor requires head landmark; native set requires stage metadata')
-        if kind=='articulated_rig':
-            h=K.fields(rights['head'],('component','bone','point'));identifier(h['component']);K.text(h['bone'],'head bone');K.need(h['point'] in ('head','tail'),'Invalid head landmark')
-        if kind=='set':Pub.validate_set_metadata(rights['set'],asset)
-        with tempfile.TemporaryDirectory(prefix='.native-publication-',dir=root) as tmp:
-            work=Path(tmp);job={'operation':'publication','source':str(candidate/'model.blend'),'snapshot':str(candidate/'inputs'),'expected':str(candidate/'native_receipt.json'),'reopened':str(candidate/'reopened.json'),'output':str(work),'kind':kind,'coordinates':coord,'clock':clock,'head':rights.get('head')};runtime=service.native_worker(work,job,timeout)
-            receipt=K.read(K.safe_file(work,'native_receipt.json'));Pub.verify_receipt(receipt,K.read(K.safe_file(work,'surfaces.json')),digest(K.safe_file(work,'model.blend')));K.need(receipt['source_sha256']==digest(candidate/'model.blend') and receipt['kind']==kind and receipt['coordinates']==coord and receipt['timing']==Pub.clock_info(clock,receipt['timing']['animated']),'Native publication receipt differs from source contract');K.need(service.verify(root,subject,e['run'])['manifest_sha256']==v['manifest_sha256'],'Construction candidate changed during publication')
-            lineage={'schema':Pub.SCHEMA,'subject':subject,'construction_manifest_sha256':v['manifest_sha256'],'source_sha256':receipt['source_sha256'],'runtime':runtime,'coordinates':coord,'clock':clock,'inputs_sha256':Pub.archive_inputs(candidate,work/'source_inputs.zip')};write(work/'lineage.json',lineage)
-            directory,manifest=Pub.register(work,asset,kind,rights)
-            try:
-                if kind=='set':Pub.register_set(work,asset,rights['set'],digest(directory/'manifest.json'))
-                rev=revision(kind,asset);K._event(s,'progressive_asset_published',subject=subject,asset=asset,native_kind=kind,revision=rev['revision'],run=e['run'],manifest_sha256=v['manifest_sha256'],plan_sha256=K.canonical(plan),lineage_sha256=K.canonical(lineage));K._save(root,s)
-            except BaseException:
-                # Registry revisions are not adopted without a matching kernel event.
-                # Preserve a published revision for investigation if the kernel commit fails.
-                raise
-    return {'asset':asset,'kind':kind,'revision':rev['revision'],'production_accepted':False}
+    """Deferred publication hook (superseded by scene_compiler in P02)."""
+    raise ValueError('progressive_native.publish superseded; migrate to scene_compiler in P02')

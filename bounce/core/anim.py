@@ -878,8 +878,8 @@ def _hide_blocking_extras(scene, frames, near=5.5, far=10.0):
 
 
 def save(data, path):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     from character_engine.atelier import prepare_portraits
+    from studio_core.io import write_json_atomic
     prepare_portraits(data,path)
-    with open(path, "w") as f:
-        json.dump(data, f)
+    write_json_atomic(path, data)

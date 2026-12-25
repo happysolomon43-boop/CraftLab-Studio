@@ -437,8 +437,9 @@ def _render(executable, mode, bake, window, output, cinematic):
     frames.mkdir()
     bake_file = output / 'bake.json'
     bake = dict(bake, cinematic=cinematic)
+    from studio_core.io import write_json_atomic
     prepare_portraits(bake, bake_file)
-    write(bake_file, bake)
+    write_json_atomic(bake_file, bake)
     resolution = config.production_resolution(cinematic,'preview')
     width, height = map(int, resolution.split('x'))
     # Scale the inspection artifact only. Preserve the production camera aspect.

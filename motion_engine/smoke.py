@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 from blender_runtime import run_native
 from reference_engine.common import ROOT,write,read
+from studio_core.io import write_json_atomic
 from reference_engine.runtime import town
 from cinematic_engine import config
 from .runtime import bind
@@ -29,7 +30,7 @@ def run_smoke(out,cpu=False):
     for p in frames.glob('*.png'):p.unlink()
     data=fixture().bake(30)
     if not data['motion_report']['passed']:raise RuntimeError('Fixture motion QC failed: '+str(data['motion_report']))
-    data['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});write(out/'bake.json',data)
+    data['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});write_json_atomic(out/'bake.json',data)
     cmd=[blender,'-b','--python-exit-code','1','--python',str(ROOT/'bounce'/'render'/'blender_render.py'),'--',str(out/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
     with (out/'render.log').open('w') as log:run_native(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
     files=sorted(frames.glob('*.png'))

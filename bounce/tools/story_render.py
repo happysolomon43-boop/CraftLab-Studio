@@ -39,7 +39,7 @@ ap.add_argument("--grade", default="vivid", help="colour grade preset from grade
 ap.add_argument("--music-db", default="21", help="music bed level under the voice, dB")
 args = ap.parse_args()
 clip = os.path.abspath(args.clip)
-from production_engine.acceptance import require_worker, ENV
+from production_engine.workflow import require_worker, ENV
 if args.quality not in ('preview','final') or args.only_post or args.segs or not args.output:
     ap.error('The native production worker requires the controller to authorize a complete render')
 require_worker(clip,args.quality,os.environ.pop(ENV,None),child=True)

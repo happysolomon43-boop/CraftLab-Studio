@@ -196,9 +196,8 @@ def scanner(facts):
 
 
 def catalog():
-    from . import craftsmanship as C
     return {'schema':'studio-capability-catalog/v1','coverage_target_percent':TARGET,'families':ROWS,'empirical_axes':EMPIRICAL_AXES,'empirical_inputs':EXPERIMENT_INPUTS,'specific_route_anchors':{k:sorted(v) for k,v in ROUTE_ANCHORS.items()},
-            'construction_methodologies':C.catalog(),'construction_operations':C.operation_catalog(),'scanner_signals':[{'pattern':p,'families':list(k)} for p,k in SIGNALS],
+            'construction_methodologies':[],'construction_operations':[],'deferred_to':'P04','scanner_signals':[{'pattern':p,'families':list(k)} for p,k in SIGNALS],
             'native_capability_tags':{**{x:CAP_TAGS.get(x,'feature_binding') for x in T.CAPABILITIES},**CAP_TAGS},
             'scope':'Bounded instrument families and alternatives. Authored semantic applicability and saturation; no automatic artistic optimality claim.'}
 
@@ -243,8 +242,7 @@ def contexts(policy):
 
 
 def _policy(s):
-    from .progressive import policy
-    return policy(s)
+    raise NotImplementedError('Capability planning/audit execution is deferred to P04 after P01 module retirement.')
 
 
 def _identity(s):
@@ -304,8 +302,7 @@ def validate_plan(s,r):
 
 
 def _record(root,s,event):
-    from .progressive import _artifact
-    return _artifact(root,s,event)
+    raise NotImplementedError('Capability planning/audit execution is deferred to P04 after P01 module retirement.')
 
 
 def plan_proof(root,s):
@@ -314,42 +311,15 @@ def plan_proof(root,s):
 
 
 def register_plan(root,generation,r):
-    from . import progressive as F, progressive_design as D
-    root=Path(root)
-    with K.locked(root):
-        s,g=K.load(root);K._generation(s,generation);D.current_source(root,_policy(s),native=True)
-        K.need(not (root/'release.json').exists(),'Released production is immutable')
-        # Planning is required by engineering, but can be prepared immediately
-        # after enrollment, without manufacturing or rendering privileges.
-        r=validate_plan(s,r);prior=N.last_event(s,'capability_plan')
-        if prior:
-            old,_=_record(root,s,'capability_plan')
-            for i,b in old['beats'].items():
-                K.need(i in r['beats'],'Cannot remove prior capability beat')
-                for k,x in b['capabilities'].items():
-                    if x['classification']=='required':K.need(r['beats'][i]['capabilities'][k]['classification']=='required','Cannot erase previously registered mandatory capability: '+i+'/'+k)
-                    if x['classification'] in ('beneficial','unsupported'):K.need(r['beats'][i]['capabilities'][k]['classification'] in ('required','beneficial','unsupported'),'Previously relevant capability needs explicit audit disposition: '+i+'/'+k)
-                    for name,v in x['routes'].items():
-                        if v['decision'] in ('selected','deferred'):K.need(r['beats'][i]['capabilities'][k]['routes'].get(name,{}).get('decision') in ('selected','deferred'),'Previously applicable instrument requires use or evidenced waiver: '+i+'/'+k+'/'+name)
-        return F._register(root,s,'capability_plan',F._dir(root,'progressive/capabilities')/f'plan_{generation+1}.json',r)
+    raise NotImplementedError('Capability plan registration is deferred to P04 after P01 module retirement.')
 
 
 def _current(root,s,cid):
-    from . import elevation as E
-    c,e,_=E._current(root,s,cid);p=E.proof(root,s);K.need(p['candidate']==cid,'Capability audit requires current elevated candidate');return c,e,p
+    raise NotImplementedError('Capability audit execution is deferred to P04 after P01 module retirement.')
 
 
 def _native_context(root,s,c,e):
-    """Read only registered candidate snapshots and verified production artifacts."""
-    from . import progressive as F, craftsmanship as C
-    base=K.safe_file(root,e['path']).parent
-    docs={name:K.read(K.safe_file(base,name)) for name in ('plan.json','direction.json','preview_report.json','preview_review.json')}
-    if 'cinematic.json' in c['files']:docs['cinematic.json']=K.read(K.safe_file(base,'cinematic.json'))
-    reh,re=N.verify_rehearsal(root,s);bindings=N.bindings(root,s)
-    craft={}
-    for sid,sub in N.subject_map(s).items():
-        if sub['route']=='construct':craft[sid]={'plan':C.current_plan(root,sid),'m5':F._craft(root,s,sid,5),'adoption':N.adoption(root,s,sid)}
-    return docs,reh,re,bindings,craft
+    raise NotImplementedError('Capability native context inspection is deferred to P04 after P01 module retirement.')
 
 
 def _anchors(root,s,c,e,native,i,family,ctx=None,cache=None):
@@ -376,8 +346,7 @@ def _anchors(root,s,c,e,native,i,family,ctx=None,cache=None):
         elif name=='construction':value={k:v for k,v in craft.items() if 'subject:'+k in ctx['facts']}
         elif name=='cast':value={k:v for k,v in docs['plan.json'].get('cast',{}).items() if k in beat.get('place',{})}
         elif name=='comparison':
-            from . import elevation as E
-            findings,closed=E._frontier(root,s);value={k:v for k,v in closed.items() if 'experiment_sha256' in v and max(a,findings[k]['finding']['interval'][0])<min(z,findings[k]['finding']['interval'][1])}
+            value={}
         else:
             value=beat
             for part in name.split('.'):
@@ -398,95 +367,15 @@ def audit_template(root,cid):
 ROUTE_ANCHORS={'motion.contacts':{'motion.contacts'},'motion.attachments':{'motion.attachments'},'motion.gaze':{'motion.gaze'},'motion.dialogue':{'motion.dialogue'},'native timed raincloud':{'physics'},'Bounce native actions':{'do','place'},'native place':{'place'},'native facial timeline':{'facial'},'native lighting rig':{'cinematic','direction','set'},'native foley':{'audio','sound_cues'},'protected soundtrack':{'audio','source','film'},'registered exact binding':{'binding'},'native mesh relationship':{'rehearsal'},'native mesh distance/clearance':{'rehearsal'},'candidate comparison':{'comparison'},'restore-candidate':{'comparison'}}
 
 def subject_experiments(root,s,ctx,family,cache):
-    kinds={'character_identity':{'character','articulated_rig'},'prop':{'prop'},'environment':{'set'}}.get(family)
-    if not kinds:return []
-    from . import progressive as F, design_selection as S, design_exploration as X
-    subjects=[v for key,v in ctx['facts'].items() if key.startswith('subject:') and v['kind'] in kinds and X.required(s,v['id'])['required']]
-    if not subjects:return []
-    if 'subject_experiments' not in cache:
-        S.proof(root,s);record,event=F._artifact(root,s,'design_selection');cache['subject_experiments']=(record,event)
-    record,event=cache['subject_experiments'];out=[]
-    for sub in subjects:
-        evidence=record['dependencies'][sub['id']]['exploration'];trials=[t for runs in evidence['trials'].values() for t in runs]
-        inspected=([evidence['inspection']] if evidence.get('inspection') else [])+evidence.get('additional_inspections',[])
-        proofs={t['run']:t for t in trials+inspected}
-        chosen=evidence.get('selected_run');compared=evidence.get('compared_runs',[])
-        if not evidence['floor']['required'] or not chosen or not compared or not set([chosen,*compared])<=set(proofs):return []
-        out.append({'subject':sub['id'],'comparison_sha256':event['sha256'],'selected_sha256':proofs[chosen]['manifest_sha256'],'trial_sha256s':[proofs[t]['manifest_sha256'] for t in compared]})
-    return out
+    raise NotImplementedError('Capability audit is deferred to P04 after P01 module retirement.')
 
 
 def validate_audit(root,s,r,*,native=None,current=None):
-    from . import elevation as E
-    K.fields(r,('schema','design_sha256','source_sha256','catalog_sha256','plan_sha256','candidate','candidate_sha256','critique_sha256','reviewer','beats'),('available_evidence',))
-    K.need(r['schema']==AUDIT and all(r[k]==v for k,v in _identity(s).items()),'Capability audit stale or from another design/source/catalogue')
-    plan,pe=plan_proof(root,s);K.need(r['plan_sha256']==pe['sha256'],'Capability plan changed');c,e,p=current or _current(root,s,r['candidate']);K.need(r['candidate_sha256']==e['sha256'] and r['critique_sha256']==p['critique_sha256'],'Capability audit must match current candidate and critique');_text(r['reviewer'],'capability audit reviewer');K.need(r['reviewer']!=plan['reviewer'],'Saturation audit requires a distinct reviewer label');native=native or _native_context(root,s,c,e);ctx=contexts(_policy(s));K.need(isinstance(r['beats'],dict) and set(r['beats'])==set(ctx),'Audit every source beat')
-    critique=E._read(root,N.last_event(s,'elevation_critique'))['review'];heats={str(b['index']):b['heat'] for b in critique['beats']};findings,closed=E._frontier(root,s);summary=Counter();instruments=Counter();proofs={};cache={};mapped_findings=set()
-    for i,rows in r['beats'].items():
-        b=plan['beats'][i];K.need(b['heat']>=heats[i],'Critic heat exceeds planned depth; revise capability plan for beat '+i);K.need(isinstance(rows,dict) and set(rows)==set(ROWS),'Audit must rescan every capability family: '+i);a,z=ctx[i]['interval'];proofs[i]={}
-        for k,x in rows.items():
-            label=i+'/'+k;y=b['capabilities'][k];cl=y['classification'];K.fields(x,('disposition','observation','saturation','remaining','frames','basis','uses','depth_achieved','finding_ids','route_waivers'));_text(x['observation'],'actual capability observation');_text(x['saturation'],'positive opportunity and saturation assessment');_basis(x,ctx[i]);K.need(set(y['basis'])<=set(x['basis']),'Audit omitted planned source/design facts: '+label);K.need(x['remaining']==[],'Unresolved capability opportunities: '+label)
-            fs=x['frames'];K.need(isinstance(fs,list) and fs and len(fs)==len(set(fs)) and all(type(f) is int and a<=f<z and f'frames/{f}.png' in c['files'] for f in fs),'Cite actual registered candidate samples inside beat: '+label)
-            fids=x['finding_ids'];K.need(isinstance(fids,list) and len(fids)==len(set(fids)) and all(f in findings and f in closed and closed[f]['candidate']==c['id'] and max(a,findings[f]['finding']['interval'][0])<min(z,findings[f]['finding']['interval'][1]) for f in fids),'Capability findings must be resolved against current beat/candidate: '+label)
-            mapped_findings.update(fids)
-            disp=x['disposition'];selected={name for name,v in y['routes'].items() if v['decision']=='selected'};deferred={name for name,v in y['routes'].items() if v['decision']=='deferred'};uses=x['uses'];K.need(isinstance(uses,dict),'Capability route evidence must be an object');K.need(x['depth_achieved'] in DEPTH,'Unknown achieved depth');relevant=cl in ('required','beneficial','unsupported')
-            if relevant:summary['applicable']+=1;instruments['applicable']+=len(selected|deferred)
-            if cl=='required':K.need(disp=='used','Required capability cannot be waived or excluded: '+label)
-            waivers=x['route_waivers'];expected_waivers=deferred|(selected if disp=='waived' else set());K.need(isinstance(waivers,dict) and set(waivers)==expected_waivers,'Account for every unused applicable instrument: '+label)
-            for name,w in waivers.items():
-                K.fields(w,('observation','finding_ids'));_text(w['observation'],'instrument-specific exclusion observation');ids=w['finding_ids'];K.need(isinstance(ids,list) and ids and len(ids)==len(set(ids)) and set(ids)<=set(fids) and all(findings[f]['finding']['kind']=='opportunity' and findings[f]['finding']['severity']=='optional' and closed[f]['disposition'] in ('disproven','protected_conflict','resource_limited') for f in ids),'Instrument waiver needs current evidenced optional finding: '+label+'/'+name)
-            instruments['waived']+=len(waivers)
-            if not relevant:
-                K.need(disp==cl and not uses and x['depth_achieved']=='none' and not fids,'Excluded or unsupported capability must be re-evaluated, not falsely credited: '+label);summary[cl]+=1;continue
-            if disp=='used':
-                K.need(cl!='unsupported','Unsupported capability cannot be credited as used');K.need(selected and set(uses)==selected and DEPTH.index(x['depth_achieved'])>=DEPTH.index(y['depth']),'All selected routes and planned depth need evidence: '+label)
-                available=_anchors(root,s,c,e,native,i,k,ctx[i],cache);routeproof={}
-                for name,u in uses.items():
-                    K.fields(u,('anchor','observation'));K.need(u['anchor'] in available and (name not in ROUTE_ANCHORS or u['anchor'] in ROUTE_ANCHORS[name]),'Missing relevant current native/source evidence: '+label+'/'+name);_text(u['observation'],'route-specific execution observation');routeproof[name]={'anchor':u['anchor'],'sha256':available[u['anchor']]}
-                operation_proofs={}
-                if k in ('procedural_modeling','articulated_modeling','sculpting','rigging','architecture','graphics','display','prop','environment','character_identity'):
-                    for sid,v in native[4].items():
-                        if 'subject:'+sid not in ctx[i]['facts']:continue
-                        m=v['m5'];ops=m.get('native_obligations',{})
-                        if ops:operation_proofs[sid]={'candidate':m['candidate'],'manifest_sha256':m['manifest_sha256'],'model_sha256':m['model_sha256'],'evaluated_operations':ops}
-                if k=='sculpting' and selected & {'visual sculpt','visual native-sculpt','visual sculpt-assembly','visual sculpt-rig','Blender sculpting','visual foundation-edit','visual native-foundation-edit'}:
-                    actual_sculpt={}
-                    for sid,op in operation_proofs.items():
-                        edits={n:v for n,v in op['evaluated_operations'].items() if n.startswith('edited:') and v.get('pass') is True and any(q['tool']!='subdivide' and q['input_sha256']!=q['output_sha256'] for q in v.get('evidence',{}).get('operations',[]))}
-                        if edits:actual_sculpt[sid]={'evaluated_edits':edits}
-                    for sid in {v['id'] for f,v in ctx[i]['facts'].items() if f.startswith('subject:') and v['route']=='reuse' and v['kind']!='effect'}:
-                        key='sculpt_registry:'+sid
-                        if key not in cache:cache[key]=N.adoption(root,s,sid)['dependency']
-                        dep=cache[key]
-                        if 'custom_sculpted_geometry' in dep['capabilities'] or dep.get('atelier',{}).get('foundation_edits'):actual_sculpt[sid]={'registry_revision':dep['revision'],'verified_files':dep['files']}
-                    K.need(actual_sculpt,'Sculpting requires bound sculpted geometry or evaluated changing sculpt operations, not an inspection or mesh label: '+label)
-                    operation_proofs['sculpt_lineage']=actual_sculpt
-                experiments=empirical_evidence(k,fids,findings,closed,ctx[i],selected);subject_trials=[]
-                if DEPTH.index(y['depth'])>=2 and k in EMPIRICAL_AXES and not (k=='sound' and selected=={'protected soundtrack'}):
-                    if not experiments:subject_trials=subject_experiments(root,s,ctx[i],k,cache)
-                    K.need(experiments or subject_trials,'Enhanced or peak artistic depth requires an interval-bound comparative experiment for '+label)
-                if cl=='required':summary['required_used']+=1
-                summary['used']+=1;instruments['used']+=len(selected);proofs[i][k]={'routes':routeproof,'frames':{str(f):c['files'][f'frames/{f}.png'] for f in fs},'depth':x['depth_achieved'],'waived_routes':waivers,'experiments':experiments,'subject_trials':subject_trials,'operation_proofs':operation_proofs,'evidence_scope':'verified artifact identity, required local comparisons and authored observations; not per-function invocation telemetry'}
-            else:
-                K.need(cl in ('beneficial','unsupported') and disp=='waived' and not uses and x['depth_achieved']=='none','Only beneficial capability can be waived: '+label)
-                K.need(fids and all(findings[f]['finding']['kind']=='opportunity' and findings[f]['finding']['severity']=='optional' and closed[f]['disposition'] in ('disproven','protected_conflict','resource_limited') for f in fids),'Waiver requires current evidenced rejected experiment, protected conflict or authorized resource limit: '+label);summary['waived']+=1
-                if cl=='unsupported':summary['unsupported']+=1
-                proofs[i][k]={'waived_routes':waivers,'frames':{str(f):c['files'][f'frames/{f}.png'] for f in fs},'evidence_scope':'resolved optional opportunity; not credited as utilization'}
-    K.need(mapped_findings==set(findings),'Every registered elevation finding must be mapped to a capability assessment')
-    K.need(summary['applicable']>0 and summary['used']+summary['waived']==summary['applicable'],'Incomplete capability utilization accounting')
-    # The historical target is not a license to omit requirements. Every miss is
-    # accounted for even above the target; below it, explicit waivers are required.
-    counts={k:summary[k] for k in ('applicable','required_used','used','waived','not_applicable','unsupported')};counts['coverage_percent']=round(100*summary['used']/summary['applicable'],6);counts['target_percent']=TARGET;counts['target_met']=100*summary['used']>=TARGET*summary['applicable'];counts['all_misses_evidenced']=True
-    K.need(instruments['applicable']>0 and instruments['used']+instruments['waived']==instruments['applicable'],'Incomplete instrument accounting')
-    counts['instruments']={k:instruments[k] for k in ('applicable','used','waived')};counts['instruments'].update(coverage_percent=round(100*instruments['used']/instruments['applicable'],6),target_percent=TARGET,target_met=100*instruments['used']>=TARGET*instruments['applicable'],all_misses_evidenced=True)
-    return {'summary':counts,'evidence':proofs,'scope':'Authored relevance, alternative selection, execution depth and saturation review bound to verified source/candidate artifacts; no proof of absolute optimality or automatic per-tool invocation.'}
+    raise NotImplementedError('Capability audit is deferred to P04 after P01 module retirement.')
 
 
 def register_audit(root,generation,r):
-    from . import progressive as F
-    root=Path(root)
-    with K.locked(root):
-        s,g=K.load(root);K._generation(s,generation);K.need(not (root/'release.json').exists(),'Released production is immutable');result=validate_audit(root,s,r);clean={k:v for k,v in r.items() if k!='available_evidence'};return F._register(root,s,'capability_audit',F._dir(root,'progressive/capabilities')/f'audit_{generation+1}.json',{'review':clean,'result':result})
+    raise NotImplementedError('Capability audit is deferred to P04 after P01 module retirement.')
 
 
 def proof(root,s):

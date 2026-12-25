@@ -11,7 +11,7 @@ from production_engine import kernel
 from . import specification as spec, evidence, assertions, techniques
 from .contracts import require, fields, rel, file, sha, canonical, STAGES, rows
 from visual_asset_engine.interoperability import coordinates
-from production_engine.construction_timing import camera_at, dialogue_evidence, encode
+from production_engine.time_contracts import camera_at, dialogue_evidence, encode_movie as encode
 
 SCHEMA='studio-construction-request/v1'
 BUNDLE='studio-construction-candidate/v1'
@@ -37,7 +37,7 @@ def check_clock(mapping, local, clock):
     start=mapping['start_frame'];require(type(start) is int and start>=0,'Production start must be a zero-based integer')
     # Native authored samples use integer frames. No silent rate conversion/rounding.
     require(Fraction(local['fps'],1)==Fraction(clock['fps_num'],clock['fps_den']),'Local frame rate differs from canonical production rate')
-    end=start+local['end']-local['start']+1
+    end=start+local['end']-local['start']
     require(end<=clock['frames'],'Construction sample interval exceeds production')
     return {'mode':'production','local':copy.deepcopy(local),'production_interval':[start,end], 'frame_offset':start-local['start']}
 
@@ -82,7 +82,7 @@ def describe(ctx):
 def toolkit_hash():
     # Include all imported native algorithms, the worker, and the shared runtime/interop boundary.
     mapping=kernel.read(PACKAGE/'knowledge/integration.json')['modules'];paths={ROOT / p['target'] for p in mapping.values() if p['target'].endswith('.py')}
-    paths.update(PACKAGE.glob('*.py'));paths.update((ROOT/'fabrication_engine').glob('*.py'));paths.update((ROOT/'assets/fonts').glob('*.ttf'));paths.update([PACKAGE/'knowledge/techniques.json',PACKAGE/'knowledge/integration.json',ROOT/'blender/studio_construction_worker.py',ROOT/'blender_runtime.py',ROOT/'settings.py',ROOT/'visual_asset_engine/modeling/native_host.py',ROOT/'production_engine/kernel.py',ROOT/'production_engine/craftsmanship.py',ROOT/'production_engine/design_exploration.py',ROOT/'production_engine/methodology.py',ROOT/'production_engine/art_direction.py',ROOT/'production_engine/reference_landmarks.py']);paths.update((ROOT/'visual_asset_engine/interoperability').glob('*.py'));paths.update(ROOT/p for p in ('visual_asset_engine/modeling/foundation.py','visual_asset_engine/modeling/topology_transfer.py','rigging_engine/foundation_native.py','rigging_engine/native_reconstruction.py','rigging_engine/native_rebind.py','rigging_engine/native_garment.py','blender/studio_foundation_worker.py','visual_asset_engine/modeling/native_edit.py','visual_asset_engine/modeling/sculpt.py','rigging_engine/surface_fit.py','rigging_engine/sculpt_authoring.py','character_engine/geometry.py'))
+    paths.update(PACKAGE.glob('*.py'));paths.update((ROOT/'fabrication_engine').glob('*.py'));paths.update((ROOT/'assets/fonts').glob('*.ttf'));paths.update([PACKAGE/'knowledge/techniques.json',PACKAGE/'knowledge/integration.json',ROOT/'blender/studio_construction_worker.py',ROOT/'blender_runtime.py',ROOT/'settings.py',ROOT/'studio_core/io.py',ROOT/'studio_core/types.py',ROOT/'visual_asset_engine/modeling/native_host.py',ROOT/'production_engine/kernel.py',ROOT/'production_engine/time_contracts.py']);paths.update((ROOT/'visual_asset_engine/interoperability').glob('*.py'));paths.update(ROOT/p for p in ('visual_asset_engine/modeling/foundation.py','visual_asset_engine/modeling/topology_transfer.py','rigging_engine/foundation_native.py','rigging_engine/native_reconstruction.py','rigging_engine/native_rebind.py','rigging_engine/native_garment.py','blender/studio_foundation_worker.py','visual_asset_engine/modeling/native_edit.py','visual_asset_engine/modeling/sculpt.py','rigging_engine/surface_fit.py','rigging_engine/sculpt_authoring.py','character_engine/geometry.py'))
     return canonical({p.relative_to(ROOT).as_posix():digest(p) for p in sorted(paths)})
 
 
@@ -164,17 +164,9 @@ def build(root,request_path,stage,run_id,*,timeout=1800,allow_trusted_scripts=Fa
     root=Path(root).resolve();identifier(run_id);require(type(timeout) is int and 1<=timeout<=86400,'Invalid native timeout')
     with kernel.locked(root):
         require(not (root/'release.json').exists(),'Released production is immutable');ctx=load_request(root,request_path);d=ctx['spec'];c=ctx['compiled'];subject=ctx['request']['subject'];
+        exploration=None
         if _trial is not None:
-            from production_engine import design_exploration as X
-            exploration=X.authorize(root,ctx,_trial,stage)
-        else:exploration=None
-        if _trial is None and 'progressive' in ctx['kernel']['contract']:
-            from production_engine.progressive_design import subject as design_subject
-            require(design_subject(ctx['kernel']['contract'],subject)['route']=='construct','Reuse subject cannot start an undeclared construction route')
-            require('craftsmanship' in ctx['kernel']['contract'] and kernel.status(root)['gates']['engineer'],'Complete progressive engineering and compiled craftsmanship before native manufacturing')
-        if _trial is None and 'craftsmanship' in ctx['kernel']['contract']:
-            from production_engine.craftsmanship import current_plan
-            current_plan(root,subject,request_path)
+            raise ValueError('Engineering trial workflow superseded in P01; use build/verify directly')
         require(not ctx['blockers'],'; '.join(ctx['blockers']));require(stage in ctx['stages'],'Stage is not applicable');require(not d.get('trusted_scripts') or allow_trusted_scripts is True,'Trusted custom Python requires explicit execution authorization')
         if stage=='final' and d['purpose']=='animation':require(c['source'].get('rigs') or any(a['kind']=='motion' for r in d['requirements'] if r['mandatory'] for a in r.get('assertions',[])),'Animation requires authored rig or declared custom performance')
         out=candidate_path(root,subject,run_id) if exploration is None else rel(root,f'{TRIALS}/{subject}/{run_id}');require(not out.exists(),'Construction candidate ID already exists');out.parent.mkdir(parents=True,exist_ok=True)
@@ -188,46 +180,14 @@ def build(root,request_path,stage,run_id,*,timeout=1800,allow_trusted_scripts=Fa
             except (ValueError,OSError,RuntimeError,KeyError,TypeError,IndexError,ImportError,subprocess.SubprocessError,SystemExit) as exc:
                 error=str(exc) or type(exc).__name__;(work/'failure.txt').write_text(error+'\n',encoding='utf8')
             manifest={'schema':BUNDLE,'subject':subject,'run':run_id,'stage':stage,'status':status,'contract_sha256':ctx['kernel']['contract_sha256'],'generation':ctx['kernel']['generation'],'request_path':request_path,'spec_path':ctx['spec_path'],'originals':originals,'snapshot_files':inputs,'toolkit_sha256':tk,'clock':ctx['clock'],'coordinates_to_studs':ctx['coordinates'],'requirement_map':ctx['request']['requirement_map'],'review_obligations':checks_for(d,c,stage,ctx['stages']),'runtime':runtime,'error':error,'files':scan(work),'production_accepted':False}
-            if exploration is not None:manifest['exploration']=exploration
             write(work/'manifest.json',manifest);require(not out.exists(),'Construction destination appeared');work.rename(out)
         manifest_sha=digest(out/'manifest.json')
-        # Craftsmanship registers candidate provenance in the same locked kernel transaction.
-        # A filesystem-only candidate, including an interrupted orphan, cannot satisfy a craft gate.
-        if exploration is not None:
-            s,_=kernel.load(root)
-            require(s['contract_sha256']==ctx['kernel']['contract_sha256'] and s['generation']==ctx['kernel']['generation'],'Kernel changed before trial registration')
-            kernel._event(s,'engineering_trial_recorded',subject=subject,run=run_id,status=status,manifest_sha256=manifest_sha,exploration=exploration)
-            kernel._save(root,s)
-        elif 'craftsmanship' in ctx['kernel']['contract']:
-            s,_=kernel.load(root)
-            require(s['contract_sha256']==ctx['kernel']['contract_sha256'] and s['generation']==ctx['kernel']['generation'],'Kernel changed before candidate registration')
-            kernel._event(s,'construction_candidate_recorded',subject=subject,run=run_id,status=status,manifest_sha256=manifest_sha,plan_sha256=kernel.canonical(s['contract']['craftsmanship']['plans'][subject]))
-            kernel._save(root,s)
         return {'path':out.relative_to(root).as_posix(),'status':status,'error':error,'production_accepted':False,'manifest_sha256':manifest_sha,'generation':kernel.load(root)[0]['generation']}
 
 
 def adopt_trial(root,subject,trial,run_id,generation):
-    """Promote only a winning, current engineering trial after ordinary engineering approval."""
-    from production_engine import design_exploration as X, progressive as F, craftsmanship as C, design_selection as D
-    root=Path(root).resolve();identifier(subject);identifier(trial);identifier(run_id)
-    with kernel.locked(root):
-        s,g=kernel.load(root);kernel._generation(s,generation);require(not (root/'release.json').exists(),'Released production is immutable')
-        require(kernel._view(root,s,g)['gates']['engineer'],'Complete progressive engineering before trial adoption')
-        sub=next(x for x in F.policy(s)['design']['subjects'] if x['id']==subject);require(sub['route']=='construct','Only the selected constructed subject can adopt a trial')
-        plan=C.current_plan(root,subject,sub['request']);D.proof(root,s)
-        comparison,_=F._artifact(root,s,'design_selection');row=comparison['review']['subjects'][subject];route=row['selection'];require(route in ('adapt','construct') and trial in row['alternatives'][route].get('trials',[]),'Only a reviewed trial of the winning route may be adopted')
-        proof=X.trial_proof(root,s,subject,trial);require(proof['request']==sub['request'] and proof['route']==route,'Trial does not match selected construction specification')
-        decision=comparison['dependencies'][subject]['exploration'];require(decision.get('selected_run')==trial or (not decision.get('floor',{}).get('required') and X.review_proof(root,s,subject,proof)['disposition']=='viable'),'Only the exact artistically approved winning trial may be adopted')
-        src=rel(root,f'{TRIALS}/{subject}/{trial}');dest=candidate_path(root,subject,run_id);require(not dest.exists() and not dest.is_symlink(),'Construction candidate ID already exists');dest.parent.mkdir(parents=True,exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix='.adopt-',dir=dest.parent) as tmp:
-            stage=Path(tmp)/'candidate';shutil.copytree(src,stage);m=kernel.read(stage/'manifest.json');require(scan(stage)==m['files'] and digest(stage/'manifest.json')==proof['manifest_sha256'],'Trial changed during adoption');m.pop('exploration');m.update(run=run_id,contract_sha256=s['contract_sha256'],generation=s['generation'],engineering_trial_sha256=proof['manifest_sha256']);write(stage/'manifest.json',m);stage.rename(dest)
-        # The ordinary construction verifier and M1–M5 review remain authoritative.
-        try:
-            v=verify(root,subject,run_id);require(v['current'] and v['status']=='construction_candidate','Adopted trial is stale')
-        except BaseException:
-            shutil.rmtree(dest);raise
-        kernel._event(s,'construction_candidate_recorded',subject=subject,run=run_id,status='construction_candidate',manifest_sha256=v['manifest_sha256'],plan_sha256=kernel.canonical(plan),engineering_trial_sha256=proof['manifest_sha256']);kernel._save(root,s)
-        return {'path':dest.relative_to(root).as_posix(),'status':'construction_candidate','manifest_sha256':v['manifest_sha256'],'generation':s['generation'],'production_accepted':False}
+    """Retired P01 engineering-trial adoption hook."""
+    raise ValueError('Engineering trial adoption superseded in P01; use construction build/verify')
 
 
 def verify(root,subject,run_id,*,_trial=False):
@@ -240,14 +200,8 @@ def verify(root,subject,run_id,*,_trial=False):
     stale=[]
     try:
         ctx=load_request(root,m['request_path'])
-        if _trial:
-            from production_engine import design_exploration as X
-            require(X.identity(ctx['kernel'],subject)==m['exploration']['context_sha256'],'Trial source/design context changed')
-        else:
-            require(not any(e.get('event')=='amend' and subject in e.get('replaced_foundations',[]) and e['generation']>m['generation'] for e in ctx['kernel']['history']),'Construction foundation replaced; verify a newly manufactured candidate')
-            if ctx['kernel']['contract_sha256']!=m['contract_sha256']:
-                from production_engine.craftsmanship import compatible_contract
-                require(compatible_contract(ctx['kernel'],m['contract_sha256'],subject),'Production contract changed')
+        if ctx['kernel']['contract_sha256']!=m['contract_sha256']:
+            stale.append('Production contract changed')
         require(ctx['clock']==m['clock'] and ctx['request']==request,'Current request or clock changed');require(all(digest(input_file(root,n))==h for n,h in m['originals'].items()),'Current authored inputs changed');require(toolkit_hash()==m['toolkit_sha256'],'Toolkit changed')
     except (ValueError,OSError,KeyError,TypeError) as exc:stale.append(str(exc))
     return {'path':p.relative_to(root).as_posix(),'status':m['status'],'current':not stale,'stale_reasons':stale,'error':m['error'],'manifest_sha256':digest(p/'manifest.json'),'review_obligations':m['review_obligations'],'production_accepted':False,'verification_scope':'file and native receipt consistency; not fresh native reinspection or artistic acceptance'}
@@ -313,16 +267,9 @@ def main(argv=None):
         if a.action=='validate':result=describe(load_request(root,a.request))
         elif a.action=='build':result=build(root,a.request,a.stage,a.run,timeout=a.timeout,allow_trusted_scripts=a.allow_trusted_scripts)
         elif a.action=='trial':result=build(root,a.request,a.stage,a.run,timeout=a.timeout,allow_trusted_scripts=a.allow_trusted_scripts,_trial={'generation':a.generation,'route':a.route,'donor':kernel.read(a.donor) if a.donor else None,'hypothesis':a.hypothesis})
-        elif a.action in ('trial-review-template','review-trial'):
-            from production_engine import design_exploration as X
-            result=X.trial_review_template(root,a.subject,a.run) if a.action=='trial-review-template' else X.register_trial_review(root,a.subject,a.run,a.generation,kernel.read(a.input))
+        elif a.action in ('trial-review-template','review-trial','inspect-reuse','inspect-trial'):
+            raise ValueError(f'Construction action {a.action} superseded in P01; use build/inspect/verify')
         elif a.action=='adopt-trial':result=adopt_trial(root,a.subject,a.trial,a.run,a.generation)
-        elif a.action=='inspect-reuse':
-            from production_engine import design_exploration as X
-            result=X.inspect_registry(root,a.subject,a.run,kernel.read(a.asset),a.generation,a.timeout)
-        elif a.action=='inspect-trial':
-            from production_engine import design_exploration as X
-            result=X.trial_proof(root,kernel.load(root)[0],a.subject,a.run,historical=True)
         elif a.action=='inspect':result=verify(root,a.subject,a.run)
         elif a.action=='review-input':result=review_evidence(root,a.subject,a.run,kernel.read(a.record))
         elif a.action=='package':result=package(root,a.subject,a.run,a.output)

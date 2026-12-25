@@ -19,7 +19,8 @@ def main():
         else:
             if not 1<=a.fps<=120:raise ValueError('fps must be 1..120')
             p=town();fps=a.fps;scene=p.build_beat(p.Plan(a.clip,fps=fps),a.beat)
-        data=scene.bake(fps);out=Path(a.out);write(out/'bake.json',data);write(out/'physics_report.json',data.get('physics_report',{'note':'No physics specified'}));print(json.dumps(data.get('physics_report'),indent=2))
+        from studio_core.io import write_json_atomic
+        data=scene.bake(fps);out=Path(a.out);write_json_atomic(out/'bake.json',data);write(out/'physics_report.json',data.get('physics_report',{'note':'No physics specified'}));print(json.dumps(data.get('physics_report'),indent=2))
     else:
         from physics_engine.smoke import run_smoke
         run_smoke(a.out,a.cpu)
