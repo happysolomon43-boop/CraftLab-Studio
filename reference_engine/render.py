@@ -15,8 +15,10 @@ from production_engine import cache
 from studio_core.io import audio_stream, video_stream, stream_start, audio_hash
 
 def mux(silent,source,out):
+    from studio_core.types import parse_fps
     silent,source,out=map(Path,(silent,source,out)); src=probe(source); base=probe(silent)
     audio=audio_stream(src); v=video_stream(src); newv=video_stream(base)
+    fps_f=parse_fps(newv.get('avg_frame_rate') or '30').to_float()
     temp=out.with_name(out.stem+'.partial'+out.suffix)
     try:
         if audio:
@@ -25,7 +27,7 @@ def mux(silent,source,out):
         else:
             run(['ffmpeg','-v','error','-y','-i',silent,'-map','0:v:0','-c','copy','-movflags','+faststart',temp])
         info=probe(temp); av=video_stream(info); aa=audio_stream(info)
-        require(abs(float(av.get('duration') or 0)-float(newv.get('duration') or 0))<=1/FPS+1e-6,'Video duration changed during mux')
+        require(abs(float(av.get('duration') or 0)-float(newv.get('duration') or 0))<=1/fps_f+1e-6,'Video duration changed during mux')
         report={'audio_present':bool(audio),'audio_mode':'stream-copy' if audio else 'no-source-audio','audio_hash':None,'offset_error_seconds':None}
         if audio:
             require(aa is not None,'Audio missing from output')
@@ -33,7 +35,7 @@ def mux(silent,source,out):
             old,new=audio_hash(source),audio_hash(temp)
             require(old==new,'Decoded audio samples changed; output rejected')
             delta=abs((stream_start(audio)-stream_start(v))-(stream_start(aa)-stream_start(av)))
-            require(delta<=1/FPS+1e-6,f'Audio start offset changed by {delta:.6f}s; output rejected')
+            require(delta<=1/fps_f+1e-6,f'Audio start offset changed by {delta:.6f}s; output rejected')
             report.update(audio_hash=old,offset_error_seconds=delta)
         else: require(aa is None,'Unexpected audio in output')
         temp.replace(out); return report
@@ -92,7 +94,9 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
     renderer=cache.renderer_identity(blender) if resume else None
     shared=cache.shared_signature(read(d/'reference_plan.json')) if resume else None
     (d/f'{quality}_manifest.json').unlink(missing_ok=True)
-    fps,segs,frames_of,build=load_clip(d); native=town(); res,samples=('720x1280',16) if quality=='preview' else ('1080x1920',64)
+    from studio_core.types import parse_fps
+    fps,segs,frames_of,build=load_clip(d); native=town(); samples=16 if quality=='preview' else 64
+    fps_f=parse_fps(fps).to_float()
     res=cine_config.production_resolution(cine_config.load(d/'cinematic.json'),quality)
     out=d/quality; out.mkdir(exist_ok=True); all_frames=out/'frames'; all_frames.mkdir(exist_ok=True); tasks=[]
     for i,(_,t0,t1,_,_) in enumerate(segs):
@@ -142,7 +146,7 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
     for b,r in zip(p['beats'],m['shots']):
         mode=b.get('transition_policy')
         if mode not in ('fade_black','fade_white'): continue
-        tr=r['source'].get('transition') or {}; length=max(2,round(tr.get('duration',.2)*FPS)); n=b['start_frame']; color='black' if mode=='fade_black' else 'white'
+        tr=r['source'].get('transition') or {}; length=max(2,round(tr.get('duration',.2)*fps_f)); n=b['start_frame']; color='black' if mode=='fade_black' else 'white'
         for k in range(max(0,n-length//2),min(m['total_frames'],n+length//2)):
             f=all_frames/f'{k+1:08d}.png'; im=Image.open(f).convert('RGB'); alpha=max(0,1-abs(k-n)/max(1,length/2)); Image.blend(im,Image.new('RGB',im.size,color),alpha).save(f)
     if p.get('captions'):

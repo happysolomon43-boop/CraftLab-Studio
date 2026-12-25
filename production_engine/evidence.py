@@ -3,10 +3,12 @@ from pathlib import Path
 import math
 import numpy as np
 from PIL import Image,ImageDraw,ImageOps
-from reference_engine.common import add_rea, read, write, digest, run, FPS
+from reference_engine.common import add_rea, read, write, digest, run
 
 
-def cut_candidates(track, selected, limit=80):
+def cut_candidates(track, selected, limit=80, *, fps=None):
+    from studio_core.types import parse_fps
+    out_fps = parse_fps(fps).to_float() if fps is not None else float(track.fps)
     score=.6*track.hist_dist+.4*np.clip(track.pix_diff*4,0,1)
     radius=max(4,round(track.fps*.5)); out=[]
     for i in range(1,track.n):
@@ -16,7 +18,7 @@ def cut_candidates(track, selected, limit=80):
         if s<.16 or changed<.17 or contrast<.07: continue
         if s<float(max(score[max(1,i-2):min(track.n,i+3)])): continue
         t=float(track.times[i]) if track.times is not None else i/track.fps
-        out.append(dict(source_frame=i,seconds=round(t,6),output_frame=round(t*FPS),score=round(s,5),local_baseline=round(baseline,5),changed_fraction=round(changed,5),priority=round(contrast*changed,5)))
+        out.append(dict(source_frame=i,seconds=round(t,6),output_frame=round(t*out_fps),score=round(s,5),local_baseline=round(baseline,5),changed_fraction=round(changed,5),priority=round(contrast*changed,5)))
     # Limit review workload, retain chronological order. Not a probability or an accepted cut.
     return sorted(sorted(out,key=lambda x:(-x['priority'],x['source_frame']))[:limit],key=lambda x:x['source_frame'])
 
@@ -45,7 +47,7 @@ def build(d,track=None):
     from rea_video.media import video_info,extract_frames
     from rea_video.shots import build_track
     if track is None: track=build_track(str(src),video_info(src))
-    cuts=cut_candidates(track,[s['source']['start_frame'] for s in m['shots']])
+    cuts=cut_candidates(track,[s['source']['start_frame'] for s in m['shots']],fps=m.get('fps',30))
     folder=d/'production_evidence';folder.mkdir(exist_ok=True)
     picks=[]
     for c in cuts:

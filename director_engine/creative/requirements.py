@@ -89,7 +89,8 @@ def revision(kind, asset):
 
 
 def bind(requirements, plan, clock, catalog=None):
-    result=[];seen=set();fps=clock['fps']
+    from studio_core.types import parse_fps
+    result=[];seen=set();fps=clock['fps'];fps_f=parse_fps(fps).to_float()
     for r in requirements:
         fields(r,('id','description','status'),('asset_kind','asset_id','instance','start_frame','end_frame','revision','capabilities','content'),label='requirement')
         rid=ident(r['id']);need(rid not in seen,'duplicate requirement '+rid);seen.add(rid);text(r['description']);need(r['status']=='resolved','unresolved authoring requirement: '+r['description'])
@@ -118,7 +119,7 @@ def bind(requirements, plan, clock, catalog=None):
             if kind=='prop':
                 rows=[p for p in beat.get('props',[]) if p.get('name')==instance and p.get('prop')==asset]
                 need(len(rows)==1,'incorrect or missing prop instance: '+rid)
-                p=rows[0];need(p.get('show',0)*fps<=lo-seg['start_frame']+1e-8 and p.get('hide',float('inf'))*fps>=hi-seg['start_frame']-1e-8,'required prop hidden during requested frames: '+rid)
+                p=rows[0];need(p.get('show',0)*fps_f<=lo-seg['start_frame']+1e-8 and p.get('hide',float('inf'))*fps_f>=hi-seg['start_frame']-1e-8,'required prop hidden during requested frames: '+rid)
                 if set(caps)&{'dynamic_display','functional_visual_state'}:
                     from fabrication_engine.displays import validate_tracks
                     need('display_tracks' in p,'Required display has no canonical state schedule: '+rid)
@@ -157,6 +158,8 @@ def bind(requirements, plan, clock, catalog=None):
 def verify_bake(bindings, first, fps, set_name, actors, props, frames, physics_report, articulated=None):
     """Confirm that compiled bindings really survived the native scene builder."""
     import copy
+    from studio_core.types import parse_fps
+    fps_f=parse_fps(fps).to_float()
     bindings=copy.deepcopy(bindings);articulated=articulated or {}
     for r in bindings:
         kind=r['kind'];name=r['instance'];asset=r['asset_id'];dep=r['dependency'];spans=r['spans']
@@ -175,7 +178,7 @@ def verify_bake(bindings, first, fps, set_name, actors, props, frames, physics_r
                     from fabrication_engine.displays import slice_tracks
                     need(matches[0].get('display_timeline')==slice_tracks(matches[0],span['placement']['display_tracks'],first,first+len(frames)),'Display schedule lost during bake')
                 keys=matches[0].get('vis') or [[0,True]]
-                need(all(next((bool(v) for t,v in reversed(keys) if t<=i/fps+1e-8),True) for i in range(a,z)),'required prop hidden in native bake: '+name)
+                need(all(next((bool(v) for t,v in reversed(keys) if t<=i/fps_f+1e-8),True) for i in range(a,z)),'required prop hidden in native bake: '+name)
             elif kind=='articulated_rig':
                 spec=articulated.get(name,{})
                 need(spec.get('asset')==asset and spec.get('files')==dep['files'] and all(frames[i]['actors'][name].get('vis') for i in range(a,z)),'required articulated mesh absent or hidden: '+name)

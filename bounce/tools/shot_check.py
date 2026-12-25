@@ -13,7 +13,15 @@ Flags, per shot (sampled just after the cut and at its middle):
 """
 import math
 
-ASPECT = 9 / 16.0
+DEFAULT_ASPECT = 16 / 9.0
+ASPECT = DEFAULT_ASPECT
+
+
+def aspect_for(scene=None, aspect=None):
+    """Resolve frame width/height aspect ratio from explicit override or scene metadata."""
+    if aspect is not None:
+        return float(aspect)
+    return float(getattr(scene, "aspect", None) or DEFAULT_ASPECT)
 
 
 def _sub(a, b):

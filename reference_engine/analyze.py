@@ -5,13 +5,17 @@ import sys
 from pathlib import Path
 from .common import *
 
-def analyze(source, name, full=False, vlm=False, cuts=None):
+def analyze(source, name, full=False, vlm=False, cuts=None, *, fps=30):
     add_rea()
     import cv2
     from rea_video.media import video_info, extract_frames
     from rea_video.shots import build_track, detect_shots, Shot
     from rea_video.features import global_motion
     from PIL import Image, ImageDraw
+    from studio_core.types import parse_fps
+    fps_val = parse_fps(fps)
+    fps_f = fps_val.to_float()
+    fps_out = fps_val.num if fps_val.den == 1 else fps_val.as_str()
     source = Path(source).resolve(strict=True)
     d = project(name)
     if d.exists():
@@ -34,11 +38,11 @@ def analyze(source, name, full=False, vlm=False, cuts=None):
         shots=[Shot(i+1,a,z,track.fps,transition_in='start' if i==0 else 'cut',times=track.times,media_end=info.duration if z==track.n else None) for i,(a,z) in enumerate(zip(bounds,bounds[1:]))]
     if not shots:
         raise ValueError('No decodable shots')
-    total = round(info.duration * FPS)
+    total = round(info.duration * fps_f)
     # Every internal boundary comes from the same absolute frame clock; never round lengths separately.
-    boundaries = [0] + [round(s.start * FPS) for s in shots[1:]] + [total]
+    boundaries = [0] + [round(s.start * fps_f) for s in shots[1:]] + [total]
     if any(b <= a for a,b in zip(boundaries,boundaries[1:])):
-        raise ValueError('Shot boundary is below the 30 FPS output grid; manually consolidate subframe shots.')
+        raise ValueError(f'Shot boundary is below the {fps_out} FPS output grid; manually consolidate subframe shots.')
     records, picks = [], []
     for i,s in enumerate(shots):
         a,z=boundaries[i:i+2]
@@ -72,11 +76,11 @@ def analyze(source, name, full=False, vlm=False, cuts=None):
         for k,(im,e) in enumerate(zip(tiles,r['evidence'])):
             sheet.paste(im.resize((w,h)),(k*w,28)); draw.text((k*w+6,6),f"{e['seconds']:.3f}s / f{e['source_frame']}",fill='white')
         sheet.save(d/'evidence'/f"{r['id']}_sheet.jpg",quality=90)
-    meta=dict(schema='reference-analysis/v1',reference=src.name,sha256=digest(src),fps=FPS,
+    meta=dict(schema='reference-analysis/v1',reference=src.name,sha256=digest(src),fps=fps_out,
               source_fps=info.fps,source_duration=info.duration,total_frames=total,has_audio=info.has_audio,
               source_size=[info.width,info.height],shots=records,auto_detected=detected,boundaries_reviewed=bool(cuts))
     write(d/'reference.json',meta)
-    plan=dict(schema='reference-plan/v1',source_sha256=meta['sha256'],fps=FPS,total_frames=total,
+    plan=dict(schema='reference-plan/v1',source_sha256=meta['sha256'],fps=fps_out,total_frames=total,
               cast={},characters={},timeline_review=dict(approved=False,notes=''),beats=[dict(shot_id=r['id'],start_frame=r['start_frame'],end_frame=r['end_frame'],
                    description='',text='',set=None,place={},do=[],shots=[],life=[0,0],review=dict(visual=False,notes='')) for r in records])
     write(d/'reference_plan.json',plan)

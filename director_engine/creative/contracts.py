@@ -42,9 +42,10 @@ def token(value):
 
 
 def clock_check(clock):
+    from studio_core.types import parse_fps
     fields(clock,('fps','total_frames','segments'),label='clock')
-    need(clock['fps'] in (24,30) and type(clock['fps']) is int,'unsupported clock')
-    integer(clock['total_frames'],1,clock['fps']*3600,'total frames')
+    fps_val=parse_fps(clock['fps'])
+    integer(clock['total_frames'],1,math.ceil(fps_val.to_float()*3600),'total frames')
     last=0;ids=set()
     for row in array(clock['segments'],512,'segments'):
         fields(row,('shot_id','start_frame','end_frame'),label='segment')

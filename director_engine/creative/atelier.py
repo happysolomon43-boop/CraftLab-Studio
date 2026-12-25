@@ -64,10 +64,17 @@ def source_context(d,clock=None,brief='',catalog=None):
         # Description is mutable direction, not source evidence; omit it from the protected hash.
         protected=[{k:v for k,v in b.items() if k!='source_description'} for b in beats]
     else:
-        original=d/'original_script.txt';source_file=original if original.is_file() else d/'script.txt';source={'script_sha256':digest(source_file),'audio_sha256':digest(d/'audio/vo.wav'),'timings_sha256':digest(d/'timings.json')}
-        need(meta.get('source_sha256',source['script_sha256'])==source['script_sha256'],'original script changed')
-        script=' '.join(source_file.read_text(encoding='utf-8-sig').split());need(script==' '.join((d/'script.txt').read_text(encoding='utf8').split())==' '.join(' '.join(b['text'].split()) for b in p['beats']),'source narration changed')
-        beats=[{'text':b['text']} for b in p['beats']];protected=beats
+        audio_mode=p.get('audio_mode') or meta.get('audio_mode')
+        has_voice=(d/'audio/vo.wav').is_file() and (d/'timings.json').is_file()
+        if audio_mode in ('silent','music_only') and not has_voice:
+            source={'audio_mode':audio_mode,'plan_sha256':digest(path(d,mode))}
+            beats=[{'text':b.get('text',''),'beat_sheet':b.get('intent',b.get('description',''))} for b in p['beats']]
+            protected=beats
+        else:
+            original=d/'original_script.txt';source_file=original if original.is_file() else d/'script.txt';source={'script_sha256':digest(source_file),'audio_sha256':digest(d/'audio/vo.wav'),'timings_sha256':digest(d/'timings.json')}
+            need(meta.get('source_sha256',source['script_sha256'])==source['script_sha256'],'original script changed')
+            script=' '.join(source_file.read_text(encoding='utf-8-sig').split());need(script==' '.join((d/'script.txt').read_text(encoding='utf8').split())==' '.join(' '.join(b['text'].split()) for b in p['beats']),'source narration changed')
+            beats=[{'text':b['text']} for b in p['beats']];protected=beats
         if mode=='hybrid':
             from reference_engine.common import project
             refd=project(meta['visual_project']);r=read(refd/'reference.json');need(digest(refd/r['reference'])==r['sha256']==meta['visual_sha256'],'hybrid reference changed');source['visual_sha256']=r['sha256']

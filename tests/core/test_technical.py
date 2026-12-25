@@ -87,13 +87,13 @@ class Quality(unittest.TestCase):
             def run_managed(script,args,**kw):
                 idx=[int(x) for x in args[args.index('--still-frames')+1].split(',')];frames=Path(args[1]);job=config.plan(config.load(d/'cinematic.json',0),'preview',8,0.);size=list(map(int,args[args.index('--res')+1].split('x')))
                 for i in idx:Image.new('RGB',size,(100,150,200)).save(frames/f'{i+1:04d}.png')
-                write(frames.parent/'cinematic_render_report.json',{'still_frames':idx,'resolution':[90,160] if wrong_resolution else size,'fps':24,'quality':'preview','backend':job['backend'],'samples':job['samples'],'profile':config.load(d/'cinematic.json',0)['profile'],'image_dependencies':{'missing':[]}})
+                write(frames.parent/'cinematic_render_report.json',{'still_frames':idx,'resolution':[640,360] if wrong_resolution else size,'fps':24,'quality':'preview','backend':job['backend'],'samples':job['samples'],'profile':config.load(d/'cinematic.json',0)['profile'],'image_dependencies':{'missing':[]}})
             with patch('settings.blender_exe',return_value='/test/blender'),patch.object(sp.workflow,'validate'),patch.object(sp.workflow,'mode',return_value='script'),patch.object(sp.workflow,'script_signature',return_value='fixture'),patch.object(sp.cache,'renderer_identity',return_value='test-double'),patch('blender_runtime.run_managed',side_effect=run_managed):
                 if wrong_resolution:
                     with self.assertRaisesRegex(ValueError,'Incomplete or inconsistent still renderer evidence'):sp.render(d,out,budget=9,story_loader=lambda _:story)
                     self.assertFalse(out.exists());return
                 r=sp.render(d,out,budget=9,story_loader=lambda _:story)
-            self.assertEqual(len(r['segments'][0]['frames']),9);self.assertEqual(r['resolution'],'720x1280');self.assertTrue((out/'report.json').is_file());self.assertTrue(r['requires_review'])
+            self.assertEqual(len(r['segments'][0]['frames']),9);self.assertEqual(r['resolution'],'90x160');self.assertTrue((out/'report.json').is_file());self.assertTrue(r['requires_review'])
 
     def test_native_still_contract(self):self._native_still_contract()
     def test_native_still_rejects_sub_hd_report(self):self._native_still_contract(wrong_resolution=True)

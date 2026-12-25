@@ -213,6 +213,154 @@ def parse_fps(value: str | int | Fraction | RationalFPS) -> RationalFPS:
     raise SchemaError(f"Unsupported FPS type ({type(value).__name__}): {value!r}")
 
 
+_RES_STR_RE = re.compile(r"^([0-9]{2,4})x([0-9]{2,4})\Z")
+
+FORMAT_PROFILES: dict[str, dict[str, Any]] = {
+    "16:9": {
+        "presets": ("1280x720", "1920x1080", "3840x2160", "7680x4320"),
+        "preview": "1280x720",
+        "final": "1920x1080",
+        "title_safe": 0.8,
+        "action_safe": 0.9,
+        "pixel_aspect": [1, 1],
+    },
+    "9:16": {
+        "presets": ("720x1280", "1080x1920", "2160x3840"),
+        "preview": "720x1280",
+        "final": "1080x1920",
+        "title_safe": 0.8,
+        "action_safe": 0.9,
+        "pixel_aspect": [1, 1],
+    },
+    "1:1": {
+        "presets": ("1080x1080", "2048x2048"),
+        "preview": "1080x1080",
+        "final": "1080x1080",
+        "title_safe": 0.8,
+        "action_safe": 0.9,
+        "pixel_aspect": [1, 1],
+    },
+    "4:5": {
+        "presets": ("1080x1350",),
+        "preview": "1080x1350",
+        "final": "1080x1350",
+        "title_safe": 0.8,
+        "action_safe": 0.9,
+        "pixel_aspect": [1, 1],
+    },
+    "2.39:1": {
+        "presets": ("2048x858", "4096x1716"),
+        "preview": "2048x858",
+        "final": "4096x1716",
+        "title_safe": 0.8,
+        "action_safe": 0.9,
+        "pixel_aspect": [1, 1],
+    },
+}
+
+
+def aspect_label(width: int, height: int) -> str:
+    """Return canonical aspect-ratio label for positive pixel dimensions."""
+    if width <= 0 or height <= 0:
+        raise SchemaError(f"Invalid dimensions for aspect ratio: {width}x{height}")
+    if width * 9 == height * 16:
+        return "16:9"
+    if width * 16 == height * 9:
+        return "9:16"
+    if width == height:
+        return "1:1"
+    if width * 5 == height * 4:
+        return "4:5"
+    if abs((width / height) - 2.39) < 0.02:
+        return "2.39:1"
+    g = math.gcd(width, height)
+    return f"{width // g}:{height // g}"
+
+
+def parse_resolution(value: str) -> tuple[int, int]:
+    """Parse even WIDTHxHEIGHT resolution supporting portrait/landscape up to 7680x4320."""
+    if not isinstance(value, str):
+        raise SchemaError(f"resolution must be WIDTHxHEIGHT string, got {value!r}")
+    m = _RES_STR_RE.fullmatch(value.strip())
+    if not m:
+        raise SchemaError(f"resolution must be WIDTHxHEIGHT: {value!r}")
+    w, h = int(m.group(1)), int(m.group(2))
+    if w % 2 != 0 or h % 2 != 0:
+        raise SchemaError(f"resolution dimensions must be even: {value!r}")
+    if min(w, h) < 90 or max(w, h) < 160:
+        raise SchemaError(f"resolution too small (min short side 90, long side 160): {value!r}")
+    if max(w, h) > 7680 or min(w, h) > 4320:
+        raise SchemaError(f"resolution exceeds 8K bounds (7680x4320): {value!r}")
+    return w, h
+
+
+def resolve_format_profile(
+    spec: str | dict[str, Any] | None = None,
+    *,
+    quality: str = "final",
+) -> dict[str, Any]:
+    """Resolve named aspect profile, WIDTHxHEIGHT string, or format dict into canonical metadata."""
+    if quality not in ("preview", "final", "proxy", "production_native"):
+        raise SchemaError(f"Unsupported format quality: {quality!r}")
+    tier_key = "preview" if quality in ("preview", "proxy") else "final"
+    if spec is None:
+        prof = FORMAT_PROFILES["16:9"]
+        w, h = parse_resolution(prof[tier_key])
+        return {
+            "width": w,
+            "height": h,
+            "aspect": "16:9",
+            "title_safe": prof["title_safe"],
+            "action_safe": prof["action_safe"],
+            "pixel_aspect": list(prof["pixel_aspect"]),
+        }
+    if isinstance(spec, str):
+        key = spec.strip()
+        if key in FORMAT_PROFILES:
+            prof = FORMAT_PROFILES[key]
+            w, h = parse_resolution(prof[tier_key])
+            return {
+                "width": w,
+                "height": h,
+                "aspect": key,
+                "title_safe": prof["title_safe"],
+                "action_safe": prof["action_safe"],
+                "pixel_aspect": list(prof["pixel_aspect"]),
+            }
+        w, h = parse_resolution(key)
+        return {
+            "width": w,
+            "height": h,
+            "aspect": aspect_label(w, h),
+            "title_safe": 0.8,
+            "action_safe": 0.9,
+            "pixel_aspect": [1, 1],
+        }
+    if isinstance(spec, dict):
+        w = spec.get("width")
+        h = spec.get("height")
+        if isinstance(w, bool) or isinstance(h, bool) or not isinstance(w, int) or not isinstance(h, int):
+            raise SchemaError(f"format dict requires integer width and height: {spec!r}")
+        parse_resolution(f"{w}x{h}")
+        aspect = str(spec.get("aspect") or aspect_label(w, h))
+        title_safe = float(spec.get("title_safe", 0.8))
+        action_safe = float(spec.get("action_safe", 0.9))
+        pa = spec.get("pixel_aspect", [1, 1])
+        if not isinstance(pa, (list, tuple)) or len(pa) != 2 or not all(finite(v) and v > 0 for v in pa):
+            raise SchemaError(f"Invalid pixel_aspect: {pa!r}")
+        if not (0.0 < title_safe <= 1.0 and 0.0 < action_safe <= 1.0):
+            raise SchemaError("title_safe and action_safe must be in (0, 1]")
+        return {
+            "width": w,
+            "height": h,
+            "aspect": aspect,
+            "title_safe": title_safe,
+            "action_safe": action_safe,
+            "pixel_aspect": [int(pa[0]) if float(pa[0]).is_integer() else float(pa[0]), int(pa[1]) if float(pa[1]).is_integer() else float(pa[1])],
+        }
+    raise SchemaError(f"Unsupported format profile spec: {spec!r}")
+
+
 class EpistemicTag(StrEnum):
     """Canonical provenance tags on breakdown and asset claims."""
 

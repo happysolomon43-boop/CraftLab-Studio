@@ -11,11 +11,13 @@ from reference_engine.runtime import town
 
 class FacialAnimation(unittest.TestCase):
     def test_hd_policy(self):
-        self.assertEqual(production_resolution({},'preview'),'720x1280')
-        self.assertEqual(production_resolution({'preview_resolution':'288x512'},'preview'),'720x1280')
+        self.assertEqual(production_resolution({},'preview'),'1280x720')
+        self.assertEqual(production_resolution({},'final'),'1920x1080')
+        self.assertEqual(production_resolution({'preview_resolution':'288x512'},'preview'),'288x512')
         self.assertEqual(production_resolution({'preview_resolution':'1080x1920'},'preview'),'1080x1920')
-        self.assertEqual(production_resolution({'final_resolution':'720x1280'},'final'),'1080x1920')
-        with self.assertRaises(ValueError):production_resolution({'preview_resolution':'720x720'},'preview')
+        self.assertEqual(production_resolution({'final_resolution':'3840x2160'},'final'),'3840x2160')
+        self.assertEqual(production_resolution({'preview_resolution':'720x720'},'preview'),'720x720')
+        with self.assertRaises(ValueError):production_resolution({'preview_resolution':'541x960'},'preview')
 
     def test_silent_and_speech_motion(self):
         silent=[faces.state_at([],i/30,'neutral',seed='actor',performance=True) for i in range(120)]

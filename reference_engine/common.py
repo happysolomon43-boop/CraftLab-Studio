@@ -19,7 +19,6 @@ ROOT = studio_root()
 REA = ROOT / 'vendor' / 'rea-video'
 B = ROOT / 'bounce'
 CLIPS = B / 'clips'
-FPS = 30  # Removed in P02; prefer production_engine.time_contracts / RationalFPS.
 
 
 def add_rea():

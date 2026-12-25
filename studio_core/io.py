@@ -83,6 +83,13 @@ class SubprocessFailureError(StudioError, RuntimeError):
     default_exit_code = 1
 
 
+class EGLUnavailableError(StudioError, RuntimeError):
+    """Headless EGL context unavailable for EEVEE Next rendering."""
+
+    default_code = "EGL_UNAVAILABLE"
+    default_exit_code = 1
+
+
 def studio_root() -> Path:
     """Return studio repository root, honoring STUDIO_ROOT override when set."""
     override = os.environ.get("STUDIO_ROOT")

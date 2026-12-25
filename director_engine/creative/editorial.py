@@ -9,8 +9,9 @@ from .contracts import need,integer
 
 def finish(video,clock,transitions,quality='preview',project=None):
     if not transitions:return None
-    video=Path(video);before=video_report(video);fps=clock['fps'];n=clock['total_frames']
-    need(before['frames']==n and before['fps']==str(fps),'transition input clock mismatch')
+    from studio_core.types import parse_fps
+    video=Path(video);before=video_report(video);fps=clock['fps'];fps_val=parse_fps(fps);fps_f=fps_val.to_float();n=clock['total_frames']
+    need(before['frames']==n and parse_fps(before['fps'])==fps_val,'transition input clock mismatch')
     old=probe(video);old_audio=audio_stream(old);audio=audio_hash(video) if old_audio else None
     from .compositing import OVERLAPS, encode, window, mesh, check_retime
     advanced=any(t['kind'] in OVERLAPS or t['kind'] in ('retime','replace') for t in transitions)
@@ -46,11 +47,11 @@ def finish(video,clock,transitions,quality='preview',project=None):
             segment(cursor,n)
             count=len(parts);graph.insert(0,'[0:v:0]split='+str(count)+''.join(f'[v{k}]' for k in range(count)))
             graph.append(''.join(parts)+f'concat=n={count}:v=1:a=0[outv]')
-            run(['ffmpeg','-v','error','-y','-filter_complex_threads','1','-i',video,'-filter_complex',';'.join(graph),'-map','[outv]','-map','0:a:0?','-c:a','copy','-c:v','libx264','-threads','2','-preset','fast','-crf','17' if quality=='preview' else '15','-pix_fmt','yuv420p','-r',str(fps),'-movflags','+faststart',target],capture_output=True)
+            run(['ffmpeg','-v','error','-y','-filter_complex_threads','1','-i',video,'-filter_complex',';'.join(graph),'-map','[outv]','-map','0:a:0?','-c:a','copy','-c:v','libx264','-threads','2','-preset','fast','-crf','17' if quality=='preview' else '15','-pix_fmt','yuv420p','-r',fps_val.as_str(),'-movflags','+faststart',target],capture_output=True)
         after=video_report(target);new=probe(target);new_audio=audio_stream(new)
         need(all(after[k]==before[k] for k in ('frames','fps','size','audio_present')),'editorial finish changed output contract')
         if old_audio:
             need(new_audio is not None and audio_hash(target)==audio,'editorial finish changed decoded audio')
-            need(abs((stream_start(old_audio)-stream_start(video_stream(old)))-(stream_start(new_audio)-stream_start(video_stream(new))))<=1/fps+1e-8,'editorial finish changed audio offset')
+            need(abs((stream_start(old_audio)-stream_start(video_stream(old)))-(stream_start(new_audio)-stream_start(video_stream(new))))<=1/fps_f+1e-8,'editorial finish changed audio offset')
         need(digest(video)==before['sha256'],'editorial input changed during processing');target.replace(video)
     return {'input_sha256':before['sha256'],'output_sha256':after['sha256'],'audio_sha256':audio,'frames':n,'fps':fps,'transitions':transitions,'method':'frame-addressed composition and visual remapping; audio stream copy' if advanced else 'frame-local fades; audio stream copy'}

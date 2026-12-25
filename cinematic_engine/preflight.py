@@ -7,8 +7,14 @@ def sample_frames(bake, budget=12):
     """Zero-based local frames. Every cut gets first/middle/last, optional events
     are prioritized, and omissions are disclosed. Does not interpolate across cuts.
     """
+    from studio_core.types import parse_fps
     frames=bake['frames'];fps=bake['fps'];n=len(frames)
-    if type(budget) is not int or not 3<=budget<=120 or not n or type(fps) is not int or fps<=0:
+    try:
+        fps_val=parse_fps(fps)
+    except ValueError as exc:
+        raise ValueError('Invalid still sampling budget or bake clock') from exc
+    fps_f=fps_val.to_float()
+    if type(budget) is not int or not 3<=budget<=120 or not n:
         raise ValueError('Invalid still sampling budget or bake clock')
     starts=[0]+[i for i in range(1,n) if frames[i].get('cut',0)!=frames[i-1].get('cut',0)]
     mandatory=set(); reasons={}
@@ -20,8 +26,8 @@ def sample_frames(bake, budget=12):
     if len(mandatory)>budget:raise ValueError('Still budget too small for all cut start/middle/end frames')
     for e in bake.get('effects',[]):
         t=e.get('t');
-        if type(t) in (float,int) and math.isfinite(t) and 0<=t<n/fps:
-            i=min(n-1,round(t*fps));add(i,'effect:'+str(e.get('kind','unknown')));add(i-1,'before_effect');add(i+1,'after_effect')
+        if type(t) in (float,int) and math.isfinite(t) and 0<=t<n/fps_f:
+            i=min(n-1,round(t*fps_f));add(i,'effect:'+str(e.get('kind','unknown')));add(i-1,'before_effect');add(i+1,'after_effect')
     for i in range(1,n):
         a,b=frames[i-1].get('actors',{}),frames[i].get('actors',{})
         if set(a)!=set(b) or any(a[k].get('face')!=b[k].get('face') or a[k].get('vis',True)!=b[k].get('vis',True) for k in set(a)&set(b)):

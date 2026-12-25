@@ -11,13 +11,15 @@ def town():
     return p
 
 def load_clip(d,document=None):
+    from studio_core.types import parse_fps
     p=town(); doc=read(Path(d)/'reference_plan.json') if document is None else document
+    fps_val=parse_fps(doc.get('fps',30)); fps_f=fps_val.to_float(); fps_out=fps_val.num if fps_val.den==1 else fps_val.as_str()
     plan=p.Plan.__new__(p.Plan)
-    plan.clip=str(d); plan.p=copy.deepcopy(doc); plan.tm=None; plan.fps=FPS
+    plan.clip=str(d); plan.p=copy.deepcopy(doc); plan.tm=None; plan.fps=fps_out
     for b in plan.p['beats']:
-        b['_t0']=b['start_frame']/FPS; b['_t1']=b['end_frame']/FPS; b['_wt']=[]
+        b['_t0']=b['start_frame']/fps_f; b['_t1']=b['end_frame']/fps_f; b['_wt']=[]
         b.setdefault('text',''); b.setdefault('life',[0,0])
-    plan.duration=doc['total_frames']/FPS
+    plan.duration=doc['total_frames']/fps_f
     if any('display_tracks' in prop for beat in doc['beats'] for prop in beat.get('props',[])):
         from fabrication_engine.displays import validate_plan
         validate_plan(doc,{'total_frames':doc['total_frames']})

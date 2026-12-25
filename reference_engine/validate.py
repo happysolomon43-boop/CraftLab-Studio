@@ -17,7 +17,10 @@ def validate(d, bake=True, verify_source=True):
     require(p.get('schema')=='reference-plan/v1','Wrong plan schema')
     require(p.get('source_sha256')==m['sha256'],'Plan does not match reference')
     if verify_source: require(digest(d/m['reference'])==m['sha256'],'Reference file changed')
-    require(p.get('fps')==FPS and p.get('total_frames')==m['total_frames'],'Timeline changed')
+    from studio_core.types import parse_fps
+    fps_obj = parse_fps(p.get('fps'))
+    require(fps_obj == parse_fps(m.get('fps')) and p.get('total_frames')==m['total_frames'],'Timeline changed')
+    fps_f = fps_obj.to_float()
     require(len(p['beats'])==len(m['shots']),'Every reference shot must have exactly one beat')
     require(p.get('timeline_review',{}).get('approved') is True and bool(p['timeline_review'].get('notes','').strip()),'Review the overview grid and confirm or correct shot boundaries first')
     from character_engine.library import validate_asset,consistent
@@ -39,7 +42,7 @@ def validate(d, bake=True, verify_source=True):
     validate_plan(p,{'total_frames':m['total_frames']})
     previous=0
     for b,r in zip(p['beats'],m['shots']):
-        sid=r['id']; cine_config.load(Path(d)/'cinematic.json',sid); a,z=r['start_frame'],r['end_frame']; duration=(z-a)/FPS
+        sid=r['id']; cine_config.load(Path(d)/'cinematic.json',sid); a,z=r['start_frame'],r['end_frame']; duration=(z-a)/fps_f
         require((b.get('shot_id'),b.get('start_frame'),b.get('end_frame'))==(sid,a,z) and a==previous and z>a,f'{sid}: altered/gapped shot timing')
         previous=z
         require(isinstance(b.get('description'),str) and b['description'].strip(),f'{sid}: no scene description')
@@ -69,7 +72,7 @@ def validate(d, bake=True, verify_source=True):
         require(recut or len(b['shots'])==1,f'{sid}: one continuous camera per detected shot; preserve the reference cut clock')
         last_cut=-1
         for sh in b['shots']:
-            require(finite(sh['at']) and last_cut<sh['at']<duration and abs(sh['at']*FPS-round(sh['at']*FPS))<1e-6 if recut else True,f'{sid}: invalid visual recut frame')
+            require(finite(sh['at']) and last_cut<sh['at']<duration and abs(sh['at']*fps_f-round(sh['at']*fps_f))<1e-6 if recut else True,f'{sid}: invalid visual recut frame')
             last_cut=sh['at']
             require(set(sh)<=CAM_OPTS,f'{sid}: unknown camera keys {set(sh)-CAM_OPTS}')
             def target_ok(t):
@@ -100,7 +103,7 @@ def validate(d, bake=True, verify_source=True):
             require(recut or b.get('transition_policy') in ('hard_cut_approximation','fade_black','fade_white'),f'{sid}: choose an explicit transition treatment for {transition}')
     require(previous==m['total_frames'],'Timeline does not cover reference')
     for c in p.get('captions',[]):
-        require(isinstance(c,list) and len(c)==4 and finite(c[0]) and finite(c[1]) and 0<=c[0]<c[1]<=m['total_frames']/FPS+1e-8 and isinstance(c[2],str) and c[3] in ('word','title'), 'Invalid caption timing/text/style')
+        require(isinstance(c,list) and len(c)==4 and finite(c[0]) and finite(c[1]) and 0<=c[0]<c[1]<=m['total_frames']/fps_f+1e-8 and isinstance(c[2],str) and c[3] in ('word','title'), 'Invalid caption timing/text/style')
     qc=[]
     if bake:
         fps,segs,frames_of,build=load_clip(d)
@@ -111,7 +114,8 @@ def validate(d, bake=True, verify_source=True):
             require(len(data['frames'])==expected,f'{n}: native bake frame count mismatch')
             cfg=cine_config.load(d/'cinematic.json',p['beats'][i]['shot_id'])
             if not cine_config.legacy(cfg):
-                cf=cine_camera.prepare(data['frames'],cfg['camera']); cine_camera.framing(cf,cfg['camera'],9/16); cine_camera.focus(cf,cfg['camera'])
+                rw,rh=map(int,cine_config.production_resolution(cfg,'final').split('x'))
+                cf=cine_camera.prepare(data['frames'],cfg['camera']); cine_camera.framing(cf,cfg['camera'],rw/rh); cine_camera.focus(cf,cfg['camera'])
                 from cinematic_engine.light_track import samples
                 for light in cfg['lighting']['lights']: samples(light,len(cf))
             require((recut or len(s.cuts)==1) and abs(s.cuts[0][0])<1e-8,f'{n}: native camera clock mismatch')

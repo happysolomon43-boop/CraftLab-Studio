@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from reference_engine.common import ROOT, B, FPS, write, read, digest, run
+from reference_engine.common import ROOT, B, write, read, digest, run
 from reference_engine.analyze import analyze
 from reference_engine.runtime import load_clip
 from reference_engine.render import mux, audio_hash, probe, video_stream

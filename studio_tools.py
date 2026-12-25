@@ -8,12 +8,28 @@ from production_engine import workflow
 def plan_path(d):return d/('reference_plan.json' if workflow.mode(d)=='reference' else 'plan.json')
 
 
+def _project_fps(d, doc=None):
+    from studio_core.types import parse_fps
+    snap = d / 'project_snapshot.json'
+    if snap.is_file():
+        return parse_fps(read(snap)['active_fps'])
+    if doc and doc.get('fps') is not None:
+        return parse_fps(doc['fps'])
+    ref = d / 'reference.json'
+    if ref.is_file() and read(ref).get('fps') is not None:
+        return parse_fps(read(ref)['fps'])
+    if workflow.mode(d) == 'reference':
+        return parse_fps(30)
+    fps, _ = workflow.script_clock(d)
+    return parse_fps(fps)
+
+
 def apply_motion(d,index,actor,landmarks):
     from rigging_engine.solve import native_track
     with workflow.lock(d):
         p=plan_path(d);doc=read(p);b=doc['beats'][index]
         if actor not in b.get('place',{}):raise ValueError('Actor must be explicitly placed in beat')
-        if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/30
+        if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/_project_fps(d,doc).to_float()
         else:
             fps,segs=workflow.script_clock(d);s=segs[index];dur=(s['end_frame']-s['start_frame'])/fps
         avatar=b.get('outfit_assets',{}).get(actor,doc['cast'][actor])
@@ -33,7 +49,7 @@ def apply_dialogue(d,report_path,audio_path=None):
         p=plan_path(d);doc=read(p);report=read(report_path);mode=workflow.mode(d)
         if report.get('schema')!='dialogue-performance/v1':raise ValueError('Invalid dialogue report')
         if mode=='reference':
-            fps=30;segs=doc['beats']
+            fps=_project_fps(d,doc).to_float();segs=doc['beats']
             if audio_path:raise ValueError('Reference audio is immutable; attach facial timings only')
         else:fps,segs=workflow.script_clock(d)
         duration=segs[-1]['end_frame']/fps
@@ -79,10 +95,11 @@ def apply_simulation(d,index,spec):
         p=plan_path(d);doc=read(p)
         if index>=len(doc['beats']):raise ValueError('Beat index out of range')
         b=doc['beats'][index]
-        if workflow.mode(d)=='reference':fps=30;seg=b
+        if workflow.mode(d)=='reference':
+            fps_v=_project_fps(d,doc);fps=fps_v.num if fps_v.den==1 else fps_v.as_str();fps_f=fps_v.to_float();seg=b
         else:
-            fps,segs=workflow.script_clock(d);seg=segs[index]
-        count=seg['end_frame']-seg['start_frame'];duration=count/fps
+            fps,segs=workflow.script_clock(d);fps_f=float(fps);seg=segs[index]
+        count=seg['end_frame']-seg['start_frame'];duration=count/fps_f
         raw=b.get('physics',{});current=raw.get('mesh_caches',[])
         candidate=validate({'mesh_caches':[spec]},duration)['mesh_caches'][0]
         # Validate the entire combined physics contract before publishing any changes.
@@ -109,15 +126,16 @@ def apply_starter_placements(d,placements=None,cast=None):
             placements=[{'beat':i,'actor':role,'starter':rig} for i,b in enumerate(doc['beats']) for role,rig in cast.items() if role in b.get('place',{})]
             if set(cast)!={v['actor'] for v in placements}:raise ValueError('Every starter cast role must have a placed beat')
         if not placements:raise ValueError('No starter placements')
-        if mode=='reference':fps=30;segs=doc['beats']
-        else:fps,segs=workflow.script_clock(d)
+        if mode=='reference':
+            fps_v=_project_fps(d,doc);fps=fps_v.num if fps_v.den==1 else fps_v.as_str();fps_f=fps_v.to_float();segs=doc['beats']
+        else:fps,segs=workflow.script_clock(d);fps_f=float(fps)
         changed=set();results=[]
         for v in placements:
             index,actor=v['beat'],v['actor'];spec={k:x for k,x in v.items() if k not in ('beat','actor')}
             if type(index) is not int or not 0<=index<len(doc['beats']):raise ValueError('Invalid starter beat index')
             b=doc['beats'][index];seg=segs[index]
             if actor not in b.get('place',{}) or actor in b.get('articulated',{}):raise ValueError('Actor must be placed and not already articulated')
-            checked=placement(spec,(seg['end_frame']-seg['start_frame'])/fps)
+            checked=placement(spec,(seg['end_frame']-seg['start_frame'])/fps_f)
             b.setdefault('articulated',{})[actor]=spec;b['review']={'visual':False,'notes':''};changed.add(index)
             results.append({'beat':index,'actor':actor,'starter':checked['starter'],'frames':seg['end_frame']-seg['start_frame']})
         if mode=='reference':
@@ -152,7 +170,7 @@ def main(argv=None):
     p=s.add_parser('pose',help='Extract 2D landmarks using explicitly supplied ONNX model');p.add_argument('video');p.add_argument('model');p.add_argument('output');p.add_argument('--size',type=int,default=192);p.add_argument('--stride',type=int,default=1);p.add_argument('--max-frames',type=int,default=1800);p.add_argument('--layout',choices=('nchw','nhwc'),default='nchw');p.add_argument('--normalization',choices=('unit','raw'),default='unit')
     p=s.add_parser('triangulate');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('retarget');p.add_argument('landmarks');p.add_argument('rig');p.add_argument('output')
-    p=s.add_parser('rig-action');p.add_argument('blend');p.add_argument('armature');p.add_argument('action');p.add_argument('output');p.add_argument('--fps',type=float,default=30)
+    p=s.add_parser('rig-action');p.add_argument('blend');p.add_argument('armature');p.add_argument('action');p.add_argument('output');p.add_argument('--fps',type=str,default=None,help='Rational FPS (e.g. 24, 24000/1001) or project_snapshot active_fps')
     p=s.add_parser('apply-motion');p.add_argument('name');p.add_argument('beat',type=int);p.add_argument('actor');p.add_argument('landmarks')
     p=s.add_parser('foreground');p.add_argument('image');p.add_argument('output');p.add_argument('--tolerance',type=float,default=30)
     p=s.add_parser('hull');p.add_argument('recipe');p.add_argument('output');p.add_argument('--report');p.add_argument('--register');p.add_argument('--license');p.add_argument('--author');p.add_argument('--source')
@@ -197,7 +215,7 @@ def main(argv=None):
     p=s.add_parser('liquid',help='Simulate particle liquid and publish changing-topology mesh sequence');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('impact-break',help='Trigger prepartitioned block breakup at a qualifying floor impact');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('apply-simulation',help='Attach registered simulation cache range to a native beat');p.add_argument('name');p.add_argument('beat',type=int);p.add_argument('spec',help='JSON cache placement including optional source start_frame and material')
-    p=s.add_parser('measure-rig',help='Measure registered articulated mesh bounds with Blender');p.add_argument('asset');p.add_argument('output');p.add_argument('--head-bone',required=True);p.add_argument('--fps',type=int,default=30);p.add_argument('--anchor',action='append',default=[],help='NAME:BONE:head or NAME:BONE:tail')
+    p=s.add_parser('measure-rig',help='Measure registered articulated mesh bounds with Blender');p.add_argument('asset');p.add_argument('output');p.add_argument('--head-bone',required=True);p.add_argument('--fps',type=str,default=None,help='Rational FPS (e.g. 24, 24000/1001) or project_snapshot active_fps');p.add_argument('--anchor',action='append',default=[],help='NAME:BONE:head or NAME:BONE:tail')
     p=s.add_parser('fit-garment-sequence',help='Fit sampled garment poses against closed animated body meshes and publish native cache');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('articulated-contact',help='Solve authored timed world-space hand and foot targets and retarget skeletal action');p.add_argument('landmarks');p.add_argument('contacts');p.add_argument('rig');p.add_argument('output');p.add_argument('report')
     p=s.add_parser('expressive-stem',help='Apply explicit expressive prosody while retaining speech sample clock');p.add_argument('audio');p.add_argument('recipe');p.add_argument('output');p.add_argument('report')
@@ -295,13 +313,20 @@ def main(argv=None):
         doc=retarget(read(x.landmarks),read(x.rig));write(x.output,doc);result={'output':x.output,'frames':len(doc['frames']),'missing':sum(len(f['missing_bones']) for f in doc['frames'])}
     elif c=='rig-action':
         import settings
+        from studio_core.types import parse_fps
         out=Path(x.output).resolve()
         if out.exists() or out.suffix.lower()!='.blend':raise ValueError('Choose unused BLEND output')
+        fps_raw=x.fps
+        if fps_raw is None:
+            snap=Path.cwd()/'project_snapshot.json'
+            if snap.is_file(): fps_raw=read(snap).get('active_fps')
+        if fps_raw is None: raise ValueError('Specify --fps explicitly (or run inside a project with project_snapshot.json)')
+        fps_val=parse_fps(fps_raw)
         out.parent.mkdir(parents=True,exist_ok=True)
         from blender_runtime import run_managed
-        run_managed(ROOT/'rigging_engine/blender_action.py', [Path(x.blend).resolve(), x.armature, Path(x.action).resolve(strict=True), out, x.fps], project_dir=out.parent, job_id='rig_action', executable=settings.blender_exe(), blend_file=Path(x.blend).resolve(strict=True), cwd=ROOT)
+        run_managed(ROOT/'rigging_engine/blender_action.py', [Path(x.blend).resolve(), x.armature, Path(x.action).resolve(strict=True), out, fps_val.to_float()], project_dir=out.parent, job_id='rig_action', executable=settings.blender_exe(), blend_file=Path(x.blend).resolve(strict=True), cwd=ROOT)
         if not out.is_file() or out.stat().st_size==0:raise ValueError('Blender did not publish the action file')
-        result={'output':str(out),'review_required':True}
+        result={'output':str(out),'fps':fps_val.as_str(),'review_required':True}
     elif c=='apply-motion':
         if x.beat<0:raise ValueError('Beat index must be nonnegative')
         result=apply_motion(project(x.name),x.beat,x.actor,x.landmarks)
@@ -608,9 +633,16 @@ def main(argv=None):
         result=apply_starter(project(x.name),x.beat,x.actor,read(x.placement))
     elif c=='measure-rig':
         import settings
+        from studio_core.types import parse_fps
         from blender_runtime import run_managed
+        fps_raw=x.fps
+        if fps_raw is None:
+            snap=Path.cwd()/'project_snapshot.json'
+            if snap.is_file(): fps_raw=read(snap).get('active_fps')
+        if fps_raw is None: raise ValueError('Specify --fps explicitly (or run inside a project with project_snapshot.json)')
+        fps_val=parse_fps(fps_raw)
         out=Path(x.output).resolve();out.parent.mkdir(parents=True,exist_ok=True)
-        run_managed(ROOT/'rigging_engine/blender_bounds.py', [x.asset, x.head_bone, x.fps, out, *x.anchor], project_dir=out.parent, job_id='measure_rig', executable=settings.blender_exe(), cwd=ROOT);result=read(out)
+        run_managed(ROOT/'rigging_engine/blender_bounds.py', [x.asset, x.head_bone, fps_val.to_float(), out, *x.anchor], project_dir=out.parent, job_id='measure_rig', executable=settings.blender_exe(), cwd=ROOT);result=read(out)
     print(json.dumps(result,indent=2,ensure_ascii=False));return 0
 
 

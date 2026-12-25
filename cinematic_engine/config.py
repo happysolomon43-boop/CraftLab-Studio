@@ -3,17 +3,25 @@ from copy import deepcopy
 from pathlib import Path
 import json, math, re
 
+from studio_core.types import FORMAT_PROFILES, parse_resolution, resolve_format_profile
+
 ROOT = Path(__file__).resolve().parents[1]
-PREVIEW_RESOLUTION = '720x1280'
-FINAL_RESOLUTION = '1080x1920'
+DEFAULT_PREVIEW_RESOLUTION = '1280x720'
+DEFAULT_FINAL_RESOLUTION = '1920x1080'
+PREVIEW_RESOLUTION = DEFAULT_PREVIEW_RESOLUTION
+FINAL_RESOLUTION = DEFAULT_FINAL_RESOLUTION
 
 def production_resolution(settings, quality):
-    """Portrait production is HD; older project settings cannot lower output quality."""
+    """Resolve production resolution honoring explicit overrides and named format profiles."""
     if quality not in ('preview','final'): fail('invalid production quality')
     value=settings.get(quality+'_resolution')
-    width=int(resolution(value).split('x')[0]) if value is not None else 0
-    if quality=='final': return FINAL_RESOLUTION
-    return value if 720<=width<=1080 else (FINAL_RESOLUTION if width>1080 else PREVIEW_RESOLUTION)
+    if value is not None:
+        return resolution(value)
+    fmt=settings.get('format')
+    if fmt is not None:
+        prof=resolve_format_profile(fmt,quality=quality)
+        return f"{prof['width']}x{prof['height']}"
+    return DEFAULT_PREVIEW_RESOLUTION if quality=='preview' else DEFAULT_FINAL_RESOLUTION
 
 PROFILES = ('standard', 'cinematic', 'ultra')
 GRADES = {
@@ -24,7 +32,7 @@ GRADES = {
     'action': dict(exposure=0., saturation=1.08, contrast=.07, warmth=.025, bloom=.12, vignette=.06),
     'comedy': dict(exposure=.18, saturation=1.08, contrast=.015, warmth=.04, bloom=.1, vignette=.025),
 }
-DEFAULT = dict(profile='standard', device='auto', backend='auto', preview_samples=None, final_samples=None,
+DEFAULT = dict(profile='standard', device='auto', backend='auto', format=None, preview_samples=None, final_samples=None,
                preview_resolution=None, final_resolution=None, view_transform=None, adaptive_threshold=.02, denoise=True, motion_blur=None, grade='neutral', grade_adjust={},
                lighting={'rig':'none','strength':1.,'softness':1.,'ambient_multiplier':1.,'sun_multiplier':1.,'hdri':None,'hdri_strength':.5,'hdri_rotation':0.,'volume_density':0.,'volume_bounds':None,'lights':[]},
                camera={'smooth_frames':0,'focus_mode':'native','focus_actor':None,'focus_offset':[0.,0.,4.5], 'focus_point':None,'focus_keys':[], 'focus_smooth_frames':0,'aperture':None,'blades':7,'focal_length':None,'collision':'legacy','collision_margin':.5,'max_dolly_fraction':.2,'frame_subjects':[],'frame_margin':.1,'max_reframe_degrees':0.},
@@ -160,10 +168,13 @@ def resolve(patch=None, override=None):
     return p
 
 def resolution(value):
-    if not isinstance(value,str) or not re.fullmatch(r'[0-9]{2,4}x[0-9]{2,4}',value): fail('resolution must be WIDTHxHEIGHT')
-    w,h=map(int,value.split('x'))
-    if w<90 or h<160 or w>2160 or h>3840 or w%2 or h%2 or w*16!=h*9: fail('resolution must be even 9:16 portrait pixels, between 90x160 and 2160x3840')
-    return value
+    if isinstance(value,str) and value.strip() in FORMAT_PROFILES:
+        return FORMAT_PROFILES[value.strip()]['final']
+    try:
+        w,h=parse_resolution(value)
+    except ValueError as exc:
+        fail(str(exc))
+    return f'{w}x{h}'
 
 def load_document(path, allowed_shots=None):
     path=Path(path)

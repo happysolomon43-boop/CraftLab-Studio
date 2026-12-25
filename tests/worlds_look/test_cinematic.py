@@ -28,8 +28,12 @@ class Profiles(unittest.TestCase):
             with self.assertRaises(ValueError): c.load_document(p,['shot_002'])
     def test_resolution_and_colour_transform(self):
         p=c.resolve({'profile':'cinematic','final_resolution':'2160x3840','view_transform':'Filmic'}); self.assertEqual(p['final_resolution'],'2160x3840'); self.assertEqual(p['view_transform'],'Filmic')
-        for x in ('1920x1080','541x960','4x4','9000x16000'):
-            with self.assertRaises(ValueError):c.resolve({'final_resolution':x})
+        for x in ('1920x1080','3840x2160','7680x4320','2160x3840','1080x1080','1080x1350','2048x858','4096x1716','16:9','9:16','1:1','4:5','2.39:1'):
+            with self.subTest(valid_res=x):
+                self.assertTrue(c.resolution(x))
+        for x in ('541x960','4x4','9000x16000','7682x4320'):
+            with self.subTest(invalid_res=x):
+                with self.assertRaises(ValueError):c.resolve({'final_resolution':x})
     def test_grade_presets_and_bounds(self):
         for grade in c.GRADES: self.assertEqual(c.plan(c.resolve({'grade':grade}),'final',24,.5)['grade'],c.GRADES[grade])
         with self.assertRaises(ValueError): c.resolve({'grade_adjust':{'saturation':9}})

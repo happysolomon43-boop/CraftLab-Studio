@@ -12,8 +12,11 @@ def assets():
 
 
 def compile_bridges(score,ctx):
+    from fractions import Fraction
+    from studio_core.types import parse_fps
     rows=array(score.get('audio_bridges',[]),128,'audio bridges');need(not rows or ctx['mode']!='reference','reference soundtrack cannot be redesigned')
-    n=ctx['clock']['total_frames']*SR//ctx['clock']['fps'];out=[];catalog=assets()
+    fps_frac=parse_fps(ctx['clock']['fps']).as_fraction()
+    n=round(Fraction(ctx['clock']['total_frames']*SR,1)/fps_frac);out=[];catalog=assets()
     for t in rows:
         fields(t,('asset','start_sample','source_start_sample','samples','gain','fade_in','fade_out','reason'),('pan',),label='audio bridge');text(t['reason']);m=next((m for m in ctx.get('editorial_media',[]) if m['id']==t['asset'] and m['kind']=='audio'),None);need(m is not None or t['asset'] in catalog,'unknown audio bridge asset');a=integer(t['start_sample'],0,n-1,'bridge start');length=integer(t['samples'],1,n-a,'bridge length');offset=integer(t['source_start_sample'],0,SR*3600,'bridge source start');number(t['gain'],0,1,'bridge gain');i=integer(t['fade_in'],0,length,'fade in samples');j=integer(t['fade_out'],0,length,'fade out samples');need(i+j<=length,'audio fades overlap')
         if 'pan' in t:number(t['pan'],-1,1,'bridge pan')

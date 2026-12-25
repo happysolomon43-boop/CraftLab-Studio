@@ -260,8 +260,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p = plsub.add_parser("budget", help="Estimate project render disk budget.")
     p.add_argument("project")
     p.add_argument("--frames", type=int, required=True)
-    p.add_argument("--width", type=int, default=1920)
-    p.add_argument("--height", type=int, default=1080)
+    p.add_argument("--width", type=int, default=None)
+    p.add_argument("--height", type=int, default=None)
 
     # 4. asset
     va = sub.add_parser("asset", help="Asset inventory, CAS registry, construction build, inspect, turnaround.")
@@ -485,7 +485,23 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 shots.append({"beat": idx, "shot_id": b.get("shot_id", f"s{idx:03d}"), "keys": sorted(b.keys())})
             return True, {"source": plan_file.name, "shots": shots}, warnings
         if act == "budget":
-            return True, workflow.disk_budget(d, args.frames, args.width, args.height), warnings
+            w, h = args.width, args.height
+            if w is None or h is None:
+                snap_file = d / "project_snapshot.json"
+                if snap_file.is_file():
+                    fp = read_json_strict(snap_file).get("format_profile") or {}
+                    w = w or int(fp.get("width", 1920))
+                    h = h or int(fp.get("height", 1080))
+                elif (d / "cinematic.json").is_file():
+                    from cinematic_engine import config as cine_config
+
+                    rw, rh = map(int, cine_config.production_resolution(cine_config.load(d / "cinematic.json"), "final").split("x"))
+                    w = w or rw
+                    h = h or rh
+                else:
+                    w = w or 1920
+                    h = h or 1080
+            return True, workflow.disk_budget(d, args.frames, w, h), warnings
 
     if verb == "asset":
         from production_engine import inventory

@@ -1,7 +1,7 @@
 """Evidence-bound, review-gated production direction for native scene plans."""
 import base64, copy, json, os, re, urllib.request, urllib.parse
 from pathlib import Path
-from reference_engine.common import read, write, digest, identifier, FPS
+from reference_engine.common import read, write, digest, identifier
 from production_engine import inventory, workflow
 
 # Deliberately restricted to native verbs whose required parameters can be constructed.
@@ -137,7 +137,9 @@ def validate_draft(original,candidate,mode,available,allow_props=False):
         if not isinstance(actions,list) or not isinstance(shots,list) or not shots:raise ValueError('Missing actions or camera')
         # Native verb-specific fields; only bounded, declarative values are accepted.
         from character_engine.faces import MOODS
-        duration=(old['end_frame']-old['start_frame'])/FPS if mode=='reference' else None
+        from studio_core.types import parse_fps
+        ref_fps_f=parse_fps(original.get('fps',30)).to_float() if mode=='reference' else None
+        duration=(old['end_frame']-old['start_frame'])/ref_fps_f if mode=='reference' else None
         for a in actions:
             if not isinstance(a,dict) or a.get('who') not in place or a.get('do') not in EXTERNAL_ACTIONS:raise ValueError('Unsupported director action')
             verb=a['do'];at=a.get('at');numeric=lambda x,lo,hi:type(x) in (int,float) and lo<=x<=hi

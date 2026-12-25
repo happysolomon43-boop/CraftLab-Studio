@@ -4,6 +4,7 @@ Strictly zero imports from any ``*_engine`` or domain package.
 """
 
 from .io import (
+    EGLUnavailableError,
     ExternalAccessError,
     GateFailureError,
     IntegrityError,
@@ -31,8 +32,10 @@ from .model_client import request_model
 from .types import (
     AssetRevision,
     EpistemicTag,
+    FORMAT_PROFILES,
     MetreBounds,
     RationalFPS,
+    aspect_label,
     configure_logging,
     fields,
     finite,
@@ -41,15 +44,19 @@ from .types import (
     need,
     nonempty_text,
     parse_fps,
+    parse_resolution,
     require,
+    resolve_format_profile,
     vec,
     vector,
 )
 
 __all__ = [
     "AssetRevision",
+    "EGLUnavailableError",
     "EpistemicTag",
     "ExternalAccessError",
+    "FORMAT_PROFILES",
     "GateFailureError",
     "IntegrityError",
     "MetreBounds",
@@ -59,6 +66,7 @@ __all__ = [
     "SchemaError",
     "StudioError",
     "SubprocessFailureError",
+    "aspect_label",
     "audio_hash",
     "audio_stream",
     "canonical_json_bytes",
@@ -73,9 +81,11 @@ __all__ = [
     "need",
     "nonempty_text",
     "parse_fps",
+    "parse_resolution",
     "read_json_strict",
     "request_model",
     "require",
+    "resolve_format_profile",
     "run_checked",
     "safe_file",
     "sha256_file",

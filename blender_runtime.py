@@ -143,6 +143,9 @@ def _probe_driver_version() -> str:
     return "none"
 
 
+CYCLES_DEVICE_ORDER = ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI", "CPU")
+
+
 def probe_host_profile(
     executable: Path | str,
     *,
@@ -170,22 +173,34 @@ def probe_host_profile(
     ident = executable_identity(exe)
     devices: list[str] = ["CPU"]
     egl_available = False
+    egl_error: str | None = None
     probe_expr = (
         "import json,os\n"
-        "devs=['CPU']\n"
+        "found=[]\n"
         "try:\n"
         " import bpy\n"
         " prefs=bpy.context.preferences.addons.get('cycles')\n"
         " if prefs:\n"
         "  cp=prefs.preferences\n"
-        "  for kind in ('CUDA','OPTIX','HIP','ONEAPI','METAL'):\n"
+        "  for kind in ('OPTIX','CUDA','HIP','METAL','ONEAPI'):\n"
         "   try:\n"
         "    cp.compute_device_type=kind;cp.get_devices()\n"
-        "    if any(d.type==kind for d in cp.devices): devs.append(kind)\n"
+        "    if any(d.type==kind for d in cp.devices): found.append(kind)\n"
         "   except Exception: pass\n"
         "except Exception: pass\n"
-        "egl=bool(os.environ.get('EGL_PLATFORM')) or os.path.exists('/dev/dri/renderD128')\n"
-        "print('STUDIO_HOST_PROBE=' + json.dumps({'devices':devs,'egl_available':egl}))\n"
+        "found.append('CPU')\n"
+        "egl=False; egl_err=None\n"
+        "try:\n"
+        " import gpu\n"
+        " off=gpu.types.GPUOffScreen(16,16)\n"
+        " off.free()\n"
+        " egl=True\n"
+        "except Exception as exc:\n"
+        " egl_err=str(exc)\n"
+        " print_obj={'devices':found,'egl_available':egl,'egl_error':egl_err}\n"
+        "else:\n"
+        " print_obj={'devices':found,'egl_available':egl,'egl_error':None}\n"
+        "print('STUDIO_HOST_PROBE=' + json.dumps(print_obj))\n"
     )
     try:
         proc = subprocess.run(
@@ -201,10 +216,14 @@ def probe_host_profile(
 
             parsed = json.loads(m.group(1))
             if isinstance(parsed.get("devices"), list) and parsed["devices"]:
-                devices = [str(d) for d in parsed["devices"]]
+                ordered = [d for d in CYCLES_DEVICE_ORDER if d in parsed["devices"]]
+                if "CPU" not in ordered:
+                    ordered.append("CPU")
+                devices = ordered
             egl_available = bool(parsed.get("egl_available", False))
-    except (OSError, subprocess.SubprocessError, ValueError):
-        pass
+            egl_error = parsed.get("egl_error")
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        egl_error = str(exc)
 
     profile = {
         "schema": "host-profile/v1",
@@ -214,10 +233,63 @@ def probe_host_profile(
         "driver_version": driver,
         "devices": devices,
         "egl_available": egl_available,
+        "egl_error": egl_error,
         "probed_utc": _utc_now(),
     }
     write_json_atomic(cache_path, profile, sort_keys=True)
     return profile
+
+
+def negotiate_render_backend(
+    engine: str,
+    *,
+    host_profile: dict[str, Any] | None = None,
+    executable: Path | str | None = None,
+    cache_dir: Path | str | None = None,
+    device_preference: Sequence[str] | None = None,
+    allow_cpu_fallback: bool = False,
+) -> dict[str, Any]:
+    """Select verified render engine/device without silent engine or CPU downgrades."""
+    from studio_core.io import EGLUnavailableError
+
+    eng_norm = str(engine).strip().upper()
+    if eng_norm in ("EEVEE", "EEVEE_NEXT", "BLENDER_EEVEE_NEXT"):
+        actual_engine = "BLENDER_EEVEE_NEXT"
+    elif eng_norm == "CYCLES":
+        actual_engine = "CYCLES"
+    else:
+        raise ValueError(f"Unsupported render engine: {engine!r}")
+
+    if host_profile is None:
+        if executable is None:
+            import settings
+
+            executable = settings.blender_exe(required=True)
+        host_profile = probe_host_profile(executable, cache_dir=cache_dir)
+
+    warnings: list[str] = []
+    if actual_engine == "BLENDER_EEVEE_NEXT":
+        if not host_profile.get("egl_available", False):
+            reason = host_profile.get("egl_error") or "headless EGL context unavailable"
+            raise EGLUnavailableError(
+                f"EEVEE Next requires a verified EGL context ({reason}); refusing silent engine swap to Cycles",
+                details={"engine": actual_engine, "egl_error": reason},
+            )
+        return {"actual_engine": actual_engine, "actual_device": "GPU_EGL", "warnings": warnings}
+
+    available = [str(d).upper() for d in host_profile.get("devices", ["CPU"])]
+    order = [str(d).upper() for d in (device_preference or CYCLES_DEVICE_ORDER)]
+    for cand in order:
+        if cand in available:
+            if cand == "CPU" and order and order[0] != "CPU":
+                if not allow_cpu_fallback:
+                    raise RuntimeError(
+                        f"No preferred Cycles GPU device available (requested={order}, available={available}); "
+                        "pass allow_cpu_fallback=True to render on CPU."
+                    )
+                warnings.append("Falling back to Cycles CPU; no verified GPU device available.")
+            return {"actual_engine": actual_engine, "actual_device": cand, "warnings": warnings}
+    raise RuntimeError(f"No matching Cycles device (requested={order}, available={available})")
 
 
 def extract_source(destination: Path | str) -> str:
@@ -488,6 +560,7 @@ def run_native(command: Sequence[Any], **kwargs: Any) -> subprocess.CompletedPro
 
 
 __all__ = [
+    "CYCLES_DEVICE_ORDER",
     "MINIMUM",
     "PINNED",
     "ROOT",
@@ -498,6 +571,7 @@ __all__ = [
     "executable_identity",
     "extract_source",
     "install_distribution",
+    "negotiate_render_backend",
     "probe_host_profile",
     "require_version",
     "run_managed",

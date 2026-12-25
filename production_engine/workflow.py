@@ -189,10 +189,86 @@ def mode(d):
     raise ValueError("Not a recognized project")
 
 
+def _project_audio_mode(d: Path, plan_doc: dict[str, Any] | None = None) -> str:
+    """Resolve project audio mode: 'silent', 'music_only', or 'dialogue' (legacy default)."""
+    if (d / "production.json").is_file():
+        cfg = read(d / "production.json")
+        if cfg.get("audio_mode") in ("silent", "music_only", "dialogue"):
+            return cfg["audio_mode"]
+    if plan_doc is None and (d / "plan.json").is_file():
+        plan_doc = read(d / "plan.json")
+    if isinstance(plan_doc, dict):
+        if plan_doc.get("audio_mode") in ("silent", "music_only", "dialogue"):
+            return plan_doc["audio_mode"]
+        if plan_doc.get("audio") is None and (
+            "duration_frames" in plan_doc
+            or any("start_frame" in b and "end_frame" in b for b in plan_doc.get("beats", ()))
+        ):
+            return "silent"
+    if (d / "project_snapshot.json").is_file():
+        snap = read(d / "project_snapshot.json")
+        am = (snap.get("provenance") or {}).get("audio_mode")
+        if am in ("silent", "music_only", "dialogue"):
+            return am
+    return "dialogue"
+
+
+def _json_clock(d: Path, plan_doc: dict[str, Any] | None = None) -> tuple[Any, list[dict[str, Any]]] | None:
+    """Compute (fps, segments) directly from plan.json or project_snapshot.json for audio-optional projects."""
+    from studio_core.types import parse_fps
+
+    if plan_doc is None and (d / "plan.json").is_file():
+        plan_doc = read(d / "plan.json")
+    snap = read(d / "project_snapshot.json") if (d / "project_snapshot.json").is_file() else None
+    fps_raw = (plan_doc or {}).get("fps") or (snap or {}).get("active_fps") or 24
+    fps_val = parse_fps(fps_raw)
+    fps_out: int | str = fps_val.num if fps_val.den == 1 else fps_val.as_str()
+    if isinstance(plan_doc, dict):
+        beats = plan_doc.get("beats") or []
+        if beats and all(type(b.get("start_frame")) is int and type(b.get("end_frame")) is int for b in beats):
+            segs = [
+                {"shot_id": b.get("shot_id", i), "start_frame": b["start_frame"], "end_frame": b["end_frame"]}
+                for i, b in enumerate(beats)
+            ]
+            return fps_out, segs
+        dur_frames = plan_doc.get("duration_frames")
+        if type(dur_frames) is int and dur_frames > 0:
+            if len(beats) <= 1:
+                return fps_out, [{"shot_id": (beats[0].get("shot_id", 0) if beats else 0), "start_frame": 0, "end_frame": dur_frames}]
+            base, rem = divmod(dur_frames, len(beats))
+            segs = []
+            cursor = 0
+            for i, b in enumerate(beats):
+                step = base + (1 if i < rem else 0)
+                segs.append({"shot_id": b.get("shot_id", i), "start_frame": cursor, "end_frame": cursor + step})
+                cursor += step
+            return fps_out, segs
+    if snap and isinstance(snap.get("shots"), dict) and snap["shots"]:
+        segs = []
+        for sid, meta in sorted(snap["shots"].items(), key=lambda kv: kv[1]["frame_range"][0]):
+            sf, ef = meta["frame_range"]
+            segs.append({"shot_id": sid, "start_frame": int(sf), "end_frame": int(ef)})
+        return fps_out, segs
+    return None
+
+
 def script_check(d, run_native=True):
     d = Path(d)
     p = read(d / "plan.json")
-    script = " ".join((d / "script.txt").read_text(encoding="utf8").split())
+    audio_mode = _project_audio_mode(d, p)
+    has_vo = (d / "audio/vo.wav").is_file()
+    script_file = d / "script.txt"
+    if audio_mode in ("silent", "music_only") and not has_vo:
+        need(bool(p.get("beats")), "Empty plan beats")
+        jc = _json_clock(d, p)
+        need(jc is not None, "Silent/music-only project requires duration_frames or beat [start_frame, end_frame) ranges")
+        _, segs = jc
+        need(segs and segs[0]["start_frame"] == 0 and all(s["start_frame"] < s["end_frame"] for s in segs) and all(x["end_frame"] == y["start_frame"] for x, y in zip(segs, segs[1:])), "Silent/music-only clock has gaps or empty beats")
+        if (d / "production.json").exists() and (d / "original_script.txt").is_file():
+            cfg = read(d / "production.json")
+            need(digest(d / "original_script.txt") == cfg["source_sha256"], "Original script changed")
+        return p
+    script = " ".join(script_file.read_text(encoding="utf8").split())
     need(bool(script) and bool(p["beats"]), "Empty script or plan")
     if (d / "production.json").exists():
         cfg = read(d / "production.json")
@@ -208,7 +284,7 @@ def script_check(d, run_native=True):
     for b in p["beats"]:
         need(isinstance(b.get("place"), dict) and ("do" in b or "motion" in b), "Each beat needs explicit placement and action")
     tm = read(d / "timings.json")
-    need((d / "audio/vo.wav").is_file(), "Prepare narration first")
+    need(has_vo, "Prepare narration first")
     words = tm["words"]
     times = tm["times"]
     need(len(words) == len(times) > 0 and all(isinstance(t, list) and len(t) == 2 and 0 <= t[0] <= t[1] <= tm["duration"] + 1e-6 for t in times) and all(x[0] <= y[0] for x, y in zip(times, times[1:])), "Invalid voice timing")
@@ -216,7 +292,7 @@ def script_check(d, run_native=True):
     if tm.get("alignment") == "final-word-alignment/v1" or (d / "word_alignment.json").exists():
         from audio_tools.word_alignment import native_timings
 
-        need(tm == native_timings(read(d / "word_alignment.json"), d / "audio/vo.wav", (d / "script.txt").read_text(encoding="utf8")), "Aligned narration evidence changed")
+        need(tm == native_timings(read(d / "word_alignment.json"), d / "audio/vo.wav", script_file.read_text(encoding="utf8")), "Aligned narration evidence changed")
     if run_native:
         run([sys.executable, ROOT / "make_video.py", "check", str(d.resolve()), "--strict", "--general"], cwd=ROOT)
     return p
@@ -269,6 +345,14 @@ def disk_budget(d, frames, width, height):
 
 
 def script_clock(d):
+    d = Path(d)
+    audio_mode = _project_audio_mode(d)
+    if not (d / "story.py").is_file() or (audio_mode in ("silent", "music_only") and not (d / "audio/vo.wav").is_file() and not (d / "timings.json").is_file()):
+        jc = _json_clock(d)
+        if jc is not None:
+            fps, segs = jc
+            need(segs and segs[0]["start_frame"] == 0 and all(s["start_frame"] < s["end_frame"] for s in segs) and all(x["end_frame"] == y["start_frame"] for x, y in zip(segs, segs[1:])), "Script beat frame clock has gaps or empty beats")
+            return fps, segs
     code = "import make_video,sys,json; s=make_video._story(sys.argv[1]); print(json.dumps([s.FPS,[list(s.frames_of(t0,t1)) for _,t0,t1,*_ in s.SEGMENTS]]))"
     fps, bounds = json.loads(run([sys.executable, "-c", code, str(d)], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()[-1])
     need(bounds and bounds[0][0] == 0 and all(a < z for a, z in bounds) and all(z == a for (_, z), (a, _) in zip(bounds, bounds[1:])), "Script beat frame clock has gaps or empty beats")
@@ -310,7 +394,11 @@ def render(d, quality, jobs=1, resume=False):
         out = d / f".script_{quality}_candidate.mp4"
         out.unlink(missing_ok=True)
         (d / f"script_{quality}_manifest.json").unlink(missing_ok=True)
-        res, samples = ("720x1280", 8) if quality == "preview" else ("1080x1920", 24)
+        from cinematic_engine import config
+
+        cine_cfg = config.load(d / "cinematic.json")
+        res = config.production_resolution(cine_cfg, quality)
+        samples = 8 if quality == "preview" else 24
         with worker_permit(d, quality, s) as token:
             run([sys.executable, B / "tools/story_render.py", d, "--res", res, "--samples", samples, "--quality", quality, "--jobs", jobs, "--output", out], cwd=ROOT, env={**os.environ, ENV: token})
         need(runtime == runtime_identity(), "Native runtime changed during execution")
@@ -326,11 +414,11 @@ def render(d, quality, jobs=1, resume=False):
         report = audit.video_report(out)
         fps, segments = script_clock(d)
         frames = segments[-1]["end_frame"]
-        need(report["fps"] == str(fps) and report["frames"] == frames, "Native encoded frame clock mismatch")
-        from cinematic_engine import config
-
-        expected = config.production_resolution(config.load(d / "cinematic.json"), quality)
-        need(report["size"] == list(map(int, expected.split("x"))) and report["audio_present"], "Native output resolution/audio mismatch")
+        from studio_core.types import parse_fps
+        need(parse_fps(report["fps"]) == parse_fps(fps) and report["frames"] == frames, "Native encoded frame clock mismatch")
+        expected = res
+        expected_audio = _project_audio_mode(d) not in ("silent",) or (d / "audio/vo.wav").is_file()
+        need(report["size"] == list(map(int, expected.split("x"))) and report["audio_present"] == expected_audio, "Native output resolution/audio mismatch")
         need(digest(out) == report["sha256"] and sig == script_signature(d), "Script output or inputs changed during audit")
         native_plan = read(d / "plan.json")
         feature_fields = {}
@@ -498,19 +586,72 @@ def gate_plan(project_dir: Path | str) -> dict[str, Any]:
     return _gate_result("plan", defects, info)
 
 
-def gate_render(project_dir: Path | str) -> dict[str, Any]:
+def gate_render(
+    project_dir: Path | str,
+    quality: str | None = None,
+    *,
+    clock: Any = None,
+    media_path: Path | str | None = None,
+    verify_pcm: bool = False,
+) -> dict[str, Any]:
     proj = Path(project_dir)
     defects: list[dict[str, Any]] = []
-    info: dict[str, Any] = {"project": proj.name}
-    media = proj / "out.mp4"
-    if not media.is_file():
-        media = proj / "preview.mp4"
+    info: dict[str, Any] = {"project": proj.name, "audio_present": False}
+    if quality is not None:
+        info["quality"] = quality
+    if media_path is not None:
+        media = Path(media_path)
+    else:
+        candidates = (proj / "preview.mp4", proj / "out.mp4") if quality == "preview" else (proj / "out.mp4", proj / "preview.mp4")
+        media = next((p for p in candidates if p.is_file()), candidates[0])
     if not media.is_file():
         defects.append({"code": "NO_RENDER", "message": "No preview.mp4 or out.mp4 present"})
+        return _gate_result("render", defects, info)
+
+    info["media"] = media.name
+    info["sha256"] = sha256_file(media)
+    if clock is not None:
+        expected_audio = bool(clock.has_audio) if hasattr(clock, "has_audio") else bool(clock.get("audio") is not None)
     else:
-        info["media"] = media.name
-        info["sha256"] = sha256_file(media)
-    return _gate_result("render", defects, info)
+        amode = _project_audio_mode(proj)
+        expected_audio = (amode != "silent") and (
+            (proj / "audio/vo.wav").is_file() or (proj / "reference.json").is_file() or amode == "dialogue"
+        )
+        if amode == "dialogue" and not (proj / "audio/vo.wav").is_file() and not (proj / "reference.json").is_file():
+            # Legacy bare directory fixture with only preview.mp4/out.mp4: do not invent an audio expectation.
+            expected_audio = None
+
+    if shutil.which("ffprobe"):
+        try:
+            rep = audit.video_report(media)
+            info["audio_present"] = bool(rep["audio_present"])
+            info["frames"] = rep["frames"]
+            info["fps"] = rep["fps"]
+            info["size"] = rep["size"]
+            if expected_audio is not None and bool(rep["audio_present"]) != expected_audio:
+                defects.append(
+                    {
+                        "code": "AUDIO_PRESENCE_MISMATCH",
+                        "message": f"Expected audio_present={expected_audio}, got {rep['audio_present']}",
+                    }
+                )
+            if verify_pcm and expected_audio:
+                from .time_contracts import verify_decoded_pcm
+
+                pcm = verify_decoded_pcm(media, tolerance_samples=0)
+                info["pcm"] = pcm
+                if not pcm.get("passed"):
+                    defects.append(
+                        {
+                            "code": "PCM_DRIFT",
+                            "message": f"Decoded PCM drift {pcm.get('drift_samples')} samples",
+                        }
+                    )
+        except Exception as exc:
+            defects.append({"code": "MEDIA_AUDIT_ERROR", "message": str(exc)})
+    result = _gate_result("render", defects, info)
+    result["audio_present"] = info["audio_present"]
+    return result
 
 
 def gate_release(project_dir: Path | str) -> dict[str, Any]:
