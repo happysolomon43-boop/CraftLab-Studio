@@ -6,7 +6,8 @@ from PIL import Image,ImageDraw,ImageChops
 from character_engine import atelier,portrait,faces,library,geometry,starter_library as L
 from rigging_engine import anatomy,starter_profile as P
 from reference_engine.common import read,write,digest
-from reference_engine.runtime import load_clip,town
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 
 class Atelier(unittest.TestCase):
     name='atelier_test_subject_v1';variant=name+'_winter'
@@ -159,5 +160,21 @@ class Atelier(unittest.TestCase):
         from character_engine.inspection import inspect
         with patch.object(L,'LIB',self.lib):
             r=inspect(self.name);self.assertEqual(r['diagnostic_geometry'],'native_staging_proxy');self.assertEqual(r['binding']['starter'],'boy')
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

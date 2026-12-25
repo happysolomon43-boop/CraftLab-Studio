@@ -52,7 +52,7 @@ def tracks(doc):
         if end<duration-1e-8:keys.append({'u':1.,'pose':dict(keys[-1]['pose'])})
         else:keys[-1]['u']=1.
         root.update(at=0,until=duration,keys=keys);gait.update(at=delay,until=min(duration,end));out.extend([root,gait])
-    from reference_engine.runtime import town
-    town();from motion_engine.runtime import prepare_clip
+    from reference_engine.runtime import require_story_backend
+    require_story_backend();from motion_engine.runtime import prepare_clip
     for tr in out:prepare_clip(tr,lambda t:t,duration)
     return out

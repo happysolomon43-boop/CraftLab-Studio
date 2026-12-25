@@ -14,11 +14,11 @@ def main():
     if a.cmd=='list':print(json.dumps({'effects':sorted(effects.KINDS),'assets':[assets.get(d.name)[1] for d in sorted(assets.LIB.iterdir()) if d.is_dir() and not d.name.startswith('.')] if assets.LIB.exists() else []},indent=2))
     elif a.cmd=='register':print(json.dumps(assets.register(a.obj,a.name,a.license,a.source,a.author,a.category,a.scale,a.texture),indent=2))
     elif a.cmd=='inspect':
-        from reference_engine.runtime import town,load_clip
+        from reference_engine.runtime import require_story_backend,load_clip
         if a.mode=='reference':fps,_,_,build=load_clip(Path(a.clip));scene=build(a.beat)
         else:
             if not 1<=a.fps<=120:raise ValueError('fps must be 1..120')
-            p=town();fps=a.fps;scene=p.build_beat(p.Plan(a.clip,fps=fps),a.beat)
+            p=require_story_backend();fps=a.fps;scene=p.build_beat(p.Plan(a.clip,fps=fps),a.beat)
         from studio_core.io import write_json_atomic
         data=scene.bake(fps);out=Path(a.out);write_json_atomic(out/'bake.json',data);write(out/'physics_report.json',data.get('physics_report',{'note':'No physics specified'}));print(json.dumps(data.get('physics_report'),indent=2))
     else:

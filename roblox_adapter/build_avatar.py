@@ -19,10 +19,10 @@ import sys
 import numpy as np
 from PIL import Image
 
-from rbx import composite, fetch, rbxm
-from rbx.mesh import parse_mesh
+from roblox_adapter.rbx import composite, fetch, rbxm
+from roblox_adapter.rbx.mesh import parse_mesh
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # R6 rig: part centre, and the joint pivot it rotates around (both relative to Torso centre, studs)
 R6 = {
@@ -84,7 +84,7 @@ def build(spec_path, out_root=None):
         return fetch.fetch(root.props[key])
 
     if spec.get("outfit"):        # clean painted clothes in the house style (see rbx/outfit.py)
-        from rbx import outfit
+        from roblox_adapter.rbx import outfit
         atlas = outfit.paint_atlas(dict(spec["outfit"], skin=spec["body_colors"]["head"]), scale=2)
     else:                          # real catalog shirt and pants
         atlas = composite.build_atlas(colors, template(spec.get("shirt"), "ShirtTemplate"),

@@ -836,8 +836,8 @@ def _midground(B, rng, night):
 
 
 def _models():
-    sys.path.insert(0, os.path.join(ROOT, "blender"))
-    import props as rbx_props   # blender/props.py: converted Roblox models (reused, not modified)
+    sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
+    import props as rbx_props   # roblox_adapter/blender/props.py: converted Roblox models (reused, not modified)
     return rbx_props
 
 

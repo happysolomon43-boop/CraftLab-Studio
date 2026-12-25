@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT, read, write
-from reference_engine.runtime import town,load_clip
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 from physics_engine import assets, runtime as physics
 from visual_asset_engine.modeling import publication,backend
 from visual_asset_engine.modeling.geometry import inspect_glb
@@ -144,5 +145,21 @@ class NativeExecution(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'nonexistent'):
             backend.construct({'script': 'body = nonexistent(1)'})
 
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

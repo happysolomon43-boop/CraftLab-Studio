@@ -7,8 +7,12 @@ Optional runtime plugins (e.g. roblox_adapter in P02) attach via ``register_prov
 from __future__ import annotations
 
 import ast
+from dataclasses import dataclass, field
+import importlib
+import os
 from pathlib import Path
-from typing import Any, Callable
+import re
+from typing import Any, Callable, Sequence
 
 from studio_core.io import read_json_strict, sha256_file, studio_root
 
@@ -16,6 +20,99 @@ from .asset_registry import AssetRegistry
 
 ProviderFn = Callable[[Path], list[dict[str, Any]]]
 _PROVIDERS: list[ProviderFn] = []
+_ADAPTER_MOD_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_.]*$")
+
+
+@dataclass(frozen=True)
+class AdapterHandle:
+    """Optional external domain adapter registered via discover_adapters()."""
+
+    name: str
+    namespaces: tuple[str, ...] = ()
+    importers: dict[str, Callable[..., Any]] = field(default_factory=dict)
+    unit_converters: dict[str, Callable[[float], float]] = field(default_factory=dict)
+    cli_commands: dict[str, Callable[[Sequence[str]], Any]] = field(default_factory=dict)
+    story_loader: Any = None
+    inventory_provider: ProviderFn | None = None
+    hooks: dict[str, Any] = field(default_factory=dict)
+
+
+class AdapterRegistry:
+    """In-memory registry for optional adapters (empty/off by default in pure RRS mode)."""
+
+    def __init__(self) -> None:
+        self._adapters: dict[str, AdapterHandle] = {}
+
+    def register(self, handle: AdapterHandle) -> AdapterHandle:
+        if not isinstance(handle, AdapterHandle) or not handle.name:
+            raise ValueError("Expected AdapterHandle with non-empty name")
+        self._adapters[handle.name] = handle
+        return handle
+
+    def unregister(self, name: str) -> AdapterHandle | None:
+        return self._adapters.pop(name, None)
+
+    def clear(self) -> None:
+        self._adapters.clear()
+
+    def get(self, name: str) -> AdapterHandle | None:
+        return self._adapters.get(name)
+
+    def list_adapters(self) -> list[AdapterHandle]:
+        return list(self._adapters.values())
+
+    def get_story_loader(self) -> Any | None:
+        for handle in self._adapters.values():
+            if handle.story_loader is not None:
+                return handle.story_loader
+        return None
+
+    def get_hook(self, name: str, default: Any = None) -> Any:
+        for handle in self._adapters.values():
+            if name in handle.hooks:
+                return handle.hooks[name]
+        return default
+
+    def get_cli_commands(self) -> dict[str, Callable[[Sequence[str]], Any]]:
+        commands: dict[str, Callable[[Sequence[str]], Any]] = {}
+        for handle in self._adapters.values():
+            commands.update(handle.cli_commands)
+        return commands
+
+    def snapshot(self) -> dict[str, AdapterHandle]:
+        return dict(self._adapters)
+
+    def restore(self, snap: dict[str, AdapterHandle]) -> None:
+        self._adapters = dict(snap)
+
+
+ADAPTER_REGISTRY = AdapterRegistry()
+
+
+def discover_adapters(
+    allowlist: Sequence[str] | None = None,
+    *,
+    registry: AdapterRegistry | None = None,
+) -> list[AdapterHandle]:
+    """Dynamically load allowlisted adapters from STUDIO_ADAPTERS (empty -> off by default)."""
+    reg = ADAPTER_REGISTRY if registry is None else registry
+    if allowlist is None:
+        raw = os.environ.get("STUDIO_ADAPTERS", "")
+        names = [part.strip() for part in raw.split(",") if part.strip()]
+    else:
+        names = [str(part).strip() for part in allowlist if str(part).strip()]
+    loaded: list[AdapterHandle] = []
+    for mod_name in names:
+        if not _ADAPTER_MOD_RE.fullmatch(mod_name):
+            raise ValueError(f"Invalid adapter module name: {mod_name!r}")
+        mod = importlib.import_module(mod_name)
+        register_fn = getattr(mod, "register_adapter", None)
+        if not callable(register_fn):
+            raise ValueError(f"Adapter module {mod_name!r} missing callable register_adapter(registry)")
+        handle = register_fn(reg)
+        if isinstance(handle, AdapterHandle):
+            loaded.append(handle)
+    return loaded
 
 
 def register_provider(fn: ProviderFn) -> None:
@@ -219,5 +316,8 @@ def catalog(query: str = "", *, root: Path | str | None = None) -> list[dict[str
     rows.extend(_read_premium_and_media_rows(base))
     for provider in list(_PROVIDERS):
         rows.extend(provider(base))
+    for handle in ADAPTER_REGISTRY.list_adapters():
+        if handle.inventory_provider is not None:
+            rows.extend(handle.inventory_provider(base))
     q = query.casefold()
     return [r for r in rows if q in str(r).casefold()]

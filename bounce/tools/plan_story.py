@@ -69,14 +69,33 @@ def _norm(w):
     return re.sub(r"[^a-z0-9']", "", w.lower())
 
 
+_UNSET = object()
+
+
 class Plan:
-    def __init__(self, clip, fps=FPS):
-        self.fps = fps
-        self.clip = clip
-        self.p = json.load(open(os.path.join(clip, "plan.json"), encoding="utf8"))
-        tp = os.path.join(clip, "timings.json")
-        self.tm = json.load(open(tp)) if os.path.exists(tp) else None
-        self._time_beats()
+    def __init__(self, clip, fps=FPS, *, doc=None, timings=_UNSET, time_beats=True):
+        from studio_core.types import parse_fps
+        fps_val = parse_fps(fps)
+        self.fps = fps_val.num if fps_val.den == 1 else fps_val.to_float()
+        self.fps_rational = fps_val.as_str()
+        self.clip = str(clip)
+        if doc is None:
+            with open(os.path.join(self.clip, "plan.json"), encoding="utf8") as f:
+                self.p = json.load(f)
+        else:
+            self.p = doc
+        if timings is _UNSET:
+            tp = os.path.join(self.clip, "timings.json")
+            if os.path.exists(tp):
+                with open(tp, encoding="utf8") as f:
+                    self.tm = json.load(f)
+            else:
+                self.tm = None
+        else:
+            self.tm = timings
+        self.duration = 0.0
+        if time_beats:
+            self._time_beats()
 
     def _time_beats(self):
         beats = self.p["beats"]

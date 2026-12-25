@@ -156,7 +156,7 @@ def motion_tracks(route_doc,actor,duration,gait='walk'):
     root={'actor':actor,'at':0,'until':duration,'keys':keys,'interpolation':'linear','fade_in':0,'fade_out':0,'priority':20};cycles=max(.01,total/(3.5 if gait=='walk' else 5.5))
     if cycles>100:raise ValueError('Route gait exceeds clip budget')
     movement={'actor':actor,'at':0,'until':duration,'clip':gait,'loop':True,'cycles':cycles,'fade_in':0,'fade_out':0,'priority':10}
-    from reference_engine.runtime import town
-    town();from motion_engine.runtime import prepare_clip
+    from reference_engine.runtime import require_story_backend
+    require_story_backend();from motion_engine.runtime import prepare_clip
     for tr in (root,movement):prepare_clip(tr,lambda t:t,duration)
     return [root,movement]

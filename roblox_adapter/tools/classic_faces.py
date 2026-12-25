@@ -11,9 +11,10 @@ import sys
 
 from PIL import Image, ImageDraw
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-from rbx import fetch, rbxm  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from roblox_adapter.rbx import fetch, rbxm  # noqa: E402
 
 OUT = os.path.join(ROOT, "assets", "generated", "faces_classic")
 # expression -> asset id (a Face, a Decal, or an Image) and where it comes from

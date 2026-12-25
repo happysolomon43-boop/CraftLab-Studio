@@ -1,7 +1,8 @@
 import copy,math,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from reference_engine.runtime import town,load_clip
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 from reference_engine.common import ROOT,write,read,digest
 from physics_engine import runtime as r, effects,secondary,rigid,assets
 from physics_engine.blender_backend import particle_vertices
@@ -69,3 +70,19 @@ class Physics(unittest.TestCase):
             d=Path(td)/'project';d.mkdir();assets.register(ROOT/'examples/physics/planter.obj','signature_asset','CC0','local example','test');write(d/'reference.json',{'shots':[]});write(d/'reference_plan.json',{'cast':{},'characters':{},'beats':[{'shot_id':'shot_001','physics':{'assets':[{'asset':'signature_asset','name':'pot','pos':[0,0,0]}]}}]});a=signature(d);ad,m=assets.get('signature_asset');m['license']='CC0-1.0';write(ad/'manifest.json',m);self.assertNotEqual(a,signature(d));(ad/'mesh.json').write_text('{}');self.assertRaises(ValueError,signature,d)
     def test_reusable_shelter_set_registered(self):
         self.assertIn('shelter_corridor_v1',self.p.setinfo.SETS);m=read(ROOT/'bounce/render/setlib/shelter_corridor_v1.json');r=read(ROOT/'examples/physics/shelter_set_recipe.json');self.assertEqual(m['reference_geometry'],r['objects']);self.assertGreater(len(m['reference_geometry']),60);self.assertEqual(m['stage'],[-8,-6,8,7]);self.S.set='shelter_corridor_v1';self.assertEqual(self.S.bake()['set'],'shelter_corridor_v1')
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)

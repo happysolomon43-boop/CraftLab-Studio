@@ -11,7 +11,7 @@ import os
 
 from . import fetch, rbxm
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "anims", "r6.json")
 EMOTES = 6830462326                       # free model "R6 Emotes / Animations": 31 classic R6 emotes
 IDS = dict(

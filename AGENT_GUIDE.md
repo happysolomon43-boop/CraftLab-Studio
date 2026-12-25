@@ -9,16 +9,17 @@ Pair this technical guide with [SHOWRUNNER.md](SHOWRUNNER.md) for creative craft
 | Path | Layer / Role |
 |---|---|
 | `studio_core/{io,types,model_client}.py` | **L0** — Stdlib-only strict JSON, atomic FS, SHA-256, `safe_file`, `RationalFPS`, `EpistemicTag`, egress-gated HTTP client. Zero `*_engine` or third-party imports. |
-| `production_engine/` | **L2** — `time_contracts.py` (0-based `[start, end)`), `asset_registry.py` (CAS under `assets/registry/`), `project_state.py` (`project-snapshot/v1`), `workflow.py` (4 gates + `flock`), `cache.py` (stat-keyed `<50 ms`), `workspace.py`, `inventory.py`, `editions.py` (3-bucket classifier + leak scanner). |
-| `production_engine/runtime/` | **L2–L3** — `resource_broker.py` (cgroup v2/v1 + meminfo 75/85/70% lease broker + `os.killpg` + `.quarantine/`), `progressive_previs.py`. |
+| `production_engine/` | **L2** — `time_contracts.py` (0-based `[start, end)`), `asset_registry.py` (CAS under `assets/registry/`), `project_state.py` (`project-snapshot/v1`), `workflow.py` (4 gates + `flock`, audio-optional), `cache.py` (stat-keyed `<50 ms`), `workspace.py`, `inventory.py` (`ADAPTER_REGISTRY` + `discover_adapters()`), `editions.py` (3-bucket classifier + leak scanner). |
+| `production_engine/runtime/` | **L2–L3** — `resource_broker.py` (cgroup v2/v1 + meminfo 75/85/70% lease broker + `os.killpg` + `.quarantine/`), `scene_compiler.py` (`scene-revision/v1`), `native_scene_blender.py`, `progressive_previs.py` (EEVEE Next proxy animatic). |
 | `production_engine/verify/` | **L2** — `audit.py` (media stream verification), `still_preflight.py` (representative stills via `run_managed()`). |
-| `reference_engine/` | **L4** — Reference intake, tracking (`tracking.py`), render helpers, thin façade `common.py`. |
+| `reference_engine/` | **L4** — Reference intake, tracking (`tracking.py`), adapter-neutral `ScenePlan` (`runtime.py`), render helpers, thin façade `common.py`. |
 | `director_engine/` | **L5** — Creative score contracts (`creative/model_contract.md`), semantic/editorial modules. |
 | `visual_asset_engine/`, `fabrication_engine/` | **L6** — Asset construction, surface/graphic fabrication, photography, sculpting, turnaround, modeling smoke. |
-| `world_engine/`, `cinematic_engine/` | **L7** — Architecture recipes, dressing, lighting/grade/camera configs. |
-| `character_engine/`, `rigging_engine/`, `motion_engine/`, `physics_engine/` | **L8** — Cast identities, Starter rig calibration, kinematics, clips, rigid/weather/cache physics. |
+| `world_engine/`, `cinematic_engine/` | **L7** — Architecture recipes, dressing, multi-format lighting/grade/camera configs (up to `7680x4320`). |
+| `character_engine/`, `rigging_engine/`, `motion_engine/`, `physics_engine/` | **L8** — Cast identities, Starter rig calibration, rational `timeline.py` (`ScalarTrack`/`Vec3Track`/`QuatTrack`, hemisphere-aligned `slerp`), kinematics, clips, rigid/weather/cache physics. |
 | `audio_tools/` | **L9** — Speech synthesis/alignment/dialogue/mix helpers (optional providers loaded lazily). |
-| `blender_runtime.py`, `settings.py` | External Blender `5.0+` discovery, `probe_host_profile()`, sanitized broker-managed `run_managed()` & `run_native()`. |
+| `blender_runtime.py`, `settings.py`, `blender/` | External Blender `5.0+` discovery, `probe_host_profile()` (EGL + Cycles device order), `negotiate_render_backend()`, `run_managed()`, and headless workers (`studio_scene_worker.py`, `studio_scene_render_worker.py`, `studio_foundation_worker.py`). |
+| `roblox_adapter/` | Optional domain adapter (disabled by default; enabled via `STUDIO_ADAPTERS=roblox_adapter`). Isolates `rbx/`, `blender/{props,rbx_import}.py`, `tools/`, `avatars/`, `avatars_classic/`, `build_avatar.py`, and `new_character.py`. |
 | `.skills/` | Canonical single skill directory (10 skills). `.agent/skills.json`, `.agents/skills.json`, `.claude/skills.json` are non-symlink JSON adapters referencing `../.skills`. |
 | `docs/` | 12 specialist craft & engineering manuals routed from `SHOWRUNNER.md`. |
 | `tests/` | 6 consolidated unittest suites (`core`, `assets`, `worlds_look`, `rig_motion_fx`, `editorial_audio`, `docs_contracts`) + `regression_runner.py`. (`tests_contact_craft/` and `tests_starter/` remain at root until P09 `roblox_adapter/` relocation.) |
@@ -62,7 +63,7 @@ Legacy root CLIs (`studio_tools.py`, `visual_asset_studio.py`, `make_video.py`, 
 
 - **Immutable files:** Do not alter `CINEMATIC_ATELIER.md`, `director_engine/creative/model_contract.md`, `LICENSES/*`, `visual_asset_engine/construction/knowledge/handbook/TECHNIQUE_ATLAS.md`, or `SOURCE_PROVENANCE.md`.
 - **Zero upward inversions:** `studio_core` imports stdlib only. `production_engine` core modules (`time_contracts`, `asset_registry`, `project_state`, `cache`, `workspace`, `inventory`, `verify/audit`, `runtime/resource_broker`) do not import `reference_engine`, `director_engine`, or `bounce`.
-- **Retired modules:** Do not re-introduce any of the 17 retired P01 `production_engine` modules (`art_direction`, `coordination`, `coordination_worker`, `craftsmanship`, `design_exploration`, `design_selection`, `elevation`, `methodology`, `progressive`, `progressive_design`, `reference_landmarks`, `surface_comparison`, `surface_studies`, `visual_quality`, `construction_timing`, `acceptance`, `review`).
+- **Retired modules:** Do not re-introduce any of the 18 retired P01/P02 `production_engine` modules (`art_direction`, `coordination`, `coordination_worker`, `craftsmanship`, `design_exploration`, `design_selection`, `elevation`, `methodology`, `progressive`, `progressive_design`, `progressive_native`, `reference_landmarks`, `surface_comparison`, `surface_studies`, `visual_quality`, `construction_timing`, `acceptance`, `review`).
 - **Timing precision:** Use 0-based half-open `[start, end)` integer frame clocks. Preserve `1e-8` second timestamp epsilons in `rigging_engine/starter_profile.py` keyframe lookup/validation.
 - **Optional dependencies:** Keep `pocketsphinx`, `edge-tts`, `faster-whisper`, `kokoro-onnx`, and cloud APIs out of core `requirements.txt` and default `setup_check.py`.
 

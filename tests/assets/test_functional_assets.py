@@ -12,7 +12,8 @@ from reference_engine.common import ROOT,read,write,digest
 from fabrication_engine import publication,displays,photography
 from physics_engine import assets
 from director_engine.creative import requirements,atelier
-from reference_engine.runtime import town,load_clip
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 
 EX=ROOT/'examples/fabrication'
 
@@ -117,5 +118,21 @@ class FunctionalAssets(unittest.TestCase):
         with self.assertRaises(ValueError):photography.validate_report(raw,data['photograph_dependencies'],data,r)
         (d/'image.png').write_bytes(b'invalid')
         with self.assertRaises(ValueError):photography.get(raw['asset'])
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

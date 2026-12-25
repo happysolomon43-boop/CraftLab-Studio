@@ -73,7 +73,7 @@ class FabricationTests(unittest.TestCase):
         req['asset_id']='shelf_photo';req['revision']=requirements.revision('prop','shelf_photo')['revision'];plan['beats'][0]['props'][0]['prop']='shelf_photo'
         with self.assertRaises(ValueError):requirements.bind([req],plan,clock)
     def test_native_script_bake(self):
-        m=self.publish();from reference_engine.runtime import town
+        m=self.publish();from roblox_adapter.adapter import story_module as town
         p=town();write(self.root/'plan.json',dict(cast={'hero':'ben'},beats=[dict(text='See the poster.',set='baseplate',place={'hero':[0,0,0]},do=[],life=[0,0],props=[dict(prop=m['asset'],name='event_sign',pos=[3,0,0])],shots=[dict(at=0,on='hero',size='medium',move='hold')])]))
         b=p.build_beat(p.Plan(str(self.root)),0).bake();self.assertEqual(b['props'][0]['asset'],m['asset']);self.assertEqual(b['props'][0]['kind'],'premium')
     def test_native_set_publication_and_revision(self):
@@ -118,5 +118,21 @@ class FabricationTests(unittest.TestCase):
         self.assertEqual(ob['studio_fabrication_content_sha256'],e['content_sha256']);self.assertEqual([ob.data.materials[p.material_index]['studio_surface_id'] for p in ob.data.polygons],e['face_surfaces']);self.assertTrue(all(not p.use_smooth for p in ob.data.polygons))
         ob.data.uv_layers.active.data[0].uv=(0,0)
         with self.assertRaisesRegex(ValueError,'UV'):install_surfaces(None,NS(accessory_material=material),ob,d,e,mesh)
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

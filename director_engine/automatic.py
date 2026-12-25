@@ -184,10 +184,10 @@ def navigate(d,clock,excluded=()):
     This is an automatic tool choice using the same native route and track builders.
     Ambiguous or interacting movement remains a reviewed native action.
     """
-    from reference_engine.runtime import town
+    from reference_engine.runtime import require_story_backend
     from world_engine.layout import route,motion_tracks
     d=Path(d);path=d/'reference_plan.json';before=digest(path);plan=read(path);decisions=[];excluded=set(excluded)
-    sets=town().setinfo.SETS
+    sets=require_story_backend().setinfo.SETS
     for n,(b,seg) in enumerate(zip(plan['beats'],clock['segments'])):
         if len(b.get('place',{}))!=1 or b.get('motion') or b.get('articulated') or b.get('actor_keys'):continue
         role=next(iter(b['place']));actions=[a for a in b.get('do',[]) if a['who']==role]

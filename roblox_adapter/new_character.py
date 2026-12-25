@@ -26,9 +26,10 @@ import os
 import shutil
 import sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, ROOT)
-SPECS = os.path.join(ROOT, "avatars_classic")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+SPECS = os.path.join(ROOT, "roblox_adapter", "avatars_classic")
 BUILT = os.path.join(ROOT, "assets", "avatars_classic")
 SKINS = dict(light="#F5CDB0", fair="#EAB892", tan="#E0AC86", brown="#A0704B", dark="#6B4430", yellow="#F5CD30",
              green="#4B974B", blue="#6E99CA", white="#F2F3F3", grey="#A3A2A5")
@@ -75,8 +76,8 @@ def main():
     if os.path.exists(os.path.join(SPECS, name + ".json")) and name != (a.like or ""):
         print("Note: a character called %s already exists and will be replaced." % name)
 
-    import build_avatar
-    from rbx import fetch
+    from roblox_adapter import build_avatar
+    from roblox_adapter.rbx import fetch
     if a.copy_user:
         build_avatar_copy(build_avatar, a.copy_user, name)
         return
@@ -134,7 +135,7 @@ def _undo(path, old, name):
 
 def build_avatar_copy(build_avatar, user, name):
     """Copy a Roblox account's outfit (public info) into a new classic character."""
-    from rbx import fetch
+    from roblox_adapter.rbx import fetch
     import urllib.request
 
     def call(url, body=None):

@@ -54,7 +54,7 @@ import math  # noqa: E402
 from mathutils import Vector  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:]
 tmp, ids = argv[0], argv[1:]
-sys.path.insert(0, os.path.join(ROOT, "blender"))
+sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
 import props as P  # noqa: E402
 
 

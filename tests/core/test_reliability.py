@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 import numpy as np
 from reference_engine.common import read, write, digest, run
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 from physics_engine import softbody, convex, mesh_cache, runtime as physics
 from rigging_engine import infer, weights, bounds, native_armature
 from production_engine.verify import audit
@@ -116,5 +116,21 @@ class VisualAudit(unittest.TestCase):
             p=Path(td)/'mesh.json';write(p,segmented());h=digest(p)
             with self.assertRaises(ValueError):main(['infer-rig',str(p),str(p),str(Path(td)/'r.json')]);
             self.assertEqual(digest(p),h)
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

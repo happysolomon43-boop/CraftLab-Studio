@@ -18,13 +18,14 @@ Lower layers must never import higher layers:
 
 - **L0 `studio_core/`** — Stdlib only (`io.py`, `types.py`, `model_client.py`). Single source for strict JSON, atomic temp+fsync+replace writes, SHA-256 streaming digests, symlink-safe `safe_file()`, `MetreBounds`, `RationalFPS`, `EpistemicTag`, `AssetRevision`, and egress-gated `request_model()`.
 - **L1 `assets/registry/`** — Immutable content-addressed blobs and revision index metadata (`asset-revision/v1`), accessed via `production_engine/asset_registry.py`.
-- **L2 `production_engine/`** — `time_contracts.py` (half-open `[start, end)` rational clock), `asset_registry.py` (immutable CAS store), `project_state.py` (`project-snapshot/v1`), `workflow.py` (4-gate contract + `flock`), `cache.py` (stat-keyed `<50 ms`), `workspace.py` (`STUDIO_PROJECTS_ROOT`), `inventory.py` (read-only query), `editions.py` (3-bucket classifier + leak scanner).
-- **L2–L3 `production_engine/runtime/` & `production_engine/verify/`** — `production_engine/runtime/resource_broker.py`, `production_engine/runtime/progressive_previs.py`, `production_engine/verify/audit.py`, `production_engine/verify/still_preflight.py`.
-- **L4 `reference_engine/`** — Reference intake, tracking (`tracking.py`), render helpers.
+- **L2 `production_engine/`** — `time_contracts.py` (half-open `[start, end)` rational clock), `asset_registry.py` (immutable CAS store), `project_state.py` (`project-snapshot/v1`), `workflow.py` (4-gate contract + `flock`, audio-optional), `cache.py` (stat-keyed `<50 ms`), `workspace.py` (`STUDIO_PROJECTS_ROOT`), `inventory.py` (read-only query + `ADAPTER_REGISTRY` / `discover_adapters()`), `editions.py` (3-bucket classifier + leak scanner).
+- **L2–L3 `production_engine/runtime/` & `production_engine/verify/`** — `resource_broker.py`, `scene_compiler.py` (`scene-revision/v1`), `native_scene_blender.py`, `progressive_previs.py` (EEVEE Next proxy animatic), `verify/audit.py`, `verify/still_preflight.py`.
+- **L4 `reference_engine/`** — Reference intake, tracking (`tracking.py`), adapter-neutral `ScenePlan` (`runtime.py`), render helpers.
 - **L5 `director_engine/`** — Creative score contract (`model_contract.md`), editorial, semantic & continuity modules.
 - **L6 `visual_asset_engine/`, `fabrication_engine/`** — Asset manufacture, sculpting, graphics fabrication, staged photography.
-- **L7 `world_engine/`, `cinematic_engine/`** — Architecture recipes, dressing, lighting/camera/grade configs.
-- **L8 `character_engine/`, `rigging_engine/`, `motion_engine/`, `physics_engine/`** — Identities, rigs, acting/motion tracks, physics simulations.
+- **L7 `world_engine/`, `cinematic_engine/`** — Architecture recipes, dressing, multi-format lighting/camera/grade configs (up to `7680x4320`).
+- **L8 `character_engine/`, `rigging_engine/`, `motion_engine/`, `physics_engine/`** — Identities, rigs, rational `timeline.py`, acting/motion tracks, physics simulations.
+- **Optional `roblox_adapter/`** — Disabled by default in pure RRS mode (`STUDIO_ADAPTERS=roblox_adapter` opt-in). Core modules never import `roblox_adapter/`, `rbx`, or `bounce/tools/plan_story.py`.
 - **L9 `audio_tools/`** — Speech synthesis, alignment, dialogue stems, mixing.
 
 ## 3. Canonical Data & World Conventions

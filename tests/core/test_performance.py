@@ -80,7 +80,7 @@ class MeshContact(unittest.TestCase):
     def test_moving_mesh_pushes_native_cloth(self):
         from physics_engine.sequence_writer import publish
         from physics_engine.runtime import bind
-        from reference_engine.runtime import town
+        from roblox_adapter.adapter import story_module as town
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp);meshes=[cube((0,y,1.5),.25) for y in (-.4,-.25,-.1,0,.1)]
             publish({'frames':5,'fps':30},p/'body',lambda d:iter((m,{}) for m in meshes),'fixture','test')
@@ -120,7 +120,7 @@ class ArticulatedContact(unittest.TestCase):
             qs=f['rotation_quaternions'];R=lambda q:Rotation.from_quat([*q[1:],q[0]]).as_matrix();upper=R(qs['upper']);lower=upper@R(qs['lower']);np.testing.assert_allclose(upper[:,1]+lower[:,1],[1,f['time']*.5,0],atol=1e-7)
         self.assertLess(report['max_target_error'],1e-7)
     def test_measured_anchor_native_prop_path(self):
-        from reference_engine.runtime import town
+        from roblox_adapter.adapter import story_module as town
         from rigging_engine import native_armature
         files={'model.blend':'a','action.json':'b'};report={'schema':'articulated-bounds/v1','asset':'rig','files':files,'fps':2,'anchors':{'hand':{'bone':'lower','point':'tail'}},'samples':[{'time':t,'min':[-1,-1,-1],'max':[2,2,3],'head':[0,0,2],'anchors':{'hand':[1,t,1]}} for t in (0,.5,1)]}
         scene=town().anim.Scene('anchor',duration=1,set_name='baseplate');scene.actor('hero','red',x=3,y=4,yaw=90);scene.props.append(dict(kind='lib',prop='mug',name='cup',pos=[0,0,0],size=[1,1,1],yaw=0,scale=1))
@@ -197,5 +197,21 @@ class ReferenceBrief(unittest.TestCase):
                 return {'shots':[{'id':i,'setting':'room','subjects':[{'label':'hero','appearance':'red shirt','expression':'smile','confidence':.8}],'actions':[],'camera':'wide','uncertainties':[]} for i in ctx['shot_ids']]}
             with patch.object(workflow,'mode',return_value='reference'),patch.object(semantic,'request_model',side_effect=provider):r=semantic.analyze(p,'https://example.test','model',allow_external=True)
             self.assertEqual(len(seen),2);self.assertIn('hero',seen[1]['prior_provisional_roles']);self.assertEqual(len(r['shots']),9);self.assertEqual(set(r['evidence_sha256']),{'a.png','b.png'});self.assertEqual(len(semantic.for_plan(p,p)['shots']),9)
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

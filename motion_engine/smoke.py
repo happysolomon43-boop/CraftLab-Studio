@@ -4,14 +4,14 @@ from pathlib import Path
 from blender_runtime import run_native
 from reference_engine.common import ROOT,write,read
 from studio_core.io import write_json_atomic
-from reference_engine.runtime import town
+from reference_engine.runtime import require_story_backend
 from cinematic_engine import config
 from .runtime import bind
 from .kinematics import endpoint
 
 
 def fixture():
-    p=town();S=p.anim.Scene('motion_acceptance',duration=1.2,set_name='baseplate')
+    p=require_story_backend();S=p.anim.Scene('motion_acceptance',duration=1.2,set_name='baseplate')
     a=S.actor('hero','cinema_hero_v1',x=-2);b=S.actor('friend','ben',x=2)
     a.key(0,{'root.yaw':0});b.key(0,{'root.yaw':0})
     hand=endpoint(a,a.sample(0),'right_hand');S.props.append(dict(kind='lib',prop='mug',name='mug',pos=tuple(float(v) for v in hand),size=(.9,.7,.9),scale=.7,yaw=0))

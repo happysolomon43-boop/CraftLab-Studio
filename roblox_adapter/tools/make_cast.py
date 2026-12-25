@@ -13,11 +13,12 @@ import time
 import urllib.parse
 import urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-import build_avatar  # noqa: E402
-from rbx import fetch, rbxm  # noqa: E402
-from rbx.mesh import parse_mesh  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from roblox_adapter import build_avatar  # noqa: E402
+from roblox_adapter.rbx import fetch, rbxm  # noqa: E402
+from roblox_adapter.rbx.mesh import parse_mesh  # noqa: E402
 
 J = "jeans"
 ROSTER = [
@@ -141,13 +142,13 @@ def pick(keywords, taken):
 
 def main():
     research = "--research" in sys.argv
-    os.makedirs(os.path.join(ROOT, "avatars"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "roblox_adapter", "avatars"), exist_ok=True)
     taken, summary = set(), []
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
     for c in ROSTER:
         if only and c["name"] not in only:
             continue
-        path = os.path.join(ROOT, "avatars", c["name"] + ".json")
+        path = os.path.join(ROOT, "roblox_adapter", "avatars", c["name"] + ".json")
         old = json.load(open(path)) if os.path.exists(path) else {}
         acc, names = list(c.get("fixed", [])), []
         if c.get("find"):

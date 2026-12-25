@@ -188,10 +188,10 @@ def cmd_cast():
     names = sorted(n for n in os.listdir(base) if os.path.exists(os.path.join(base, n, "avatar.json")))
     roles = {}
     for n in names:
-        spec = os.path.join(ROOT, "avatars_classic", n + ".json")
+        spec = os.path.join(ROOT, "roblox_adapter", "avatars_classic", n + ".json")
         if os.path.exists(spec):
             roles[n] = json.load(open(spec, encoding="utf8")).get("role", "")
-    print("%d characters (picture of all of them: assets/cast_lineup.jpg; after adding characters: python tools/cast_picture.py):" % len(names))
+    print("%d characters (picture of all of them: assets/cast_lineup.jpg; after adding characters: python roblox_adapter/tools/cast_picture.py):" % len(names))
     for n in names:
         print("  %-12s %s" % (n, roles.get(n, "")))
 

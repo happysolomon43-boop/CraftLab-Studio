@@ -74,7 +74,7 @@ class ArchitectureTests(unittest.TestCase):
         self.assertFalse((set_builder.LIB/'architecture_test.json').exists())
     def test_native_script_bake_and_typed_binding(self):
         # Exercise the real set loader and native scene bake in an isolated registry.
-        from reference_engine.runtime import town
+        from roblox_adapter.adapter import story_module as town
         from bounce.core import setinfo
         s=self.mount();p=generate.publish(s);meta=read(p);name=s['name'];base=self.root/'studio';d=base/'bounce/render/setlib';d.mkdir(parents=True);(d/p.name).write_bytes(p.read_bytes());(d/p.with_suffix('.py').name).write_bytes(p.with_suffix('.py').read_bytes())
         with patch.dict(setinfo.SETS,{name:meta}),patch.object(requirements,'ROOT',base):
@@ -119,5 +119,21 @@ class ArchitectureTests(unittest.TestCase):
         from director_engine.automatic import world_spec
         from production_engine.tool_selection import match
         s=simple();s['name']='auto_venue';s['evidence']=['shot_001'];self.assertEqual(world_spec(s,['shot_001'],set())['kind'],'architecture');self.assertEqual(match('set',['layout_recipe'],capability='authored_architecture')['selected'],'world')
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

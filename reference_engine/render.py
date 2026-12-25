@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from .common import *
-from .runtime import load_clip,town
+from .runtime import load_clip
 from .validate import validate,require
 from cinematic_engine import config as cine_config
 from cinematic_engine.post import vignette

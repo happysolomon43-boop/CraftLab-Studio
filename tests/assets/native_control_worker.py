@@ -2,7 +2,7 @@
 import sys,math
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT),str(ROOT/'blender')]
+sys.path[:0]=[str(ROOT),str(ROOT/'roblox_adapter'/'blender'),str(ROOT/'blender')]
 import bpy,rbx_import
 from mathutils import Vector,Matrix,Quaternion
 from reference_engine.common import read,write,digest

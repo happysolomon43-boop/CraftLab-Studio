@@ -7,7 +7,7 @@ from PIL import Image
 from character_engine import starter_library as L
 from rigging_engine import starter_profile as P, starter_blender as B, native_armature as N
 from reference_engine.common import write,digest
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 
 class Starter(unittest.TestCase):
     @classmethod
@@ -127,5 +127,21 @@ class Starter(unittest.TestCase):
         p=self.lib/'profiles'/'superhero.json';raw=p.read_bytes();p.unlink()
         try:self.assertRaises(ValueError,P.placement,{'starter':'superhero'},1,self.lib)
         finally:p.write_bytes(raw)
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

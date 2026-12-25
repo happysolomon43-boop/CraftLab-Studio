@@ -8,7 +8,7 @@ import numpy as np
 from physics_engine import liquid, fracture, mesh_cache, runtime
 from rigging_engine import bounds, native_armature
 from reference_engine.common import read, write, digest
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 from studio_tools import apply_simulation
 
 
@@ -119,5 +119,21 @@ class Grounding(unittest.TestCase):
         with patch.object(native_armature,'get',return_value=(None,{'files':r['files']},{'frames':[{'time':0},{'time':1}]})):
             with self.assertRaises(ValueError):native_armature.bind(s,{'hero':{'asset':'rig','ground_mesh':True}})
 
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

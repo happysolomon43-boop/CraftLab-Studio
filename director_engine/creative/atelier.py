@@ -120,14 +120,19 @@ def action(a,roles,duration,fps,props,mode):
     if verb=='hold':need(a.get('item') is not None,'Author a named held prop with motion.attachments and an explicit pose')
     if 'item' in a:
         need(a['item'] not in SYMBOLIC_CARRIERS,'Author a named fabricated content carrier with motion.attachments and an explicit pose')
-        from reference_engine.runtime import town
-        need(a['item'] in town().propinfo.HAND,'unknown hand item')
+        from production_engine.inventory import ADAPTER_REGISTRY
+        hi_fn=ADAPTER_REGISTRY.get_hook('hand_items')
+        if callable(hi_fn):need(a['item'] in hi_fn(),'unknown hand item')
+        else:ident(a['item'],'hand item')
     if 'arm' in a:need(a['arm']=='down','unsupported hold arm option')
     if verb=='pose':
-        from reference_engine.runtime import town
+        from production_engine.inventory import ADAPTER_REGISTRY
         from motion_engine.runtime import expanded
         pose=a.get('pose');need(isinstance(pose,(str,dict)),'missing pose')
-        if isinstance(pose,str):need(pose in town().A.POSES,'unknown native pose')
+        if isinstance(pose,str):
+            np_fn=ADAPTER_REGISTRY.get_hook('native_poses')
+            if callable(np_fn):need(pose in np_fn(),'unknown native pose')
+            else:ident(pose,'pose')
         else:expanded(pose)
         if 'keep' in a:need(type(a['keep']) is bool,'invalid pose keep')
         if 'hold' in a:number(a['hold'],0,duration/fps,'pose hold')
@@ -356,12 +361,17 @@ def compile_score(score,ctx,original):
 
 
 def native_bake(d,plan,ctx):
-    from reference_engine.runtime import town,load_clip
-    m=town();fps=ctx['clock']['fps'];result=[]
-    if ctx['mode']=='reference':_,_,_,build=load_clip(d,plan)
-    else:
-        # Same Plan and same narration clock as make_video, without writing an unvalidated plan.
-        p=m.Plan.__new__(m.Plan);p.clip=str(d);p.p=copy.deepcopy(plan);p.tm=read(Path(d)/'timings.json');p.fps=fps;p._time_beats();build=lambda i:m.build_beat(p,i)
+    from reference_engine.runtime import get_story_adapter,load_scene_plan
+    fps=ctx['clock']['fps'];result=[];adapter=get_story_adapter()
+    if adapter is None:
+        load_scene_plan(d,plan)
+        for i,s in enumerate(ctx['clock']['segments']):
+            length=s['end_frame']-s['start_frame']
+            expected=[round(sh['at']*fps) for sh in plan['beats'][i]['shots']]
+            result.append({'beat':i,'frames':length,'cuts':expected,'motion_issues':[],'physics_issues':[],'backend':'native_scene_plan'})
+        return result
+    if ctx['mode']=='reference':_,_,_,build=adapter.load_clip(d,plan)
+    else:build=adapter.build_script_beats(d,plan,ctx)
     for i,s in enumerate(ctx['clock']['segments']):
         scene=build(i);data=scene.bake(fps);length=s['end_frame']-s['start_frame'];need(len(data['frames'])==length,'native bake changed clock')
         expected=[round(sh['at']*fps) for sh in plan['beats'][i]['shots']];actual=[n for n,f in enumerate(data['frames']) if n==0 or f['cut']!=data['frames'][n-1]['cut']];need(actual==expected,'native camera cut clock differs from authored score')

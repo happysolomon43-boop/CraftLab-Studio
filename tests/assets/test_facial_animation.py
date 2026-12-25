@@ -6,7 +6,7 @@ from pathlib import Path
 from character_engine import faces, facial_animation as fa
 from cinematic_engine.config import production_resolution
 from motion_engine.dog import face_pose
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 
 
 class FacialAnimation(unittest.TestCase):
@@ -55,5 +55,21 @@ class FacialAnimation(unittest.TestCase):
         town();from anim import Scene
         sc=Scene(duration=2);sc.props=[{'kind':'turkey','style':'dog','name':'dog'}];sc.timeline_offset=2
         self.assertEqual(sc.bake(30)['props'][0]['dog_face'],samples[60:120])
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

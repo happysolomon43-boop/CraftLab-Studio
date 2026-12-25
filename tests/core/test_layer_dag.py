@@ -157,6 +157,35 @@ class LayerDagTests(unittest.TestCase):
                     bad.append(f"{rel.as_posix()}:{idx}: {line.strip()}")
         self.assertEqual(bad, [], "Non-atomic bake.json writes found:\n" + "\n".join(bad))
 
+    def test_zero_roblox_adapter_imports_in_core(self) -> None:
+        forbidden = frozenset({"roblox_adapter", "rbx", "plan_story"})
+        hits = []
+        for rel, p in _iter_prod_py():
+            if rel.parts[0] in ("roblox_adapter", "bounce"):
+                continue
+            tree = ast.parse(p.read_text(encoding="utf-8", errors="ignore"), str(rel))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".")[0]
+                        if top in forbidden:
+                            hits.append(f"{rel.as_posix()}:{node.lineno} -> {alias.name}")
+                elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                    top = (node.module or "").split(".")[0]
+                    if top in forbidden:
+                        hits.append(f"{rel.as_posix()}:{node.lineno} -> from {node.module}")
+        self.assertEqual(hits, [], "Core imports of roblox_adapter/rbx/plan_story found:\n" + "\n".join(hits))
+
+    def test_zero_p02_retired_anti_patterns(self) -> None:
+        rx = re.compile(r"Plan\.__new__|def\s+town\(|FPS\s*=\s*30\b|MAX_FRAMES\s*=\s*600\b")
+        hits = []
+        for rel, p in _iter_prod_py():
+            text = p.read_text(encoding="utf-8", errors="ignore")
+            for idx, line in enumerate(text.splitlines(), 1):
+                if rx.search(line):
+                    hits.append(f"{rel.as_posix()}:{idx}: {line.strip()}")
+        self.assertEqual(hits, [], "Retired P02 anti-patterns found:\n" + "\n".join(hits))
+
 
 if __name__ == "__main__":
     unittest.main()

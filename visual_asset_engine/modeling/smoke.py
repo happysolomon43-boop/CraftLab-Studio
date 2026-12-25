@@ -8,7 +8,7 @@ from blender_runtime import run_native
 from PIL import Image
 from reference_engine.common import ROOT, write, digest
 from studio_core.io import write_json_atomic
-from reference_engine.runtime import town
+from reference_engine.runtime import require_story_backend
 from physics_engine import assets
 from cinematic_engine import config
 from .backend import LIBRARY
@@ -38,7 +38,7 @@ def render(output, cpu=False):
         with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
             d = Path(tmp); stage = d/'result'; stage.mkdir(); frames = stage/'frames'; frames.mkdir()
             write(d/'recipe.json', recipe); manifest = publish(d/'recipe.json'); published = True
-            s = town().anim.Scene('model_acceptance', duration=4/30, set_name='baseplate')
+            s = require_story_backend().anim.Scene('model_acceptance', duration=4/30, set_name='baseplate')
             p = assets.resolve(name, 'assembly', [0,0,0]); p['components'] = assets.joint_tracks(p, {'hinge': [[0,0],[3/30,90]]}, float, 4/30); s.props.append(p)
             s.cut(0, tx=0, ty=0, tz=1, dist=9, az=35, el=12, fov=48)
             bake = s.bake(30); bake['cinematic'] = config.resolve({'profile':'cinematic', **({'backend':'cycles','device':'cpu'} if cpu else {})})

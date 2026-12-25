@@ -6,7 +6,6 @@ from PIL import Image, ImageColor
 from .common import *
 
 ASSETS=ROOT/'assets'/'avatars_classic'
-SPECS=ROOT/'avatars_classic'
 PARTS={'torso':'Torso','left_arm':'Left Arm','right_arm':'Right Arm','left_leg':'Left Leg','right_leg':'Right Leg'}
 
 def avatar_dir(name):
@@ -15,10 +14,13 @@ def avatar_dir(name):
     return p
 
 def build_character(recipe_path):
-    from rbx.outfit import paint_atlas
+    from production_engine.inventory import ADAPTER_REGISTRY
+    paint_atlas=ADAPTER_REGISTRY.get_hook('paint_atlas')
+    specs_fn=ADAPTER_REGISTRY.get_hook('avatars_classic_dir')
     path=Path(recipe_path).resolve(strict=True); r=read(path)
     name=identifier(r['name']); base=avatar_dir(r['base']); target=ASSETS/name
-    if target.exists() or (SPECS/f'{name}.json').exists(): raise ValueError(f'{name} already exists; use a new wardrobe variant name')
+    specs_dir=Path(specs_fn()) if callable(specs_fn) else None
+    if target.exists() or (specs_dir is not None and (specs_dir/f'{name}.json').exists()): raise ValueError(f'{name} already exists; use a new wardrobe variant name')
     data=read(base/'avatar.json'); data['name']=name
     if (base/'character_manifest.json').is_file(): raise ValueError('Use character_studio.py outfit recipes for managed identities')
     height=r.get('height',data['height'])
@@ -33,6 +35,8 @@ def build_character(recipe_path):
     with tempfile.TemporaryDirectory(dir=ASSETS) as temp:
         stage=Path(temp)/name; shutil.copytree(base,stage)
         if outfit:
+            if paint_atlas is None:
+                raise ValueError('Outfit painting requires an active avatar adapter (set STUDIO_ADAPTERS=roblox_adapter)')
             outfit=copy.deepcopy(outfit); outfit['skin']=skin or '#%02x%02x%02x'%tuple(round(x*255) for x in data['parts']['Head']['color'])
             meshes={k:data['parts'][v] for k,v in PARTS.items()}
             paint_atlas(outfit,meshes=meshes).save(stage/'body.png')

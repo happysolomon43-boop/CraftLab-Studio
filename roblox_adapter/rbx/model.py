@@ -19,7 +19,7 @@ from PIL import Image
 from . import fetch, rbxm
 from .mesh import parse_mesh
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "models")
 NEON, GLASS = 288, 1568
 BRICK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "brickcolors.json")))

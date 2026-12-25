@@ -135,12 +135,29 @@ class Math(unittest.TestCase):
         b=copy.deepcopy(a);b['vertices'][0][1]=float('nan');self.assertRaises(ValueError,compare_evaluated,a,b)
     def test_invalid_native_assertion(self):self.assertRaises(ValueError,content.check,[{'surface':'label','native_text':'OPEN','text':{'value':'OPEN'}}])
 
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
+
 if __name__=='__main__':unittest.main()
 
 
 class ProductionClockIsolation(unittest.TestCase):
     def test_interleaved_script_reference_and_explicit_diagnostic_clock(self):
-        from reference_engine.runtime import town,load_clip
+        from reference_engine.runtime import load_clip
+        from roblox_adapter.adapter import story_module as town
         p=town()
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)

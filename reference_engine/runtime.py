@@ -1,80 +1,99 @@
-"""Frame-locked adapter for Town's native scene builder. No word-timing fabrication."""
-import copy
-import os
-import sys
-from .common import *
+"""Adapter-neutral scene plan loader and optional story backend delegation.
 
-def town():
-    tools=str(B/'tools')
-    if tools not in sys.path: sys.path.insert(0,tools)
-    import plan_story as p
-    return p
+Replaces legacy uninitialized Plan bypasses, sys.path story hijacks, and species-specific overrides.
+"""
 
-def load_clip(d,document=None):
-    from studio_core.types import parse_fps
-    p=town(); doc=read(Path(d)/'reference_plan.json') if document is None else document
-    fps_val=parse_fps(doc.get('fps',30)); fps_f=fps_val.to_float(); fps_out=fps_val.num if fps_val.den==1 else fps_val.as_str()
-    plan=p.Plan.__new__(p.Plan)
-    plan.clip=str(d); plan.p=copy.deepcopy(doc); plan.tm=None; plan.fps=fps_out
-    for b in plan.p['beats']:
-        b['_t0']=b['start_frame']/fps_f; b['_t1']=b['end_frame']/fps_f; b['_wt']=[]
-        b.setdefault('text',''); b.setdefault('life',[0,0])
-    plan.duration=doc['total_frames']/fps_f
-    if any('display_tracks' in prop for beat in doc['beats'] for prop in beat.get('props',[])):
-        from fabrication_engine.displays import validate_plan
-        validate_plan(doc,{'total_frames':doc['total_frames']})
-    def build(index=None):
-        i=int(os.environ.get('SEG','0')) if index is None else index
-        b=copy.deepcopy(plan.p['beats'][i]); previous=plan.p['beats'][i]; plan.p['beats'][i]=b
-        # Native stage builder handles all supported actions/props. Replace its camera
-        # with explicitly authored reference cameras (no auto-rotation or auto cuts).
-        original=b['shots']; original_cast=plan.p['cast']; plan.p['cast']={**original_cast,**{role:plan.p['characters'][role]['wardrobe'][variant] for role,variant in b.get('wardrobe',{}).items()}}
-        # A frame anchor exists even in animal-only or object-only shots.
-        b['shots']=[dict(at=0,on={'x':0,'y':0},size='wide',height='high',move='hold',amount=0)]
-        try:
-            S=p.build_beat(plan,i)
-        finally:
-            b['shots']=original
-            plan.p['beats'][i]=previous
-            plan.p['cast']=original_cast
-        S.cuts=[]
-        S.actors=[a for a in S.actors if not a.name.startswith('_spot')]
-        
-        actors={a.name:a for a in S.actors}
-        # Native creature paths are approximate; optional author-supplied sampled paths are frame-clock aligned.
-        animals=[x for x in S.props if x.get('kind')=='turkey']
-        for definition, prop in zip(b.get('turkeys',[]),animals):
-            if definition.get('reference_path'):
-                prop['path']=[tuple(key) for key in definition['reference_path']]
-                prop['pos']=tuple([prop['path'][0][1],prop['path'][0][2],prop['path'][0][4]])
+from __future__ import annotations
 
-        # Optional precisely timed extra actor keys for bespoke choreography.
-        for key in b.get('actor_keys',[]):
-            a=actors[key['who']]
-            if key.get('exact'):
-                for ch in key['values']:
-                    a.spring[ch]=None
-            a.key(key['at'],key['values'],key.get('ease','linear'))
-        for sh in b['shots']:
-            def resolve(n):
-                if isinstance(n,dict): return dict(pos=n['pos'],size=n['size'],yaw=n.get('yaw',0))
-                if n.startswith('prop:'):
-                    name=n[5:]
-                    for prop in S.props:
-                        if name in (prop.get('name'),prop.get('prop')):
-                            return dict(pos=prop['pos'],size=prop['size'],yaw=prop.get('yaw',0))
-                    raise ValueError(f'Unknown camera prop {name}')
-                return actors[n]
-            on=sh['on']; subject=[resolve(x) for x in on] if isinstance(on,list) else resolve(on)
-            if 'keys' in sh:
-                keys=sh['keys']; init=keys[0]['values']; c=S.cut(sh['at'],**init)
-                subs=subject if isinstance(subject,list) else [subject]
-                c.key(sh['at'],ease='linear',**init)
-                c.info=dict(t=sh['at'],kind='reference_keyframes',subjects=[s for s in subs if hasattr(s,'bounds')],frame=init,fg=None)
-                for k in keys[1:]: c.key(sh['at']+k['at'],ease=k.get('ease','linear'),**k['values'])
-            else:
-                opts={k:v for k,v in sh.items() if k not in ('at','on','keys')}
-                opts.setdefault('move','hold'); opts.setdefault('drift',0); opts.setdefault('amount',0)
-                p.C.shot(S,sh['at'],subject,**opts)
-        return S
-    return plan.fps,plan.segments(),lambda a,b:p.frames_of(a,b,plan.fps),build
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from studio_core.types import RationalFPS, parse_fps
+
+from .common import read
+
+
+@dataclass
+class ScenePlan:
+    """Adapter-neutral frame-locked plan representation using RationalFPS."""
+
+    clip: str
+    doc: dict[str, Any]
+    fps: RationalFPS
+    beats: list[dict[str, Any]]
+
+    @property
+    def frame_count(self) -> int:
+        if "total_frames" in self.doc:
+            return int(self.doc["total_frames"])
+        if "duration_frames" in self.doc:
+            return int(self.doc["duration_frames"])
+        if self.beats and "end_frame" in self.beats[-1]:
+            return int(self.beats[-1]["end_frame"]) - int(self.beats[0].get("start_frame", 0))
+        return 0
+
+    def segments(self) -> list[tuple[str, float, float, int, int]]:
+        fps_f = self.fps.to_float()
+        rows: list[tuple[str, float, float, int, int]] = []
+        cursor = 0
+        for idx, b in enumerate(self.beats):
+            sid = str(b.get("shot_id") or f"s{idx:03d}")
+            a = int(b.get("start_frame", cursor))
+            z = int(b.get("end_frame", a + int(b.get("frames", 0))))
+            rows.append((sid, a / fps_f, z / fps_f, a, z))
+            cursor = z
+        return rows
+
+    def frames_of(self, t0: float, t1: float) -> tuple[int, int]:
+        fps_f = self.fps.to_float()
+        return round(float(t0) * fps_f), round(float(t1) * fps_f)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "clip": self.clip,
+            "fps": self.fps.as_str(),
+            "frame_count": self.frame_count,
+            "beats": list(self.beats),
+        }
+
+
+def load_scene_plan(d: Path | str, document: dict[str, Any] | None = None) -> ScenePlan:
+    """Load an adapter-neutral ScenePlan without importing roblox_adapter or plan_story."""
+    proj = Path(d)
+    if document is None:
+        ref_plan = proj / "reference_plan.json"
+        plan_file = ref_plan if ref_plan.is_file() else (proj / "plan.json")
+        doc = read(plan_file)
+    else:
+        doc = document
+    fps_val = parse_fps(doc.get("fps", 24))
+    beats = list(doc.get("beats", []))
+    return ScenePlan(clip=str(proj), doc=doc, fps=fps_val, beats=beats)
+
+
+def get_story_adapter() -> Any | None:
+    """Return the active optional story adapter from ADAPTER_REGISTRY, or None."""
+    from production_engine.inventory import ADAPTER_REGISTRY
+
+    return ADAPTER_REGISTRY.get_story_loader()
+
+
+def require_story_backend() -> Any:
+    """Return the active adapter's story module; raise clearly if no adapter is enabled."""
+    adapter = get_story_adapter()
+    if adapter is None:
+        raise RuntimeError(
+            "No story backend adapter is registered. Enable an adapter via STUDIO_ADAPTERS=roblox_adapter."
+        )
+    return adapter.story_module()
+
+
+def load_clip(d: Path | str, document: dict[str, Any] | None = None) -> tuple[Any, Any, Any, Any]:
+    """Delegate clip loading to the active adapter when registered; otherwise return native ScenePlan."""
+    adapter = get_story_adapter()
+    if adapter is not None:
+        return adapter.load_clip(d, document=document)
+    sp = load_scene_plan(d, document=document)
+    fps_out: int | str = sp.fps.num if sp.fps.den == 1 else sp.fps.as_str()
+    return fps_out, sp.segments(), sp.frames_of, (lambda index=0: sp.beats[int(index)])

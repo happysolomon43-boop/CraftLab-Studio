@@ -36,7 +36,7 @@ def preview_assembled(name,out):
     import tempfile,subprocess
     from pathlib import Path
     from reference_engine.common import ROOT,B,read,write,run
-    from reference_engine.runtime import town
+    from reference_engine.runtime import require_story_backend
     from rigging_engine.starter_profile import render_report
     from rigging_engine.native_armature import bind
     from character_engine.atelier import binding,implicit,prepare_portraits
@@ -51,7 +51,7 @@ def preview_assembled(name,out):
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.atelier-preview-',dir=out.parent) as td:
         stage=Path(td)/'result';stage.mkdir();frames=stage/'frames';frames.mkdir()
-        p=town();s=p.anim.Scene('atelier_preview',duration=1,set_name='baseplate');a=s.actor('subject',avatar=name)
+        p=require_story_backend();s=p.anim.Scene('atelier_preview',duration=1,set_name='baseplate');a=s.actor('subject',avatar=name)
         a.facial_keys=[{'at':0,'emotion':'neutral','blink':0},{'at':.33,'emotion':'happy','viseme':'a'},{'at':.66,'emotion':'sad','viseme':'rest'}]
         s.cut(0,tx=0,ty=0,tz=2.7,dist=12,az=0,el=6,fov=48);s.cut(.33,tx=0,ty=0,tz=2.7,dist=12,az=35,el=6,fov=48);s.cut(.66,tx=0,ty=0,tz=2.7,dist=12,az=-35,el=6,fov=48)
         from studio_core.io import write_json_atomic

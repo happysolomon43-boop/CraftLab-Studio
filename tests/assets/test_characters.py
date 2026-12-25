@@ -3,7 +3,8 @@ from pathlib import Path
 from PIL import Image
 from character_engine import geometry as g,faces,library as lib,inspection
 from reference_engine.common import ROOT,B,read,write,digest
-from reference_engine.runtime import town,load_clip
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 
 class Geometry(unittest.TestCase):
     def test_proportions_validation(self):
@@ -96,5 +97,21 @@ assert len(revision('character','ben')['revision'])==64
     def test_reference_adapter_outfit_and_frame_timing(self):
         with tempfile.TemporaryDirectory() as td:
             d=Path(td);write(d/'reference_plan.json',{'total_frames':30,'cast':{'hero':self.base},'characters':{'hero':{'wardrobe':{'winter':self.variant}}},'beats':[{'start_frame':0,'end_frame':30,'set':'baseplate','place':{'hero':[0,0,0]},'do':[],'wardrobe':{'hero':'winter'},'facial':{'hero':[{'at':0,'emotion':'sad'},{'at':.5,'viseme':'o'}]},'shots':[{'at':0,'on':'hero','size':'medium','move':'hold','amount':0}]}]});fps,_,_,build=load_clip(d);b=build(0).bake(fps);self.assertEqual(len(b['frames']),30);self.assertEqual(b['actors']['hero'],self.variant);self.assertEqual(b['frames'][15]['actors']['hero']['facial']['viseme'],'o')
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

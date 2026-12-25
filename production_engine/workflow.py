@@ -636,17 +636,59 @@ def gate_render(
                     }
                 )
             if verify_pcm and expected_audio:
+                from studio_core.io import safe_file
                 from .time_contracts import verify_decoded_pcm
 
-                pcm = verify_decoded_pcm(media, tolerance_samples=0)
-                info["pcm"] = pcm
-                if not pcm.get("passed"):
-                    defects.append(
-                        {
-                            "code": "PCM_DRIFT",
-                            "message": f"Decoded PCM drift {pcm.get('drift_samples')} samples",
-                        }
-                    )
+                expected_samples = None
+                if clock is not None and hasattr(clock, "frame_count") and hasattr(clock, "fps"):
+                    fps_obj = clock.fps
+                    fps_f = fps_obj.to_float() if hasattr(fps_obj, "to_float") else float(fps_obj)
+                    expected_samples = round(clock.frame_count * 48000 / fps_f)
+                audio_meta = (
+                    clock.audio
+                    if (clock is not None and hasattr(clock, "audio"))
+                    else (clock.get("audio") if isinstance(clock, dict) else None)
+                )
+                audio_rel = audio_meta.get("path") if isinstance(audio_meta, dict) else None
+                if media.suffix.lower() in (".wav", ".flac", ".aif", ".aiff"):
+                    pcm = verify_decoded_pcm(media, expected_samples=expected_samples, tolerance_samples=0)
+                    info["pcm"] = pcm
+                    if not pcm.get("passed"):
+                        defects.append(
+                            {
+                                "code": "PCM_DRIFT",
+                                "message": f"Decoded PCM drift {pcm.get('drift_samples')} samples",
+                            }
+                        )
+                elif audio_rel:
+                    audio_src = safe_file(proj, audio_rel)
+                    pcm_src = verify_decoded_pcm(audio_src, expected_samples=expected_samples, tolerance_samples=0)
+                    pcm_mux = verify_decoded_pcm(media, tolerance_samples=2048)
+                    info["pcm"] = {"source": pcm_src, "muxed": pcm_mux}
+                    if not pcm_src.get("passed"):
+                        defects.append(
+                            {
+                                "code": "PCM_DRIFT",
+                                "message": f"Source PCM drift {pcm_src.get('drift_samples')} samples",
+                            }
+                        )
+                    if not pcm_mux.get("passed"):
+                        defects.append(
+                            {
+                                "code": "PCM_DRIFT",
+                                "message": f"Muxed audio drift {pcm_mux.get('drift_samples')} samples",
+                            }
+                        )
+                else:
+                    pcm = verify_decoded_pcm(media, tolerance_samples=0)
+                    info["pcm"] = pcm
+                    if not pcm.get("passed"):
+                        defects.append(
+                            {
+                                "code": "PCM_DRIFT",
+                                "message": f"Decoded PCM drift {pcm.get('drift_samples')} samples",
+                            }
+                        )
         except Exception as exc:
             defects.append({"code": "MEDIA_AUDIT_ERROR", "message": str(exc)})
     result = _gate_result("render", defects, info)

@@ -16,9 +16,10 @@ import urllib.request
 
 from PIL import Image, ImageDraw
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-from rbx import fetch, rbxm  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from roblox_adapter.rbx import fetch, rbxm  # noqa: E402
 
 # What to search for, from each character's current painted outfit (same colours, same kind of clothes)
 WANT = {
@@ -56,7 +57,7 @@ WANT = {
     "ivy": ("teal hoodie", "blue jeans"),
     "dex": ("red jacket", "black pants"),
 }
-PICKS = os.path.join(ROOT, "avatars_classic", "picks.json")      # {name: [shirt id, pants id]} chosen from the sheets
+PICKS = os.path.join(ROOT, "roblox_adapter", "avatars_classic", "picks.json")      # {name: [shirt id, pants id]} chosen from the sheets
 
 
 def search(keyword, sub, n=4):
@@ -106,23 +107,23 @@ def do_search():
 
 
 def do_build():
-    import build_avatar
+    from roblox_adapter import build_avatar
     picks = json.load(open(PICKS))
-    os.makedirs(os.path.join(ROOT, "avatars_classic"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "roblox_adapter", "avatars_classic"), exist_ok=True)
     for name, (shirt, pants) in picks.items():
-        spec = json.load(open(os.path.join(ROOT, "avatars", name + ".json")))
+        spec = json.load(open(os.path.join(ROOT, "roblox_adapter", "avatars", name + ".json")))
         spec.pop("outfit", None)
         spec["shirt"], spec["pants"] = shirt, pants
         spec["face"] = "assets/generated/faces_classic/neutral.png"
-        path = os.path.join(ROOT, "avatars_classic", name + ".json")
+        path = os.path.join(ROOT, "roblox_adapter", "avatars_classic", name + ".json")
         json.dump(spec, open(path, "w"), indent=2)
         build_avatar.build(path, out_root=os.path.join(ROOT, "assets", "avatars_classic"))
 
 
 def do_auto():
-    """python tools/classic_cast.py auto [names...]: pick the first catalogue shirt + pants that download for every
+    """python roblox_adapter/tools/classic_cast.py auto [names...]: pick the first catalogue shirt + pants that download for every
     WANT entry not yet in picks.json (or the names given), save the picks and build those avatars. No manual step."""
-    import build_avatar
+    from roblox_adapter import build_avatar
     picks = json.load(open(PICKS)) if os.path.exists(PICKS) else {}
     names = sys.argv[2:] or [n for n in WANT if n not in picks]
     for name in names:
@@ -143,15 +144,15 @@ def do_auto():
         else:
             print(name, "no usable clothing found", flush=True)
     json.dump(picks, open(PICKS, "w"), indent=2)
-    os.makedirs(os.path.join(ROOT, "avatars_classic"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "roblox_adapter", "avatars_classic"), exist_ok=True)
     for name in names:
         if name not in picks:
             continue
-        spec = json.load(open(os.path.join(ROOT, "avatars", name + ".json")))
+        spec = json.load(open(os.path.join(ROOT, "roblox_adapter", "avatars", name + ".json")))
         spec.pop("outfit", None)
         spec["shirt"], spec["pants"] = picks[name]
         spec["face"] = "assets/generated/faces_classic/neutral.png"
-        path = os.path.join(ROOT, "avatars_classic", name + ".json")
+        path = os.path.join(ROOT, "roblox_adapter", "avatars_classic", name + ".json")
         json.dump(spec, open(path, "w"), indent=2)
         build_avatar.build(path, out_root=os.path.join(ROOT, "assets", "avatars_classic"))
 

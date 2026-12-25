@@ -89,6 +89,10 @@ def _resolve_project(name_or_path: str) -> Path:
     candidate = Path(name_or_path)
     if candidate.is_dir():
         return candidate.resolve()
+    projects_root = (ROOT / "projects").resolve()
+    proj_cand = (projects_root / name_or_path).resolve()
+    if proj_cand.is_relative_to(projects_root) and proj_cand.is_dir():
+        return proj_cand
     from reference_engine.common import project
 
     p = project(name_or_path)
@@ -316,22 +320,45 @@ def _build_parser() -> argparse.ArgumentParser:
     # 9. render
     vr = sub.add_parser("render", help="Proxy previs, preflight stills, shot, sequence, batch.")
     rsub = vr.add_subparsers(dest="action", required=True)
-    p = rsub.add_parser("previs", help="Render proxy previsualization animatic.")
+    p = rsub.add_parser("previs", help="Render proxy previsualization animatic via SceneCompiler.")
     p.add_argument("project")
-    p.add_argument("output")
+    p.add_argument("output", nargs="?", default=None)
+    p.add_argument("--fps", type=str, default=None)
+    p.add_argument("--format", dest="format_spec", type=str, default=None)
+    p.add_argument("--silent", action="store_true")
+    p.add_argument("--shot", type=str, default="sh010")
+    p.add_argument("--frames", type=str, default=None)
+    p.add_argument("--samples", type=int, default=8)
+    p.add_argument("--engine", type=str, default="BLENDER_EEVEE_NEXT")
+    p.add_argument("--allow-cpu-fallback", action="store_true")
     p = rsub.add_parser("still", help="Render diagnostic preflight stills (requires Blender).")
     p.add_argument("project")
     p.add_argument("output")
     p.add_argument("--quality", choices=("preview", "final"), default="preview")
     p.add_argument("--budget", type=int, default=12)
-    p = rsub.add_parser("shot", help="Evaluate gate_render for a shot/project.")
+    p = rsub.add_parser("shot", help="Compile/render a shot via SceneCompiler or evaluate gate_render.")
     p.add_argument("project")
+    p.add_argument("shot_id", nargs="?", default=None)
+    p.add_argument("--tier", choices=("proxy", "production_native"), default=None)
+    p.add_argument("--format", dest="format_spec", type=str, default=None)
+    p.add_argument("--fps", type=str, default=None)
+    p.add_argument("--engine", type=str, default=None)
+    p.add_argument("--samples", type=int, default=None)
     p.add_argument("--quality", choices=("preview", "final"), default="preview")
-    p = rsub.add_parser("sequence", help="Render sequence batch for a single project.")
+    p.add_argument("--silent", action="store_true")
+    p.add_argument("--allow-cpu-fallback", action="store_true")
+    p = rsub.add_parser("sequence", help="Render sequence via SceneCompiler or legacy batch.")
     p.add_argument("project")
+    p.add_argument("--format", dest="format_spec", type=str, default=None)
+    p.add_argument("--fps", type=str, default=None)
+    p.add_argument("--tier", choices=("proxy", "production_native"), default="production_native")
+    p.add_argument("--engine", type=str, default=None)
+    p.add_argument("--samples", type=int, default=None)
     p.add_argument("--quality", choices=("preview", "final"), default="preview")
     p.add_argument("--jobs", type=int, default=None)
     p.add_argument("--resume", action="store_true")
+    p.add_argument("--silent", action="store_true")
+    p.add_argument("--allow-cpu-fallback", action="store_true")
     p = rsub.add_parser("batch", help="Render multiple projects.")
     p.add_argument("quality", choices=("preview", "final"))
     p.add_argument("names", nargs="+")
@@ -396,12 +423,43 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output-dir")
     p.add_argument("--archive", action="store_true")
 
+    from production_engine import inventory
+
+    inventory.discover_adapters()
+    for cmd_name in sorted(inventory.ADAPTER_REGISTRY.get_cli_commands()):
+        ap_cmd = sub.add_parser(cmd_name, help=f"Adapter command: {cmd_name}.")
+        ap_cmd.set_defaults(action=cmd_name, _adapter_cmd=cmd_name)
+        ap_cmd.add_argument("args", nargs=argparse.REMAINDER)
+
     return ap
+
+
+def _parse_frames_arg(raw: str | None) -> list[int] | None:
+    if raw is None:
+        return None
+    text = raw.strip()
+    if ":" in text:
+        parts = text.split(":")
+        if len(parts) != 2:
+            raise SchemaError(f"Invalid --frames interval {raw!r}; expected N or start:end")
+        lo, hi = int(parts[0]), int(parts[1])
+        return [lo, hi]
+    return [0, int(text)]
 
 
 def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
     verb, act = args.verb, args.action
     warnings: list[str] = []
+
+    adapter_cmd = getattr(args, "_adapter_cmd", None)
+    if adapter_cmd:
+        from production_engine import inventory
+
+        fn = inventory.ADAPTER_REGISTRY.get_cli_commands().get(adapter_cmd)
+        if fn is None:
+            raise SchemaError(f"Adapter command unavailable: {adapter_cmd}")
+        rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+        return True, fn(rest), warnings
 
     if verb == "project":
         from production_engine import project_state, workflow
@@ -573,7 +631,18 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             from production_engine.runtime import progressive_previs
 
             d = _resolve_project(args.project)
-            return True, progressive_previs.render(d, args.output), warnings
+            return True, progressive_previs.render(
+                d,
+                args.output,
+                fps=args.fps,
+                format_spec=args.format_spec,
+                silent=args.silent,
+                shot_id=args.shot,
+                frame_range=_parse_frames_arg(args.frames),
+                samples=args.samples,
+                engine=args.engine,
+                allow_cpu_fallback=args.allow_cpu_fallback,
+            ), warnings
         if act == "still":
             from production_engine.verify import still_preflight
 
@@ -581,14 +650,101 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             return True, still_preflight.render(d, args.output, args.quality, args.budget), warnings
         if act == "shot":
             d = _resolve_project(args.project)
+            compiler_mode = bool(
+                args.shot_id
+                or args.tier
+                or args.format_spec
+                or args.fps
+                or args.engine
+                or args.samples is not None
+            )
+            if compiler_mode:
+                from production_engine.runtime import native_scene_blender, scene_compiler
+
+                shot_id = args.shot_id or "sh010"
+                tier = args.tier or ("proxy" if args.quality == "preview" else "production_native")
+                rs = {
+                    "engine": args.engine or "BLENDER_EEVEE_NEXT",
+                    "samples": args.samples if args.samples is not None else (8 if tier == "proxy" else 32),
+                    "denoiser": "NONE",
+                    "chunk_frames": scene_compiler.DEFAULT_CHUNK_FRAMES,
+                    "allow_cpu_fallback": args.allow_cpu_fallback,
+                }
+                audio_cfg = None if args.silent else None
+                shot_dir = d / "shots" / shot_id
+                rev_path = shot_dir / f"scene_revision_{tier}.json"
+                rev = scene_compiler.compile_scene_revision(
+                    d,
+                    shot_id,
+                    tier=tier,
+                    fps=args.fps,
+                    format_spec=args.format_spec,
+                    audio=audio_cfg,
+                    render_settings=rs,
+                    out_path=rev_path,
+                )
+                build_res = native_scene_blender.build_scene(d, rev)
+                render_res = native_scene_blender.render_scene(
+                    d,
+                    rev,
+                    build_res["blend_path"],
+                    allow_cpu_fallback=args.allow_cpu_fallback,
+                )
+                return True, {"revision": rev.to_dict(), "build": build_res, "render": render_res}, warnings
             res = workflow.gate_render(d, args.quality)
-            ok = res.get("status") == "pass"
+            ok = res.get("status") in ("passed", "pass")
             if not ok:
                 raise GateFailureError(f"Render gate failed for {d.name}", details=res)
             return True, res, warnings
         if act == "sequence":
             import settings
 
+            d = _resolve_project(args.project)
+            has_legacy_plan = (d / "reference_plan.json").is_file() or (d / "plan.json").is_file()
+            compiler_mode = bool(
+                args.format_spec
+                or args.fps
+                or args.engine
+                or args.samples is not None
+                or args.silent
+                or args.allow_cpu_fallback
+                or ((d / "project_snapshot.json").is_file() and not has_legacy_plan)
+            )
+            if compiler_mode:
+                from production_engine.runtime import native_scene_blender, scene_compiler
+
+                snap = read_json_strict(d / "project_snapshot.json") if (d / "project_snapshot.json").is_file() else {}
+                shot_ids = list((snap.get("shots") or {}).keys()) or ["sh010"]
+                tier = args.tier or "production_native"
+                results = []
+                for sid in shot_ids:
+                    rs = {
+                        "engine": args.engine or "BLENDER_EEVEE_NEXT",
+                        "samples": args.samples if args.samples is not None else (8 if tier == "proxy" else 32),
+                        "denoiser": "NONE",
+                        "chunk_frames": scene_compiler.DEFAULT_CHUNK_FRAMES,
+                        "allow_cpu_fallback": args.allow_cpu_fallback,
+                    }
+                    rev_path = d / "shots" / sid / f"scene_revision_{tier}.json"
+                    rev = scene_compiler.compile_scene_revision(
+                        d,
+                        sid,
+                        tier=tier,
+                        fps=args.fps,
+                        format_spec=args.format_spec,
+                        audio=None if args.silent else None,
+                        render_settings=rs,
+                        out_path=rev_path,
+                    )
+                    build_res = native_scene_blender.build_scene(d, rev)
+                    render_res = native_scene_blender.render_scene(
+                        d,
+                        rev,
+                        build_res["blend_path"],
+                        allow_cpu_fallback=args.allow_cpu_fallback,
+                    )
+                    results.append({"shot_id": sid, "revision": rev.to_dict(), "build": build_res, "render": render_res})
+                return True, {"project": str(d), "shots": results}, warnings
             jobs = args.jobs if args.jobs is not None else settings.load()["render_jobs"]
             return True, workflow.batch([args.project], args.quality, jobs, args.resume), warnings
         if act == "batch":
@@ -670,7 +826,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
 
             d = _resolve_project(args.project)
             res = workflow.gate_release(d)
-            if res.get("status") != "pass":
+            if res.get("status") not in ("passed", "pass"):
                 raise GateFailureError(f"Release gate failed for {d.name}", details=res)
             return True, res, warnings
         if act == "scan-leaks":

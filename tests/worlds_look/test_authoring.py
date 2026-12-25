@@ -4,7 +4,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 from reference_engine.common import write,read,digest
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 from rigging_engine import automatic,association,weights,fitting,facial
 from visual_asset_engine import semantic
 from director_engine import semantic as direction
@@ -115,5 +115,21 @@ class AudioDirection(unittest.TestCase):
     def test_semantic_authorization(self):
         with self.assertRaises(ValueError):direction.analyze(Path('.'),'https://example.invalid','model',allow_external=False)
 
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

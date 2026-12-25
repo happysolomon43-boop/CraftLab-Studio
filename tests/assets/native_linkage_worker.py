@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT),str(ROOT/'blender')]
+sys.path[:0]=[str(ROOT),str(ROOT/'roblox_adapter'/'blender'),str(ROOT/'blender')]
 import bpy,rbx_import
 from physics_engine import assets
 from fabrication_engine import mechanisms,displays,production

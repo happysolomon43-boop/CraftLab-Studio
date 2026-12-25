@@ -19,8 +19,8 @@ def main():
         from motion_engine.audio import analyze
         write(a.output,analyze(a.source,a.start,a.end,a.fps,a.threshold_db));print('Energy-based candidate keys saved; not phoneme recognition.')
     elif a.cmd=='inspect':
-        from reference_engine.runtime import town,load_clip
-        d=Path(a.clip).resolve();p=town()
+        from reference_engine.runtime import require_story_backend,load_clip
+        d=Path(a.clip).resolve();p=require_story_backend()
         if a.mode=='reference':fps,_,_,build=load_clip(d);scene=build(a.beat)
         else:
             if not 1<=a.fps<=120:raise ValueError('fps must be 1..120')

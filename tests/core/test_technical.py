@@ -11,7 +11,7 @@ from cinematic_engine import preflight as p, config
 from character_engine import external_pack as ep
 from production_engine.verify import still_preflight as sp
 from reference_engine.common import ROOT,write,digest
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 
 class Alignment(unittest.TestCase):
     def setUp(self):
@@ -109,4 +109,20 @@ class Packs(unittest.TestCase):
     def test_case_collision(self):self.archive([('A.png',b'x'),('a.png',b'x')]);self.assertRaises(ValueError,ep.inspect,self.z)
     def test_stale(self):
         self.archive([('r.blend',b'BLENDERfirst')]);r=ep.inspect(self.z);self.archive([('r.blend',b'BLENDERsecond')]);self.assertRaises(ValueError,ep.extract,self.z,r,'r.blend',self.d/'r.blend')
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
+
 if __name__=='__main__':unittest.main()

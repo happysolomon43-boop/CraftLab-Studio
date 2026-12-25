@@ -16,7 +16,16 @@ def particle_vertices(samples,count):
     out.extend([0.]*(24*(count-len(samples))));return out
 
 def premium_prop(p,fps=24):
-    import bpy,rbx_import
+    import sys,bpy
+    try:
+        import rbx_import
+    except ImportError:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        bdir_fn=ADAPTER_REGISTRY.get_hook('blender_dir')
+        if callable(bdir_fn):
+            bdir=str(bdir_fn())
+            if bdir not in sys.path:sys.path.insert(0,bdir)
+        import rbx_import
     d,m=assets.get(p['asset'])
     from reference_engine.common import digest
     manifest_revision=digest(d/'manifest.json')

@@ -36,3 +36,19 @@ class RecutWorkflow(unittest.TestCase):
             with patch('settings.blender_exe',return_value='TEST_BLENDER'),patch.object(cache,'renderer_identity',return_value=['test-only']),patch.object(renderer,'run',side_effect=standin):
                 with self.assertRaises(ValueError):workflow.render(d,'preview')
                 self.assertFalse((d/'release.json').exists())
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)

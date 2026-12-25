@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 B = os.path.dirname(HERE)
 ROOT = os.path.dirname(B)
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "blender"))
+sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
 import rbx_import  # noqa: E402
 
 job = json.load(open(sys.argv[sys.argv.index("--") + 1]))

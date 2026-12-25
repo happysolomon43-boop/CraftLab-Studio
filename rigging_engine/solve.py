@@ -105,9 +105,9 @@ def native_track(doc,actor,duration,avatar=None):
     from reference_engine.common import identifier
     identifier(actor)
     if not math.isfinite(duration) or duration<=0:raise ValueError('Invalid duration')
-    from reference_engine.runtime import town
+    from reference_engine.runtime import require_story_backend
     from motion_engine import kinematics as kin
-    native=town();model=native.anim.Actor(actor,avatar=avatar or 'red')
+    native=require_story_backend();model=native.anim.Actor(actor,avatar=avatar or 'red')
     keys=[];last=-1;previous={}
     for f in doc['frames']:
         t=f['time'];j=f['joints']
@@ -131,8 +131,7 @@ def native_track(doc,actor,duration,avatar=None):
     if len(keys)<2 or abs(keys[0]['u'])>1e-8 or abs(keys[-1]['u']-1)>1e-8:raise ValueError('Native reconstruction needs exact start and end samples')
     keys[0]['u']=0.;keys[-1]['u']=1.
     # Native performance validator limits all channels, including root positions.
-    from reference_engine.runtime import town
-    town();from motion_engine.runtime import prepare_clip
+    require_story_backend();from motion_engine.runtime import prepare_clip
     track={'actor':actor,'at':0,'until':duration,'keys':keys,'fade_in':0,'fade_out':0,'interpolation':'linear','priority':50}
     prepare_clip(track,lambda t:t,duration)
     return track

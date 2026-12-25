@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 names = sys.argv[1:]
 cmd = [sys.executable, os.path.join(ROOT, "bounce", "tools", "thumb.py"), "lineup", "--res", "2400"]
 if names:

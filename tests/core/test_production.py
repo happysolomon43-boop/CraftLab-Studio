@@ -144,4 +144,20 @@ print('RENDERED')
                 self.assertNotEqual(workflow.status(d)['stage'],'released')
         finally:(d/'cinematic.json').unlink(missing_ok=True)
 
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
+
 if __name__=='__main__':unittest.main()

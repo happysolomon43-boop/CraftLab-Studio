@@ -3,6 +3,7 @@ import sys, json, hashlib, math
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
+sys.path.insert(0,str(ROOT/'roblox_adapter'/'blender'))
 sys.path.insert(0,str(ROOT/'blender'))
 import bpy, rbx_import
 from mathutils import Vector

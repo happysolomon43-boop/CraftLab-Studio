@@ -143,8 +143,8 @@ def apply_starter_placements(d,placements=None,cast=None):
             _,_,_,build=load_clip(d,doc)
             for i in sorted(changed):build(i).bake(fps)
         else:
-            from reference_engine.runtime import town
-            native=town();plan=native.Plan(str(d),fps=fps);plan.p=copy.deepcopy(doc);plan._time_beats()
+            from reference_engine.runtime import require_story_backend
+            native=require_story_backend();plan=native.Plan(str(d),fps=fps,doc=copy.deepcopy(doc),time_beats=True)
             for i in sorted(changed):native.build_beat(plan,i).bake(fps)
         write(p,doc)
         return {'plan':str(p),'placements':results,'review_required':True,'private_only':True}
@@ -435,8 +435,8 @@ def main(argv=None):
         result.update(source_sha256=digest(x.audio),requires_review=True);write(out/'report.json',result)
     elif c=='continuity':
         from director_engine.continuity import review
-        from reference_engine.runtime import town
-        result=review(read(plan_path(project(x.name))),town().setinfo.SETS);write(x.output,result)
+        from reference_engine.runtime import require_story_backend
+        result=review(read(plan_path(project(x.name))),require_story_backend().setinfo.SETS);write(x.output,result)
     elif c=='tracked-pose':
         from rigging_engine.detection import tracked_video
         result=tracked_video(x.video,x.model,read(x.tracks),x.size,x.layout,x.normalization);write(x.output,result);result={'output':x.output,'roles':len(result['roles'])}
@@ -462,13 +462,13 @@ def main(argv=None):
         result=register(x.id,x.directory,x.license,x.author,x.source)
     elif c=='apply-route':
         from world_engine.layout import motion_tracks,route
-        from reference_engine.runtime import town
+        from reference_engine.runtime import require_story_backend
         d=project(x.name)
         if x.beat<0:raise ValueError('Invalid beat')
         with workflow.lock(d):
             p=plan_path(d);doc=read(p);b=doc['beats'][x.beat];r=read(x.route)
             if x.actor not in b.get('place',{}) or x.actor in b.get('articulated',{}) or any(a.get('who')==x.actor for a in b.get('do',[])) or any(t['actor']==x.actor for t in b.get('motion',{}).get('tracks',[])):raise ValueError('Route conflicts with existing actor direction')
-            meta=town().setinfo.SETS.get(b['set'],{});geometry=meta.get('reference_geometry')
+            meta=require_story_backend().setinfo.SETS.get(b['set'],{});geometry=meta.get('reference_geometry')
             if not geometry:raise ValueError('Route application requires a registered declarative world')
             if r.get('schema')=='terrain-route/v1':
                 from world_engine.height_route import route as height_route,tracks as height_tracks
@@ -476,7 +476,7 @@ def main(argv=None):
             else:rebuilt=route({'metadata':meta,'objects':geometry},r['points'][0],r['points'][-1],r['clearance'],r['step'])
             if rebuilt['points']!=r['points']:raise ValueError('Route differs from registered world; regenerate it')
             if math.dist(b['place'][x.actor][:2],r['points'][0][:2])>.001:raise ValueError('Route start must match actor placement')
-            if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/30
+            if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/_project_fps(d,doc).to_float()
             else:
                 fps,segs=workflow.script_clock(d);seg=segs[x.beat];dur=(seg['end_frame']-seg['start_frame'])/fps
             tracks=height_tracks(rebuilt,x.actor,dur,x.gait) if r.get('schema')=='terrain-route/v1' else motion_tracks(rebuilt,x.actor,dur,x.gait);b.setdefault('motion',{}).setdefault('tracks',[]).extend(tracks);b['review']={'visual':False,'notes':''};write(p,doc);result={'plan':str(p),'review_required':True,'distance':rebuilt['distance']}
@@ -491,13 +491,13 @@ def main(argv=None):
         result=schedule(recipe(read(x.world)),read(x.spec),x.duration);write(x.output,result)
     elif c=='apply-crowd':
         from world_engine.crowd import schedule,tracks
-        from reference_engine.runtime import town
+        from reference_engine.runtime import require_story_backend
         d=project(x.name)
         if x.beat<0:raise ValueError('Invalid beat')
         with workflow.lock(d):
-            p=plan_path(d);doc=read(p);b=doc['beats'][x.beat];r=read(x.schedule);meta=town().setinfo.SETS.get(b['set'],{});geometry=meta.get('reference_geometry')
+            p=plan_path(d);doc=read(p);b=doc['beats'][x.beat];r=read(x.schedule);meta=require_story_backend().setinfo.SETS.get(b['set'],{});geometry=meta.get('reference_geometry')
             if not geometry:raise ValueError('Crowd schedule requires registered declarative world')
-            if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/30
+            if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/_project_fps(d,doc).to_float()
             else:
                 fps,segs=workflow.script_clock(d);seg=segs[x.beat];dur=(seg['end_frame']-seg['start_frame'])/fps
             rebuilt=schedule({'metadata':meta,'objects':geometry},r['spec'],dur)

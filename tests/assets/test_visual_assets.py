@@ -5,7 +5,8 @@ import numpy as np
 from reference_engine.common import ROOT,read,write,digest,run
 from character_engine import library as lib,geometry as G
 from visual_asset_engine import images,projection,components,models
-from reference_engine.runtime import town,load_clip
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 
 
 def cube_obj(p,dimensions=(1,2,1)):
@@ -119,5 +120,21 @@ class Visual(unittest.TestCase):
         with patch('settings.blender_exe',return_value=None):
             with self.assertRaisesRegex(ValueError,'Blender'):turnaround.render('cinema_hero_v1',self.d/'render')
             with self.assertRaisesRegex(ValueError,'Blender'):models.blender_bridge('inspect',self.model_recipe().parent/'Head.obj',self.d/'blender')
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

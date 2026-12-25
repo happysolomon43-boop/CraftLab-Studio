@@ -72,7 +72,7 @@ class AutoDirection(unittest.TestCase):
         beats[1]['set']='park'
         with self.assertRaisesRegex(ValueError,'common environment'):automatic.effect_spec(e,ids,beats,set())
     def test_automatic_navigation_bakes_real_route(self):
-        from reference_engine.runtime import town
+        from roblox_adapter.adapter import story_module as town
         from world_engine.generate import recipe
         doc=copy.deepcopy(self.plan);b=doc['beats'][0];doc['beats']=[b];doc['total_frames']=30;doc['cast']={'hero':'ben'};b.update(set='test_world',place={'hero':[0,0,0]},do=[{'who':'hero','do':'walk','at':0,'to':[0,2]}]);write(self.p/'reference_plan.json',doc);r=recipe({'name':'test_world','kind':'room','density':0});meta={**r['metadata'],'reference_geometry':r['objects']};clock={'fps':30,'segments':[{'shot_id':b['shot_id'],'start_frame':0,'end_frame':30}]}
         with patch.dict(town().setinfo.SETS,{'test_world':meta}):result=automatic.navigate(self.p,clock)
@@ -91,5 +91,21 @@ class Staging(unittest.TestCase):
             p=Path(t);write(p/'reference_plan.json',{'beats':[{'shot_id':'a','shots':[{'on':'hero','size':'medium'}]}]});h=digest(p/'reference_plan.json')
             with patch.object(staging,'inspect_beat',return_value=['shot 0.0-1.0s BACK: hero faces 150 deg away']):r=staging.repair(p,True)
             self.assertFalse(r['shots'][0]['camera_changed']);self.assertEqual(h,digest(p/'reference_plan.json'))
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

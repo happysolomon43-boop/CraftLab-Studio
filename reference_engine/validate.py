@@ -2,7 +2,7 @@
 import math
 import copy
 from .common import *
-from .runtime import load_clip,town
+from .runtime import load_clip
 from .wardrobe import avatar_dir
 
 CAM_OPTS={'at','on','size','height','az','move','amount','drift','roll','fov','side','el','face_y','backing','width','world_az','orbit','orbit_drift','pan','tilt','dolly','decay','follow','lead','start','pose_t','top_y','keys'}
@@ -24,7 +24,10 @@ def validate(d, bake=True, verify_source=True):
     require(len(p['beats'])==len(m['shots']),'Every reference shot must have exactly one beat')
     require(p.get('timeline_review',{}).get('approved') is True and bool(p['timeline_review'].get('notes','').strip()),'Review the overview grid and confirm or correct shot boundaries first')
     from character_engine.library import validate_asset,consistent
-    cast=p['cast']; chars=p['characters']; native=town()
+    from production_engine import inventory
+    sets_fn=inventory.ADAPTER_REGISTRY.get_hook('sets_map')
+    known_sets=sets_fn() if callable(sets_fn) else inventory._parse_static_dict(B/'render'/'setinfo.py','SETS')
+    cast=p['cast']; chars=p['characters']
     require(isinstance(cast,dict) and isinstance(chars,dict),'cast and characters must be mappings')
     require(set(cast)==set(chars),'Every cast role needs an appearance/identity record')
     for role,avatar in cast.items():
@@ -46,7 +49,7 @@ def validate(d, bake=True, verify_source=True):
         require((b.get('shot_id'),b.get('start_frame'),b.get('end_frame'))==(sid,a,z) and a==previous and z>a,f'{sid}: altered/gapped shot timing')
         previous=z
         require(isinstance(b.get('description'),str) and b['description'].strip(),f'{sid}: no scene description')
-        require(b.get('set') in native.setinfo.SETS,f'{sid}: missing or unknown set {b.get("set")}')
+        require(b.get('set') in known_sets,f'{sid}: missing or unknown set {b.get("set")}')
         require(b.get('review',{}).get('visual') is True and bool(b['review'].get('notes','').strip()),f'{sid}: visual evidence has not been reviewed')
         require('outfit_assets' not in b,'Reference plans use declared wardrobe variants, not script outfit_assets')
         place=b.get('place',{}); acts=b.get('do',[])
@@ -88,15 +91,23 @@ def validate(d, bake=True, verify_source=True):
                     if 'fov' in key['values']: require(5<=key['values']['fov']<=150,f'{sid}: invalid FOV')
         for key in b.get('actor_keys',[]):
             require(key['who'] in place and finite(key['at']) and 0<=key['at']<=duration+1e-8,f'{sid}: invalid actor key')
-            channels={f'{g}.{ch}' for g,cs in native.anim.CHANNELS.items() for ch in cs}
-            require(set(key['values'])<=channels and all(finite(x) for x in key['values'].values()),f'{sid}: invalid actor channels')
-        for animal in b.get('turkeys',[]):
-            if animal.get('reference_path'):
-                last=-1
-                for key in animal['reference_path']:
-                    require(isinstance(key,list) and len(key) in (6,7) and all(finite(x) for x in key) and last<key[0]<=duration+1e-8,f'{sid}: invalid creature path')
-                    last=key[0]
-                require(animal['reference_path'][0][0]==0,f'{sid}: creature path needs t=0')
+            ch_fn=inventory.ADAPTER_REGISTRY.get_hook('anim_channels')
+            if callable(ch_fn):
+                channels=ch_fn()
+                require(set(key['values'])<=channels and all(finite(x) for x in key['values'].values()),f'{sid}: invalid actor channels')
+            else:
+                require(all(isinstance(k,str) and '.' in k for k in key['values']) and all(finite(x) for x in key['values'].values()),f'{sid}: invalid actor channels')
+        for group_key in ('actors','props','creatures'):
+            raw_group=b.get(group_key,[])
+            if not isinstance(raw_group,list):
+                continue
+            for entity in raw_group:
+                if isinstance(entity,dict) and entity.get('reference_path'):
+                    last=-1
+                    for key in entity['reference_path']:
+                        require(isinstance(key,list) and len(key) in (6,7) and all(finite(x) for x in key) and last<key[0]<=duration+1e-8,f'{sid}: invalid reference path')
+                        last=key[0]
+                    require(entity['reference_path'][0][0]==0,f'{sid}: reference path needs t=0')
         # Transitions remain explicit rather than claiming inferred 3D data or fabricating a new cut.
         transition=r['source'].get('transition_in','cut')
         if transition not in ('start','cut','jump'):

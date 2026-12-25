@@ -33,7 +33,10 @@ def main():
         if binding(a.asset):print(inspection.preview_assembled(a.asset,a.out or ROOT/'bounce'/'out'/'atelier_previews'/a.asset))
         else:
             if a.out:raise ValueError('--out is supported for assembled Starter foundation previews only')
-            run([sys.executable,ROOT/'tools'/'cast_picture.py',a.asset],cwd=ROOT)
+            from production_engine.inventory import ADAPTER_REGISTRY
+            script_fn=ADAPTER_REGISTRY.get_hook('cast_picture_script')
+            if not callable(script_fn):raise ValueError('Cast lineup preview requires an active avatar adapter (set STUDIO_ADAPTERS=roblox_adapter)')
+            run([sys.executable,str(script_fn()),a.asset],cwd=ROOT)
     else:
         from character_engine.smoke import run_smoke
         run_smoke(a.out,a.cpu)

@@ -6,7 +6,7 @@ from PIL import Image,ImageDraw
 import soundfile as sf
 from reference_engine.common import write,read,digest,ROOT
 from production_engine.workspace import create,reservation
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 from director_engine import planner
 from rigging_engine import solve,detection
 from physics_engine import collisions,runtime as physics
@@ -158,5 +158,21 @@ class WorkflowIntegration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             d=Path(td);(d/'audio').mkdir();t=np.arange(48000)/48000;sf.write(d/'audio/vo.wav',.05*np.sin(2*np.pi*440*t),48000);sf.write(d/'audio/dialogue.wav',np.c_[.15*np.sin(2*np.pi*700*t),np.zeros(len(t))],48000)
             run([sys.executable,ROOT/'audio_tools/mix.py','1'],cwd=d,capture_output=True,text=True);x,sr=sf.read(d/'audio/final_audio.wav');self.assertEqual((len(x),x.shape[1],sr),(48000,2,48000));self.assertGreater(np.max(abs(x[:,0]-x[:,1])),.005)
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

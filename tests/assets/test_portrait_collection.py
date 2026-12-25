@@ -5,7 +5,8 @@ from unittest.mock import patch
 from PIL import Image
 from character_engine import portrait_collection as hd, portrait, faces, library, atelier, starter_library as L
 from reference_engine.common import read, write
-from reference_engine.runtime import load_clip, town
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 from motion_engine import dialogue
 from production_engine import inventory
 
@@ -84,5 +85,21 @@ class HDPortrait(unittest.TestCase):
     def test_budget_and_invalid_specs(self):
         for change in ({'resolution':999},{'face':'unknown'},{'expressions':{'blank':self.base}},{'additional_faces':[self.base,self.base]},{'resolution':2280,'additional_faces':list(self.rows)[:20]}):
             with self.assertRaises(ValueError):hd.resolve_spec(dict(self.spec,**change))
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

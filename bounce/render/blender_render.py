@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BOUNCE = os.path.dirname(HERE)
 ROOT = os.path.dirname(BOUNCE)
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
 sys.path.insert(0, os.path.join(ROOT, "blender"))
 sys.path.insert(0, HERE)
 from blender_runtime import require_version

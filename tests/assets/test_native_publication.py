@@ -51,7 +51,7 @@ class NativePublicationTests(unittest.TestCase):
         self.assertEqual(P.verify_directory(dest,asset,kind),(manifest,r));return dest,manifest,r
 
     def worker(self,body):
-        script=self.root/'adopt.py';script.write_text('import sys\nfrom pathlib import Path\nsys.path[:0]='+repr([str(ROOT),str(ROOT/'blender'),str(ROOT/'bounce/render')])+'\nimport bpy\nfrom physics_engine import assets,native_relations as R\nfrom rigging_engine import native_armature as A\nfrom visual_asset_engine.construction import native_publication as N,publication as P\nfrom reference_engine.common import digest,write\nassets.LIB=Path('+repr(str(self.props))+')\nA.LIB=Path('+repr(str(self.actors))+')\nbpy.ops.wm.read_factory_settings(use_empty=True)\nscene=bpy.context.scene\nscene.render.fps=24\n'+body,encoding='utf8')
+        script=self.root/'adopt.py';script.write_text('import sys\nfrom pathlib import Path\nsys.path[:0]='+repr([str(ROOT),str(ROOT/'roblox_adapter'/'blender'),str(ROOT/'blender'),str(ROOT/'bounce/render')])+'\nimport bpy\nfrom physics_engine import assets,native_relations as R\nfrom rigging_engine import native_armature as A\nfrom visual_asset_engine.construction import native_publication as N,publication as P\nfrom reference_engine.common import digest,write\nassets.LIB=Path('+repr(str(self.props))+')\nA.LIB=Path('+repr(str(self.actors))+')\nbpy.ops.wm.read_factory_settings(use_empty=True)\nscene=bpy.context.scene\nscene.render.fps=24\n'+body,encoding='utf8')
         log=self.root/'adopt.log'
         with log.open('wb') as f:
             r=subprocess.run([self.exe,'--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',str(script)],stdout=f,stderr=subprocess.STDOUT,timeout=1800)

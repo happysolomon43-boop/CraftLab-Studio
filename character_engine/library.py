@@ -101,15 +101,18 @@ def components(items,category,data,stage,root,s,head_fit=None):
 
 def wardrobe(recipe,stage,data,root):
     from PIL import Image
-    from rbx.outfit import paint_atlas
+    from production_engine.inventory import ADAPTER_REGISTRY
     from reference_engine.wardrobe import PARTS
     # Painting uses unscaled native UV mesh: the garment follows UVs after reshaping.
     if data.get('custom_body_uv') and any(k in recipe for k in ('outfit','templates')):
         raise ValueError('Imported character uses custom UVs; supply an authored full atlas or explicit overlays, not native paint/templates')
     if 'outfit' in recipe:
+        paint_atlas=ADAPTER_REGISTRY.get_hook('paint_atlas')
+        if paint_atlas is None:raise ValueError('Outfit painting requires an active avatar adapter (set STUDIO_ADAPTERS=roblox_adapter)')
         r=copy.deepcopy(recipe['outfit']);r['skin']='#%02x%02x%02x'%tuple(round(v*255) for v in data['parts']['Head']['color']);base=read(asset(data['base_avatar'])/'avatar.json');scale=recipe.get('texture_scale',2);need(type(scale)==int and scale in (1,2,4),'texture_scale must be 1,2,4');paint_atlas(r,scale=scale,meshes={k:base['parts'][v] for k,v in PARTS.items()}).save(stage/'body.png')
     elif 'templates' in recipe:
-        from rbx.composite import build_atlas
+        build_atlas=ADAPTER_REGISTRY.get_hook('build_atlas')
+        if build_atlas is None:raise ValueError('Classic templates require an active avatar adapter (set STUDIO_ADAPTERS=roblox_adapter)')
         t=recipe['templates'];need(isinstance(t,dict) and t and set(t)<={'shirt','pants'},'templates must contain shirt and/or pants');scale=recipe.get('texture_scale',2);need(type(scale)==int and scale in (1,2,4),'texture_scale must be 1,2,4');paths={}
         for key,value in t.items():
             fp=file_at(root,value);need(Image.open(fp).size==(585,559),'Classic templates must be 585x559');paths[key]=str(fp)

@@ -6,7 +6,7 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 import soundfile as sf
 from reference_engine.common import write,read,digest
-from reference_engine.runtime import town
+from roblox_adapter.adapter import story_module as town
 from rigging_engine import monocular,refine,native_armature
 from world_engine import generate,layout
 from physics_engine import cloth,rotating,runtime as physics
@@ -157,5 +157,21 @@ class ExtendedContracts(unittest.TestCase):
         from motion_engine import runtime
         s=town().anim.Scene('route',duration=2,set_name='baseplate');s.actor('hero','red');route={'schema':'ground-route/v1','points':[[0,0],[0,3],[3,3]]};tracks=layout.motion_tracks(route,'hero',2);runtime.bind(s,{'tracks':tracks});data=s.bake(30);self.assertEqual(len(data['frames']),60)
         self.assertGreater(data['frames'][-1]['actors']['hero']['loc'][0],2.5)
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()

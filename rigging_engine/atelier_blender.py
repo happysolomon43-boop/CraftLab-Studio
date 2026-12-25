@@ -28,7 +28,16 @@ def material_node(objects,target,cache):
 
 
 def apply_appearance(bpy,scene,coll,objects,arm,rig,spec,profile,bake_path,data,role):
-    import rbx_import
+    import sys
+    try:
+        import rbx_import
+    except ImportError:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        bdir_fn=ADAPTER_REGISTRY.get_hook('blender_dir')
+        if callable(bdir_fn):
+            bdir=str(bdir_fn())
+            if bdir not in sys.path:sys.path.insert(0,bdir)
+        import rbx_import
     from mathutils import Matrix
     from character_engine.atelier import binding,get_avatar,validate_portrait_timeline
     from rigging_engine import anatomy

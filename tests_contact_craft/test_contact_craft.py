@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 from reference_engine.common import read,write,digest
-from reference_engine.runtime import town,load_clip
+from reference_engine.runtime import load_clip
+from roblox_adapter.adapter import story_module as town
 from rigging_engine import contact_craft as C, anatomy, native_armature as N, starter_profile as P
 from character_engine import atelier,library,starter_library as L
 from motion_engine import runtime as motion
@@ -173,5 +174,21 @@ class Integration(unittest.TestCase):
         d,r=self.fixture_report();bad=copy.deepcopy(r);bad['contact_craft']['hero']['attachments'][0]['path'][7]['rotation']=[0,1,0,0];self.assertRaises(ValueError,C.validate_report,d,bad)
     def test_report_missing(self):
         d,r=self.fixture_report();self.assertRaises(ValueError,C.validate_report,d,{})
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    if _ADAPTER_SNAP is not None:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
 
 if __name__=='__main__':unittest.main()
