@@ -14,7 +14,8 @@ SCHEMA='studio-native-publication/v1'
 COLLECTION='StudioNativeSubject'
 KINDS={'prop','set','articulated_rig'}
 FILES={'model.blend','native_receipt.json','lineage.json','source_inputs.zip','surfaces.json'}
-MAX_FRAMES=600
+MAX_FRAMES = int(os.environ.get("STUDIO_MAX_FRAMES", "108000"))
+DEFAULT_CHUNK_FRAMES = 120
 MAX_VERTICES=2_000_000
 MAX_TRIANGLES=4_000_000
 MAX_BYTES=2*1024**3
@@ -46,15 +47,18 @@ def normalize_origin(kind,box):
 
 
 def clock_info(clock,animated):
+    from studio_core.types import parse_fps
     local=clock['local'];start,end,fps=(local[k] for k in ('start','end','fps'))
-    K.integer(start,1,100000,'local start');K.integer(end,start,100000,'local end');K.integer(fps,1,120,'native fps')
+    K.integer(start,1,100000,'local start');K.integer(end,start,100000,'local end')
+    fps_val=parse_fps(fps)
+    fps_out=fps_val.num if fps_val.den==1 else fps_val.as_str()
     K.need(type(animated) is bool,'Explicit animation flag required')
     if animated:
         K.need(clock['mode']=='production','Animated native publication requires the production clock, not a diagnostic timeline')
         a,z=clock['production_interval'];K.integer(a,0,108000,'native production start');K.need(z-a==end-start+1 and clock['frame_offset']==a-start,'Native clock mapping changed')
-        K.need(end-start+1<=MAX_FRAMES,'Native animated publication exceeds full-frame verification budget (600 frames)')
+        K.need(end-start+1<=MAX_FRAMES,f'Native animated publication exceeds full-frame verification budget ({MAX_FRAMES} frames)')
     else:a=z=None
-    return {'animated':animated,'fps':fps,'start':start,'end':end,'interval':[a,z] if animated else None}
+    return {'animated':animated,'fps':fps_out,'start':start,'end':end,'interval':[a,z] if animated else None}
 
 
 def local_frames(timing):
@@ -63,9 +67,10 @@ def local_frames(timing):
 
 def beat_mapping(timing,start,count,fps):
     """Return source/local frame mapping. No looping, stretching or restart at cuts."""
+    from studio_core.types import parse_fps
     K.integer(start,0,108000,'beat start');K.integer(count,1,108000,'beat length')
     if not timing['animated']:return [(timing['start'],1)]
-    a,z=timing['interval'];K.need(fps==timing['fps'] and a<=start and start+count<=z,'Authored native animation must cover the whole consuming beat at the canonical FPS')
+    a,z=timing['interval'];K.need(parse_fps(fps)==parse_fps(timing['fps']) and a<=start and start+count<=z,'Authored native animation must cover the whole consuming beat at the canonical FPS')
     return [(timing['start']+start-a+i,i+1) for i in range(count)]
 
 
@@ -88,11 +93,12 @@ def surface_frame(data):
 
 
 def verify_receipt(receipt,surfaces,model_sha):
+    from studio_core.types import parse_fps
     K.fields(receipt,('schema','runtime','collection','kind','source_sha256','model_sha256','coordinates','origin_shift','timing','components','frames','bounds','size','capabilities','head','source_content','source_rigs','animation_sha256'))
     K.need(receipt['schema']==SCHEMA and receipt['collection']==COLLECTION and receipt['kind'] in KINDS,'Invalid native publication receipt');K.sha(receipt['source_sha256']);K.need(receipt['model_sha256']==model_sha,'Native model fingerprint differs')
     from blender_runtime import require_version
     K.need(isinstance(receipt['runtime'],list) and len(receipt['runtime'])==3 and all(type(x) is int and x>=0 for x in receipt['runtime']),'Invalid native runtime version');require_version(receipt['runtime']);coordinates(receipt['coordinates']);vector(receipt['origin_shift']);vector(receipt['size']);K.need(all(v>=0 for v in receipt['size']) and sum(v>0 for v in receipt['size'])>=2,'Invalid native bounds')
-    t=K.fields(receipt['timing'],('animated','fps','start','end','interval'));K.integer(t['fps'],1,120,'native fps');K.integer(t['start'],1,100000,'native start');K.integer(t['end'],t['start'],100000,'native end');K.need(type(t['animated']) is bool,'Invalid native animation status')
+    t=K.fields(receipt['timing'],('animated','fps','start','end','interval'));parse_fps(t['fps']);K.integer(t['start'],1,100000,'native start');K.integer(t['end'],t['start'],100000,'native end');K.need(type(t['animated']) is bool,'Invalid native animation status')
     if t['animated']:
         K.need(isinstance(t['interval'],list) and len(t['interval'])==2,'Missing native production interval');a,z=t['interval'];K.integer(a,0,108000,'native interval start');K.integer(z,a+1,108000,'native interval end');K.need(z-a==t['end']-t['start']+1<=MAX_FRAMES,'Invalid native interval')
     else:K.need(t['interval'] is None,'Static asset cannot claim authored motion interval')

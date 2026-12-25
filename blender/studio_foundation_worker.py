@@ -10,6 +10,8 @@ from studio_core.io import canonical_sha256 as token
 
 
 def main():
+    from blender_runtime import require_version
+    require_version(bpy.app.version)
     req_path,out_path=sys.argv[sys.argv.index('--')+1:];req=read(req_path);out=Path(out_path)
     source=Path(req['source']).resolve(strict=True);need(digest(source)==req['source_sha256'],'Native source changed')
     if req.get('starter'):
@@ -45,9 +47,11 @@ def main():
     bpy.context.view_layer.update()
     dest=Path(req['output']);need(not dest.exists() and dest.resolve()!=source,'Choose a new native output file')
     edited_name=obj.name if action in ('retopo','garment-bake','rebind') else None
-    expected={o.name:token(capture(o)) for o in objects};bpy.ops.file.make_paths_absolute();
-    if action=='rebind' or action=='garment-bake' and 'actor' in spec:bpy.ops.file.pack_all()
-    bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=False,relative_remap=False)
+    expected={o.name:token(capture(o)) for o in objects}
+    bpy.ops.file.make_paths_relative()
+    if req.get('self_contained_export', False):
+        bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=False,relative_remap=True)
     bpy.ops.wm.open_mainfile(filepath=str(dest),load_ui=False,use_scripts=False);bpy.context.view_layer.update()
     need(all(bpy.data.objects.get(n) is not None and token(capture(bpy.data.objects[n]))==h for n,h in expected.items()),'Native save/reopen changed mesh state')
     if action in ('retopo','rebind'):
