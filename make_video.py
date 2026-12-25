@@ -229,4 +229,5 @@ def main():
 
 
 if __name__ == "__main__":
+    print("DEPRECATED: Use `python3 production_studio.py project/plan/render/audio ...` (legacy shim retained until P12).", file=sys.stderr)
     main()

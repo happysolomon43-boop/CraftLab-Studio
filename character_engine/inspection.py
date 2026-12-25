@@ -56,7 +56,8 @@ def preview_assembled(name,out):
         s.cut(0,tx=0,ty=0,tz=2.7,dist=12,az=0,el=6,fov=48);s.cut(.33,tx=0,ty=0,tz=2.7,dist=12,az=35,el=6,fov=48);s.cut(.66,tx=0,ty=0,tz=2.7,dist=12,az=-35,el=6,fov=48)
         from studio_core.io import write_json_atomic
         bind(s,implicit({'subject':a},{}));data=s.bake(30);data['cinematic']=config.resolve({'profile':'cinematic'});bake=stage/'bake.json';prepare_portraits(data,bake);write_json_atomic(bake,data)
-        with (stage/'render.log').open('wb') as log:run([exe,'-b','--disable-autoexec','--python-exit-code','1','--python',B/'render/blender_render.py','--',bake,frames,'--res','540x960','--samples','16','--quality','preview','--still-frames','0,12,24'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
+        from blender_runtime import run_managed
+        run_managed(B/'render/blender_render.py', [bake, frames, '--res', '540x960', '--samples', '16', '--quality', 'preview', '--still-frames', '0,12,24'], project_dir=out.parent, job_id=f'atelier_preview_{name}', executable=exe, cwd=ROOT, log_path=stage/'render.log')
         r=read(stage/'cinematic_render_report.json');render_report(data,r)
         if r.get('still_frames')!=[0,12,24] or r.get('image_dependencies',{}).get('missing')!=[]:raise ValueError('Incomplete assembled preview evidence')
         names=['0001.png','0013.png','0025.png']

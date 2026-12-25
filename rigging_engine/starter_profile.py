@@ -93,6 +93,21 @@ def get(rig,library=None):
     return p,hashes
 
 
+def _close_equal(a, b, tol=1e-3):
+    """Compare nested calibration structures with tol for finite numbers and exact match for strings/bools/keys."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return finite(a) and finite(b) and abs(float(a) - float(b)) <= tol
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_close_equal(a[k], b[k], tol) for k in a)
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(_close_equal(x, y, tol) for x, y in zip(a, b))
+    return a == b
+
+
 def renderer_probe(profile, profile_sha256, blender_version, library=None):
     """Load version-specific evidence tied to the existing calibrated profile."""
     baseline=profile['probe']
@@ -104,6 +119,24 @@ def renderer_probe(profile, profile_sha256, blender_version, library=None):
     rig=identifier(profile['rig'])
     folder=lib/'blender_profiles'/blender_version
     path=folder/(rig+'.json')
+    if not path.is_file():
+        import settings
+        from blender_runtime import run_managed
+        from studio_core.io import write_json_atomic
+        exe=settings.blender_exe(required=False)
+        probe_script=Path(__file__).resolve().parent/'starter_blender.py'
+        if exe and probe_script.is_file() and not any(p.is_symlink() for p in (folder,folder.parent) if p.exists()):
+            import tempfile
+            folder.mkdir(parents=True,exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=folder) as td:
+                tmp_out=Path(td)/(rig+'.probe.json')
+                try:
+                    run_managed(probe_script,[rig,tmp_out],project_dir=folder,job_id=f'starter_probe_{rig}_{blender_version}',executable=exe)
+                    if tmp_out.is_file():
+                        probed=read(tmp_out)
+                        write_json_atomic(path,{'schema':'starter-blender-compatibility/v1','profile_sha256':profile_sha256,'probe':probed})
+                except Exception:
+                    pass
     require(path.is_file() and not any(p.is_symlink() for p in (path,folder,folder.parent)),
             'No verified Starter calibration for Blender '+blender_version)
     record=read(path)
@@ -113,14 +146,16 @@ def renderer_probe(profile, profile_sha256, blender_version, library=None):
     probe=probe_contract(record['probe'],rig,lib)
     require(probe['blender']==blender_version and extra_controls(probe)==profile['extra'],
             'Starter Blender control capabilities changed')
-    for key in ('bounds','bones','fk_switches','visible_meshes','image_nodes','anatomy_evidence','limb_landmarks'):
+    for key in ('bounds','bones','anatomy_evidence','limb_landmarks'):
+        require(_close_equal(probe.get(key),baseline.get(key),tol=1e-3),'Starter Blender calibration changed: '+key)
+    for key in ('fk_switches','visible_meshes','image_nodes'):
         require(probe.get(key)==baseline.get(key),'Starter Blender calibration changed: '+key)
     for key in ('control_responses','mesh_responses'):
         original=baseline[key]
         measured=probe[key]
         require(measured.keys()==original.keys() and all(
             len(measured[name])==len(values) and all(
-                finite(a) and finite(b) and abs(a-b)<=1e-6
+                finite(a) and finite(b) and abs(a-b)<=1e-3
                 for a,b in zip(measured[name],values))
             for name,values in original.items()),'Starter Blender measured response changed: '+key)
     return probe

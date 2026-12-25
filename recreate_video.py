@@ -36,5 +36,6 @@ def main():
         print('Full REA optional packages:',{n:importlib.util.find_spec(n) is not None for n in ('onnxruntime','videomd','sherpa_onnx')})
         if missing or not all(tools.values()): sys.exit(1)
 if __name__=='__main__':
+    print('DEPRECATED: Use `python3 production_studio.py intake ...` (legacy shim retained until P12).',file=sys.stderr)
     try: main()
     except (ValueError,FileNotFoundError,RuntimeError,KeyError) as e: sys.exit(f'ERROR: {e}')

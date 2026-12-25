@@ -13,11 +13,12 @@ def main():
     p=sub.add_parser('smoke');p.add_argument('--out',default='bounce/out/cinematic_smoke');p.add_argument('--profile',choices=config.PROFILES,action='append');p.add_argument('--cpu',action='store_true',help='test Cycles CPU rather than GPU/EEVEE; not equivalent to default profiles')
     sub.add_parser('doctor'); a=ap.parse_args()
     if a.command=='doctor':
-        import settings,shutil,subprocess
+        import settings,shutil
+        from blender_runtime import executable_identity
         blender=settings.blender_exe(required=False)
         print('Blender:',blender or 'MISSING'); print('FFmpeg:',shutil.which('ffmpeg') or 'MISSING'); print('FFprobe:',shutil.which('ffprobe') or 'MISSING')
         if not blender: return 1
-        subprocess.run([blender,'--version'],check=True); return 0
+        print(json.dumps(executable_identity(blender))); return 0
     if a.command=='smoke':
         from cinematic_engine.smoke import run_smoke
         run_smoke(a.out,a.profile or config.PROFILES,a.cpu);return 0
@@ -36,5 +37,6 @@ def main():
         print('Review suggested settings before replacing cinematic.json:',propose(d))
     return 0
 if __name__=='__main__':
+    print('DEPRECATED: Use `python3 production_studio.py plan/render/verify ...` (legacy shim retained until P12).',file=sys.stderr)
     try: sys.exit(main())
     except (ValueError,RuntimeError,KeyError,FileNotFoundError) as e: sys.exit(f'ERROR: {e}')

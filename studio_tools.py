@@ -298,7 +298,8 @@ def main(argv=None):
         out=Path(x.output).resolve()
         if out.exists() or out.suffix.lower()!='.blend':raise ValueError('Choose unused BLEND output')
         out.parent.mkdir(parents=True,exist_ok=True)
-        run([settings.blender_exe(),'-b','--disable-autoexec',Path(x.blend).resolve(strict=True),'--python-exit-code','1','--python',ROOT/'rigging_engine/blender_action.py','--',Path(x.blend).resolve(),x.armature,Path(x.action).resolve(strict=True),out,x.fps]);
+        from blender_runtime import run_managed
+        run_managed(ROOT/'rigging_engine/blender_action.py', [Path(x.blend).resolve(), x.armature, Path(x.action).resolve(strict=True), out, x.fps], project_dir=out.parent, job_id='rig_action', executable=settings.blender_exe(), blend_file=Path(x.blend).resolve(strict=True), cwd=ROOT)
         if not out.is_file() or out.stat().st_size==0:raise ValueError('Blender did not publish the action file')
         result={'output':str(out),'review_required':True}
     elif c=='apply-motion':
@@ -428,7 +429,8 @@ def main(argv=None):
         import settings
         out=Path(x.output).resolve()
         if out.exists():raise ValueError('Choose unused simulation output directory')
-        run([settings.blender_exe(),'-b','--disable-autoexec',Path(x.blend).resolve(strict=True),'--python-exit-code','1','--python',ROOT/'physics_engine/blender_sequence.py','--',out,Path(x.recipe).resolve(strict=True)])
+        from blender_runtime import run_managed
+        run_managed(ROOT/'physics_engine/blender_sequence.py', [out, Path(x.recipe).resolve(strict=True)], project_dir=out.parent, job_id='export_simulation', executable=settings.blender_exe(), blend_file=Path(x.blend).resolve(strict=True), cwd=ROOT)
         result=read(out/'sequence.json')
     elif c=='register-simulation':
         from physics_engine.mesh_cache import register
@@ -497,7 +499,8 @@ def main(argv=None):
         recipe(read(x.recipe));out=Path(x.blend).resolve();rig=Path(x.rig).resolve()
         if out==rig or out.exists() or rig.exists() or out.suffix.lower()!='.blend':raise ValueError('Choose unused BLEND and rig JSON outputs')
         out.parent.mkdir(parents=True,exist_ok=True);rig.parent.mkdir(parents=True,exist_ok=True)
-        run([settings.blender_exe(),'-b','--disable-autoexec','--python-exit-code','1','--python',ROOT/'rigging_engine/blender_build.py','--',Path(x.recipe).resolve(strict=True),out,rig]);result={'blend':str(out),'rig':str(rig),'review_required':True}
+        from blender_runtime import run_managed
+        run_managed(ROOT/'rigging_engine/blender_build.py', [Path(x.recipe).resolve(strict=True), out, rig], project_dir=out.parent, job_id='build_rig', executable=settings.blender_exe(), cwd=ROOT);result={'blend':str(out),'rig':str(rig),'review_required':True}
         if not out.is_file() or not rig.is_file():raise ValueError('Blender did not publish rig outputs')
     elif c=='terrain-route':
         from world_engine.generate import recipe
@@ -584,7 +587,8 @@ def main(argv=None):
         exe=settings.blender_exe(required=False)
         if not exe:raise ValueError('Blender unavailable; no starter calibration has been performed')
         # Keep the probe report even if it identifies an unsupported control; never register it as approved.
-        run([exe,'-b','--disable-autoexec','--python-exit-code','1','--python',ROOT/'rigging_engine/starter_blender.py','--',x.rig,out]);r=read(out)
+        from blender_runtime import run_managed
+        run_managed(ROOT/'rigging_engine/starter_blender.py', [x.rig, out], project_dir=out.parent, job_id=f'starter_probe_{x.rig}', executable=exe, cwd=ROOT);r=read(out)
         try:probe_contract(r,x.rig);ready=True;reason=None
         except ValueError as e:ready=False;reason=str(e)
         result={'probe':str(out),'eligible_for_review':ready,'reason':reason,'requires_review':True}
@@ -604,6 +608,12 @@ def main(argv=None):
         result=apply_starter(project(x.name),x.beat,x.actor,read(x.placement))
     elif c=='measure-rig':
         import settings
+        from blender_runtime import run_managed
         out=Path(x.output).resolve();out.parent.mkdir(parents=True,exist_ok=True)
-        run([settings.blender_exe(),'-b','--disable-autoexec','--python-exit-code','1','--python',ROOT/'rigging_engine/blender_bounds.py','--',x.asset,x.head_bone,x.fps,out,*x.anchor]);result=read(out)
+        run_managed(ROOT/'rigging_engine/blender_bounds.py', [x.asset, x.head_bone, x.fps, out, *x.anchor], project_dir=out.parent, job_id='measure_rig', executable=settings.blender_exe(), cwd=ROOT);result=read(out)
     print(json.dumps(result,indent=2,ensure_ascii=False));return 0
+
+
+if __name__=='__main__':
+    print('DEPRECATED: Use `python3 production_studio.py world/motion/physics/asset ...` (legacy shim retained until P12).',file=sys.stderr)
+    raise SystemExit(main())

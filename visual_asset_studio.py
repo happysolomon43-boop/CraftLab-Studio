@@ -159,5 +159,6 @@ def main(argv=None):
         r=render(a.asset,a.output,a.cpu)
     print(json.dumps(r if isinstance(r,dict) else {'path':str(r)},indent=2));return 0
 if __name__=='__main__':
+    print('DEPRECATED: Use `python3 production_studio.py asset ...` (legacy shim retained until P12).',file=sys.stderr)
     try:sys.exit(main())
     except (ValueError,OSError,RuntimeError,KeyError,TypeError,subprocess.CalledProcessError) as e:sys.exit(f'ERROR: {e}')

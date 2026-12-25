@@ -1,127 +1,717 @@
 #!/usr/bin/env python3
-"""Unified production controller: reference, script, hybrid, evidence, review, render and release."""
-import argparse,json,sys,subprocess,shutil,importlib.util
+"""Unified 12-verb production controller CLI for Roblox Reference Studio."""
+from __future__ import annotations
+
+import argparse
+import ctypes.util
+import importlib.util
+import json
+import os
 from pathlib import Path
-from reference_engine.common import project,ROOT,read,run
-from production_engine import workflow,evidence,inventory
-from production_engine.verify import audit
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from typing import Any, Sequence
+
+from studio_core.io import (
+    GateFailureError,
+    PathSafetyError,
+    ResourceLimitError,
+    SchemaError,
+    StudioError,
+    SubprocessFailureError,
+    read_json_strict,
+    run_checked,
+    studio_root,
+    write_json_atomic,
+)
+
+ROOT = studio_root()
+CLI_SCHEMA = "studio-cli/v1"
+CORE_MODULES = (
+    ("numpy", "numpy"),
+    ("scipy", "scipy"),
+    ("PIL", "Pillow"),
+    ("cv2", "opencv-python-headless"),
+    ("soundfile", "soundfile"),
+    ("skimage", "scikit-image"),
+    ("yaml", "PyYAML"),
+    ("shapely", "Shapely"),
+    ("cairocffi", "cairocffi"),
+    ("fontTools", "fonttools"),
+)
 
 
-def main():
-    stages=('source','template','init','revise','art-direction-template','migrate-art-direction','understanding','previsualize','review-previs','design-selection','enroll-craft','verify-task','advance','bindings','apply','review-direction','rehearse','preview','review-preview','publish','candidate','restore-candidate','critique','review-attempt','resolve','refinement-status','final','review-final','release')
-    if len(sys.argv)>1 and sys.argv[1] in stages:
-        print('ERROR: Legacy progressive CLI retired in P01; unified 12-verb CLI lands in MI-4.',file=sys.stderr)
-        return 2
-    if len(sys.argv)>1 and sys.argv[1] in ('recover','block','unblock'):
-        from production_engine.kernel import main as state_main
-        return state_main(sys.argv[1:])
-    if len(sys.argv)>1 and sys.argv[1]=='regression':
-        from tests.regression_runner import main as regression_main
-        return regression_main(sys.argv[2:])
-    if len(sys.argv)>1 and sys.argv[1]=='fabrication-benchmark':
-        from fabrication_engine import benchmark
-        parser=argparse.ArgumentParser(description='Native fabrication diagnostic, never production acceptance')
-        parser.add_argument('operation',choices=('run','verify'));parser.add_argument('output')
-        a=parser.parse_args(sys.argv[2:]);print(json.dumps(getattr(benchmark,a.operation)(a.output),indent=2));return 0
-    if len(sys.argv)>1 and sys.argv[1]=='capabilities':
-        from production_engine.capability_utilization import main as capabilities_main
-        return capabilities_main(sys.argv[2:])
-    if len(sys.argv)>1 and sys.argv[1]=='craftsmanship':
-        print('ERROR: craftsmanship module retired in P01.',file=sys.stderr)
-        return 2
-    if len(sys.argv)>1 and sys.argv[1]=='construction':
-        from visual_asset_engine.construction.service import main as construction_main
-        return construction_main(sys.argv[2:])
-    if len(sys.argv)>1 and sys.argv[1]=='interop':
-        from visual_asset_engine.interoperability.host import main as interop_main
-        return interop_main(sys.argv[2:])
-    if len(sys.argv)>1 and sys.argv[1]=='tools':
-        from studio_tools import main as tools_main
-        return tools_main(sys.argv[2:])
-    if len(sys.argv)>1 and sys.argv[1]=='visual':
-        from visual_asset_studio import main as visual_main
-        return visual_main(sys.argv[2:])
-    if len(sys.argv)>1 and sys.argv[1]=='blender-app':
-        from visual_asset_engine.modeling.native_host import launch
-        parser=argparse.ArgumentParser(description='Launch the configured Blender runtime with Studio viewport controls')
-        parser.add_argument('--blend');args=parser.parse_args(sys.argv[2:]);return launch(args.blend)
-    if len(sys.argv)>1 and sys.argv[1]=='blender-source':
-        from blender_runtime import source_info, extract_source, build_plan, install_distribution
-        parser=argparse.ArgumentParser(description='Pinned Blender application source')
-        group=parser.add_mutually_exclusive_group();group.add_argument('--extract');group.add_argument('--build-plan');group.add_argument('--install-runtime');args=parser.parse_args(sys.argv[2:])
-        result=source_info()
-        if args.extract:result['extracted']=extract_source(args.extract)
-        if args.build_plan:result['build_plan']=build_plan(args.build_plan)
-        if args.install_runtime:result['installed_runtime']=install_distribution(args.install_runtime)
-        print(json.dumps(result,indent=2));return 0
-    ap=argparse.ArgumentParser(description=__doc__);sub=ap.add_subparsers(dest='command',required=True)
-    p=sub.add_parser('prepare');p.add_argument('mode',choices=('reference','script','hybrid'));p.add_argument('name');p.add_argument('source');p.add_argument('--reference');p.add_argument('--full',action='store_true');p.add_argument('--vlm',action='store_true',help='Explicit opt-in to external VLM');p.add_argument('--cuts')
-    p=sub.add_parser('inventory');p.add_argument('--query',default='')
-    p=sub.add_parser('batch');p.add_argument('quality',choices=('preview','final'));p.add_argument('names',nargs='+');p.add_argument('--jobs',type=int,default=None);p.add_argument('--resume',action='store_true')
-    p=sub.add_parser('track');p.add_argument('name');p.add_argument('shot');p.add_argument('role');p.add_argument('--box',nargs=4,type=float,required=True);p.add_argument('--start',type=int);p.add_argument('--end',type=int)
-    for cmd in ('evidence','validate','status','voice','verify','budget'):
-        p=sub.add_parser(cmd);p.add_argument('name')
-        if cmd in ('preview','final'):p.add_argument('--jobs',type=int,default=None);p.add_argument('--resume',action='store_true')
-        if cmd in ('approve','release'):p.add_argument('review')
-        if cmd=='verify':p.add_argument('--quality',choices=('preview','final'),default='final')
-        if cmd=='voice':p.add_argument('--target',type=float,required=True)
-        if cmd=='budget':p.add_argument('--frames',type=int,required=True);p.add_argument('--width',type=int,default=1080);p.add_argument('--height',type=int,default=1920)
-    p=sub.add_parser('propose-grade',help='Generate a bounded, evidence-bound reference grade candidate');p.add_argument('name');p.add_argument('--shot',action='append')
-    p=sub.add_parser('apply-grade',help='Apply an inspected current grade candidate; a new preview is required');p.add_argument('name')
-    sub.add_parser('capabilities',help='Discover, plan, audit and report production-wide capability utilization')
-    sub.add_parser('craftsmanship',help='Compile and verify specialist craftsmanship obligations')
-    for stage in stages+('recover','block','unblock'):sub.add_parser(stage,help='Production stage or evidence operation (see command --help)')
-    sub.add_parser('construction',help='Integrated construction candidates (construction --help)')
-    sub.add_parser('interop',help='Native construction candidates (interop --help)')
-    sub.add_parser('tools',help='Workspace, director, motion reconstruction, world, assets and audio tools (tools --help)');sub.add_parser('visual',help='Visual reference intake, image outfits and 3D character adaptation (visual --help)');sub.add_parser('blender-source');sub.add_parser('blender-app');sub.add_parser('doctor');sub.add_parser('smoke');sub.add_parser('fabrication-benchmark',help='Run or verify native fabrication diagnostics');sub.add_parser('regression',help='Run isolated suites against a frozen Studio archive');a=ap.parse_args();c=a.command
-    if hasattr(a,'jobs') and a.jobs is None:
-        import settings
-        a.jobs=settings.load()['render_jobs']
-    if c=='doctor':
-        import settings
-        b=settings.blender_exe(required=False);result={'blender':b,'ffmpeg':shutil.which('ffmpeg'),'ffprobe':shutil.which('ffprobe'),'python':sys.version.split()[0],'modules':{n:importlib.util.find_spec(n) is not None for n in ('numpy','scipy','cv2','PIL','yaml','skimage','shapely')}}
-        from visual_asset_engine.modeling.backend import LIBRARY
-        result['geometry']={'cargo':shutil.which('cargo'),'rustc':shutil.which('rustc'),'native_library':str(LIBRARY) if LIBRARY.is_file() else None}
-        from blender_runtime import source_info, executable_identity
-        result['blender_source']=source_info() if (ROOT/'vendor/blender_source/blender-5.2.5.zip').is_file() else None
-        if b:result['blender_version']=executable_identity(b)
-        print(json.dumps(result,indent=2));return 0 if b and result['ffmpeg'] and result['ffprobe'] and all(result['modules'].values()) else 1
-    if c=='smoke':
-        import settings
-        if not settings.blender_exe(required=False):raise ValueError('Blender unavailable; no actual acceptance renders run')
-        for cli in ('cinematic.py','character_studio.py','motion_studio.py','physics_studio.py','visual_asset_studio.py'):run([sys.executable,ROOT/cli,'smoke'],cwd=ROOT)
-        print('Smoke harnesses finished. Inspect actual renders; this is not final visual acceptance.');return 0
-    if c=='prepare': result=str(workflow.initialize(a.name,a.mode,a.source,a.reference,a.full,a.vlm,a.cuts))
-    elif c=='inventory':result=inventory.catalog(a.query)
-    elif c=='batch':result=workflow.batch(a.names,a.quality,a.jobs,a.resume)
+def _emit(
+    *,
+    ok: bool,
+    verb: str,
+    data: Any = None,
+    warnings: list[str] | None = None,
+    error: dict[str, Any] | None = None,
+    json_mode: bool = False,
+) -> None:
+    if json_mode:
+        envelope = {
+            "ok": ok,
+            "verb": verb,
+            "schema": CLI_SCHEMA,
+            "data": data,
+            "warnings": warnings or [],
+            "error": error,
+        }
+        print(json.dumps(envelope, indent=2, ensure_ascii=False))
+    elif not ok and error:
+        print(f"ERROR [{error.get('code', 'ERROR')}]: {error.get('message', '')}", file=sys.stderr)
+    elif data is not None:
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+def _extract_json_flag(argv: Sequence[str]) -> tuple[bool, list[str]]:
+    json_mode = False
+    cleaned: list[str] = []
+    after_dd = False
+    for tok in argv:
+        if tok == "--" and not after_dd:
+            after_dd = True
+            cleaned.append(tok)
+            continue
+        if not after_dd and tok == "--json":
+            json_mode = True
+            continue
+        cleaned.append(tok)
+    return json_mode, cleaned
+
+
+def _resolve_project(name_or_path: str) -> Path:
+    candidate = Path(name_or_path)
+    if candidate.is_dir():
+        return candidate.resolve()
+    from reference_engine.common import project
+
+    p = project(name_or_path)
+    if p.is_dir():
+        return p.resolve()
+    from production_engine import workspace
+
+    w = workspace.project_dir(name_or_path)
+    if w.is_dir():
+        return w.resolve()
+    raise SchemaError(f"Project not found: {name_or_path}")
+
+
+def _ffmpeg_filters(ffmpeg_bin: str | None) -> dict[str, bool]:
+    if not ffmpeg_bin:
+        return {"loudnorm": False, "ebur128": False, "rubberband": False, "libx264": False}
+    out = {"loudnorm": False, "ebur128": False, "rubberband": False, "libx264": False}
+    try:
+        fp = subprocess.run([ffmpeg_bin, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=15)
+        text = fp.stdout
+        for key in ("loudnorm", "ebur128", "rubberband"):
+            out[key] = f" {key} " in text
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        ep = subprocess.run([ffmpeg_bin, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=15)
+        out["libx264"] = "libx264" in ep.stdout
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return out
+
+
+def _run_doctor(*, offline_core: bool = False) -> tuple[bool, dict[str, Any], list[str]]:
+    import settings
+    from blender_runtime import probe_host_profile, source_info
+
+    warnings: list[str] = []
+    py_ok = sys.version_info >= (3, 12)
+    modules = {pip_name: importlib.util.find_spec(mod) is not None for mod, pip_name in CORE_MODULES}
+    cairo_lib = ctypes.util.find_library("cairo")
+    ffmpeg_bin = shutil.which("ffmpeg")
+    ffprobe_bin = shutil.which("ffprobe")
+    filters = _ffmpeg_filters(ffmpeg_bin)
+    blender = settings.blender_exe(required=False)
+    host_profile = None
+    if blender:
+        try:
+            host_profile = probe_host_profile(blender)
+        except Exception as exc:
+            warnings.append(f"Blender host profile probe failed: {exc}")
     else:
-        d=project(a.name)
-        if not d.is_dir():raise ValueError('Project does not exist')
-        if c=='evidence':
+        warnings.append("Blender 5.x+ unavailable on this host; native 3D render gates require Blender.")
+
+    forma_present = (ROOT / "vendor" / "forma").is_dir()
+    core_ok = (
+        py_ok
+        and all(modules.values())
+        and bool(cairo_lib)
+        and bool(ffmpeg_bin)
+        and bool(ffprobe_bin)
+        and filters["loudnorm"]
+        and filters["ebur128"]
+        and filters["libx264"]
+    )
+    if not filters["rubberband"]:
+        warnings.append("FFmpeg rubberband filter absent (optional time-stretch filter).")
+    if not forma_present:
+        warnings.append("Optional quarantined vendor/forma/ absent (not required).")
+
+    data = {
+        "python": sys.version.split()[0],
+        "python_ok": py_ok,
+        "modules": modules,
+        "libcairo2": cairo_lib,
+        "ffmpeg": ffmpeg_bin,
+        "ffprobe": ffprobe_bin,
+        "ffmpeg_filters": filters,
+        "blender": blender,
+        "blender_available": bool(blender),
+        "host_profile": host_profile,
+        "blender_source": source_info(),
+        "optional_forma_present": forma_present,
+        "offline_core_ok": core_ok,
+        "mode": "offline-core" if offline_core else "full",
+    }
+    ok = core_ok if offline_core else (core_ok and bool(blender))
+    return ok, data, warnings
+
+
+def _delegate_py(script: str, args: Sequence[str]) -> dict[str, Any]:
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / script), *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise SubprocessFailureError(
+            f"Delegated command failed: {script} {' '.join(args)}",
+            details={"returncode": proc.returncode, "stderr": proc.stderr[-2000:], "stdout": proc.stdout[-2000:]},
+        )
+    text = proc.stdout.strip()
+    if text:
+        try:
+            return {"output": json.loads(text), "stderr": proc.stderr.strip()}
+        except json.JSONDecodeError:
+            return {"output": text, "stderr": proc.stderr.strip()}
+    return {"output": "", "stderr": proc.stderr.strip()}
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="production_studio.py",
+        description="Unified 12-verb Studio controller (all verbs accept --json).",
+    )
+    ap.add_argument("--json", action="store_true", help="Emit studio-cli/v1 JSON envelope on stdout.")
+    sub = ap.add_subparsers(dest="verb", required=True)
+
+    # 1. project
+    vp = sub.add_parser("project", help="Project lifecycle, snapshots, resume, migration, archive.")
+    ps = vp.add_subparsers(dest="action", required=True)
+    p = ps.add_parser("new", help="Create a new project workspace.")
+    p.add_argument("name")
+    p.add_argument("--mode", choices=("reference", "script", "hybrid"), default="script")
+    p.add_argument("--source", required=True)
+    p.add_argument("--reference")
+    p.add_argument("--full", action="store_true")
+    p.add_argument("--vlm", action="store_true")
+    p.add_argument("--cuts")
+    p = ps.add_parser("resume", help="Resume project from ProjectSnapshot.")
+    p.add_argument("project")
+    p = ps.add_parser("migrate", help="Non-mutating RC2 project migration to project-snapshot/v1.")
+    p.add_argument("src")
+    p.add_argument("dst")
+    p = ps.add_parser("status", help="Inspect project workflow and snapshot status.")
+    p.add_argument("project")
+    p = ps.add_parser("archive", help="Archive a project directory to a tar.gz bundle.")
+    p.add_argument("project")
+    p.add_argument("output")
+
+    # 2. intake
+    vi = sub.add_parser("intake", help="Source intake, frame extraction, tracking, observations.")
+    isub = vi.add_subparsers(dest="action", required=True)
+    p = isub.add_parser("analyze", help="Analyze source and build production evidence.")
+    p.add_argument("project")
+    p = isub.add_parser("frames", help="Inspect frame count/stream metadata of a source video.")
+    p.add_argument("media")
+    p = isub.add_parser("track", help="Track a role bounding box in a shot.")
+    p.add_argument("project")
+    p.add_argument("shot")
+    p.add_argument("role")
+    p.add_argument("--box", nargs=4, type=float, required=True)
+    p.add_argument("--start", type=int)
+    p.add_argument("--end", type=int)
+    p = isub.add_parser("observe", help="Inspect existing production_evidence/evidence.json.")
+    p.add_argument("project")
+
+    # 3. plan
+    vpl = sub.add_parser("plan", help="Plan initialization, validation, beats, shots, disk budget.")
+    plsub = vpl.add_subparsers(dest="action", required=True)
+    p = plsub.add_parser("init", help="Initialize plan metadata via workflow.gate_plan.")
+    p.add_argument("project")
+    p = plsub.add_parser("validate", help="Validate project structure and plan.")
+    p.add_argument("project")
+    p = plsub.add_parser("beats", help="List beats in plan.json or reference_plan.json.")
+    p.add_argument("project")
+    p = plsub.add_parser("shots", help="List shots across beats.")
+    p.add_argument("project")
+    p = plsub.add_parser("budget", help="Estimate project render disk budget.")
+    p.add_argument("project")
+    p.add_argument("--frames", type=int, required=True)
+    p.add_argument("--width", type=int, default=1920)
+    p.add_argument("--height", type=int, default=1080)
+
+    # 4. asset
+    va = sub.add_parser("asset", help="Asset inventory, CAS registry, construction build, inspect, turnaround.")
+    asub = va.add_subparsers(dest="action", required=True)
+    p = asub.add_parser("list", help="List registered and discovered assets.")
+    p.add_argument("--query", default="")
+    p = asub.add_parser("search", help="Search asset inventory.")
+    p.add_argument("query")
+    p = asub.add_parser("register", help="Register an asset file into CAS asset_registry.")
+    p.add_argument("asset_id")
+    p.add_argument("path")
+    p.add_argument("--revision", default="v1")
+    p.add_argument("--license", dest="source_license", default="CC0-1.0")
+    p.add_argument("--producer", default="cli")
+    p = asub.add_parser("build", help="Delegate to visual_asset_engine.construction.service.")
+    p.add_argument("args", nargs=argparse.REMAINDER)
+    p = asub.add_parser("inspect", help="Inspect asset metadata via CAS registry or visual_asset_studio.")
+    p.add_argument("asset_id")
+    p = asub.add_parser("turnaround", help="Render multi-angle turnaround (requires Blender).")
+    p.add_argument("asset")
+    p.add_argument("output")
+    p.add_argument("--cpu", action="store_true")
+
+    # 5. world
+    vw = sub.add_parser("world", help="World build, dressing, inspection, and export via studio_tools.")
+    wsub = vw.add_subparsers(dest="action", required=True)
+    for act in ("build", "dress", "inspect", "export"):
+        p = wsub.add_parser(act, help=f"World {act} operation.")
+        p.add_argument("args", nargs=argparse.REMAINDER)
+
+    # 6. character
+    vc = sub.add_parser("character", help="Character inspect, face list, bind, smoke.")
+    csub = vc.add_subparsers(dest="action", required=True)
+    for act in ("inspect", "face", "bind", "smoke"):
+        p = csub.add_parser(act, help=f"Character {act} operation.")
+        p.add_argument("args", nargs=argparse.REMAINDER)
+
+    # 7. motion
+    vm = sub.add_parser("motion", help="Motion compile, retarget, solve, smoke.")
+    msub = vm.add_subparsers(dest="action", required=True)
+    for act in ("compile", "retarget", "solve", "smoke"):
+        p = msub.add_parser(act, help=f"Motion {act} operation.")
+        p.add_argument("args", nargs=argparse.REMAINDER)
+
+    # 8. physics
+    vph = sub.add_parser("physics", help="Physics bake, verify, smoke.")
+    phsub = vph.add_subparsers(dest="action", required=True)
+    for act in ("bake", "verify", "smoke"):
+        p = phsub.add_parser(act, help=f"Physics {act} operation.")
+        p.add_argument("args", nargs=argparse.REMAINDER)
+
+    # 9. render
+    vr = sub.add_parser("render", help="Proxy previs, preflight stills, shot, sequence, batch.")
+    rsub = vr.add_subparsers(dest="action", required=True)
+    p = rsub.add_parser("previs", help="Render proxy previsualization animatic.")
+    p.add_argument("project")
+    p.add_argument("output")
+    p = rsub.add_parser("still", help="Render diagnostic preflight stills (requires Blender).")
+    p.add_argument("project")
+    p.add_argument("output")
+    p.add_argument("--quality", choices=("preview", "final"), default="preview")
+    p.add_argument("--budget", type=int, default=12)
+    p = rsub.add_parser("shot", help="Evaluate gate_render for a shot/project.")
+    p.add_argument("project")
+    p.add_argument("--quality", choices=("preview", "final"), default="preview")
+    p = rsub.add_parser("sequence", help="Render sequence batch for a single project.")
+    p.add_argument("project")
+    p.add_argument("--quality", choices=("preview", "final"), default="preview")
+    p.add_argument("--jobs", type=int, default=None)
+    p.add_argument("--resume", action="store_true")
+    p = rsub.add_parser("batch", help="Render multiple projects.")
+    p.add_argument("quality", choices=("preview", "final"))
+    p.add_argument("names", nargs="+")
+    p.add_argument("--jobs", type=int, default=None)
+    p.add_argument("--resume", action="store_true")
+
+    # 10. audio
+    vau = sub.add_parser("audio", help="Voice synthesis, alignment, mixing, and PCM/sync checks.")
+    ausub = vau.add_subparsers(dest="action", required=True)
+    p = ausub.add_parser("voice", help="Generate narration (blocked in reference mode).")
+    p.add_argument("project")
+    p.add_argument("--target", type=float, required=True)
+    for act in ("align", "mix"):
+        p = ausub.add_parser(act, help=f"Audio {act} operation.")
+        p.add_argument("args", nargs=argparse.REMAINDER)
+    p = ausub.add_parser("check", help="Verify decoded PCM rate/channels/drift of a media file.")
+    p.add_argument("media")
+    p.add_argument("--rate", type=int, default=48000)
+    p.add_argument("--channels", type=int, default=2)
+    p.add_argument("--tolerance", type=int, default=0)
+
+    # 11. verify
+    vv = sub.add_parser("verify", help="Preflight, audit, regression, doctor, smoke, capabilities, benchmark.")
+    vsub = vv.add_subparsers(dest="action", required=True)
+    p = vsub.add_parser("preflight", help="Run still preflight checks (requires Blender).")
+    p.add_argument("project")
+    p.add_argument("output")
+    p.add_argument("--quality", choices=("preview", "final"), default="preview")
+    p.add_argument("--budget", type=int, default=12)
+    p = vsub.add_parser("audit", help="Verify video/audio stream metadata of a rendered film.")
+    p.add_argument("project")
+    p.add_argument("--quality", choices=("preview", "final"), default="final")
+    p = vsub.add_parser("regression", help="Run isolated unittest suites against a frozen Studio archive.")
+    p.add_argument("archive")
+    p.add_argument("--suite", action="append", default=[])
+    p.add_argument("--output")
+    p.add_argument("--timeout", type=float, default=600.0)
+    p = vsub.add_parser("doctor", help="Check Python, core deps, libcairo2, FFmpeg filters, and Blender.")
+    p.add_argument("--offline-core", action="store_true", help="Pass when offline core deps are healthy even if Blender is absent.")
+    p = vsub.add_parser("smoke", help="Run native Blender smoke suites (requires Blender).")
+    p = vsub.add_parser("capabilities", help="Inspect declarative capability catalog (planning deferred to P04).")
+    p.add_argument("subop", nargs="?", default="catalog")
+    p = vsub.add_parser("benchmark", help="Run or verify native fabrication diagnostic benchmark.")
+    p.add_argument("operation", choices=("run", "verify"))
+    p.add_argument("output")
+
+    # 12. release
+    vrel = sub.add_parser("release", help="Release gate approval, packaging, leak scanning, edition builds.")
+    relsub = vrel.add_subparsers(dest="action", required=True)
+    p = relsub.add_parser("approve", help="Evaluate workflow.gate_release for a project.")
+    p.add_argument("project")
+    p = relsub.add_parser("package", help="Package edition archive and SHA-256 manifest after leak scan.")
+    p.add_argument("--bucket", choices=("latest", "rrs"), required=True)
+    p.add_argument("--output-dir", required=True)
+    p.add_argument("--archive", action="store_true")
+    p = relsub.add_parser("scan-leaks", help="Scan edition bucket or path for private leaks (exit 3 on hit).")
+    p.add_argument("--bucket", choices=("latest", "rrs"), default="rrs")
+    p.add_argument("--path", action="append", default=[])
+    p = relsub.add_parser("edition", help="Emit edition manifest and run private-leak scan.")
+    p.add_argument("--bucket", choices=("latest", "rrs"), required=True)
+    p.add_argument("--output-dir")
+    p.add_argument("--archive", action="store_true")
+
+    return ap
+
+
+def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
+    verb, act = args.verb, args.action
+    warnings: list[str] = []
+
+    if verb == "project":
+        from production_engine import project_state, workflow
+
+        if act == "new":
+            res = str(workflow.initialize(args.name, args.mode, args.source, args.reference, args.full, args.vlm, args.cuts))
+            return True, {"project": res}, warnings
+        if act == "resume":
+            d = _resolve_project(args.project)
+            return True, project_state.resume_project(d), warnings
+        if act == "migrate":
+            src = Path(args.src).resolve()
+            dst = Path(args.dst).resolve()
+            if not src.is_dir():
+                raise SchemaError(f"Source project directory does not exist: {src}")
+            return True, project_state.migrate_rc2_project(src, dst), warnings
+        if act == "status":
+            d = _resolve_project(args.project)
+            data = {"workflow": workflow.status(d)}
+            if (d / "project_snapshot.json").is_file():
+                data["snapshot"] = project_state.load_snapshot(d).to_dict()
+            return True, data, warnings
+        if act == "archive":
+            d = _resolve_project(args.project)
+            out = Path(args.output).resolve()
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=out.parent, prefix=".archive-", suffix=".tar.gz", delete=False) as tf:
+                tmp = Path(tf.name)
+            try:
+                with tarfile.open(tmp, "w:gz") as tar:
+                    tar.add(d, arcname=d.name)
+                os.replace(tmp, out)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+            return True, {"archive": str(out), "size_bytes": out.stat().st_size}, warnings
+
+    if verb == "intake":
+        from production_engine import evidence, workflow
+
+        if act == "analyze":
+            d = _resolve_project(args.project)
             with workflow.lock(d):
-                e=evidence.build(d);result={'shots':len(e['shots']),'candidate_cuts':len(e['candidate_cuts']),'path':str(d/'production_evidence/evidence.json')}
-        elif c=='track':
+                e = evidence.build(d)
+            return True, {"shots": len(e["shots"]), "candidate_cuts": len(e["candidate_cuts"]), "path": str(d / "production_evidence/evidence.json")}, warnings
+        if act == "frames":
+            from studio_core.io import ffprobe_json
+
+            return True, ffprobe_json(Path(args.media).resolve(strict=True)), warnings
+        if act == "track":
             from reference_engine.tracking import build
-            with workflow.lock(d):result=str(build(d,a.shot,a.role,a.box,a.start,a.end))
-        elif c in ('propose-grade','apply-grade'):
-            from cinematic_engine import match
+
+            d = _resolve_project(args.project)
             with workflow.lock(d):
-                if workflow.mode(d)!='reference':raise ValueError('Grade matching requires a reference production')
-                if c=='propose-grade':
-                    workflow.verify(d,'preview');result=str(match.propose(d,a.shot))
-                else:result=match.apply(d)
-        elif c=='validate':result=workflow.validate(d)
-        elif c=='status':result=workflow.status(d)
-        elif c=='voice':
-            if workflow.mode(d)=='reference':raise ValueError('Do not retime source audio in reference mode')
-            from production_engine import kernel
-            if kernel.enrolled(d):raise ValueError('Narration is protected after design enrollment')
-            if not 0<a.target<3600:raise ValueError('Target duration must be positive and under one hour')
-            with workflow.lock(d):run([sys.executable,ROOT/'make_video.py','voice',a.name,'--target',a.target],cwd=ROOT)
-            result='Narration prepared; inspect timings.'
-        elif c=='verify':result=workflow.verify(d,a.quality)
-        elif c=='budget':result=workflow.disk_budget(d,a.frames,a.width,a.height)
-    print(json.dumps(result,indent=2,ensure_ascii=False));return 0
-if __name__=='__main__':
-    try:sys.exit(main())
-    except (ValueError,OSError,KeyError,RuntimeError,TypeError,ImportError,IndexError,subprocess.CalledProcessError) as e:sys.exit(f'ERROR: {e}')
+                return True, {"track_file": str(build(d, args.shot, args.role, args.box, args.start, args.end))}, warnings
+        if act == "observe":
+            d = _resolve_project(args.project)
+            ep = d / "production_evidence/evidence.json"
+            if not ep.is_file():
+                raise SchemaError(f"Evidence file missing: {ep}; run `intake analyze` first")
+            return True, read_json_strict(ep), warnings
+
+    if verb == "plan":
+        from production_engine import workflow
+
+        d = _resolve_project(args.project)
+        if act == "init":
+            return True, workflow.gate_plan(d), warnings
+        if act == "validate":
+            return True, workflow.validate(d), warnings
+        if act in ("beats", "shots"):
+            plan_file = d / ("reference_plan.json" if (d / "reference_plan.json").is_file() else "plan.json")
+            if not plan_file.is_file():
+                raise SchemaError(f"No plan.json or reference_plan.json in {d}")
+            doc = read_json_strict(plan_file)
+            beats = doc.get("beats", [])
+            if act == "beats":
+                return True, {"source": plan_file.name, "beats": beats}, warnings
+            shots = []
+            for idx, b in enumerate(beats):
+                shots.append({"beat": idx, "shot_id": b.get("shot_id", f"s{idx:03d}"), "keys": sorted(b.keys())})
+            return True, {"source": plan_file.name, "shots": shots}, warnings
+        if act == "budget":
+            return True, workflow.disk_budget(d, args.frames, args.width, args.height), warnings
+
+    if verb == "asset":
+        from production_engine import inventory
+        from production_engine.asset_registry import AssetRegistry
+
+        if act == "list":
+            return True, inventory.catalog(args.query), warnings
+        if act == "search":
+            return True, inventory.catalog(args.query), warnings
+        if act == "register":
+            reg = AssetRegistry()
+            src = Path(args.path).resolve(strict=True)
+            rec = reg.register_file(
+                args.asset_id,
+                src,
+                revision_id=args.revision,
+                source_license=args.source_license,
+                producer_id=args.producer,
+            )
+            return True, rec, warnings
+        if act == "build":
+            from visual_asset_engine.construction.service import main as construction_main
+
+            rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+            rc = construction_main(rest)
+            return rc == 0, {"returncode": rc}, warnings
+        if act == "inspect":
+            reg = AssetRegistry()
+            rec = reg.get(args.asset_id)
+            if rec is not None:
+                return True, rec, warnings
+            return True, inventory.catalog(args.asset_id), warnings
+        if act == "turnaround":
+            from visual_asset_engine.turnaround import render
+
+            out = render(args.asset, args.output, args.cpu)
+            return True, {"output": str(out)}, warnings
+
+    if verb == "world":
+        rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+        return True, _delegate_py("studio_tools.py", rest or [act]), warnings
+
+    if verb == "character":
+        rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+        if act == "smoke":
+            return True, _delegate_py("character_studio.py", ["smoke", *rest]), warnings
+        if act == "face":
+            return True, _delegate_py("character_studio.py", ["face-list", *rest]), warnings
+        if act == "inspect":
+            return True, _delegate_py("character_studio.py", ["inspect", *rest]), warnings
+        return True, _delegate_py("studio_tools.py", rest or ["starter-catalog"]), warnings
+
+    if verb == "motion":
+        rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+        if act == "smoke":
+            return True, _delegate_py("motion_studio.py", ["smoke", *rest]), warnings
+        return True, _delegate_py("motion_studio.py", rest or ["list"]), warnings
+
+    if verb == "physics":
+        rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+        if act == "smoke":
+            return True, _delegate_py("physics_studio.py", ["smoke", *rest]), warnings
+        return True, _delegate_py("physics_studio.py", rest or ["list"]), warnings
+
+    if verb == "render":
+        from production_engine import workflow
+
+        if act == "previs":
+            from production_engine.runtime import progressive_previs
+
+            d = _resolve_project(args.project)
+            return True, progressive_previs.render(d, args.output), warnings
+        if act == "still":
+            from production_engine.verify import still_preflight
+
+            d = _resolve_project(args.project)
+            return True, still_preflight.render(d, args.output, args.quality, args.budget), warnings
+        if act == "shot":
+            d = _resolve_project(args.project)
+            res = workflow.gate_render(d, args.quality)
+            ok = res.get("status") == "pass"
+            if not ok:
+                raise GateFailureError(f"Render gate failed for {d.name}", details=res)
+            return True, res, warnings
+        if act == "sequence":
+            import settings
+
+            jobs = args.jobs if args.jobs is not None else settings.load()["render_jobs"]
+            return True, workflow.batch([args.project], args.quality, jobs, args.resume), warnings
+        if act == "batch":
+            import settings
+
+            jobs = args.jobs if args.jobs is not None else settings.load()["render_jobs"]
+            return True, workflow.batch(args.names, args.quality, jobs, args.resume), warnings
+
+    if verb == "audio":
+        if act == "voice":
+            from production_engine import kernel, workflow
+
+            d = _resolve_project(args.project)
+            if workflow.mode(d) == "reference":
+                raise GateFailureError("Do not retime source audio in reference mode")
+            if kernel.enrolled(d):
+                raise GateFailureError("Narration is protected after design enrollment")
+            if not 0 < args.target < 3600:
+                raise SchemaError("Target duration must be positive and under one hour")
+            with workflow.lock(d):
+                run_checked([sys.executable, str(ROOT / "make_video.py"), "voice", args.project, "--target", str(args.target)], cwd=ROOT)
+            return True, {"status": "prepared", "project": str(d)}, warnings
+        if act in ("align", "mix"):
+            rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+            return True, _delegate_py("studio_tools.py", rest or ["tool-catalog"]), warnings
+        if act == "check":
+            from production_engine.time_contracts import verify_decoded_pcm
+
+            return True, verify_decoded_pcm(Path(args.media).resolve(strict=True), args.rate, args.channels, tolerance_samples=args.tolerance), warnings
+
+    if verb == "verify":
+        if act == "doctor":
+            return _run_doctor(offline_core=args.offline_core)
+        if act == "preflight":
+            from production_engine.verify import still_preflight
+
+            d = _resolve_project(args.project)
+            return True, still_preflight.render(d, args.output, args.quality, args.budget), warnings
+        if act == "audit":
+            from production_engine import workflow
+
+            d = _resolve_project(args.project)
+            return True, workflow.verify(d, args.quality), warnings
+        if act == "regression":
+            from tests.regression_runner import run_regression
+
+            suites = args.suite or ["tests/core", "tests/docs_contracts"]
+            res = run_regression(
+                Path(args.archive).resolve(strict=True),
+                suites=suites,
+                output=Path(args.output).resolve() if args.output else None,
+                timeout=args.timeout,
+            )
+            return bool(res.get("passed", False)), res, warnings
+        if act == "smoke":
+            import settings
+
+            if not settings.blender_exe(required=False):
+                raise RuntimeError("Blender unavailable; no actual acceptance renders run")
+            outputs = {}
+            for cli in ("cinematic.py", "character_studio.py", "motion_studio.py", "physics_studio.py", "visual_asset_studio.py"):
+                outputs[cli] = _delegate_py(cli, ["smoke"])
+            return True, outputs, ["Inspect actual renders; smoke is not final visual acceptance."]
+        if act == "capabilities":
+            from production_engine.capability_utilization import catalog
+
+            return True, catalog(), ["Capability planning/audit execution is deferred to P04."]
+        if act == "benchmark":
+            from fabrication_engine import benchmark
+
+            return True, getattr(benchmark, args.operation)(args.output), warnings
+
+    if verb == "release":
+        from production_engine import editions, workflow
+
+        if act == "approve":
+            d = _resolve_project(args.project)
+            res = workflow.gate_release(d)
+            if res.get("status") != "pass":
+                raise GateFailureError(f"Release gate failed for {d.name}", details=res)
+            return True, res, warnings
+        if act == "scan-leaks":
+            explicit = [Path(p).resolve() for p in args.path] if args.path else None
+            res = editions.scan_leaks(ROOT, args.bucket, paths=explicit)
+            if not res["ok"]:
+                raise GateFailureError(
+                    f"Private-leak scan failed for bucket '{args.bucket}' ({len(res['hits'])} hit(s))",
+                    details=res,
+                )
+            return True, res, warnings
+        if act in ("package", "edition"):
+            res = editions.package_edition(
+                ROOT,
+                args.bucket,
+                output_dir=args.output_dir,
+                write_archive=args.archive,
+            )
+            return True, res, warnings
+
+    raise SchemaError(f"Unknown command: {verb} {act}")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    json_mode, cleaned = _extract_json_flag(raw)
+    parser = _build_parser()
+    try:
+        args = parser.parse_args(cleaned)
+    except SystemExit as exc:
+        code = int(exc.code) if isinstance(exc.code, int) else 2
+        if json_mode and code != 0:
+            _emit(
+                ok=False,
+                verb=" ".join(cleaned[:2]) if cleaned else "cli",
+                error={"code": "USAGE_ERROR", "message": "Invalid CLI arguments", "details": {}},
+                json_mode=True,
+            )
+        return code
+
+    verb_label = f"{args.verb} {args.action}"
+    try:
+        ok, data, warnings = _dispatch(args)
+        _emit(ok=ok, verb=verb_label, data=data, warnings=warnings, json_mode=json_mode)
+        return 0 if ok else 1
+    except GateFailureError as exc:
+        _emit(ok=False, verb=verb_label, error={"code": exc.code, "message": str(exc), "details": exc.details}, json_mode=json_mode)
+        return 3
+    except ResourceLimitError as exc:
+        _emit(ok=False, verb=verb_label, error={"code": exc.code, "message": str(exc), "details": exc.details}, json_mode=json_mode)
+        return 4
+    except (SchemaError, PathSafetyError) as exc:
+        _emit(ok=False, verb=verb_label, error={"code": exc.code, "message": str(exc), "details": exc.details}, json_mode=json_mode)
+        return 2
+    except StudioError as exc:
+        _emit(ok=False, verb=verb_label, error={"code": exc.code, "message": str(exc), "details": exc.details}, json_mode=json_mode)
+        return exc.exit_code or 1
+    except (ValueError, OSError, KeyError, RuntimeError, TypeError, ImportError, IndexError, subprocess.CalledProcessError) as exc:
+        _emit(ok=False, verb=verb_label, error={"code": type(exc).__name__, "message": str(exc), "details": {}}, json_mode=json_mode)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

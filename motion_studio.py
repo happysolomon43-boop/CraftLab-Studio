@@ -33,5 +33,6 @@ def main():
         run_smoke(a.out,a.cpu)
 
 if __name__=='__main__':
+    print('DEPRECATED: Use `python3 production_studio.py motion ...` (legacy shim retained until P12).',file=sys.stderr)
     try:main()
     except (ValueError,KeyError,IndexError,RuntimeError,FileNotFoundError) as e:sys.exit(f'ERROR: {e}')

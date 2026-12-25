@@ -110,10 +110,11 @@ def blender_bridge(action,source,out,mapping=None):
     import settings
     p=Path(source).resolve(strict=True);need(p.suffix.lower() in FORMATS,'Unsupported model format');b=settings.blender_exe(required=False);need(bool(b),'Blender required for model inventory/extraction');out=Path(out).resolve();need(not out.exists(),'Output already exists');out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as t:
-        stage=Path(t)/'out';stage.mkdir();cmd=[b,'-b','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',ROOT/'visual_asset_engine/blender_bridge.py','--',action,p,stage]
+        from blender_runtime import run_managed
+        stage=Path(t)/'out';stage.mkdir();script_args=[action,p,stage]
         if action=='extract':
-            m=read(mapping);need(set(m)==set(BODY_PARTS) and all(isinstance(v,str) and v for v in m.values()) and len(set(m.values()))==6,'Mapping must name six distinct mesh objects');mp=Path(t)/'mapping.json';write(mp,m);cmd.append(mp)
-        run(cmd,cwd=ROOT);need((stage/'inventory.json').is_file(),'Blender inventory missing');stage.rename(out)
+            m=read(mapping);need(set(m)==set(BODY_PARTS) and all(isinstance(v,str) and v for v in m.values()) and len(set(m.values()))==6,'Mapping must name six distinct mesh objects');mp=Path(t)/'mapping.json';write(mp,m);script_args.append(mp)
+        run_managed(ROOT/'visual_asset_engine/blender_bridge.py',script_args,project_dir=out.parent,job_id=f'model_bridge_{action}',executable=b,cwd=ROOT);need((stage/'inventory.json').is_file(),'Blender inventory missing');stage.rename(out)
     return out
 
 

@@ -31,8 +31,9 @@ if not IN_BLENDER:
     exe = _settings().blender_exe()
     tmp = os.path.splitext(out)[0] + "_tiles"
     os.makedirs(tmp, exist_ok=True)
-    subprocess.run([exe, "-b", "--factory-startup", "-P", os.path.abspath(__file__), "--", tmp] + ids, check=True,
-                   capture_output=True)
+    sys.path.insert(0, ROOT)
+    from blender_runtime import run_managed
+    run_managed(os.path.abspath(__file__), [tmp] + ids, project_dir=os.path.dirname(os.path.abspath(out)), job_id="model_preview", executable=exe, capture_output=True)
     from PIL import Image, ImageDraw
     tiles = [os.path.join(tmp, i + ".png") for i in ids]
     cols = min(5, len(ids)); rows = (len(ids) + cols - 1) // cols

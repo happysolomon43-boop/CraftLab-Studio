@@ -74,14 +74,16 @@ def bake(specs):
 def run_blender(job):
     os.makedirs(OUT, exist_ok=True)
     jp = os.path.join(OUT, "_job.json")
-    json.dump(job, open(jp, "w"), indent=1)
-    cmd = [blender_exe(), "-b", "--python", os.path.join(HERE, "thumb_blender.py"), "--", jp]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if "THUMBS DONE" not in r.stdout:
-        print(r.stdout[-5000:])
-        print(r.stderr[-3000:])
+    from studio_core.io import write_json_atomic
+    write_json_atomic(jp, job, indent=1)
+    from blender_runtime import run_managed
+    r = run_managed(os.path.join(HERE, "thumb_blender.py"), [jp], project_dir=OUT, job_id="thumb_render", executable=blender_exe(), capture_output=True)
+    out = r.get("stdout", "")
+    if "THUMBS DONE" not in out:
+        print(out[-5000:])
+        print(r.get("stderr", "")[-3000:])
         sys.exit("render failed")
-    for line in r.stdout.splitlines():
+    for line in out.splitlines():
         if line.startswith("WROTE"):
             print(line)
 

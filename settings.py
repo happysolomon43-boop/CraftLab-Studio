@@ -75,13 +75,18 @@ def blender_exe(required=True):
                   os.path.expanduser("~/Applications/Blender.app/Contents/MacOS/Blender")]
     else:
         cands += ["/usr/bin/blender", "/snap/bin/blender"]
+    import subprocess
     for c in cands:
         if c:
             c = os.path.expanduser(c)
             found = shutil.which(c)
             if found or (os.path.isfile(c) and os.access(c, os.X_OK)):
                 path = os.path.abspath(found or c)
-                executable_identity(path)
+                try:
+                    executable_identity(path)
+                except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                    print(f"WARNING: skipping unusable Blender candidate {path}: {exc}", file=sys.stderr)
+                    continue
                 return path
     if required:
         sys.exit("Blender was not found. Install it free from https://www.blender.org/download/ "

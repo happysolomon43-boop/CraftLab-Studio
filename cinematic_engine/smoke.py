@@ -23,8 +23,8 @@ def run_smoke(out,profiles=('standard','cinematic','ultra'),cpu=False):
             if profile!='standard': overrides.update(preview_samples=8,final_samples=8,lighting={'rig':'portrait','volume_density':.005,'volume_bounds':{'center':[0,0,3],'size':[16,16,8]}},camera={'focus_mode':'actor','focus_actor':'hero','aperture':4.,'smooth_frames':2,'frame_subjects':['hero']},materials={'rules':[{'match':'cine_glass*','kind':'glass'},{'match':'cine_water*','kind':'water'}]})
             if cpu: overrides.update(backend='cycles',device='cpu')
             data['cinematic']=config.resolve(overrides); bake=folder/'bake.json'; anim.save(data,str(bake))
-            cmd=[blender,'-b','--python-exit-code','1','--python',str(root/'bounce'/'render'/'blender_render.py'),'--',str(bake),str(fdir),'--res','180x320','--samples','8','--quality',quality,'--frames','1-2']
-            with (folder/'render.log').open('w',encoding='utf8') as log: subprocess.run(cmd,cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+            from blender_runtime import run_managed
+            run_managed(root/'bounce'/'render'/'blender_render.py', [bake, fdir, '--res', '180x320', '--samples', '8', '--quality', quality, '--frames', '1-2'], project_dir=out, job_id=f'cinematic_smoke_{profile}_{quality}', executable=blender, cwd=root, log_path=folder/'render.log')
             report=json.loads((folder/'cinematic_render_report.json').read_text()); files=sorted(fdir.glob('*.png'))
             if [int(f.stem) for f in files]!=[1,2]: raise RuntimeError(f'{folder}: unexpected frame sequence')
             for f in files:

@@ -38,5 +38,6 @@ def main():
         from character_engine.smoke import run_smoke
         run_smoke(a.out,a.cpu)
 if __name__=='__main__':
+    print('DEPRECATED: Use `python3 production_studio.py character ...` (legacy shim retained until P12).',file=sys.stderr)
     try:main()
     except (ValueError,KeyError,RuntimeError,FileNotFoundError) as e:sys.exit(f'ERROR: {e}')
