@@ -369,7 +369,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--archive", dest="archive_opt", default=None)
     p.add_argument("--suite", action="append", default=[])
     p.add_argument("--output")
-    p.add_argument("--timeout", type=float, default=600.0)
+    p.add_argument("--timeout", type=int, default=600)
     p = vsub.add_parser("doctor", help="Check Python, core deps, libcairo2, FFmpeg filters, and Blender.")
     p.add_argument("--offline-core", action="store_true", help="Pass when offline core deps are healthy even if Blender is absent.")
     p = vsub.add_parser("smoke", help="Run native Blender smoke suites (requires Blender).")
@@ -617,7 +617,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             d = _resolve_project(args.project)
             return True, workflow.verify(d, args.quality), warnings
         if act == "regression":
-            from tests.regression_runner import run_regression
+            from tests.regression_runner import run as run_regression
 
             archive_arg = args.archive_opt or args.archive
             if not archive_arg:
@@ -625,11 +625,11 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             suites = args.suite or ["tests/core", "tests/docs_contracts"]
             res = run_regression(
                 Path(archive_arg).resolve(strict=True),
-                suites=suites,
                 output=Path(args.output).resolve() if args.output else None,
-                timeout=args.timeout,
+                suites=suites,
+                timeout=int(args.timeout),
             )
-            return bool(res.get("passed", False)), res, warnings
+            return bool(res.get("all_suites_passed", False)), res, warnings
         if act == "smoke":
             import settings
 

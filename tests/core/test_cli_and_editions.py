@@ -96,6 +96,51 @@ class CliAndEditionsTests(unittest.TestCase):
             self.assertFalse(doc["ok"])
             self.assertGreater(len(doc["error"]["details"]["hits"]), 0)
 
+    def test_setup_studio_drive_fails_closed_when_unset(self) -> None:
+        env = {k: v for k, v in __import__("os").environ.items() if k not in ("STUDIO_DRIVE_SOURCE", "STUDIO_DRIVE_FOLDER_URL", "STUDIO_DRIVE_API_KEY")}
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "setup_studio_drive.py"), "--register-only"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 2, msg=proc.stdout + proc.stderr)
+        self.assertIn("STUDIO_DRIVE_SOURCE", proc.stderr)
+
+    def test_dependency_lock_verify_offline(self) -> None:
+        lock = ROOT / "requirements.lock"
+        wheelhouse = ROOT / "wheelhouse"
+        if not wheelhouse.is_dir():
+            self.skipTest("Offline wheelhouse directory absent (gitignored)")
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "dependency_lock.py"), "verify", "--wheelhouse", str(wheelhouse), "--lock", str(lock)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+        doc = json.loads(proc.stdout)
+        self.assertTrue(doc["ok"])
+        self.assertGreaterEqual(doc["packages"], 10)
+
+    def test_verify_regression_accepts_archive_flag(self) -> None:
+        proc = subprocess.run(
+            [*CLI, "verify", "regression", "--help"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("--archive", proc.stdout)
+        missing = subprocess.run(
+            [*CLI, "verify", "regression", "--json"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(missing.returncode, 2, msg=missing.stdout + missing.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
