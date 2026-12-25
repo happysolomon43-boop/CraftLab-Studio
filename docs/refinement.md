@@ -62,3 +62,38 @@ Each pass emits `shot · frames · defect · axis · owner_stage` or `CLEAN` cit
   - *Attempt 1:* Diagnose root cause, apply targeted upstream fix, re-verify affected gate.
   - *Attempt 2:* Try a different root-cause hypothesis or route, re-verify affected gate + neighbor continuity.
   - *Strike 2 (still failing):* Stop blind iteration. Escalate with the Critique Packet, hypothesis diff, cost spent, and 2–3 concrete options (simplify staging, swap route, request executive-producer call, or mark `exempt` with signed rationale).
+
+## 6. Symptom → Owner-Stage Routing Table (Rewind to Root Cause)
+
+Fix every defect at the **earliest stage that owns it** (`K5`), never by masking downstream:
+
+| Visible Symptom | Owner Stage | Surgical Action |
+| --- | --- | --- |
+| Same generic room regardless of source | **Understand / Engineer** | Complete Location Registry + Set Dossier + plan-view layout before building geometry |
+| Floor and four walls only / sparse set | **Engineer / Manufacture** | Raise `W2` structural detail and `W4` dressing density to match visible source/brief |
+| Primitive blobs or flat single-hex walls | **Manufacture / Look** | Sculpt/subdivide silhouette (`S1–S4`) and apply sampled albedo + roughness variation |
+| Floating, clipped, or mis-scaled props | **Manufacture / Integrate** | Lock bottom contact to `Z = 0` resting plane, verify BVH grounding & OBB clearance |
+| Camera-side wall blocks view | **Engineer / Integrate** | Mark camera-side shell as `cutaway` or adjust blocking marks / camera azimuth |
+| Light from wrong side / flat lighting | **Realize (Light)** | Read shadow direction first; reposition key/practicals before touching color grade |
+| Mood faked solely by LUT/grade | **Realize (Light)** | Reset grade, fix key/fill contrast and practical motivation first, then grade |
+| Voice buried or muddled | **Realize (Sound)** | Rebalance stem gains, dialogue-first ducking, and music level before mastering |
+| A/V drift across cuts | **Understand (Clock)** | Check rational `FrameClock`, word alignment, and source `pcm_sha256` |
+| FX in wrong place or wrong timing | **Elevate (FX)** | Check emitter socket anchor, collision bounds, and hash-pinned cache range |
+| Slow stretch / dead pacing | **Understand / Previsualize / Realize** | Re-check heat allocation (`H0–H3`), reading windows, and secondary action |
+| Over-busy frame | **Restraint pass** | Remove the weakest unmotivated elevation (`K4`) |
+| Door/prop resets on reverse angle | **Integrate / Continuity** | Bind both shots to one shared world + `StateDelta` handoff |
+
+## 7. Reference Similarity Scorecard (`M1–M8`) & Convergence Discipline
+
+When reconstructing a referenced environment or hero prop, evaluate all eight axes (diagnostic leads alongside visual critique):
+
+- **M1 Layout:** Top-5 major masses align within `~10%` of frame width/height.
+- **M2 Proportion & scale:** Relative sizes agree within `~15%` of measured anchors.
+- **M3 Prop recall:** `>= 80%` of hero props and `>= 60%` of identifiable props present and recognizable.
+- **M4 Palette:** Dominant 5 colors share hue family and value separation.
+- **M5 Light:** Key direction, color temperature, and contrast read consistently.
+- **M6 Depth layering:** Foreground, midground, and background planes present; horizon matches.
+- **M7 Atmosphere & mood:** Haze, saturation, and grade agree without masking poor lighting.
+- **M8 Camera framing:** Horizon height, subject scale, and lens feel match the anchor frame.
+
+**Controlled convergence:** Close the highest-consequence finding on the *current* candidate before starting a new experiment. Record preserved strengths explicitly so downstream fixes never silently regress working elements.

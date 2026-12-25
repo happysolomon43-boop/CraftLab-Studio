@@ -99,3 +99,20 @@ Overlaps (`dissolve`, `wipe_*`, `morph`) require `resample: "stretch"` or separa
 - **Camera inside wall/prop:** check `collision: dolly`, shift `az`/height, or adjust blocking marks.
 - **Jump-cut feel:** increase angle delta (`>= 30°`) or shot size step, or sustain one view.
 - **Floaty focus:** set `focus_mode: actor` with `focus_smooth_frames: 12–24`.
+
+## 6. Worked Example: Designing a Shot Before Picking a Camera
+
+> **Relay-race test (`§7.2`):** At a relay pass, the baton exchanges cleanly while the outgoing runner's foot crosses the boundary line. A camera that tracks the baton *conceals* the infringement. A locked side framing holds both hands and feet in one uninterrupted frame so the audience verifies the rule break directly.
+
+Always mark the exact frame where the viewer must **find, compare, anticipate, recognize, or reconsider** an element before choosing a camera path:
+- **Sustained view:** lets the viewer verify an uninterrupted act (staging shifts attention without cutting).
+- **Moving view:** transfers attention continuously as physical access, sightlines, or revelation change.
+- **Hard cut:** compares separated conditions, spaces, or reactions instantaneously.
+
+## 7. Cut Craft, Motion Formulas & Continuity Checks `[C]`
+
+- **Opening velocity & ease-out (rational-clock normalized):** `v0 [%/fr] = 100 × amount × (1 − decay)`; frames to 85% settle `≈ ln(0.15) / ln(decay)` (`0.85 → 12 fr`, `0.93 → 26 fr` at 30-fps baseline—scale proportionally for the active project's rational FPS).
+- **Scale change sanity:** `total_scale ≈ amount + (drift / 100) × fps × seconds`. Lower `amount`, raise `decay` (`0.90–0.95`), or shift weight into `dolly` (`0.6–0.9`) when a move feels lurchy or flat.
+- **Continuity delta:** For conventional cuts on the same subject, aim for `>= 30°` azimuth change or `>= 1` shot-size step; deliberate jump cuts must record an explicit narrative ground.
+- **Pacing diagnostic (never a blind rejection):** `> 3` cuts / `10 s` at `E0–E2` or `> 5` cuts / `10 s` at `E3–E4` warrants checking for needless fragmentation.
+- **Reverse-angle continuity:** A cut back across a room must inherit the exact `StateDelta` (open doors, moved props, light toggles, wear, VFX residues) from the shared world—never re-stage a separate look-alike set per shot.

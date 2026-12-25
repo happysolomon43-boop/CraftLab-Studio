@@ -75,3 +75,12 @@ Score every beat `H0–H3` across **stakes, emotion, reveal, and change**:
 **Three-pass discipline:** (1) Baseline against brief; (2) Upgrade where heat and story demand; (3) Restraint pass—remove any unmotivated flourish or redundant layer.
 
 A waiver or omission must cite a concrete source/design fact, studio limit, or measured cost—never *"not needed"*.
+
+## 6. Rival-Film Check & Evidence-Tagged Coverage
+
+When comparing candidate treatments for an open creative brief:
+- **Hold constraints equal:** Keep words, duration, and finish tier comparable so dramatic staging—not shinier polish—decides the winner.
+- **Name what each option loses:** A credible alternative is never a strawman; state the exact tradeoff (`choice_reason` + `alternatives` in the treatment record).
+- **Recall test:** Temporarily hide your favorite visual flourish. If an ordinary moment, reaction, or piece of geography tells the story more clearly, lead with that instead.
+- **Surface/content register (`K17`):** Every readable sign, label, document, screen, or mark that carries narrative meaning must be listed once with its exact authorized text/asset, minimum reading window, and epistemic tag (`observed`, `stated`, `inferred`, or `authored`).
+- **One set per location:** Cluster shots by shared geography in a **Location Registry** before building assets. Every camera angle of the same room shares one versioned editable world so state changes remain physically consistent across cuts.

@@ -649,15 +649,17 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             return True, getattr(benchmark, args.operation)(args.output), warnings
 
     if verb == "release":
-        from production_engine import editions, workflow
-
         if act == "approve":
+            from production_engine import workflow
+
             d = _resolve_project(args.project)
             res = workflow.gate_release(d)
             if res.get("status") != "pass":
                 raise GateFailureError(f"Release gate failed for {d.name}", details=res)
             return True, res, warnings
         if act == "scan-leaks":
+            from production_engine import editions
+
             explicit = [Path(p).resolve() for p in args.path] if args.path else None
             res = editions.scan_leaks(ROOT, args.bucket, paths=explicit)
             if not res["ok"]:
@@ -667,6 +669,8 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 )
             return True, res, warnings
         if act in ("package", "edition"):
+            from production_engine import editions
+
             res = editions.package_edition(
                 ROOT,
                 args.bucket,
