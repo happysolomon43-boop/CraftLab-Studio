@@ -70,7 +70,7 @@ def compile_recipe(root,d):
             text(c['body'],'exact lettering');num(c['size'],.0001,100);num(c.get('depth',0),0,1);require(c.get('align','CENTER') in ('LEFT','CENTER','RIGHT'),'Invalid text alignment')
             if 'font' in c:inputs.add(c['font']);file(root,c['font'])
         elif kind=='panel':
-            vec(c['size'],2,.001,1000);require('image' in materials[c['material']],'Panel requires actual image material');states=c.get('states',[]);last=0
+            vec(c['size'],2,.001,1000);require('image' in materials[c['material']],'Panel requires actual image material');states=c.get('states',[]);last=-1
             require(isinstance(states,list) and len(states)<=256,'Invalid state schedule')
             for key in states:
                 fields(key,('frame','material'),label='display key');require(type(key['frame'])is int and key['frame']>last,'Display frames must increase');last=key['frame'];require(key['material'] in materials and 'image' in materials[key['material']],'State must have actual image');require({k:v for k,v in materials[key['material']].items() if k!='image'}=={k:v for k,v in materials[c['material']].items() if k!='image'},'Display states must share the same physical finish')
@@ -107,17 +107,17 @@ def compile_recipe(root,d):
         if r['kind']=='clearance':num(r['distance'],.0001,1000)
         if r['kind'] in ('aligned','mount'):require(type(r['axis'])is int and 0<=r['axis']<=2,'Invalid alignment axis')
         if r['kind']=='mount':require(type(r.get('side'))is int and r['side'] in (-1,1),'Mount side is -1 or +1')
-    from production_engine.construction_timing import validate_clock
-    timeline=validate_clock(d.get('timeline',{'fps':24,'start':1,'end':1}),cams,root)
+    from production_engine.time_contracts import validate_clock
+    timeline=validate_clock(d.get('timeline',{'fps':24,'start':0,'end':1}),cams,root)
     if 'audio' in timeline:
         inputs.add(timeline['audio']['path'])
         if 'transcript' in timeline['audio']:inputs.add(timeline['audio']['transcript'])
     for c in out:
-        if c['kind']=='panel':require(all(timeline['start']<=x['frame']<=timeline['end'] for x in c.get('states',[])),'Panel state outside clock')
+        if c['kind']=='panel':require(all(timeline['start']<=x['frame']<timeline['end'] for x in c.get('states',[])),'Panel state outside clock')
         if c['kind']=='donor' and 'native' in c:
-            require(c['native']['frames'] in ([timeline['start']],list(range(timeline['start'],timeline['end']+1))),'Native donor frames must match the authored local clock')
+            require(c['native']['frames'] in ([timeline['start']],list(range(timeline['start'],timeline['end']))),'Native donor frames must match the authored local clock')
     for c in cams.values():
-        require(type(c.get('frame',timeline['start']))is int and timeline['start']<=c.get('frame',timeline['start'])<=timeline['end'],'Camera frame outside clock')
+        require(type(c.get('frame',timeline['start']))is int and timeline['start']<=c.get('frame',timeline['start'])<timeline['end'],'Camera frame outside clock')
         for k,l in rows(c.get('landmarks',[]),'landmarks',128).items():
             fields(l,('id','world','pixel','tolerance_px'),label='landmark');vec(l['world']);vec(l['pixel'],2,0,4096);num(l['tolerance_px'],.01,4096);require('source' in c,'Landmarks require a source view')
     from rigging_engine.construction import validate_rig

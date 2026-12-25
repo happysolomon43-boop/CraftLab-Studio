@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "asset": "planter_v1",
+  "license": "CC0-1.0",
+  "source": "Original procedural demonstration mesh included in examples/physics/planter.obj",
+  "author": "Roblox Reference Studio example",
+  "category": "furniture",
+  "size": [
+    1.8,
+    1.8,
+    1.2
+  ],
+  "files": {
+    "mesh.json": "16afbf6cc4b72e323ca39b466157acbbf4b34c49bb8e54e938625cc54c85e20d"
+  }
+}

@@ -17,20 +17,20 @@ def validate_rig(raw,objects,timeline):
         ws=raw['explicit_weights'];deforming={n for n,b in bones.items() if b['deform']};require(not raw['regions'] and isinstance(ws,list) and 3<=len(ws)<=200000,'Invalid transferred skin weights');require(all(isinstance(w,dict) and 1<=len(w)<=raw.get('max_influences',4) and set(w)<=deforming and all(type(v) in (int,float) and math.isfinite(v) and 0<v<=1 for v in w.values()) and abs(sum(w.values())-1)<=1e-6 for w in ws),'Invalid transferred normalized skin weights')
     for r in raw['regions']:
         fields(r,('min','max','bones'),label='weight region');lo,hi=vec(r['min']),vec(r['max']);require(all(a<b for a,b in zip(lo,hi)),'Empty weight region');require(isinstance(r['bones'],list) and r['bones'] and all(n in bones and bones[n]['deform'] for n in r['bones']),'Unknown/nondeforming weight bone')
-    f0,f1=timeline['start'],timeline['end'];rest=raw['rest_frame'];require(type(rest)is int and rest==f0,'Rest frame must be the working first frame');samples=raw['samples'];require(isinstance(samples,list) and 1<=len(samples)<=256 and len(set(samples))==len(samples) and all(type(f)is int and f0<=f<=f1 and f!=rest for f in samples),'Non-rest exercise frames required')
+    f0,f1=timeline['start'],timeline['end'];rest=raw['rest_frame'];require(type(rest)is int and rest==f0,'Rest frame must be the working first frame');samples=raw['samples'];require(isinstance(samples,list) and 1<=len(samples)<=256 and len(set(samples))==len(samples) and all(type(f)is int and f0<=f<f1 and f!=rest for f in samples),'Non-rest exercise frames required')
     limits=fields(raw['limits'],('min_ratio','max_ratio','rest_tolerance'),label='rig limits');num(limits['min_ratio'],.01,1);num(limits['max_ratio'],1,100);num(limits['rest_tolerance'],0,.1)
     for bone,keys in raw.get('keys',{}).items():
-        require(bone in bones and isinstance(keys,list) and keys,'Invalid keyed bone');last=0
+        require(bone in bones and isinstance(keys,list) and keys,'Invalid keyed bone');last=f0-1
         for k in keys:
-            fields(k,('frame','rotation'),('location',),'bone key');require(type(k['frame'])is int and f0<=k['frame']<=f1 and k['frame']>last,'Pose frames must increase');last=k['frame'];vec(k['rotation'],3,-3600,3600);vec(k.get('location',[0,0,0]));
+            fields(k,('frame','rotation'),('location',),'bone key');require(type(k['frame'])is int and f0<=k['frame']<f1 and k['frame']>last,'Pose frames must increase');last=k['frame'];vec(k['rotation'],3,-3600,3600);vec(k.get('location',[0,0,0]));
         require(keys[0]['frame']==rest and all(abs(x)<1e-8 for x in keys[0]['rotation']+keys[0].get('location',[0,0,0])),'Keyed bones must begin at neutral rest')
     for name,s in rows(raw.get('shapes',[]),'shape keys',128).items():
         fields(s,('id','deltas','keys'),label='shape key');require(isinstance(s['deltas'],list) and s['deltas'] and len(s['deltas'])<=250000,'Shape needs vertex deltas');used=set()
         for delta in s['deltas']:
             fields(delta,('vertex','offset'),label='shape delta');i=delta['vertex'];require(type(i)is int and i>=0 and i not in used,'Duplicate/invalid shape vertex');used.add(i);vec(delta['offset'])
-        require(isinstance(s['keys'],list) and s['keys'],'Shape needs keyframes');last=0
+        require(isinstance(s['keys'],list) and s['keys'],'Shape needs keyframes');last=f0-1
         for key in s['keys']:
-            fields(key,('frame','value'),label='shape key frame');require(type(key['frame'])is int and f0<=key['frame']<=f1 and key['frame']>last,'Invalid shape frame');last=key['frame'];num(key['value'],0,1)
+            fields(key,('frame','value'),label='shape key frame');require(type(key['frame'])is int and f0<=key['frame']<f1 and key['frame']>last,'Invalid shape frame');last=key['frame'];num(key['value'],0,1)
         require(s['keys'][0]=={'frame':rest,'value':0},'Shapes must begin at neutral rest')
     used=set()
     for attachment in raw.get('attachments',[]):

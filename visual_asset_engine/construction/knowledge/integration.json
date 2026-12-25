@@ -116,7 +116,7 @@
     },
     "motion": {
       "source_sha256": "27fc2adcaee89dac8fd5532b98d93453cacfa5aea7e1fd8bdcdff7fd2e46e66a",
-      "target": "production_engine/construction_timing.py",
+      "target": "production_engine/time_contracts.py",
       "disposition": "absorbed",
       "responsibility": "diagnostic sequence, frame/camera mapping and dialogue receipts",
       "native_verified": false

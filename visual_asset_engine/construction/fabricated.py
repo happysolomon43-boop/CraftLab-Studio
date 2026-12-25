@@ -144,7 +144,7 @@ def audit(root,row,ob,stage,timeline):
                     if key in s:require(not bs.inputs[socket].is_linked and abs(bs.inputs[socket].default_value-s[key])<=1e-6,'Fabricated material property changed: '+key)
                 if s['emission']>0:require(len(bs.inputs['Emission Color'].links)==1 and bs.inputs['Emission Color'].links[0].from_node==bs.inputs['Base Color'].links[0].from_node,'Fabricated emission image changed')
             result['content_sha256']=e['content_sha256'];result['text']={n:{v['id']:v['text'] for v in r['layers'] if v['kind'] in ('text','rich_text')} for n,r in e['artworks'].items()}
-            result['content']={'pass':True,'samples':[{'frame':f,'sha256':actual,'pass':True} for f in sorted({timeline['start'],timeline['end']})]}
+            result['content']={'pass':True,'samples':[{'frame':f,'sha256':actual,'pass':True} for f in sorted({timeline['start'],timeline['end']-1})]}
         return result
 
 if __name__=='__main__':

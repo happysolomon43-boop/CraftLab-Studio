@@ -13,7 +13,7 @@ def normalize(raw):
     return d
 
 def active_stages(d,c):
-    return list(STAGES) if d['purpose']=='animation' or c['timeline']['end']>c['timeline']['start'] or any(CATALOG[k]['stage']=='performance' for s in d['sections'] for k in resolve(s['techniques'])) else [s for s in STAGES if s!='performance']
+    return list(STAGES) if d['purpose']=='animation' or c['timeline']['end']-c['timeline']['start']>1 or any(CATALOG[k]['stage']=='performance' for s in d['sections'] for k in resolve(s['techniques'])) else [s for s in STAGES if s!='performance']
 
 
 def design_hash(d):
@@ -90,5 +90,5 @@ def validate(root,d):
     r=d['render'];fields(r,('engine','samples','diagnostic_resolution'),('sequence','movie','size','max_frames'),'render policy');require(r['engine'] in ('CYCLES','BLENDER_EEVEE','BLENDER_WORKBENCH'),'Unsupported engine');require(type(r['samples'])is int and 1<=r['samples']<=4096 and type(r['diagnostic_resolution'])is int and 128<=r['diagnostic_resolution']<=1024,'Render budget invalid')
     require(type(r.get('sequence',False))is bool and type(r.get('movie',False))is bool and (not r.get('movie') or r.get('sequence')),'Movie requires explicit sequence rendering')
     if r.get('sequence'):
-        require(isinstance(r.get('size'),list) and len(r['size'])==2 and all(type(x)is int and 64<=x<=4096 and x%2==0 for x in r['size']),'Sequence requires even output dimensions');require(type(r.get('max_frames'))is int and 1<=r['max_frames']<=2000 and c['timeline']['end']-c['timeline']['start']+1<=r['max_frames'],'Sequence exceeds declared frame budget')
+        require(isinstance(r.get('size'),list) and len(r['size'])==2 and all(type(x)is int and 64<=x<=4096 and x%2==0 for x in r['size']),'Sequence requires even output dimensions');require(type(r.get('max_frames'))is int and 1<=r['max_frames']<=2000 and c['timeline']['end']-c['timeline']['start']<=r['max_frames'],'Sequence exceeds declared frame budget')
     return c,sorted(inputs),stages,blockers

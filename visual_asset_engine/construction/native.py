@@ -26,7 +26,7 @@ def build(root,compiled,stage,host=None):
     from mathutils import Vector,Euler
     if host:bpy.ops.wm.open_mainfile(filepath=str(file(root,host)),load_ui=False,use_scripts=False)
     else:mk.reset_scene()
-    scene=bpy.context.scene;tl=compiled['timeline'];scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1;scene.render.fps=tl['fps'];scene.render.fps_base=1;scene.frame_start=tl['start'];scene.frame_end=tl['end'];scene.frame_set(tl['start']);source=compiled['source']
+    scene=bpy.context.scene;tl=compiled['timeline'];scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1;scene.render.fps=tl['fps'] if isinstance(tl['fps'],int) else tl.fps.num;scene.render.fps_base=1 if isinstance(tl['fps'],int) else tl.fps.den;scene.frame_start=tl['start'];scene.frame_end=tl['end']-1;scene.frame_set(tl['start']);source=compiled['source']
     require(bpy.data.collections.get('Craft') is None,'Host already contains Craft collection; use a clean immutable host revision');coll=mk.collection('Craft');lighting=mk.collection('_Craft_Lighting');materials={};images={};objects={};groups={};display={};rigs={};text_specs={};donor_records={};span_records={};stage_index=STAGES.index(stage)
     existing={o.name:o.as_pointer() for o in bpy.data.objects};host_sig={}
     if host:
@@ -164,7 +164,7 @@ def inspect(root,compiled,state,stage,policy,out,tag,requirements=()):
         o=bpy.data.objects[n];ok=o.type=='FONT' and o.data.body==body and not o.hide_render;receipts['content'][n]={'text':o.data.body,'pass':ok}
         if not ok:errs.append('Exact text differs '+n)
     for n,d in state['displays'].items():
-        o=bpy.data.objects[n];mat=o.data.materials[0];nt=mat.node_tree;nodes=nt.nodes;expected=source['materials'];keys=d['keys'];frames=sorted({tl['start'],tl['end'],*[k['frame'] for k in keys],*[k['frame']-1 for k in keys if k['frame']>tl['start']],*[a['frame'] for r in requirements if r['component']==n and STAGES.index(r['stage'])<=STAGES.index(stage) for a in r.get('assertions',[]) if a['kind']=='image']});samples=[]
+        o=bpy.data.objects[n];mat=o.data.materials[0];nt=mat.node_tree;nodes=nt.nodes;expected=source['materials'];keys=d['keys'];frames=sorted({tl['start'],tl['end']-1,*[k['frame'] for k in keys],*[k['frame']-1 for k in keys if k['frame']>tl['start']],*[a['frame'] for r in requirements if r['component']==n and STAGES.index(r['stage'])<=STAGES.index(stage) for a in r.get('assertions',[]) if a['kind']=='image']});samples=[]
         for f in frames:
             scene.frame_set(f);bpy.context.view_layer.update();chosen=d['base'];active=-1
             for i,k in enumerate(keys):
@@ -214,7 +214,7 @@ def inspect(root,compiled,state,stage,policy,out,tag,requirements=()):
         from visual_asset_engine.modeling.construction_geometry import span_vertices
         c=comps[n];v,_,recomputed=span_vertices(boxes,c['anchors'],c['section'],c['embed']);expected=aabb(v);actual=boxes[n];tol=policy['contact_tolerance'];ok=all(abs(x-y)<=tol for a,b in zip(expected,actual) for x,y in zip(a,b)) and all(abs(x-y)<=tol for a,b in zip(record['endpoints'],recomputed['endpoints']) for x,y in zip(a,b));contacts={a['component']:any(frozenset((n,x)) in pairs for x in state['objects'][a['component']]) for a in c['anchors']};ok=ok and all(contacts.values());receipts['spans'][n]={**recomputed,'contacts':contacts,'pass':ok}
         if not ok:errs.append('Measured member has wrong fit or missing neighbour contact '+n)
-    from production_engine.construction_timing import dialogue_evidence
+    from production_engine.time_contracts import dialogue_evidence
     receipts['dialogue']=dialogue_evidence(tl,root)
     receipts['motion']={}
     for r in requirements:
@@ -259,11 +259,11 @@ def views(compiled,out):
 
 def render_sequence(compiled,out,policy):
     import bpy
-    from production_engine.construction_timing import camera_at
+    from production_engine.time_contracts import camera_at
     scene=bpy.context.scene;r=scene.render;clock=compiled['timeline'];cameras=rows(compiled['source']['cameras'],'cameras');folder=out/'frames';folder.mkdir();old=(scene.camera,scene.frame_current,r.resolution_x,r.resolution_y,r.resolution_percentage,r.filepath);frames=[]
     try:
         r.resolution_x,r.resolution_y=policy['size'];r.resolution_percentage=100
-        for f in range(clock['start'],clock['end']+1):
+        for f in range(clock['start'],clock['end']):
             key=camera_at(clock,cameras,f);scene.camera=bpy.data.objects['cam_'+key];scene.frame_set(f);name=f'frames/frame_{f:06d}.png';r.filepath=str(out/name);bpy.ops.render.render(write_still=True);frames.append({'frame':f,'camera':key,'file':name,'sha256':sha(file(out,name))})
     finally:
         scene.camera,f,r.resolution_x,r.resolution_y,r.resolution_percentage,r.filepath=old;scene.frame_set(f)

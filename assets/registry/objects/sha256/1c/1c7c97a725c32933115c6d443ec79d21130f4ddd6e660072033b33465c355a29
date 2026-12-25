@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "asset": "core_sculpt_prop_v1",
+  "license": "CC0-1.0",
+  "source": "Original Studio integration geometry fixture",
+  "author": "Studio integration",
+  "category": "sculpt",
+  "size": [
+    2.0,
+    2.0,
+    2.16
+  ],
+  "files": {
+    "mesh.json": "c0c5da8502c84e44c41c5c90eb75e09871882613918574f4631e67fee3992472",
+    "sculpt_geometry.json": "32aa6a23227e4262d6ab2e6b87f14e0087b173d61948546c182ae26dd57a83cc",
+    "sculpt_recipe.json": "48e806bb5b5f56a63f36f46c48ac08882ad8435b94be8eb34ea0072efffa01ea",
+    "sculpt_evidence.json": "20c41024bfcf83aaa3d7adfce008a044584f493c6a4b0a3a2c86148a98ac4b2c",
+    "sculpt_source.obj": "77e53336a22dfca5396307a4eafd2ea4453b310af6f754ac1fe9eb117625eef2"
+  }
+}

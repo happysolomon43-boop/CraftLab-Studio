@@ -1,0 +1,192 @@
+{
+  "aliases": {
+    "core_sculpt_hinge_v1": "core_sculpt_hinge_v1",
+    "core_sculpt_prop_v1": "core_sculpt_prop_v1",
+    "planter_v1": "planter_v1"
+  },
+  "assets": {
+    "core_sculpt_hinge_v1": {
+      "aliases": [
+        "core_sculpt_hinge_v1"
+      ],
+      "asset_id": "core_sculpt_hinge_v1",
+      "epistemic_tag": "stated",
+      "latest_revision": "305d47bbedca",
+      "provenance": {
+        "author": "Studio integration",
+        "legacy_schema": 2,
+        "origin": "assets/premium_library",
+        "source": "Original two-piece sculpted hinged prop"
+      },
+      "revisions": {
+        "305d47bbedca": {
+          "files": {
+            "manifest.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "305d47bbedcac44030cc6ecb1bdf58d2e2838f7c73335a5c9b8b58a81aef8483",
+              "size_bytes": 1287
+            },
+            "mesh.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "e90a42c709c5befbbc62f135443700a22562e6417d5d69c057fbd9a3315b8198",
+              "size_bytes": 3747
+            },
+            "model.glb": {
+              "media_type": "model/gltf-binary",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "83f9c64c5165099cac61114795dbc13e1b527e70e160b5b286e4c2d9c719bf33",
+              "size_bytes": 2336
+            },
+            "sculpt_assembly_evidence.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "8dfec31bbdf1a2fbb4e449451a417c72b2f62beb24f1650022337c5eebcb35a3",
+              "size_bytes": 1069
+            },
+            "sculpt_assembly_recipe.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "39baa167b5db2b42e80e2accf458ec7d0774e4bcee1222dd01e1813d4a8cc218",
+              "size_bytes": 4327
+            },
+            "sculpt_source.obj": {
+              "media_type": "model/obj",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "61e795b05c0254114d95559ebbc001baab54e490109b053f2b534fc0a25ce729",
+              "size_bytes": 1728
+            }
+          },
+          "primary_sha256": "305d47bbedcac44030cc6ecb1bdf58d2e2838f7c73335a5c9b8b58a81aef8483",
+          "registered_utc": "2026-12-25T14:18:34.217668Z",
+          "revision_id": "305d47bbedca"
+        }
+      },
+      "source_license": "CC0-1.0",
+      "tags": [
+        "premium_library",
+        "sculpt_assembly"
+      ]
+    },
+    "core_sculpt_prop_v1": {
+      "aliases": [
+        "core_sculpt_prop_v1"
+      ],
+      "asset_id": "core_sculpt_prop_v1",
+      "epistemic_tag": "stated",
+      "latest_revision": "1c7c97a725c3",
+      "provenance": {
+        "author": "Studio integration",
+        "legacy_schema": 1,
+        "origin": "assets/premium_library",
+        "source": "Original Studio integration geometry fixture"
+      },
+      "revisions": {
+        "1c7c97a725c3": {
+          "files": {
+            "manifest.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "1c7c97a725c32933115c6d443ec79d21130f4ddd6e660072033b33465c355a29",
+              "size_bytes": 719
+            },
+            "mesh.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "c0c5da8502c84e44c41c5c90eb75e09871882613918574f4631e67fee3992472",
+              "size_bytes": 2138
+            },
+            "sculpt_evidence.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "20c41024bfcf83aaa3d7adfce008a044584f493c6a4b0a3a2c86148a98ac4b2c",
+              "size_bytes": 633
+            },
+            "sculpt_geometry.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "32aa6a23227e4262d6ab2e6b87f14e0087b173d61948546c182ae26dd57a83cc",
+              "size_bytes": 1071
+            },
+            "sculpt_recipe.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "48e806bb5b5f56a63f36f46c48ac08882ad8435b94be8eb34ea0072efffa01ea",
+              "size_bytes": 1510
+            },
+            "sculpt_source.obj": {
+              "media_type": "model/obj",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "77e53336a22dfca5396307a4eafd2ea4453b310af6f754ac1fe9eb117625eef2",
+              "size_bytes": 920
+            }
+          },
+          "primary_sha256": "1c7c97a725c32933115c6d443ec79d21130f4ddd6e660072033b33465c355a29",
+          "registered_utc": "2026-12-25T14:18:34.301642Z",
+          "revision_id": "1c7c97a725c3"
+        }
+      },
+      "source_license": "CC0-1.0",
+      "tags": [
+        "premium_library",
+        "sculpt"
+      ]
+    },
+    "planter_v1": {
+      "aliases": [
+        "planter_v1"
+      ],
+      "asset_id": "planter_v1",
+      "epistemic_tag": "stated",
+      "latest_revision": "e584da14194f",
+      "provenance": {
+        "author": "Roblox Reference Studio example",
+        "legacy_schema": 1,
+        "origin": "assets/premium_library",
+        "source": "Original procedural demonstration mesh included in examples/physics/planter.obj"
+      },
+      "revisions": {
+        "e584da14194f": {
+          "files": {
+            "manifest.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "e584da14194f4f2ffcead2dbf20de01fddc3fd2299721028bdd09a5da61019db",
+              "size_bytes": 381
+            },
+            "mesh.json": {
+              "media_type": "application/json",
+              "producer_id": "sync_premium_library@1.0.0",
+              "schema": "cas-blob/v1",
+              "sha256": "16afbf6cc4b72e323ca39b466157acbbf4b34c49bb8e54e938625cc54c85e20d",
+              "size_bytes": 5713
+            }
+          },
+          "primary_sha256": "e584da14194f4f2ffcead2dbf20de01fddc3fd2299721028bdd09a5da61019db",
+          "registered_utc": "2026-12-25T14:18:34.341684Z",
+          "revision_id": "e584da14194f"
+        }
+      },
+      "source_license": "CC0-1.0",
+      "tags": [
+        "furniture",
+        "premium_library"
+      ]
+    }
+  },
+  "schema": "asset-registry-index/v1"
+}

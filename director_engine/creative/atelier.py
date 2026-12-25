@@ -50,7 +50,7 @@ def sound_design(score,mode):
 
 def source_context(d,clock=None,brief='',catalog=None):
     d=Path(d);mode=workflow.mode(d);p=read(path(d,mode))
-    from production_engine.coordination_worker import clock as native_clock
+    from production_engine.time_contracts import clock as native_clock
     actual=native_clock(d,mode)
     if clock is None:clock=actual
     else:need(clock==actual,'supplied clock differs from authoritative native clock')

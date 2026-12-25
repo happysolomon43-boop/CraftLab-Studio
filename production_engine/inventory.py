@@ -1,108 +1,223 @@
-"""Discover installed native and managed assets without mutating their source files."""
-from reference_engine.common import ROOT,read
-from reference_engine.runtime import town
+"""Layer-2 read-only asset discovery across AssetRegistry and installed library manifests.
+
+Zero upward imports from reference_engine, director_engine, or higher domain layers.
+Optional runtime plugins (e.g. roblox_adapter in P02) attach via ``register_provider()``.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Any, Callable
+
+from studio_core.io import read_json_strict, sha256_file, studio_root
+
+from .asset_registry import AssetRegistry
+
+ProviderFn = Callable[[Path], list[dict[str, Any]]]
+_PROVIDERS: list[ProviderFn] = []
 
 
-def catalog(query=''):
-    from character_engine.library import validate_asset
-    from physics_engine.assets import get,LIB as prop_library
-    base=ROOT/'assets/avatars_classic'; rows=[]
+def register_provider(fn: ProviderFn) -> None:
+    """Register an optional adapter/domain inventory provider."""
+    if fn not in _PROVIDERS:
+        _PROVIDERS.append(fn)
+
+
+def clear_providers() -> None:
+    _PROVIDERS.clear()
+
+
+def _parse_static_dict(py_path: Path, var_name: str) -> dict[str, Any]:
+    """Safely read top-level literal dict assignments (e.g. SETS/PROPS) without importing."""
+    if not py_path.is_file():
+        return {}
+    try:
+        tree = ast.parse(py_path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name) and target.id == var_name:
+                        val = ast.literal_eval(node.value)
+                        if isinstance(val, dict):
+                            return val
+    except (OSError, SyntaxError, ValueError):
+        return {}
+    return {}
+
+
+def _read_registry_rows(root: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    reg = AssetRegistry(root)
+    for entry in reg.list_assets():
+        rev = entry["revisions"][entry["latest_revision"]]
+        rows.append(
+            {
+                "kind": "registry_asset",
+                "id": entry["asset_id"],
+                "tags": entry.get("tags", []),
+                "license": entry.get("source_license"),
+                "epistemic_tag": entry.get("epistemic_tag"),
+                "revision_descriptor": {
+                    "kind": "registry_asset",
+                    "id": entry["asset_id"],
+                    "revision": rev["primary_sha256"],
+                    "capabilities": list(entry.get("tags", [])),
+                },
+            }
+        )
+    return rows
+
+
+def _read_avatar_rows(root: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    base = root / "assets" / "avatars_classic"
+    if not base.is_dir():
+        return rows
     for p in sorted(base.iterdir()):
-        if not (p/'avatar.json').is_file(): continue
+        avatar_json = p / "avatar.json"
+        if not avatar_json.is_file():
+            continue
         try:
-            m=validate_asset(p.name)
-            info=read(p/'avatar.json').get('atelier') if m else None
-            hand_anchors=[];foot_anchors=[];secondary_parts=[]
-            if info and info['foundation']!='native':
-                from character_engine.atelier import binding
-                binding(p.name)
-                from rigging_engine.anatomy import get as get_anatomy
-                review,_=get_anatomy(info['foundation']);hand_anchors=sorted(review.get('grips',{}));foot_anchors=sorted(review.get('feet',{}));secondary_parts=sorted(review.get('secondary_parts',[]))
-            rows.append({'kind':'character','id':p.name,'managed':bool(m),**({'identity':m['identity'],'version':m['version'],'description':m.get('description','')} if m else {}),**({'atelier':{'foundation':info['foundation'],'needs':info['needs'],'reviewed_hand_anchors':hand_anchors,'reviewed_foot_anchors':foot_anchors,'reviewed_secondary_parts':secondary_parts,'portrait':bool(info['portrait']),'portrait_faces':list(info['portrait'].get('artwork',{})) if info['portrait'] and info['portrait'].get('schema')=='portrait-composition/v2' else [],'portrait_capabilities':{k:v['capabilities'] for k,v in info['portrait']['artwork'].items()} if info['portrait'] and info['portrait'].get('schema')=='portrait-composition/v2' else {},'private_only':info['private_only']}} if info else {})})
-        except (ValueError,OSError,KeyError) as e: rows.append({'kind':'invalid_asset','id':p.name,'error':str(e)})
-    native=town()
-    from fabrication_engine.content import SYMBOLIC_CARRIERS
-    for name,meta in native.propinfo.PROPS.items():
-        if name not in SYMBOLIC_CARRIERS:rows.append({'kind':'prop','id':name,'metadata':meta})
-    for name,meta in native.setinfo.SETS.items():
-        row={'kind':'set','id':name,'description':str(meta.get('use','')) if isinstance(meta,dict) else ''}
-        if isinstance(meta,dict) and 'native_collection' in meta:
+            doc = read_json_strict(avatar_json)
+            row: dict[str, Any] = {
+                "kind": "character",
+                "id": p.name,
+                "managed": bool(doc.get("schema") in (1, 2) or doc.get("identity")),
+            }
+            if doc.get("identity"):
+                row["identity"] = doc["identity"]
+            if "version" in doc:
+                row["version"] = doc["version"]
+            if "description" in doc:
+                row["description"] = doc["description"]
+            info = doc.get("atelier")
+            if isinstance(info, dict):
+                portrait = info.get("portrait")
+                portrait_faces: list[str] = []
+                portrait_caps: dict[str, Any] = {}
+                if isinstance(portrait, dict) and portrait.get("schema") == "portrait-composition/v2":
+                    artwork = portrait.get("artwork") or {}
+                    portrait_faces = list(artwork)
+                    portrait_caps = {k: v.get("capabilities", {}) for k, v in artwork.items() if isinstance(v, dict)}
+                row["atelier"] = {
+                    "foundation": info.get("foundation"),
+                    "needs": info.get("needs", []),
+                    "portrait": bool(portrait),
+                    "portrait_faces": portrait_faces,
+                    "portrait_capabilities": portrait_caps,
+                    "private_only": bool(info.get("private_only", False)),
+                }
+            rows.append(row)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            rows.append({"kind": "invalid_asset", "id": p.name, "error": str(exc)})
+    return rows
+
+
+def _read_prop_and_set_rows(root: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    # Read legacy set/prop metadata statically without importing bounce or reference_engine.
+    props = _parse_static_dict(root / "bounce" / "core" / "propinfo.py", "PROPS")
+    for name, meta in props.items():
+        rows.append({"kind": "prop", "id": name, "metadata": meta})
+
+    sets = _parse_static_dict(root / "bounce" / "render" / "setinfo.py", "SETS")
+    setlib = root / "bounce" / "render" / "setlib"
+    seen_sets: set[str] = set()
+    for name, meta in sets.items():
+        seen_sets.add(name)
+        desc = str(meta.get("use", "")) if isinstance(meta, dict) else ""
+        row: dict[str, Any] = {"kind": "set", "id": name, "description": desc}
+        meta_file = setlib / f"{name}.json"
+        if meta_file.is_file():
             try:
-                from visual_asset_engine.construction.publication import native_metadata
-                _,_,r=native_metadata('set',name);row['native_collection']={'capabilities':r['capabilities'],'components':r['components'],'timing':r['timing'],'content':r['source_content']}
-            except (ValueError,OSError,KeyError,TypeError) as e:row={'kind':'invalid_asset','id':name,'error':str(e)}
-        if isinstance(meta,dict) and 'architecture' in meta:
-            try:
-                from world_engine.architecture import inspect
-                e=inspect(name)['evidence'];row['architecture']={k:e[k] for k in ('zones','openings','mounts','dependencies','object_count')};row['architecture'].update({k:e[k] for k in ('forms','dressing') if k in e});row['description']+=' · authored architecture'
-            except (ValueError,OSError,KeyError,TypeError) as e:row={'kind':'invalid_asset','id':name,'error':str(e)}
+                doc = read_json_strict(meta_file)
+                if "architecture" in doc:
+                    row["description"] = (row["description"] + " · authored architecture").strip(" ·")
+                row["revision_descriptor"] = {
+                    "kind": "set",
+                    "id": name,
+                    "revision": sha256_file(meta_file),
+                }
+            except (OSError, ValueError):
+                pass
         rows.append(row)
-    for p in sorted(prop_library.iterdir()) if prop_library.is_dir() else []:
-        if p.is_dir() and not p.name.startswith('.'):
+    if setlib.is_dir():
+        for meta_file in sorted(setlib.glob("*.json")):
+            sid = meta_file.stem
+            if sid in seen_sets:
+                continue
             try:
-                d,m=get(p.name)
-                if m.get('schema')==3 and m['native_kind']=='set':continue
-                row={'kind':'prop','id':p.name,'metadata':m,'description':m['category']+' (managed geometry)'}
-                if m.get('schema')==3:
-                    r=read(d/'native_receipt.json');row['native_collection']={'capabilities':r['capabilities'],'components':r['components'],'timing':r['timing'],'content':r['source_content']}
-                if 'fabrication_evidence.json' in m['files']:
-                    e=read(d/'fabrication_evidence.json');row['fabrication']={'surfaces':e['surfaces'],'content_sha256':e['content_sha256'],'displays':e.get('displays',{}),'streams':{k:{'size':v['size'],'frames':len(v['states'])} for k,v in e.get('streams',{}).items()},'photographs':e.get('photographs',{}),'text':[l['text'] for a in e['artworks'].values() for l in a['layers'] if l['kind']=='text'],'artworks':{k:{'pixel_sha256':a['pixel_sha256'],'layers':[l for l in a['layers'] if l['kind'] in ('text','image')]} for k,a in e['artworks'].items()}};row['description']+=' · authored graphic surfaces'
-                    if e.get('functional_tracks'):row['fabrication']['functional_tracks']=e['functional_tracks']
-                    if e.get('assembly_contract'):row['fabrication']['assembly_contract']=e['assembly_contract']
+                doc = read_json_strict(meta_file)
+                desc = str(doc.get("description") or doc.get("use") or "")
+                rows.append(
+                    {
+                        "kind": "set",
+                        "id": sid,
+                        "description": desc,
+                        "revision_descriptor": {
+                            "kind": "set",
+                            "id": sid,
+                            "revision": sha256_file(meta_file),
+                        },
+                    }
+                )
+            except (OSError, ValueError) as exc:
+                rows.append({"kind": "invalid_asset", "id": sid, "error": str(exc)})
+    return rows
+
+
+def _read_premium_and_media_rows(root: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    prop_lib = root / "assets" / "premium_library"
+    if prop_lib.is_dir():
+        for p in sorted(prop_lib.iterdir()):
+            manifest_path = p / "manifest.json"
+            if not p.is_dir() or p.name.startswith(".") or not manifest_path.is_file():
+                continue
+            try:
+                m = read_json_strict(manifest_path)
+                if m.get("schema") == 3 and m.get("native_kind") == "set":
+                    continue
+                row: dict[str, Any] = {
+                    "kind": "prop",
+                    "id": p.name,
+                    "metadata": m,
+                    "description": f"{m.get('category', 'prop')} (managed geometry)",
+                    "revision_descriptor": {
+                        "kind": "prop",
+                        "id": p.name,
+                        "revision": sha256_file(manifest_path),
+                    },
+                }
                 rows.append(row)
-            except (ValueError,OSError,KeyError) as e: rows.append({'kind':'invalid_asset','id':p.name,'error':str(e)})
-    from fabrication_engine import photography
-    if photography.LIB.is_dir():
-        for p in sorted(photography.LIB.iterdir()):
-            if p.is_dir() and not p.name.startswith('.'):
-                try:rows.append({'kind':'photograph','id':p.name,**photography.inspect(p.name)})
-                except (ValueError,OSError,KeyError) as e:rows.append({'kind':'invalid_asset','id':p.name,'error':str(e)})
-    from visual_asset_engine import images
-    if images.LIB.exists():
-        for p in sorted(images.LIB.iterdir()):
-            if p.is_dir() and (p/'manifest.json').is_file():
-                try:
-                    _,m=images.get(p.name);rows.append({'kind':'visual_reference','id':p.name,'description':m.get('description',''),'views':[i['view'] for i in m['images']]})
-                except (ValueError,OSError,KeyError) as e:rows.append({'kind':'invalid_asset','id':p.name,'error':str(e)})
-    from rigging_engine.native_armature import LIB as riglib,get as get_rig
-    if riglib.exists():
-        for p in sorted(riglib.iterdir()):
-            if p.is_dir() and (p/'manifest.json').is_file():
-                try:
-                    _,m,doc=get_rig(p.name);rows.append({'kind':'articulated_rig','id':p.name,'metadata':m,**({'native_collection':{'capabilities':doc['capabilities'],'components':doc['components'],'timing':doc['timing'],'content':doc['source_content']}} if m.get('schema')==3 else {})})
-                except (ValueError,OSError,KeyError) as e:rows.append({'kind':'invalid_asset','id':p.name,'error':str(e)})
-    from character_engine import starter_library
-    if starter_library.LIB.exists():
-        from rigging_engine.starter_profile import get as get_starter
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                rows.append({"kind": "invalid_asset", "id": p.name, "error": str(exc)})
+
+    portrait_catalog = root / "assets" / "private_starter" / "portrait_catalog.json"
+    if portrait_catalog.is_file():
         try:
-            for r in starter_library.catalog()['rigs']:
-                try:
-                    _,hashes=get_starter(r['id']);status='calibrated';reason=None
-                except (ValueError,OSError,KeyError,TypeError) as e:status='requires_calibration';reason=str(e);hashes=None
-                anatomy_status='requires_anatomy';semantic=[];hand_anchors=[];foot_anchors=[];secondary_parts=[]
-                if status=='calibrated':
-                    from rigging_engine import anatomy
-                    try:
-                        review,_=anatomy.get(r['id']);profile,_=get_starter(r['id']);semantic=sorted(anatomy.channels(profile));hand_anchors=sorted(review.get('grips',{}));foot_anchors=sorted(review.get('feet',{}));secondary_parts=sorted(review.get('secondary_parts',[]));anatomy_status='reviewed'
-                    except (ValueError,OSError,KeyError,TypeError):pass
-                rows.append({'kind':'starter_rig','id':r['id'],'description':'Private body foundation for Character Atelier; legacy direct placement also supported','anatomy_status':anatomy_status,'semantic_joints':semantic,'reviewed_hand_anchors':hand_anchors,'reviewed_foot_anchors':foot_anchors,'reviewed_secondary_parts':secondary_parts,'status':status,'private_only':True,'profile_files':hashes,'reason':reason})
-        except (ValueError,OSError,KeyError,TypeError) as e:rows.append({'kind':'invalid_asset','id':'private_starter','error':str(e)})
-    if (starter_library.LIB/'portrait_catalog.json').is_file():
-        from character_engine.portrait_collection import catalog as portrait_catalog
-        try:
-            rows.extend({'kind':'portrait_face',**r} for r in portrait_catalog())
-        except (ValueError,OSError,KeyError,TypeError) as e:rows.append({'kind':'invalid_asset','id':'portrait_collection','error':str(e)})
-    from physics_engine.mesh_cache import LIB as simlib,get as get_sim
-    if simlib.exists():
-        for p in sorted(simlib.iterdir()):
-            if p.is_dir() and (p/'manifest.json').is_file():
-                try:
-                    _,m=get_sim(p.name);rows.append({'kind':'simulation_cache','id':p.name,'metadata':m})
-                except (ValueError,OSError,KeyError) as e: rows.append({'kind':'invalid_asset','id':p.name,'error':str(e)})
-    from director_engine.creative.requirements import revision
-    for row in rows:
-        if (row['kind'] in ('prop','articulated_rig') and row.get('metadata',{}).get('files')) or (row['kind']=='set' and ('architecture' in row or 'native_collection' in row)):
-            row['revision_descriptor']=revision(row['kind'],row['id'])
-    from visual_asset_engine.external_library import summaries
-    rows.extend({'kind':'external_asset_source','id':r['source'],'metadata':r} for r in summaries())
-    q=query.casefold();return [r for r in rows if q in str(r).casefold()]
+            doc = read_json_strict(portrait_catalog)
+            entries = doc.get("faces", doc.get("portraits", [])) if isinstance(doc, dict) else doc
+            if isinstance(entries, list):
+                for entry in entries:
+                    if isinstance(entry, dict):
+                        rows.append({"kind": "portrait_face", **entry})
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            rows.append({"kind": "invalid_asset", "id": "portrait_collection", "error": str(exc)})
+
+    return rows
+
+
+def catalog(query: str = "", *, root: Path | str | None = None) -> list[dict[str, Any]]:
+    """Discover registered and installed assets without mutating sources or importing upward."""
+    base = Path(root).resolve() if root is not None else studio_root()
+    rows: list[dict[str, Any]] = []
+    rows.extend(_read_registry_rows(base))
+    rows.extend(_read_avatar_rows(base))
+    rows.extend(_read_prop_and_set_rows(base))
+    rows.extend(_read_premium_and_media_rows(base))
+    for provider in list(_PROVIDERS):
+        rows.extend(provider(base))
+    q = query.casefold()
+    return [r for r in rows if q in str(r).casefold()]

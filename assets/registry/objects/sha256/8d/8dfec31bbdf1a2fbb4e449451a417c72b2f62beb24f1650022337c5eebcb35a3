@@ -1,0 +1,26 @@
+{
+  "schema": "studio-sculpt-assembly/v1",
+  "asset": "core_sculpt_hinge_v1",
+  "recipe_sha256": "877f18dfdeb86460205d7db40276f1af01516dbad9282c4587b822ba85445faa",
+  "components": {
+    "body": "767d7a33c6a7d20b45f3be33412731f2ea9257d5f4e609e086bc4664b816a8c2",
+    "lid": "3f3f4f904ae005ea13a4a7cd019d6a082e1dd1ac4b985b3f1c3512d620a81598"
+  },
+  "sculpted": {
+    "lid": {
+      "schema": "studio-sculpt/v1",
+      "operation": "sculptgl_ordinary_brush",
+      "upstream": "8e45dafc0f7906e5238dfffc1a2df742bd25f29d",
+      "logical_id": "core_sculpt_hinge",
+      "revision_number": 1,
+      "base_geometry_sha256": "702adb9283e264354d6625d22b86c2eda3f648d23d5cedd18e444bd9e79b8dbc",
+      "geometry_sha256": "3f3f4f904ae005ea13a4a7cd019d6a082e1dd1ac4b985b3f1c3512d620a81598",
+      "ordered_topology": "7523c8485df6c95a409eb055776b68fc4c428c583f101a001b15c04c33ad5407",
+      "changed_vertices": 2,
+      "max_displacement": 0.08250000000000002,
+      "topology_preserved": true,
+      "coordinate_space": "Blender object XYZ",
+      "studs_per_unit": 1
+    }
+  }
+}

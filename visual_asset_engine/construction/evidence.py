@@ -32,7 +32,7 @@ def validate_output(out,stage,outputs=None,prefix=''):
         if n.endswith('.png'):png_ok(out/n)
     if receipt.get('export_glb'):glb_ok(file(out,'model.glb'));require(outputs is None or prefix+'model.glb' in outputs,'Unregistered GLB')
     if receipt.get('sequence'):
-        seq=read(file(out,'sequence.json'));require(seq==receipt['sequence'],'Sequence receipt mismatch');require(outputs is None or prefix+'sequence.json' in outputs,'Unregistered sequence receipt');expected=list(range(seq['start'],seq['end']+1));require([x['frame'] for x in seq['frames']]==expected,'Sequence clock gaps')
+        seq=read(file(out,'sequence.json'));require(seq==receipt['sequence'],'Sequence receipt mismatch');require(outputs is None or prefix+'sequence.json' in outputs,'Unregistered sequence receipt');expected=list(range(seq['start'],seq['end']));require([x['frame'] for x in seq['frames']]==expected,'Sequence clock gaps')
         for x in seq['frames']:
             name=f'frames/frame_{x["frame"]:06d}.png';require(x['file']==name and (outputs is None or prefix+name in outputs),'Unregistered frame');p=file(out,name);png_ok(p);require(sha(p)==x['sha256'],'Frame bytes changed')
     return receipt

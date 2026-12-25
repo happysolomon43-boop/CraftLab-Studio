@@ -7,7 +7,7 @@ def validate(a,component,compiled,root):
     if kind=='text':
         fields(a,('kind','value'),label='text assertion');text(a['value']);require(c['kind']=='text' and c['body']==a['value'],'Required exact text differs from recipe: '+component)
     elif kind=='image':
-        fields(a,('kind','frame','sha256'),label='image assertion');require(c['kind']=='panel','Image assertion needs a physical panel');f=a['frame'];tl=compiled['timeline'];require(type(f)is int and tl['start']<=f<=tl['end'],'Image frame outside timeline');require(isinstance(a['sha256'],str) and re.fullmatch('[0-9a-f]{64}',a['sha256']),'Invalid image fingerprint');mat=c['material']
+        fields(a,('kind','frame','sha256'),label='image assertion');require(c['kind']=='panel','Image assertion needs a physical panel');f=a['frame'];tl=compiled['timeline'];require(type(f)is int and tl['start']<=f<tl['end'],'Image frame outside timeline');require(isinstance(a['sha256'],str) and re.fullmatch('[0-9a-f]{64}',a['sha256']),'Invalid image fingerprint');mat=c['material']
         for key in c.get('states',[]):
             if key['frame']<=f:mat=key['material']
         require(sha(file(root,src['materials'][mat]['image']))==a['sha256'],'Required image differs from recipe: '+component)
@@ -29,7 +29,7 @@ def validate(a,component,compiled,root):
     elif kind=='relation':
         fields(a,('kind','id'),label='relation assertion');rs=rows(src['relations'],'relations');require(a['id'] in rs and component in (rs[a['id']]['a'],rs[a['id']]['b']),'Unbound relation assertion')
     elif kind=='motion':
-        fields(a,('kind','frames','minimum_displacement'),label='motion assertion');tl=compiled['timeline'];f=a['frames'];require(isinstance(f,list) and 2<=len(f)<=256 and len(set(f))==len(f) and all(type(x)is int and tl['start']<=x<=tl['end'] for x in f),'Invalid motion sample frames');num(a['minimum_displacement'],.000001,1000)
+        fields(a,('kind','frames','minimum_displacement'),label='motion assertion');tl=compiled['timeline'];f=a['frames'];require(isinstance(f,list) and 2<=len(f)<=256 and len(set(f))==len(f) and all(type(x)is int and tl['start']<=x<tl['end'] for x in f),'Invalid motion sample frames');num(a['minimum_displacement'],.000001,1000)
     elif kind=='rig':
         fields(a,('kind','id'),label='rig assertion');rigs=rows(src.get('rigs',[]),'rigs');require(a['id'] in rigs and rigs[a['id']]['mesh']==component,'Unbound rig assertion')
     else:raise ValueError('Unknown assertion kind')

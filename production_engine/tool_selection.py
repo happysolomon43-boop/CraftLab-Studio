@@ -647,7 +647,7 @@ def validate_reviews(report, rows, rendered):
 def inspect_project(project, output, frame_budget, still_budget=0):
     """Inspect an independently authored production without writing its plan or approval."""
     import tempfile
-    from .coordination_worker import clock
+    from .time_contracts import clock
     from .workflow import lock, mode
     from .workspace import reservation
 

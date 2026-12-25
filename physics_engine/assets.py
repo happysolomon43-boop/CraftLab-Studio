@@ -13,7 +13,39 @@ def safe_mesh(g):
     if not g['faces'] or any(len(f)!=3 or len(set(f))!=3 or not all(type(i) is int and 0<=i<n for i in f) for f in g['faces']):raise ValueError('Invalid triangles')
     return g
 
+def _check_registry_toggle(name):
+    if os.environ.get('STUDIO_STRICT_REGISTRY') == '1':
+        raise ValueError(f'Legacy physics_engine.assets access blocked for {name}; use production_engine.asset_registry')
+    import warnings
+    warnings.warn('physics_engine.assets is deprecated; use production_engine.asset_registry', DeprecationWarning, stacklevel=3)
+
+
+def asset(name):
+    """Read-through façade delegating to production_engine.asset_registry when using default LIB."""
+    if Path(LIB).resolve() == (ROOT / 'assets' / 'premium_library').resolve():
+        from production_engine.asset_registry import AssetRegistry
+        return AssetRegistry(ROOT).get_asset(name)
+    d, m = get(name)
+    return {'asset_id': name, 'metadata': m, 'path': str(d)}
+
+
+def list_assets(query=''):
+    if Path(LIB).resolve() == (ROOT / 'assets' / 'premium_library').resolve():
+        from production_engine.asset_registry import AssetRegistry
+        return AssetRegistry(ROOT).list_assets(query=query)
+    if not Path(LIB).is_dir():
+        return []
+    return [{'asset_id': p.name} for p in sorted(Path(LIB).iterdir()) if p.is_dir() and not p.name.startswith('.')]
+
+
+def digest_asset(name):
+    d, _ = get(name)
+    return digest(d / 'manifest.json')
+
+
 def get(name):
+    if os.environ.get('STUDIO_STRICT_REGISTRY') == '1' and Path(LIB).resolve() == (ROOT / 'assets' / 'premium_library').resolve():
+        _check_registry_toggle(name)
     identifier(name);d=LIB/name
     if not d.is_dir() or d.is_symlink():raise ValueError('Missing premium asset '+name)
     return d,_validate_directory(d,name)
