@@ -2,6 +2,7 @@
 import argparse,sys,os,math,json,hashlib,tempfile
 from pathlib import Path,PurePath
 from visual_asset_engine.construction.contracts import *
+from visual_asset_engine.construction import declarative as decl
 from visual_asset_engine.construction.recipe import compile_recipe
 from visual_asset_engine.modeling.construction_geometry import relation, aabb, span_vertices
 import rigging_engine.construction as rigging
@@ -28,6 +29,12 @@ def set_constant(block):
                 for bag in strip.channelbags:curves.extend(bag.fcurves)
     for fc in curves:
         for p in fc.keyframe_points:p.interpolation='CONSTANT'
+
+
+def set_uvs(mesh,corner_values,name='FoundationUV'):
+    layer=mesh.uv_layers.get(name) or mesh.uv_layers.new(name=name)
+    for loop,value in zip(mesh.loops,corner_values):layer.data[loop.index].uv=value
+    mesh.uv_layers.active=layer;layer.active_render=True
 
 
 def build(root,compiled,stage,host=None):
@@ -87,10 +94,13 @@ def build(root,compiled,stage,host=None):
         elif kind=='profile':o=mk.extrude_profile(n,c['points'],c['depth'],pos,rot,coll=coll)
         elif kind=='tube':o=mk.tube(n,c['points'],c['radius'],location=pos,coll=coll);o.rotation_euler=Euler([math.radians(a) for a in rot])
         elif kind=='mesh':
-            edited=compiled.get('edited',{}).get(n);o=mk.mesh_from_data(n,c['vertices'],c['faces'],coll=coll,recalc_normals=edited is None);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot])
-            if edited is not None and edited['geometry']['uvs'] is not None:
-                uv=o.data.uv_layers.new(name='FoundationUV')
-                for loop in o.data.loops:uv.data[loop.index].uv=edited['geometry']['uvs'][loop.vertex_index]
+            edited=compiled.get('edited',{}).get(n);authored=c.get('uvs',c.get('corner_uvs'))
+            # Authored corner data is in face order, so winding must not be recalculated under it.
+            o=mk.mesh_from_data(n,c['vertices'],c['faces'],coll=coll,recalc_normals=edited is None and authored is None);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot])
+            if edited is not None:authored=edited['geometry']['uvs']
+            if authored is not None:
+                require(len(o.data.polygons)==len(c['faces']),f'{n}: Blender rejected faces, so UVs cannot be matched')
+                set_uvs(o.data,decl.loop_values(authored,[l.vertex_index for l in o.data.loops],len(o.data.vertices)))
         elif kind=='text':
             data=bpy.data.curves.new(n,'FONT');data.body=c['body'];data.size=c['size'];data.extrude=c.get('depth',0);data.align_x=c.get('align','CENTER');
             if 'font' in c:data.font=bpy.data.fonts.load(str(file(root,c['font'])))
@@ -101,17 +111,24 @@ def build(root,compiled,stage,host=None):
             o=bpy.data.objects.new(n,me);coll.objects.link(o);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot]);mat=materials[c['material']].copy();mat.name='panel_'+n;nt=mat.node_tree;bs=nt.nodes.get('Principled BSDF');last=nt.nodes['Artwork'].outputs['Color'];keys=[]
             if stage_index>=STAGES.index('performance'):
                 for i,key in enumerate(c.get('states',[])):
-                    tex=nt.nodes.new('ShaderNodeTexImage');tex.name=f'State_{i}';tex.image=image_for(key['material']);mix=nt.nodes.new('ShaderNodeMixRGB');mix.name=f'Select_{i}';nt.links.new(last,mix.inputs[1]);nt.links.new(tex.outputs['Color'],mix.inputs[2]);mix.inputs[0].default_value=0
+                    tex=nt.nodes.new('ShaderNodeTexImage');tex.name=f'State_{i}';tex.image=image_for(key['material']);mix=nt.nodes.new('ShaderNodeMix');mix.data_type='RGBA';mix.name=f'Select_{i}';nt.links.new(last,mix.inputs[6]);nt.links.new(tex.outputs['Color'],mix.inputs[7]);mix.inputs[0].default_value=0
                     if key['frame']>tl['start']:mix.inputs[0].keyframe_insert('default_value',frame=key['frame']-1)
-                    mix.inputs[0].default_value=1;mix.inputs[0].keyframe_insert('default_value',frame=key['frame']);last=mix.outputs['Color'];keys.append(key)
+                    mix.inputs[0].default_value=1;mix.inputs[0].keyframe_insert('default_value',frame=key['frame']);last=mix.outputs[2];keys.append(key)
                 set_constant(nt)
             nt.links.new(last,bs.inputs['Base Color']);mk.assign(o,mat);display[n]={'base':c['material'],'keys':keys}
+        elif kind=='metaball':o=mk.metaball_shell(n,c['balls'],resolution=c.get('resolution',.05),threshold=c.get('threshold',.6),coll=coll);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot])
+        elif kind=='curve':o=mk.curve_tube_taper(n,c['points'],c['radii'],bevel_res=c.get('bevel_resolution',6),coll=coll);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot])
         elif kind=='instance':
             proto=objects[c['of']][0];o=proto.copy();o.name=n;coll.objects.link(o);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot]);o.parent=None
         else:raise ValueError('Unsupported component '+kind)
+        if c.get('uv_projection'):
+            if o.type!='MESH':o=mk.convert_to_mesh(o)
+            me=o.data;set_uvs(me,decl.project_uvs([list(v.co) for v in me.vertices],[list(p.vertices) for p in me.polygons],c['uv_projection'],c.get('uv_scale',1)),'ProjectedUV')
         if kind not in ('panel','instance'):mk.assign(o,materials[c['material']])
         if c.get('bevel') and kind not in ('text','panel','instance'):mk.finish(o,bevel=c['bevel'])
         if c.get('smooth'):mk.shade_smooth(o)
+        if c.get('modifiers'):decl.apply_modifiers(o,c['modifiers'])
+        if c.get('stage_rung'):o['studio_stage_rung']=c['stage_rung']
         if c.get('parent'):
             bpy.context.view_layer.update();mw=o.matrix_world.copy();o.parent=objects[c['parent']][0];o.matrix_world=mw
         objects[n]=[o];groups.setdefault(c['group'],[]).append(o.name)
@@ -122,7 +139,7 @@ def build(root,compiled,stage,host=None):
     for k,c in rows(source['cameras'],'cameras').items():
         name='cam_'+k;require(bpy.data.objects.get(name) is None,'Camera conflict');cam=bpy.data.objects.new(name,bpy.data.cameras.new(name));lighting.objects.link(cam);cam.location=c['position'];cam.rotation_euler=(Vector(c['target'])-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type=c['projection'];cam.data.lens=c.get('lens',50);cam.data.ortho_scale=c.get('ortho_scale',5);cam.data.clip_end=10000;scene.camera=cam
     for k,l in rows(source.get('lights',[]),'lights').items():
-        name='light_'+k;require(bpy.data.objects.get(name) is None,'Light conflict');data=bpy.data.lights.new(name,'AREA');data.energy=l['energy'];data.size=l['size'];data.color=l['color'];o=bpy.data.objects.new(name,data);lighting.objects.link(o);o.location=l['position'];o.rotation_euler=(Vector(l['target'])-o.location).to_track_quat('-Z','Y').to_euler()
+        name='light_'+k;require(bpy.data.objects.get(name) is None,'Light conflict');data=decl.light(name,l);o=bpy.data.objects.new(name,data);lighting.objects.link(o);o.location=l['position'];o.rotation_euler=(Vector(l['target'])-o.location).to_track_quat('-Z','Y').to_euler()
     if stage_index>=STAGES.index('performance'):
         for r in compiled.get('rigs',source.get('rigs',[])):
             require(r['mesh'] in objects,'Rig mesh not yet built');require(bpy.data.objects.get(r['id']) is None,'Rig object conflict');rigs[r['id']]=rigging.build(r,objects[r['mesh']][0],coll,objects)
@@ -182,7 +199,7 @@ def inspect(root,compiled,state,stage,policy,out,tag,requirements=()):
             # Verify the entire authored chain, not merely a node label.
             prev=nodes['Artwork'];valid=True
             for i,key in enumerate(keys):
-                mix=nodes[f'Select_{i}'];tex=nodes[f'State_{i}'];valid=valid and len(mix.inputs[1].links)==1 and mix.inputs[1].links[0].from_node==prev and len(mix.inputs[2].links)==1 and mix.inputs[2].links[0].from_node==tex;prev=mix
+                mix=nodes[f'Select_{i}'];tex=nodes[f'State_{i}'];valid=valid and mix.data_type=='RGBA' and len(mix.inputs[6].links)==1 and mix.inputs[6].links[0].from_node==prev and len(mix.inputs[7].links)==1 and mix.inputs[7].links[0].from_node==tex;prev=mix
             bs=nodes.get('Principled BSDF');output=next((x for x in nodes if x.type=='OUTPUT_MATERIAL' and x.is_active_output),None);valid=valid and bs is not None and len(bs.inputs['Base Color'].links)==1 and bs.inputs['Base Color'].links[0].from_node==prev and output is not None and len(output.inputs['Surface'].links)==1 and output.inputs['Surface'].links[0].from_node==bs
             im=nodes['Artwork' if active<0 else f'State_{active}'].image;actual=image_hash(im);wanted=sha(file(root,expected[chosen]['image']));ok=valid and actual==wanted and not o.hide_render;samples.append({'frame':f,'material':chosen,'sha256':actual,'pass':ok})
             if not ok:errs.append(f'Wrong image or material chain {n} at {f}')
@@ -206,7 +223,7 @@ def inspect(root,compiled,state,stage,policy,out,tag,requirements=()):
             o=bpy.data.objects[state['objects'][n][0]];g=result['geometry'];m=o.data
             ok=len(m.vertices)==len(g['vertices']) and all(math.dist(v.co,p)<=1e-5 for v,p in zip(m.vertices,g['vertices'])) and [list(p.vertices) for p in m.polygons]==g['faces']
             if g['uvs'] is not None:
-                ok=ok and m.uv_layers.active is not None and all(math.dist(m.uv_layers.active.data[l.index].uv,g['uvs'][l.vertex_index])<=1e-5 for l in m.loops)
+                ok=ok and m.uv_layers.active is not None and all(math.dist(m.uv_layers.active.data[l.index].uv,uv)<=1e-5 for l,uv in zip(m.loops,decl.loop_values(g['uvs'],[x.vertex_index for x in m.loops],len(m.vertices))))
             receipts['edited'][n]={'evidence':result['evidence'],'pass':bool(ok)}
             if not ok:errs.append('Native edited foundation geometry or UVs differ '+n)
     from visual_asset_engine.modeling.construction_donors import audit as audit_donor

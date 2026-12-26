@@ -1,13 +1,16 @@
 """One scene contract for structured geometry and trusted custom components."""
 from visual_asset_engine.construction.contracts import *
 from visual_asset_engine.modeling.construction_geometry import wall_parts
+from visual_asset_engine.construction import declarative as decl
 from pathlib import Path
 import math
 import copy
-KINDS={'box','sphere','cylinder','lathe','profile','tube','mesh','wall','text','panel','custom','instance','donor','span','fabrication'}
+KINDS={'box','sphere','cylinder','lathe','profile','tube','mesh','wall','text','panel','custom','instance','donor','span','fabrication','metaball','curve'}
+# Kinds whose emitted object is a mesh that can carry modifiers and projected UVs.
+SURFACED={'box','sphere','cylinder','lathe','profile','tube','mesh','span','metaball','curve'}
 
 def compile_recipe(root,d):
-    fields(d,('schema','materials','components','cameras','relations'),('lights','timeline','rigs'),'scene');require(d['schema']=='craft-scene/1','Unknown scene schema')
+    fields(d,('schema','materials','components','cameras','relations'),('lights','timeline','rigs','scope'),'scene');require(d['schema']=='craft-scene/1','Unknown scene schema')
     require(isinstance(d['materials'],dict) and 0<len(d['materials'])<=256,'Invalid material palette');inputs=set()
     for k,m in d['materials'].items():
         ident(k);fields(m,('color',),('roughness','metallic','transmission','coat','variation','bump','scale','emission','image'),'material');vec(m['color'],3,0,1)
@@ -15,16 +18,23 @@ def compile_recipe(root,d):
         num(m.get('scale',8),.01,10000)
         if 'emission' in m:vec(m['emission'],4,0,100);require(max(m['emission'][:3])<=1,'Emission RGB outside 0..1')
         if 'image' in m:inputs.add(m['image']);file(root,m['image'])
-    comps=rows(d['components'],'components',2000);require(comps,'No components');out=[];seen=set();logical={};materials=d['materials'];edited={};compiled_rigs=[]
-    common=('position','rotation','material','group','stage','bevel','smooth','parent')
-    extra={'box':('size',),'sphere':('radius','scale'),'cylinder':('radius','depth','segments'),'lathe':('profile','segments'),'profile':('points','depth'),'tube':('points','radius'),'mesh':('vertices','faces','foundation','foundation_source','foundation_part','foundation_metres_per_stud','surface_fit','surface_body'),'wall':('start','end','height','thickness','base','openings'),'text':('body','size','depth','font','align'),'panel':('size','states'),'custom':('script','objects'),'instance':('of',),'donor':('path','parts','fit','finish','native'),'span':('anchors','section','embed'),'fabrication':('recipe','metres_per_stud')}
+    cap=decl.component_cap(d);comps=rows(d['components'],'components',cap);require(comps,'No components');out=[];seen=set();logical={};materials=d['materials'];edited={};compiled_rigs=[]
+    common=('position','rotation','material','group','stage','bevel','smooth','parent','stage_rung')
+    extra={'box':('size',),'sphere':('radius','scale'),'cylinder':('radius','depth','segments'),'lathe':('profile','segments'),'profile':('points','depth'),'tube':('points','radius'),'mesh':('vertices','faces','foundation','foundation_source','foundation_part','foundation_metres_per_stud','surface_fit','surface_body'),'wall':('start','end','height','thickness','base','openings','uv_projection','uv_scale'),'text':('body','size','depth','font','align'),'panel':('size','states'),'custom':('script','objects'),'instance':('of',),'donor':('path','parts','fit','finish','native'),'span':('anchors','section','embed'),'fabrication':('recipe','metres_per_stud'),'metaball':('balls','resolution','threshold'),'curve':('points','radii','bevel_resolution')}
     for k,c in comps.items():
-        kind=c.get('kind');require(kind in KINDS,f'{k}: unknown kind');fields(c,('id','kind','group'),common+extra[kind],k);ident(c['group']);require(c.get('stage','structure') in STAGES,'Unknown component stage')
+        kind=c.get('kind');require(kind in KINDS,f'{k}: unknown kind');surfacing=('modifiers','uv_projection','uv_scale') if kind in SURFACED else ();corner=('uvs','corner_uvs') if kind=='mesh' else ();fields(c,('id','kind','group'),common+extra[kind]+surfacing+corner,k);ident(c['group']);require(c.get('stage','structure') in STAGES,'Unknown component stage')
         require(c.get('parent') is None or c['parent'] in seen,'Parent must precede child');
         if c.get('parent'):require(STAGES.index(comps[c['parent']].get('stage','structure'))<=STAGES.index(c.get('stage','structure')),'Parent stage must precede child')
         vec(c.get('position',[0,0,0]));vec(c.get('rotation',[0,0,0]),3,-3600,3600);num(c.get('bevel',0),0,10)
         if kind not in ('custom','instance','donor','fabrication'):
-            require(c.get('material') in materials,f'{k}: missing material');require(kind=='panel' or 'image' not in materials[c['material']],'Native image resources require UV panel; use reviewed custom UV geometry for other surfaces')
+            require(c.get('material') in materials,f'{k}: missing material')
+            if kind!='panel' and 'image' in materials[c['material']]:require('uv_projection' in c or 'uvs' in c or 'corner_uvs' in c or 'foundation' in c or 'surface_fit' in c,f'{k}: textured {kind} needs UVs: set uv_projection, or mesh uvs/corner_uvs')
+        require(c.get('stage_rung') is None or c['stage_rung'] in decl.RUNGS,f'{k}: stage_rung must be S0..S5')
+        if 'modifiers' in c:decl.validate_modifiers(c['modifiers'])
+        if 'uv_projection' in c:require(c['uv_projection'] in decl.PROJECTIONS and not set(c)&{'uvs','corner_uvs','foundation','surface_fit'},f'{k}: choose one UV source');num(c.get('uv_scale',1),.001,1000)
+        require('uv_scale' not in c or c.get('uv_projection')=='box',f'{k}: uv_scale applies to box projection only')
+        if kind=='metaball':require(not set(c)&{'bevel'},'Metaball surface takes modifiers, not bevel');decl.validate_metaball(c)
+        if kind=='curve':decl.validate_curve(c)
         if kind=='fabrication':
             require(not set(c)&{'material','bevel','smooth','parent'},'Fabrication owns its exact surfaces and topology')
             from .fabricated import validate as validate_fabrication
@@ -42,7 +52,7 @@ def compile_recipe(root,d):
             require(len(edit_paths)<=1,'Choose one mesh editing recipe per component')
             require('foundation_source' not in c or 'foundation' in c,'Foundation source requires a foundation edit');require(('foundation_part' in c)==('foundation_metres_per_stud' in c) and ('foundation_part' not in c or 'foundation_source' in c),'Native R6 source requires an explicit part and unit conversion');require(('surface_body' in c)==('surface_fit' in c),'Managed surface fitting requires an exact preceding body component')
             if edit_paths:
-                require(not set(c)&{'vertices','faces','bevel'},'Edited geometry owns its topology; no inline mesh or bevel modifier')
+                require(not set(c)&{'vertices','faces','bevel','modifiers'},'Edited geometry owns its topology; no inline mesh, bevel or modifiers')
                 edit_path=edit_paths[0];inputs.add(c[edit_path]);recipe=read(file(root,c[edit_path]))
                 if edit_path=='foundation':
                     from visual_asset_engine.modeling.foundation import evaluate,validate_source
@@ -52,7 +62,7 @@ def compile_recipe(root,d):
                 else:
                     from rigging_engine.surface_fit import fit
                     from visual_asset_engine.modeling.native_edit import geometry
-                    body=next((a for a in out if a['id']==c['surface_body']),None);require(body is not None and body['kind']=='mesh','Surface fitting requires a preceding explicit mesh body');require(not body.get('bevel',0),'Surface fitting requires evaluated body geometry without pending bevel')
+                    body=next((a for a in out if a['id']==c['surface_body']),None);require(body is not None and body['kind']=='mesh','Surface fitting requires a preceding explicit mesh body');require(not body.get('bevel',0) and not body.get('modifiers'),'Surface fitting requires evaluated body geometry without pending bevel or modifiers')
                     require(STAGES.index(body.get('stage','structure'))<=STAGES.index(c.get('stage','structure')),'Body must be built by garment stage')
                     require(not body.get('parent') and not c.get('parent') and all(v==0 for a in (body,c) for v in a.get('position',[0,0,0])+a.get('rotation',[0,0,0])),'Surface fit inputs must share an untransformed coordinate space')
                     exact=edited[body['id']]['geometry'] if body['id'] in edited else geometry({'vertices':body['vertices'],'faces':body['faces'],'uvs':None});require(geometry(recipe['body'])==exact,'Surface fit body does not match evaluated scene foundation')
@@ -61,11 +71,14 @@ def compile_recipe(root,d):
                 c={**c,'vertices':result['geometry']['vertices'],'faces':result['geometry']['faces']}
             v=c['vertices'];f=c['faces'];require(3<=len(v)<=250000 and 1<=len(f)<=250000,'Mesh budget');[vec(p) for p in v]
             for face in f:require(isinstance(face,list) and 3<=len(face)<=128 and len(set(face))==len(face) and all(type(i)is int and 0<=i<len(v) for i in face),'Invalid face')
+            require(not ('uvs' in c and 'corner_uvs' in c) and not (edit_paths and set(c)&{'uvs','corner_uvs'}),f'{k}: choose one UV source')
+            if 'uvs' in c:decl.validate_uvs(c['uvs'],len(v),k+' uvs')
+            if 'corner_uvs' in c:decl.validate_uvs(c['corner_uvs'],sum(map(len,f)),k+' corner_uvs')
         if kind=='wall':
             require(isinstance(c.get('openings',[]),list) and len(c.get('openings',[]))<=32,'Invalid aperture array');require(not set(c)&{'position','rotation','parent'},'Wall uses world endpoints/base');num(c.get('base',0),-1000,1000)
             children=wall_parts(c);require(children,'No solid wall cells');logical[k]=[x['id'] for x in children]
             for a in children:
-                require(a['material'] in materials,'Unknown aperture material');out.append({**a,'group':c['group'],'stage':c.get('stage','structure'),'bevel':c.get('bevel',0)})
+                require(a['material'] in materials,'Unknown aperture material');out.append({**a,'group':c['group'],'stage':c.get('stage','structure'),'bevel':c.get('bevel',0),**{k:c[k] for k in ('uv_projection','uv_scale','stage_rung') if k in c}})
         elif kind=='text':
             text(c['body'],'exact lettering');num(c['size'],.0001,100);num(c.get('depth',0),0,1);require(c.get('align','CENTER') in ('LEFT','CENTER','RIGHT'),'Invalid text alignment')
             if 'font' in c:inputs.add(c['font']);file(root,c['font'])
@@ -78,7 +91,7 @@ def compile_recipe(root,d):
             from visual_asset_engine.modeling.construction_donors import validate as validate_donor
             validate_donor(root,c,materials);inputs.add(c['path']);logical[k]=list(c['parts'].values())
         elif kind=='span':
-            require(not set(c)&{'position','rotation','parent','bevel'},'Measured span owns its geometry/transform; use explicit custom member for other modifiers')
+            require(not set(c)&{'position','rotation','parent','bevel','modifiers'},'Measured span owns its geometry/transform; use explicit custom member for other modifiers')
             anchors=c['anchors'];require(isinstance(anchors,list) and len(anchors)==2,'Span requires two anchors');vec(c['section'],2,.0001,1000);vec(c['embed'],2,0,100)
             for a in anchors:
                 fields(a,('component','fraction'),label='span anchor');target=a['component'];require(target in seen,'Span neighbour must precede member');require(STAGES.index(comps[target].get('stage','structure'))<=STAGES.index(c.get('stage','structure')),'Span neighbour must be built by member stage');q=vec(a['fraction'],3,0,1);require(any(x in (0,1) for x in q),'Span anchor must be on bounding-box boundary')
@@ -94,14 +107,14 @@ def compile_recipe(root,d):
     aux_names=[n for c in out if c['kind']=='donor' and 'native' in c for n in [*c['native']['auxiliaries'].values(),c['native']['anchor']]]
     require(len(names+aux_names)==len(set(names+aux_names)) and not set(aux_names)&{'Craft','_Craft_Lighting'},'Native donor auxiliary conflicts with emitted geometry')
     names+=aux_names
-    require(not set(names)&{'Craft','_Craft_Lighting'},'Reserved object name');require(len(names)<=4096,'Expanded geometry budget exceeded')
+    require(not set(names)&{'Craft','_Craft_Lighting'},'Reserved object name');require(len(names)<=cap,f'Expanded geometry budget of {cap} exceeded')
     for c in out:
         if c.get('parent'):require(len(logical[c['parent']])==1,'Parent needs one object')
     cams=rows(d['cameras'],'cameras',64);require(cams,'At least one explicit review camera required')
     for k,c in cams.items():
         fields(c,('id','position','target','size','projection'),('lens','ortho_scale','frame','source','landmarks'),'camera');a,b=vec(c['position']),vec(c['target']);require(math.dist(a,b)>.001,'Camera coincides with target');require(c['projection'] in ('PERSP','ORTHO'),'Unknown projection');num(c.get('lens',50),5,300);num(c.get('ortho_scale',5),.01,1000);require(isinstance(c['size'],list) and len(c['size'])==2 and all(type(v)is int and 64<=v<=4096 for v in c['size']),'Invalid image dimensions')
     for k,l in rows(d.get('lights',[]),'lights',64).items():
-        fields(l,('id','position','target','energy','size','color'),label='light');vec(l['position']);vec(l['target']);require(math.dist(l['position'],l['target'])>.001,'Light target coincides');num(l['energy'],0,1e6);num(l['size'],.01,1000);vec(l['color'],3,0,1)
+        decl.validate_light(l)
     for k,r in rows(d['relations'],'relations').items():
         fields(r,('id','kind','a','b','tolerance'),('distance','axis','side'),'relation');require(r['a'] in comps and r['b'] in comps and r['a']!=r['b'],'Unknown relation endpoints');num(r['tolerance'],0,100);require(r['kind'] in ('support','clearance','aligned','mount'),'Unknown relation')
         if r['kind']=='clearance':num(r['distance'],.0001,1000)

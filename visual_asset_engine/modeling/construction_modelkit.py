@@ -318,6 +318,143 @@ def convert_to_mesh(obj):
     return new
 
 
+# ---------------------------------------------------------------- organic and surface builders
+
+def _baked_mesh(name, temp, coll):
+    """Evaluate a temporary object into a plain mesh object and discard the source data."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(temp.evaluated_get(depsgraph))
+    data = temp.data
+    bpy.data.objects.remove(temp, do_unlink=True)
+    for collection_ in (bpy.data.curves, bpy.data.metaballs, bpy.data.meshes):
+        if data.name in collection_ and collection_[data.name] == data:
+            collection_.remove(data)
+            break
+    if not me.polygons:
+        bpy.data.meshes.remove(me)
+        raise ValueError(f"{name}: produced no surface")
+    me.name = name
+    return _link(bpy.data.objects.new(name, me), coll)
+
+
+def metaball_shell(name, balls, resolution=0.05, threshold=0.6, coll=None):
+    """Blend spheres into one organic surface. balls: {position, radius, stiffness?, negative?}.
+
+    resolution is the voxel size in metres. The visible surface sits inside each
+    radius (more so as threshold rises), so overlap neighbours generously.
+    """
+    # Metaballs that share a base name fuse across objects, so the source name must be unique.
+    token = f"mbtmp{len(bpy.data.metaballs)}x{len(bpy.data.objects)}"
+    data = bpy.data.metaballs.new(token)
+    data.resolution = data.render_resolution = resolution
+    data.threshold = threshold
+    for ball in balls:
+        element = data.elements.new()
+        element.co = ball["position"]
+        element.radius = ball["radius"]
+        element.stiffness = ball.get("stiffness", 2.0)
+        element.use_negative = ball.get("negative", False)
+    temp = _link(bpy.data.objects.new(token, data), coll)
+    obj = _baked_mesh(name, temp, coll)
+    weld(obj, resolution * 1e-3)
+    return shade_smooth(obj)
+
+
+def skin_branch(name, verts, edges, radii, subdiv=1, coll=None):
+    """Skin an edge skeleton into a branching surface (limbs, roots, horns).
+
+    radii is one value per vertex. Each connected component is rooted at its
+    first vertex. subdiv rounds the result.
+    """
+    if len(radii) != len(verts) or any(r <= 0 for r in radii):
+        raise ValueError("skin_branch needs one positive radius per vertex")
+    me = bpy.data.meshes.new(name + "_skin_source")
+    me.from_pydata([tuple(v) for v in verts], [tuple(e) for e in edges], [])
+    me.update()
+    temp = _link(bpy.data.objects.new(name + "_skin_source", me), coll)
+    temp.modifiers.new("Skin", "SKIN")
+    layer = me.skin_vertices[0].data
+    parent = list(range(len(verts)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b in edges:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+    for i, radius in enumerate(radii):
+        layer[i].radius = (radius, radius)
+        layer[i].use_root = find(i) == i
+    if subdiv:
+        m = temp.modifiers.new("Subdivision", "SUBSURF")
+        m.levels = m.render_levels = subdiv
+    return shade_smooth(_baked_mesh(name, temp, coll))
+
+
+def curve_tube_taper(name, points, radii, bevel_res=6, resolution=12, coll=None):
+    """Smooth swept tube whose radius varies along the path (tails, tentacles, vines)."""
+    if len(points) != len(radii) or len(points) < 2:
+        raise ValueError("curve_tube_taper needs matching points and radii (at least two)")
+    data = bpy.data.curves.new(name + "_curve_source", "CURVE")
+    data.dimensions = "3D"
+    data.bevel_depth = 1.0
+    data.bevel_resolution = bevel_res
+    data.resolution_u = resolution
+    data.use_fill_caps = True
+    spline = data.splines.new("BEZIER")
+    spline.bezier_points.add(len(points) - 1)
+    for point, co, radius in zip(spline.bezier_points, points, radii):
+        point.co = co
+        point.radius = radius
+        point.handle_left_type = point.handle_right_type = "AUTO"
+    obj = _baked_mesh(name, _link(bpy.data.objects.new(name + "_curve_source", data), coll), coll)
+    weld(obj, max(radii) * 1e-5)  # caps come out as separate islands
+    return shade_smooth(obj)
+
+
+def shrinkwrap_project(src, target, offset=0.0, method="NEAREST_SURFACEPOINT"):
+    """Snap src onto target's surface and bake it. Returns src.
+
+    A positive offset always sits outside the target (along its normal), negative inside.
+    """
+    if method not in ("NEAREST_SURFACEPOINT", "PROJECT", "NEAREST_VERTEX", "TARGET_PROJECT"):
+        raise ValueError(f"unknown shrinkwrap method {method!r}")
+    existing = list(src.modifiers)
+    m = src.modifiers.new("Shrinkwrap", "SHRINKWRAP")
+    m.target = target
+    m.offset = offset
+    m.wrap_method = method
+    m.wrap_mode = "ABOVE_SURFACE"
+    if method == "PROJECT":
+        m.use_negative_direction = m.use_positive_direction = True
+    # Bake only the projection; the caller's live modifiers stay live.
+    hidden = [(x, x.show_viewport) for x in existing]
+    for x, _ in hidden:
+        x.show_viewport = False
+    try:
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(src.evaluated_get(depsgraph))
+    finally:
+        src.modifiers.remove(m)
+        for x, shown in hidden:
+            x.show_viewport = shown
+    old, name = src.data, src.data.name
+    src.data = me
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    me.name = name
+    return src
+
+
+def bevel_weighted_normals(obj, width, segments=3, angle_deg=30):
+    """The hard-surface stack under one explicit name: angle-limited bevel + weighted normals."""
+    return finish(obj, bevel=width, segments=segments, angle=angle_deg, weighted_normals=True)
+
+
 # ---------------------------------------------------------------- finishing
 
 def finish(obj, bevel=0.003, segments=3, angle=30, weighted_normals=True):
