@@ -20,7 +20,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | --- | --- | --- | --- | --- | --- |
 | `P01` | RC2 Foundation, Decoupling, Broker, CLI & Manuals | `done` | `setup_check` `READY (full)`; `verify doctor --json` `egl_available=true`, Blender `5.3.1`; `verify regression` on `ec957e6`: `core` `270` (`2` skip) + `docs_contracts` `9` (`0` skip), `0 source_changes`; `scan-leaks rrs` `0` hits / `3,740` files | Full live Blender `5.3.1` verification complete | 2026-12-25 |
 | `P02` | Scene Compiler, Master-Linked Shots & `roblox_adapter/` | `done` | 8 suites `1,108` pass / `20` skip / `0` fail; targeted `17/17` (`0` skip); live 720f link/NLA/swap/abort/render OK; 4 live §5 CLI renders pure JSON OK; `rg` anti-patterns `0` hits | Full live Blender `5.3.1` verification complete | 2026-12-25 |
-| `M1` | **Early Proof Film** (`8–12 s` shared-world proxy scene) | `done` | `projects/m1_proof/m1_proxy.mp4` + `DEFECTS.md` | Reverse angle must preserve changed prop/door state | — |
+| `M1` | **Early Proof Film** (`8–12 s` shared-world proxy scene) | `done` | `projects/m1_proof/m1_proxy.mp4` + `DEFECTS.md` | Reverse angle must preserve changed prop/door state | 2026-12-26 |
 | `P03` | Full-Res Intake, `rea-video` Pruning & 4-Value Masks | `todo` | — | `mask_0_64_128_255` + `ObservationSet` | — |
 | `P04` | Creative Director, `ProductionBreakdown` & `studio_registry/` | `todo` | — | Harvest & delete `tool_selection` + `capability_utilization` | — |
 | `P05` | Sandboxed `bpy`, `S0–S5` Sculpt, Donor Repair & UV Bake | `todo` | — | Retire `vendor/forma/` only after `bpy` parity | — |
