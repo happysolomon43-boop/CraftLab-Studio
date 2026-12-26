@@ -4,8 +4,8 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-10 — `uv_bake.py` (seams, packing, UDIM, audit gate, Cycles bakes)
-- **Next Active:** `P05` — `P05.4` topology transfer, donor repair remainder, retopology limits, `provenance.exr`, Forma parity
+- **Last Completed:** `P05` MI-11 — donor normal rotation, ARAP fit, donor intake, guarded topology transfer
+- **Next Active:** `P05` — `P05.4` retopology limits, `provenance.exr`, seam-UV publication, Forma parity
 - **Active Sub-Step:** none
 - **Open Blockers:** `test_native_publication` and `test_direct_construction` need a standalone Blender executable and have not been run against MI-8 (`bpy` 5.3.1 from PyPI covers in-process live tests)
 - **Last Updated (UTC):** 2026-12-27
@@ -69,6 +69,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-8 (`P05.2`): shared replay rules (`dependencies.py`), digests for curves/volume/point cloud/Grease Pencil, UDIM, `world_master` instancing, NLA/driver/cache remap, `surfaces.npz` + `surface_index.json`. Fixed: a pinned Alembic cache repointed before save left a frozen reader, so receipts are now sampled from the reopened file | `interoperability/{dependencies,geometry_samples,native}.py`, `construction/{surface_cache,native_publication,publication}.py`, `physics_engine/native_relations.py`, `tests/assets/test_{native_whitelist_live,publication_whitelist,native_publication,direct_construction}.py` | `test_native_whitelist_live` `7/7` (live `bpy` 5.3.1); targeted publication/interop/service/sandbox/isolation/declarative/donor modules: `233` ran, `2` skip, pass after replacing one obsolete test; `test_layer_dag` `8/8`; full baseline suites NOT run (owner instruction) | VDB sequence path has no live test |
 | 2026-12-27 | `P05` | MI-9 (`P05.3`): `sculpt_pipeline.py` (S0-S5 gates, grab/inflate/crease/smooth, canonical collections), `color_by="single"` clay default, `identity_bible.py`, `geometry_role`/`organic_group` recipe fields, strict organic health + 3 Assembled Shapes errors | `modeling/sculpt_pipeline.py`, `construction/{identity_bible,check_geometry,render_views,recipe,native,declarative}.py`, `handbook/CONTRACTS.md`, `tests/assets/test_sculpt_and_review.py` | `test_sculpt_and_review`+declarative+service+p05_fixes+whitelist_live `78/78` (`bpy` 5.3.1); clay+shaded+Bible sheet render inspected | Departures: Bible builder is its own pure-PIL module; views use renderer names. Legacy sculpt modules not yet merged or deleted |
 | 2026-12-27 | `P05` | MI-10 (`P05.4` part): `uv_bake.py` with angle/material seams, per-material UDIM, fill/overlap/stretch gate, Cycles cage bakes (16-bit PNG) and ray-cast 32-bit EXR displacement | `visual_asset_engine/uv_bake.py`, `tests/assets/test_uv_bake.py` | `test_uv_bake` `7/7` (`bpy` 5.3.1) | Albedo bakes Base Color via emission (DIFFUSE pass blackens metals). `xatlas` backend not added; `surface.py` still uses its OBJ grid packer (runs without Blender) |
+| 2026-12-27 | `P05` | MI-11 (`P05.4` part): split-normal rotation, 3-iteration ARAP, immutable `.glb`/`.blend` donor intake with provenance, transfer restricted by part:layer tags and a 60 degree normal cone | `modeling/{donor_repair,topology_transfer}.py`, `external_library.py`, `rigging_engine/surface_fit.py`, `tests/assets/test_donor_fit_and_transfer.py` | donor, transfer, rigged_foundation and external_library tests: PASS | Kept NumPy rather than BVHTree (transfer runs outside Blender). Donor intake has no CLI verb yet |
 ---
 
 ## Optional `M1` Proof Film Refreshes

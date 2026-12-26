@@ -12,8 +12,12 @@ from studio_core.types import token
 MAX_PAIRS = 8_000_000
 
 
-def closest(points, triangles, *, correspondence=False):
-    """Closest points on all triangles, including boundary segments."""
+def closest(points, triangles, *, correspondence=False, allowed=None):
+    """Closest points on all triangles, including boundary segments.
+
+    `allowed(start, stop)` may return a boolean (points, triangles) mask; a point
+    with no allowed triangle gets index -1.
+    """
     a,b,c=triangles[:,0],triangles[:,1],triangles[:,2]
     ab=b-a;ac=c-a;n=np.cross(ab,ac);area2=np.sum(n*n,axis=1);n=n/np.sqrt(area2)[:,None]
     result=[];normals=[];distances=[];indices=[]
@@ -27,8 +31,9 @@ def closest(points, triangles, *, correspondence=False):
         for u,v in ((a,b),(b,c),(c,a)):
             edge=v-u;w=np.clip(np.sum((p-u)*edge,axis=2)/np.sum(edge*edge,axis=1),0,1)
             q=u+w[:,:,None]*edge;dd=np.sum((p-q)**2,axis=2);take=dd<best;chosen=np.where(take[:,:,None],q,chosen);best=np.minimum(best,dd)
+        if allowed is not None:best=np.where(allowed(start,start+len(p)),best,np.inf)
         ix=np.argmin(best,axis=1);rows=np.arange(len(p));q=chosen[rows,ix];nn=n[ix]
-        result.extend(q);normals.extend(nn);distances.extend(np.sum((p[:,0,:]-q)*nn,axis=1));indices.extend(ix)
+        result.extend(q);normals.extend(nn);distances.extend(np.sum((p[:,0,:]-q)*nn,axis=1));indices.extend(np.where(np.isfinite(best[rows,ix]),ix,-1))
     return (np.asarray(result),np.asarray(normals),np.asarray(distances),np.asarray(indices,dtype=int)) if correspondence else (np.asarray(result),np.asarray(normals),np.asarray(distances))
 
 

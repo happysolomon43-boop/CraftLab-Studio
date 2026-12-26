@@ -285,6 +285,48 @@ def fetch(name,file_id,*,max_bytes,allow_external=False,client=None):
             if stage.exists():shutil.rmtree(stage)
 
 
+DONOR_FORMATS=('.glb','.blend')
+
+
+def donor_root():
+    return Path(os.environ.get('STUDIO_DONOR_DIR',root()/'donors')).expanduser().resolve()
+
+
+def intake_donor(path,asset,*,license,author,source,expected_sha256):
+    """Freeze one reviewed .glb/.blend donor with its rights and provenance."""
+    if not all(isinstance(v,str) and v.strip() for v in (license,author,source)):
+        raise ValueError('Record actual rights, author and source before intake')
+    identifier(asset);p=Path(path)
+    if p.is_symlink() or not p.is_file() or p.suffix.lower() not in DONOR_FORMATS:
+        raise ValueError('Donor intake takes a local .glb or .blend file')
+    if digest(p)!=expected_sha256:
+        raise ValueError('Donor differs from the reviewed SHA-256')
+    from visual_asset_engine.models import inspect_file
+    info=inspect_file(p)
+    destination=donor_root()/asset;destination.parent.mkdir(parents=True,exist_ok=True)
+    if destination.exists():
+        raise ValueError('Donor assets are immutable; choose a new asset id')
+    stage=Path(tempfile.mkdtemp(prefix='.donor-',dir=destination.parent))
+    try:
+        name='donor'+p.suffix.lower();shutil.copyfile(p,stage/name)
+        if digest(stage/name)!=expected_sha256:
+            raise ValueError('Donor changed while being copied')
+        write(stage/'provenance.json',{'schema':'studio-donor/v1','asset':asset,'file':name,'sha256':expected_sha256,
+              'license':license,'author':author,'source':source,'inspection':info,'status':'intake_unreviewed_geometry'})
+        stage.rename(destination)
+    finally:
+        if stage.exists():shutil.rmtree(stage)
+    return destination
+
+
+def verify_donor(asset):
+    folder=donor_root()/identifier(asset);record=read(folder/'provenance.json')
+    target=folder/record['file']
+    if record.get('schema')!='studio-donor/v1' or target.parent!=folder or target.is_symlink() or digest(target)!=record['sha256']:
+        raise ValueError('Donor asset changed since intake')
+    return target,record
+
+
 def publish_prop(name,file_id,asset,*,license,author,scale=1.,texture_id=None):
     """Publish a reviewed, cached OBJ through the existing managed prop registry."""
     if not all(isinstance(v,str) and v.strip() for v in (license,author)):

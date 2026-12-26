@@ -1,7 +1,8 @@
 """Geometry core for local donor-mesh repair (P05.4). Pure NumPy, no Blender.
 
-Covers the welded topology map, geodesic edit zones and seam-locked Taubin smoothing.
-Custom-normal rotation, ARAP/cage fitting and donor intake are not implemented here.
+Welded topology map, geodesic edit zones, seam-locked Taubin smoothing, custom
+normal rotation and a local-global ARAP fit. Donor intake lives in
+`external_library.intake_donor`.
 """
 import heapq
 from dataclasses import dataclass
@@ -128,3 +129,98 @@ def taubin_smooth(vertices, faces, seeds, core_radius, feather_width, iterations
     # alpha already gated each step, so expand with a binary mask to avoid attenuating twice.
     result = topology.expand(vertices, before, current, (alpha > 0).astype(float))
     return result, alpha[topology.weld_of]
+
+
+def _vertex_normals(points, faces):
+    normals = np.zeros_like(points)
+    for face in faces:
+        p = points[list(face)]
+        n = np.cross(p, np.roll(p, -1, axis=0)).sum(0)      # Newell: area weighted
+        normals[list(face)] += n
+    length = np.linalg.norm(normals, axis=1, keepdims=True)
+    return np.divide(normals, length, out=np.zeros_like(normals), where=length > 0)
+
+
+def rotate_normals(before, after, faces, corner_normals):
+    """Carry authored split normals through a deformation.
+
+    Each welded vertex gets the shortest rotation between its old and new surface
+    normal, applied to every corner there, so hard and soft edges survive.
+    Corners whose surface normal did not change are returned bit-exact.
+    """
+    topology = IndexedTopologyMap.build(before, faces)
+    welded = [[int(topology.weld_of[i]) for i in face] for face in faces]
+    moved = np.asarray(after, float)
+    reps = np.zeros_like(topology.positions)
+    reps[topology.weld_of] = moved
+    old, new = _vertex_normals(topology.positions, welded), _vertex_normals(reps, welded)
+    corners = np.array([v for face in welded for v in face])
+    out = np.array(corner_normals, dtype=float, copy=True)
+    if out.shape != (len(corners), 3):
+        raise ValueError('one normal per face corner is required')
+    a, b = old[corners], new[corners]
+    axis = np.cross(a, b)
+    cos = np.clip(np.sum(a * b, axis=1), -1, 1)
+    changed = (np.abs(axis).max(1) > 1e-12) & (cos > -0.999999)
+    n, k, c = out[changed], axis[changed], cos[changed][:, None]
+    # Rodrigues with an unnormalised axis of length sin(angle).
+    out[changed] = n * c + np.cross(k, n) + k * np.sum(k * n, axis=1, keepdims=True) / (1 + c)
+    return out
+
+
+def arap_deform(vertices, faces, handles, core_radius, feather_width, iterations=3, solver_steps=200):
+    """As-rigid-as-possible fit of the zone around `handles` ({vertex: target}).
+
+    Local step: best rotation per vertex neighbourhood. Global step: conjugate
+    gradient on the graph Laplacian. Vertices outside the zone stay bit-exact.
+    """
+    if not handles or not 1 <= iterations <= 50:
+        raise ValueError('arap needs handles and 1..50 iterations')
+    topology = IndexedTopologyMap.build(vertices, faces)
+    alpha = zone_weights(topology, list(handles), core_radius, feather_width)
+    rest = topology.positions
+    fixed = alpha == 0
+    current = rest.copy()
+    for index, target in handles.items():
+        node = int(topology.weld_of[index])
+        current[node] = np.asarray(target, float)
+        fixed[node] = True
+    if not np.isfinite(current).all():
+        raise ValueError('handle targets must be finite')
+    free = ~fixed
+    i = np.concatenate([topology.edges[:, 0], topology.edges[:, 1]])
+    j = np.concatenate([topology.edges[:, 1], topology.edges[:, 0]])
+    degree = np.bincount(i, minlength=len(rest)).astype(float)
+
+    def laplacian(x):
+        out = degree[:, None] * x
+        np.subtract.at(out, i, x[j])
+        return out
+
+    for _ in range(iterations):
+        covariance = np.zeros((len(rest), 3, 3))
+        np.add.at(covariance, i, (rest[i] - rest[j])[:, :, None] * (current[i] - current[j])[:, None, :])
+        u, _, vt = np.linalg.svd(covariance)
+        rotation = np.matmul(vt.transpose(0, 2, 1), u.transpose(0, 2, 1))
+        flip = np.linalg.det(rotation) < 0
+        u[flip, :, -1] *= -1
+        rotation[flip] = np.matmul(vt[flip].transpose(0, 2, 1), u[flip].transpose(0, 2, 1))
+        rhs = np.zeros_like(rest)
+        np.add.at(rhs, i, 0.5 * np.einsum('nij,nj->ni', rotation[i] + rotation[j], rest[i] - rest[j]))
+        x = current.copy()
+        r = np.where(free[:, None], rhs - laplacian(x), 0)
+        d = r.copy()
+        rr = np.sum(r * r, axis=0)
+        for _ in range(solver_steps):
+            if rr.max() < 1e-20:
+                break
+            ad = np.where(free[:, None], laplacian(d), 0)
+            step = rr / np.maximum(np.sum(d * ad, axis=0), 1e-300)
+            x += step * d
+            r -= step * ad
+            new_rr = np.sum(r * r, axis=0)
+            d = r + (new_rr / np.maximum(rr, 1e-300)) * d
+            rr = new_rr
+        current = x
+    mask = ((alpha > 0) | (np.linalg.norm(current - rest, axis=1) > 0)).astype(float)
+    return topology.expand(vertices, rest, current, mask)

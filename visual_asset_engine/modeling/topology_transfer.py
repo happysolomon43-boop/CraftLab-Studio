@@ -13,12 +13,47 @@ class CorrespondenceError(ValueError):
     """The target cannot be matched to the source surface within the authorized bound."""
 
 
+NORMAL_CONE = 0.5    # cosine: matched faces must lie within 60 degrees of the target
+
+
+def _matchable(points,triangles,target_faces,spec):
+    """Restrict matches to the same part and layer, facing the same way.
+
+    Without this a point on one side of a thin shell, or on a sleeve, can bind to
+    the opposite side or the torso underneath.
+    """
+    face=np.cross(triangles[:,1]-triangles[:,0],triangles[:,2]-triangles[:,0])
+    # A sliver has no trustworthy facing, so the cone does not constrain it.
+    longest=np.max(np.sum((triangles-np.roll(triangles,1,axis=1))**2,axis=2),axis=1)
+    sliver=np.linalg.norm(face,axis=1)<=1e-6*longest
+    face=face/np.maximum(np.linalg.norm(face,axis=1,keepdims=True),1e-30)
+    corners=points[target_faces];weighted=np.cross(corners[:,1]-corners[:,0],corners[:,2]-corners[:,0])
+    normals=np.zeros_like(points)
+    for k in range(3):np.add.at(normals,target_faces[:,k],weighted)
+    length=np.linalg.norm(normals,axis=1,keepdims=True)
+    normals=np.divide(normals,length,out=np.zeros_like(normals),where=length>1e-30)
+    tags=None
+    if 'source_face_tags' in spec:
+        source,target=spec['source_face_tags'],spec['target_vertex_tags']
+        need(isinstance(source,list) and len(source)==len(triangles) and isinstance(target,list) and len(target)==len(points) and all(isinstance(t,str) and t for t in source+target),'One part:layer tag per source face and target vertex')
+        tags=(np.asarray(source),np.asarray(target))
+
+    def allowed(start,stop):
+        normal=normals[start:stop]
+        mask=(normal@face.T>=NORMAL_CONE)|(np.linalg.norm(normal,axis=1)==0)[:,None]|sliver[None,:]
+        if tags is not None:mask&=tags[1][start:stop,None]==tags[0][None,:]
+        return mask
+    return allowed
+
+
 def transfer(spec):
-    fields(spec,('schema','source','attributes','target','maximum_distance'),('correspondence','uv_policy'))
+    fields(spec,('schema','source','attributes','target','maximum_distance'),('correspondence','uv_policy','source_face_tags','target_vertex_tags'))
     need(spec['schema']=='studio-topology-transfer/v1','Invalid topology transfer schema')
     source=geometry(spec['source']);target=geometry(spec['target']);attrs=validate_attributes(spec['attributes'],len(source['vertices']));maximum=number(spec['maximum_distance'],1e-8,10)
     p=np.asarray(target['vertices'],float);v=np.asarray(source['vertices'],float);faces=np.asarray(source['faces']);tri=v[faces]
     need(len(p)*len(tri)<=MAX_PAIRS,'Topology transfer pair budget exceeded; partition the mesh into reviewed regions')
+    tagged=[k for k in ('source_face_tags','target_vertex_tags') if k in spec]
+    need(len(tagged)!=1 and not (tagged and 'correspondence' in spec),'Part tags need both sides and apply to automatic matching only')
     if 'correspondence' in spec:
         rows=spec['correspondence'];need(isinstance(rows,list) and len(rows)==len(p),'Correspondence must cover every target vertex')
         ids=[];weights=[]
@@ -27,7 +62,9 @@ def transfer(spec):
             w=row['barycentric'];need(isinstance(w,list) and len(w)==3,'Expected barycentric triple');w=[number(x,0,1) for x in w];need(abs(sum(w)-1)<=1e-7,'Barycentric weights must sum to one');ids.append(i);weights.append(w)
         ids=np.asarray(ids);weights=np.asarray(weights);q=np.sum(tri[ids]*weights[:,:,None],axis=1)
     else:
-        q,_,_,ids=closest(p,tri,correspondence=True);a,b,c=np.moveaxis(tri[ids],1,0);ab=b-a;ac=c-a;d=q-a;aa=np.sum(ab*ab,axis=1);bb=np.sum(ab*ac,axis=1);cc=np.sum(ac*ac,axis=1);ad=np.sum(ab*d,axis=1);cd=np.sum(ac*d,axis=1);den=np.sum(np.cross(ab,ac)**2,axis=1);s=(cc*ad-bb*cd)/den;t=(aa*cd-bb*ad)/den;weights=np.clip(np.stack([1-s-t,s,t],axis=1),0,1);weights/=weights.sum(axis=1)[:,None]
+        q,_,_,ids=closest(p,tri,correspondence=True,allowed=_matchable(p,tri,np.asarray(target['faces']),spec))
+        if (ids<0).any():raise CorrespondenceError(f'{int((ids<0).sum())} target vertices have no source face with a matching part and facing')
+        a,b,c=np.moveaxis(tri[ids],1,0);ab=b-a;ac=c-a;d=q-a;aa=np.sum(ab*ab,axis=1);bb=np.sum(ab*ac,axis=1);cc=np.sum(ac*ac,axis=1);ad=np.sum(ab*d,axis=1);cd=np.sum(ac*d,axis=1);den=np.sum(np.cross(ab,ac)**2,axis=1);s=(cc*ad-bb*cd)/den;t=(aa*cd-bb*ad)/den;weights=np.clip(np.stack([1-s-t,s,t],axis=1),0,1);weights/=weights.sum(axis=1)[:,None]
     distance=np.linalg.norm(p-q,axis=1)
     if not float(distance.max())<=maximum+1e-9:raise CorrespondenceError('Target exceeds authorized surface correspondence distance')
     idx=faces[ids];out={}
