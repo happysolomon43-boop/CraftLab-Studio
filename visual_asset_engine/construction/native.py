@@ -1,10 +1,19 @@
 """Studio-native construction worker; metre-space diagnostics, not publication."""
-import argparse,sys,os,math,runpy,json,hashlib
-from pathlib import Path
+import argparse,sys,os,math,json,hashlib,tempfile
+from pathlib import Path,PurePath
 from visual_asset_engine.construction.contracts import *
 from visual_asset_engine.construction.recipe import compile_recipe
 from visual_asset_engine.modeling.construction_geometry import relation, aabb, span_vertices
 import rigging_engine.construction as rigging
+
+
+def run_custom_builder(root,script,**craft):
+    """Run a reviewed custom builder through sandbox layers 1-2 (authorization still required)."""
+    from .sandbox import execute_sandboxed
+    path=file(root,script);source=Path(path).read_text(encoding='utf-8')
+    with tempfile.TemporaryDirectory(prefix='studio-builder-') as scratch:
+        context={'inputs_dir':root,'scratch_dir':scratch,'stage':craft.get('craft_stage'),'objects':craft.get('craft_objects',{}),'materials':craft.get('craft_materials',{}),'collection':craft.get('craft_collection')}
+        execute_sandboxed(source,context,extra_globals={'craft_root':PurePath(root),**craft},filename=str(script))
 
 
 def set_constant(block):
@@ -48,7 +57,7 @@ def build(root,compiled,stage,host=None):
         if STAGES.index(c.get('stage','structure'))>stage_index:continue
         n=c['id'];kind=c['kind'];pos=c.get('position',[0,0,0]);rot=c.get('rotation',[0,0,0]);require(bpy.data.objects.get(n) is None,f'Name conflict {n}')
         if kind=='custom':
-            before={o.name:o.as_pointer() for o in bpy.data.objects};ns=runpy.run_path(str(file(root,c['script'])),init_globals={'craft_root':root,'craft_objects':objects,'craft_materials':materials,'craft_collection':coll,'craft_stage':stage});after=set(bpy.data.objects.keys());require(set(before)<=after and all(bpy.data.objects[n].as_pointer()==ptr for n,ptr in before.items()),'Custom builder deleted or replaced pre-existing objects');new=after-set(before);geom={v for v in new if bpy.data.objects[v].type in {'MESH','CURVE','SURFACE','FONT','META'}};require(geom==set(c['objects']),f'{n}: custom geometry outputs differ from contract')
+            before={o.name:o.as_pointer() for o in bpy.data.objects};run_custom_builder(root,c['script'],craft_objects=objects,craft_materials=materials,craft_collection=coll,craft_stage=stage);after=set(bpy.data.objects.keys());require(set(before)<=after and all(bpy.data.objects[n].as_pointer()==ptr for n,ptr in before.items()),'Custom builder deleted or replaced pre-existing objects');new=after-set(before);geom={v for v in new if bpy.data.objects[v].type in {'MESH','CURVE','SURFACE','FONT','META'}};require(geom==set(c['objects']),f'{n}: custom geometry outputs differ from contract')
             for key in new:
                 o=bpy.data.objects[key]
                 if key in geom:
