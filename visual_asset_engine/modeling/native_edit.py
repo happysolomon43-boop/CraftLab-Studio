@@ -13,7 +13,7 @@ def geometry(raw, *, legacy_degenerate=()):
     if not isinstance(raw,dict) or set(raw)!={'vertices','faces','uvs'}:
         raise ValueError('Native geometry requires vertices, triangles and vertex UVs')
     vs=raw['vertices'];fs=raw['faces'];uv=raw['uvs']
-    if not isinstance(vs,list) or not 3<=len(vs)<=200000 or not isinstance(fs,list) or not 1<=len(fs)<=400000:raise ValueError('Native mesh size outside budget')
+    if not isinstance(vs,list) or not 3<=len(vs)<=300000 or not isinstance(fs,list) or not 1<=len(fs)<=600000:raise ValueError('Native mesh size outside budget')
     vs=[list(vector(v)) for v in vs]
     if uv is not None and (not isinstance(uv,list) or len(uv)!=len(vs) or any(not isinstance(v,list) or len(v)!=2 or any(type(x) not in (int,float) or not math.isfinite(x) for x in v) for v in uv)):raise ValueError('Invalid native UV data')
     used=set()

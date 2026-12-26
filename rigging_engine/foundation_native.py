@@ -23,7 +23,7 @@ def validate_edits(spec):
 def capture(obj):
     """Capture actual rest mesh, including corner UVs and all weight/shape channels."""
     need(obj.type=='MESH','Expected mesh object');m=obj.data;m.calc_loop_triangles()
-    need(len(m.vertices)<=200000 and len(m.loop_triangles)<=400000 and len(m.loops)<=1200000,'Native mesh exceeds capture budget')
+    need(len(m.vertices)<=300000 and len(m.loop_triangles)<=600000 and len(m.loops)<=1800000,'Native mesh exceeds capture budget')
     g={'vertices':[[float(x) for x in v.co] for v in m.vertices],'faces':[list(t.vertices) for t in m.loop_triangles],'uvs':None}
     names={v.index:v.name for v in obj.vertex_groups}
     weights=[{names[w.group]:float(w.weight) for w in v.groups if w.weight>0} for v in m.vertices]

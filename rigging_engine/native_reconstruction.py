@@ -15,7 +15,7 @@ from rigging_engine.foundation_native import capture
 
 
 def validate(spec):
-    fields(spec,('schema','source_sha256','mesh','geometry_sha256','method','maximum_distance','pose_frames','maximum_pose_distance'),('voxel_size','target_faces','seed'))
+    fields(spec,('schema','source_sha256','mesh','geometry_sha256','method','maximum_distance','pose_frames','maximum_pose_distance'),('voxel_size','target_faces','seed','use_mesh_symmetry','reproject'))
     need(spec['schema']=='studio-native-retopology/v1','Invalid native retopology schema')
     for k in ('source_sha256','geometry_sha256'):
         need(isinstance(spec[k],str) and len(spec[k])==64 and all(c in '0123456789abcdef' for c in spec[k]),'Exact native source/mesh digest required')
@@ -23,10 +23,11 @@ def validate(spec):
     need(spec['method'] in ('voxel','quadriflow'),'Unknown native retopology method')
     number(spec['maximum_distance'],1e-6,10);number(spec['maximum_pose_distance'],1e-6,100)
     frames=spec['pose_frames'];need(isinstance(frames,list) and 1<=len(frames)<=24 and all(type(f)is int and 0<=f<=100000 for f in frames) and frames==sorted(set(frames)),'Require ordered bounded pose frames')
+    need(all(type(spec.get(k,False))is bool for k in ('use_mesh_symmetry','reproject')),'Retopology switches must be true or false')
     if spec['method']=='voxel':
-        number(spec.get('voxel_size'),.001,100);need('target_faces' not in spec and 'seed' not in spec,'Unused voxel controls')
+        number(spec.get('voxel_size'),.001,100);need(not {'target_faces','seed','use_mesh_symmetry'}&set(spec),'Unused voxel controls')
     else:
-        need(type(spec.get('target_faces'))is int and 16<=spec['target_faces']<=20000 and 'voxel_size' not in spec,'Invalid QuadriFlow face target')
+        need(type(spec.get('target_faces'))is int and 16<=spec['target_faces']<=250000 and 'voxel_size' not in spec,'Invalid QuadriFlow face target')
         need(type(spec.get('seed',0))is int and 0<=spec.get('seed',0)<=1000000,'Invalid QuadriFlow seed')
     return spec
 
@@ -72,7 +73,7 @@ def evaluated(bpy,obj,frames):
         for f in frames:
             scene.frame_set(f);bpy.context.view_layer.update();e=obj.evaluated_get(bpy.context.evaluated_depsgraph_get());m=e.to_mesh()
             try:
-                m.calc_loop_triangles();need(len(m.vertices)<=200000 and len(m.loop_triangles)<=400000,'Evaluated retopology pose exceeds budget')
+                m.calc_loop_triangles();need(len(m.vertices)<=300000 and len(m.loop_triangles)<=600000,'Evaluated retopology pose exceeds budget')
                 out[f]={'vertices':[list(e.matrix_world@v.co) for v in m.vertices],'faces':[list(t.vertices) for t in m.loop_triangles],'polygons':[list(p.vertices) for p in m.polygons]}
                 need(all(math.isfinite(x) for p in out[f]['vertices'] for x in p),'Nonfinite evaluated rig pose')
             finally:e.to_mesh_clear()
@@ -92,14 +93,80 @@ def build_topology(bpy,obj,spec):
             mesh.remesh_voxel_size=size;need(bpy.ops.object.voxel_remesh.poll(),'Native voxel remesh unavailable');need('FINISHED' in bpy.ops.object.voxel_remesh(),'Native voxel remesh failed')
         else:
             need(bpy.ops.object.quadriflow_remesh.poll(),'Native QuadriFlow unavailable')
-            need('FINISHED' in bpy.ops.object.quadriflow_remesh(target_faces=spec['target_faces'],seed=spec.get('seed',0),use_mesh_symmetry=False,use_preserve_sharp=True,use_preserve_boundary=True),'Native QuadriFlow failed')
-        m=draft.data;m.calc_loop_triangles();need(3<=len(m.vertices)<=200000 and 1<=len(m.loop_triangles)<=400000,'Native generated topology outside budget')
+            need('FINISHED' in bpy.ops.object.quadriflow_remesh(target_faces=spec['target_faces'],seed=spec.get('seed',0),use_mesh_symmetry=spec.get('use_mesh_symmetry',True),use_preserve_sharp=True,use_preserve_boundary=True),'Native QuadriFlow failed')
+        m=draft.data;m.calc_loop_triangles();need(3<=len(m.vertices)<=300000 and 1<=len(m.loop_triangles)<=600000,'Native generated topology outside budget')
         from visual_asset_engine.modeling.native_edit import geometry
+        if spec.get('reproject'):
+            # Pull the generated vertices back onto the source surface.
+            vs=[v.co.copy() for v in obj.data.vertices];obj.data.calc_loop_triangles()
+            from mathutils.bvhtree import BVHTree
+            tree=BVHTree.FromPolygons(vs,[tuple(t.vertices) for t in obj.data.loop_triangles],all_triangles=True)
+            for v in m.vertices:
+                hit=tree.find_nearest(v.co)[0]
+                if hit is not None:v.co=hit
+            m.update();m.calc_loop_triangles()
         g=geometry({'vertices':[list(v.co) for v in m.vertices],'faces':[list(t.vertices) for t in m.loop_triangles],'uvs':None})
         return g,[list(p.vertices) for p in m.polygons]
     finally:
         data=draft.data;bpy.data.objects.remove(draft,do_unlink=True)
         if data.users==0:bpy.data.meshes.remove(data)
+
+
+EDGE_CHANNELS=('crease_edge','sharp_edge')
+
+
+def marked_features(mesh):
+    """Authored creases and sharp edges, as positions that survive a new topology."""
+    def values(name,count):
+        a=mesh.attributes.get(name)
+        return [getattr(x,'value',0) for x in a.data] if a is not None and len(a.data)==count else [0]*count
+    segments={}
+    for name in EDGE_CHANNELS:
+        rows=values(name,len(mesh.edges))
+        segments[name]=[(mesh.vertices[e.vertices[0]].co.copy(),mesh.vertices[e.vertices[1]].co.copy(),float(v)) for e,v in zip(mesh.edges,rows) if v]
+    points=[(v.co.copy(),float(x)) for v,x in zip(mesh.vertices,values('crease_vert',len(mesh.vertices))) if x]
+    return segments,points
+
+
+def transfer_features(mesh,features,tolerance):
+    """Re-mark new edges lying along old feature lines. Every channel must land."""
+    from mathutils.kdtree import KDTree
+    segments,points=features;report={}
+    for name,rows in segments.items():
+        if not rows:continue
+        samples=[]
+        for a,b,value in rows:
+            steps=max(1,min(256,math.ceil((b-a).length/tolerance)))
+            samples+=[(a.lerp(b,i/steps),(b-a).normalized(),value) for i in range(steps+1)]
+        tree=KDTree(len(samples))
+        for i,(p,_,_) in enumerate(samples):tree.insert(p,i)
+        tree.balance()
+        marks=[]
+        for e in mesh.edges:
+            a,b=(mesh.vertices[i].co for i in e.vertices);direction=(b-a).normalized();hits=[]
+            for p in (a,a.lerp(b,.5),b):
+                near=[samples[i] for _,i,_ in tree.find_range(p,tolerance) if abs(samples[i][1].dot(direction))>.7]
+                if not near:break
+                hits.append(max(x[2] for x in near))
+            marks.append(min(hits) if len(hits)==3 else 0.0)
+        count=sum(1 for v in marks if v)
+        need(count,'Retopology lost every authored '+name+' line; raise the face target or maximum_distance')
+        kind='BOOLEAN' if name=='sharp_edge' else 'FLOAT'
+        attribute=mesh.attributes.get(name) or mesh.attributes.new(name,kind,'EDGE')
+        attribute.data.foreach_set('value',[bool(v) for v in marks] if kind=='BOOLEAN' else marks)
+        report[name]=count
+    if points:
+        tree=KDTree(len(mesh.vertices))
+        for i,v in enumerate(mesh.vertices):tree.insert(v.co,i)
+        tree.balance()
+        marks=[0.0]*len(mesh.vertices)
+        for p,value in points:
+            _,i,d=tree.find(p)
+            if d<=tolerance:marks[i]=max(marks[i],value)
+        need(any(marks),'Retopology lost every authored vertex crease')
+        attribute=mesh.attributes.get('crease_vert') or mesh.attributes.new('crease_vert','FLOAT','POINT')
+        attribute.data.foreach_set('value',marks);report['crease_vert']=sum(1 for v in marks if v)
+    return report
 
 
 def reconstruct(bpy,obj,spec):
@@ -114,8 +181,7 @@ def reconstruct(bpy,obj,spec):
     allowed={'position','material_index','sharp_face','sharp_edge','crease_edge','crease_vert'}
     named=[a.name for a in obj.data.attributes if not a.name.startswith('.') and a.name not in allowed and a.name not in before['corner_uvs']]
     need(not named,'Unsupported named mesh attributes: '+', '.join(named))
-    need(not any(a.name in ('crease_edge','crease_vert','sharp_edge') and any(getattr(v,'value',0) for v in a.data) for a in obj.data.attributes),'Authored crease/sharp edge channels require explicit reconstruction')
-    oldmesh=obj.data;keys=oldmesh.shape_keys
+    oldmesh=obj.data;keys=oldmesh.shape_keys;features=marked_features(oldmesh)
     need(keys is None or (keys.use_relative and not keys.animation_data),'Animated/absolute shape keys require explicit action reconstruction')
     old_pose=evaluated(bpy,obj,spec['pose_frames']);target,polys=build_topology(bpy,obj,spec)
     need(source['faces']!=target['faces'] or len(source['vertices'])!=len(target['vertices']),'Native retopology did not change topology')
@@ -154,6 +220,7 @@ def reconstruct(bpy,obj,spec):
             for name,layer in layers.items():layer.data[l].uv=[sum(before['corner_uvs'][name][j][k]*x for j,x in zip(loops,w)) for k in (0,1)]
     if active_uv:mesh.uv_layers.active=layers[active_uv]
     if render_uv:layers[render_uv].active_render=True
+    edge_report=transfer_features(mesh,features,max(spec['maximum_distance'],1e-5))
     obj.data=mesh
     # Remove stale memberships and recreate group values without changing group indices/names.
     obj.vertex_groups.clear()
@@ -180,4 +247,4 @@ def reconstruct(bpy,obj,spec):
         need(set(row)==set(actual_row) and all(abs(v-actual_row[k])<=1e-5 for k,v in row.items()),'Native skin reconstruction differs from correspondence')
     after_pose=evaluated(bpy,obj,spec['pose_frames']);pose_errors={str(f):distance(old_pose[f],after_pose[f]) for f in spec['pose_frames']};need(max(pose_errors.values())<=spec['maximum_pose_distance'],'Reconstructed rig exceeds posed surface distance: '+str(pose_errors))
     if oldmesh.users==0:bpy.data.meshes.remove(oldmesh)
-    return {'schema':'studio-native-retopology-result/v1','recipe_sha256':token(spec),'method':spec['method'],'before_sha256':token(before),'after_sha256':token(actual),'source_vertices':len(source['vertices']),'target_vertices':len(target['vertices']),'source_triangles':len(source['faces']),'target_triangles':len(target['faces']),'target_polygons':len(polys),'quads':sum(len(p)==4 for p in polys),'rest_sampled_distance':rest_error,'pose_sampled_distances':pose_errors,'pose_geometry_sha256':{str(f):token(after_pose[f]) for f in spec['pose_frames']},'weights_sha256':token(actual['weights']),'uv_layers':sorted(actual['corner_uvs']),'shape_keys':sorted(actual['shape_keys']),'deform_bones':sorted(used),'requires_artistic_uv_and_pose_review':True}
+    return {'features':edge_report,'schema':'studio-native-retopology-result/v1','recipe_sha256':token(spec),'method':spec['method'],'before_sha256':token(before),'after_sha256':token(actual),'source_vertices':len(source['vertices']),'target_vertices':len(target['vertices']),'source_triangles':len(source['faces']),'target_triangles':len(target['faces']),'target_polygons':len(polys),'quads':sum(len(p)==4 for p in polys),'rest_sampled_distance':rest_error,'pose_sampled_distances':pose_errors,'pose_geometry_sha256':{str(f):token(after_pose[f]) for f in spec['pose_frames']},'weights_sha256':token(actual['weights']),'uv_layers':sorted(actual['corner_uvs']),'shape_keys':sorted(actual['shape_keys']),'deform_bones':sorted(used),'requires_artistic_uv_and_pose_review':True}

@@ -58,3 +58,5 @@ Typed requirements bind to exact immutable registry revisions and named instance
 ### Shape and its authored surface
 
 Use the native geometry route for a carrier's actual silhouette, openings, separate components, material slots and interaction envelope. Author its exact graphics or image states with `VISUAL_FABRICATION.md` and publish the compatible named-surface recipe. For architectural candidates reconstructed from local footage use `tools world-reconstruct` / `world-fit` under `ENVIRONMENT_ATELIER.md`; fit, scale and inspect the actual visible geometry, not an estimated hidden shell. A native mesh or editable Blender source is not proof that a poster, document or display communicates its required content. Keep the authored surface dependencies and exact content bindings with the production revision.
+
+Retopology recipes accept up to 250,000 target faces. `use_mesh_symmetry` (QuadriFlow only) defaults to true; set it to false for asymmetric meshes. `reproject: true` pulls generated vertices back onto the source. Authored sharp edges and creases are re-marked on the new topology, and the run fails if a channel is lost.
