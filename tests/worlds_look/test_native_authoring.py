@@ -7,7 +7,8 @@ from visual_asset_engine.modeling import native_edit,sculpt,sculpt_assembly
 from rigging_engine import sculpt_authoring
 from physics_engine import assets
 from director_engine.creative import atelier, requirements, render_evidence
-from production_engine import cache,tool_selection
+from production_engine import cache
+from studio_registry import catalog as tool_selection
 from blender_runtime import build_plan, source_info
 from tests.editorial_audio.test_creative import fixture
 

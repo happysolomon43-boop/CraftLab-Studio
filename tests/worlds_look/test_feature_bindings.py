@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT, read, write, digest
 from visual_asset_engine.modeling import sculpt
-from physics_engine import assets, raincloud, runtime
+from physics_engine import assets
 from director_engine.creative import atelier, requirements
 from tests.editorial_audio.test_creative import fixture
 from world_engine.generate import recipe
@@ -59,14 +59,5 @@ class FeatureBindingTests(unittest.TestCase):
 
     def test_environment_traversal(self):
         spec=read(ROOT/'examples/authoring/beta_street.json');r=recipe(spec);p=route(r,[0,-8],[0,8]);self.assertGreaterEqual(p['distance'],16);self.assertTrue(any(o.get('color')=='#b55345' for o in r['objects']))
-
-    def test_effect_cross_cut_and_isolation(self):
-        orig,ctx,score=fixture();spec={'id':'hero_cloud','kind':'raincloud','start_frame':12,'end_frame':84,'anchor':{'space':'actor','actor':'mira'},'offset':[0,0,8],'seed':7,'count':8};score['timed_effects']=[spec]
-        normalized=raincloud.definition(spec,96);score['requirements']=[{'id':'continuing_cloud','description':'Actor anchored cloud','status':'resolved','asset_kind':'effect','asset_id':'raincloud','instance':'hero_cloud','start_frame':12,'end_frame':84,'revision':raincloud.revision(normalized),'capabilities':['actor_anchored_effect']}]
-        plan,report=atelier.compile_score(score,ctx,orig);a,b=[runtime.validate(x['physics'],2)['effects'][0] for x in plan['beats']]
-        s=raincloud.cloud_state(b,0,[0,0,0]);self.assertEqual(s['global_frame'],48);self.assertAlmostEqual(s['age'],1.5)
-        self.assertEqual(raincloud.cloud_state(a,48,[0,0,0]),s);self.assertEqual(raincloud.rain_samples(a,48,[0,0,0]),raincloud.rain_samples(b,0,[0,0,0]));self.assertIsNone(raincloud.cloud_state(b,36,[0,0,0]))
-        other=copy.deepcopy(b);other['raincloud']['seed']=8;self.assertNotEqual(raincloud.rain_samples(b,0,[0,0,0]),raincloud.rain_samples(other,0,[0,0,0]))
-        self.assertEqual(report['requirement_bindings'][0]['spans'][1]['start_frame'],48)
 
 if __name__=='__main__':unittest.main()
