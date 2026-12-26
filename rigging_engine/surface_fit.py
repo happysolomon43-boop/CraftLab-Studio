@@ -15,13 +15,13 @@ MAX_PAIRS = 8_000_000
 def closest(points, triangles, *, correspondence=False):
     """Closest points on all triangles, including boundary segments."""
     a,b,c=triangles[:,0],triangles[:,1],triangles[:,2]
-    ab=b-a;ac=c-a;n=np.cross(ab,ac);n=n/np.linalg.norm(n,axis=1)[:,None]
+    ab=b-a;ac=c-a;n=np.cross(ab,ac);area2=np.sum(n*n,axis=1);n=n/np.sqrt(area2)[:,None]
     result=[];normals=[];distances=[];indices=[]
     # Bound intermediate arrays and avoid huge all-pairs allocations.
     for start in range(0,len(points),max(1, min(128,100_000//len(a)))):
         p=points[start:start+max(1,min(128,100_000//len(a)))];p=p[:,None,:]
         d=p-a;plane=np.sum(d*n,axis=2);q=p-plane[:,:,None]*n
-        z=q-a;uu=np.sum(ab*ab,axis=1);uv=np.sum(ab*ac,axis=1);vv=np.sum(ac*ac,axis=1);zu=np.sum(z*ab,axis=2);zv=np.sum(z*ac,axis=2);den=uu*vv-uv*uv
+        z=q-a;uu=np.sum(ab*ab,axis=1);uv=np.sum(ab*ac,axis=1);vv=np.sum(ac*ac,axis=1);zu=np.sum(z*ab,axis=2);zv=np.sum(z*ac,axis=2);den=area2  # stable for slivers; uu*vv-uv*uv can cancel to zero
         s=(zu*vv-zv*uv)/den;t=(zv*uu-zu*uv)/den
         best=np.where((s>=0)&(t>=0)&(s+t<=1),plane**2,np.inf);chosen=q.copy()
         for u,v in ((a,b),(b,c),(c,a)):

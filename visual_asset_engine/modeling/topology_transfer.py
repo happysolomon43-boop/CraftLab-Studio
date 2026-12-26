@@ -9,6 +9,10 @@ from studio_core.types import token
 from rigging_engine.surface_fit import closest, MAX_PAIRS
 
 
+class CorrespondenceError(ValueError):
+    """The target cannot be matched to the source surface within the authorized bound."""
+
+
 def transfer(spec):
     fields(spec,('schema','source','attributes','target','maximum_distance'),('correspondence','uv_policy'))
     need(spec['schema']=='studio-topology-transfer/v1','Invalid topology transfer schema')
@@ -23,8 +27,9 @@ def transfer(spec):
             w=row['barycentric'];need(isinstance(w,list) and len(w)==3,'Expected barycentric triple');w=[number(x,0,1) for x in w];need(abs(sum(w)-1)<=1e-7,'Barycentric weights must sum to one');ids.append(i);weights.append(w)
         ids=np.asarray(ids);weights=np.asarray(weights);q=np.sum(tri[ids]*weights[:,:,None],axis=1)
     else:
-        q,_,_,ids=closest(p,tri,correspondence=True);a,b,c=np.moveaxis(tri[ids],1,0);ab=b-a;ac=c-a;d=q-a;aa=np.sum(ab*ab,axis=1);bb=np.sum(ab*ac,axis=1);cc=np.sum(ac*ac,axis=1);ad=np.sum(ab*d,axis=1);cd=np.sum(ac*d,axis=1);den=aa*cc-bb*bb;s=(cc*ad-bb*cd)/den;t=(aa*cd-bb*ad)/den;weights=np.clip(np.stack([1-s-t,s,t],axis=1),0,1);weights/=weights.sum(axis=1)[:,None]
-    distance=np.linalg.norm(p-q,axis=1);need(float(distance.max())<=maximum+1e-9,'Target exceeds authorized surface correspondence distance')
+        q,_,_,ids=closest(p,tri,correspondence=True);a,b,c=np.moveaxis(tri[ids],1,0);ab=b-a;ac=c-a;d=q-a;aa=np.sum(ab*ab,axis=1);bb=np.sum(ab*ac,axis=1);cc=np.sum(ac*ac,axis=1);ad=np.sum(ab*d,axis=1);cd=np.sum(ac*d,axis=1);den=np.sum(np.cross(ab,ac)**2,axis=1);s=(cc*ad-bb*cd)/den;t=(aa*cd-bb*ad)/den;weights=np.clip(np.stack([1-s-t,s,t],axis=1),0,1);weights/=weights.sum(axis=1)[:,None]
+    distance=np.linalg.norm(p-q,axis=1)
+    if not float(distance.max())<=maximum+1e-9:raise CorrespondenceError('Target exceeds authorized surface correspondence distance')
     idx=faces[ids];out={}
     if 'weights' in attrs:
         out['weights']=[]

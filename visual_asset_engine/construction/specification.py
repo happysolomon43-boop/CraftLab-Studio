@@ -87,7 +87,7 @@ def validate(root,d):
         if 'dims' in p:require(isinstance(p['dims'],list) and len(p['dims'])==3,'Invalid dims');[num(x,.000001,10000) for x in p['dims'] if x is not None]
         if 'tol' in p:num(p['tol'],0,100)
         require(all(x in allnames and x!=n for x in p.get('attached_to',[])),'Unknown attachment')
-    r=d['render'];fields(r,('engine','samples','diagnostic_resolution'),('sequence','movie','size','max_frames'),'render policy');require(r['engine'] in ('CYCLES','BLENDER_EEVEE','BLENDER_WORKBENCH'),'Unsupported engine');require(type(r['samples'])is int and 1<=r['samples']<=4096 and type(r['diagnostic_resolution'])is int and 128<=r['diagnostic_resolution']<=1024,'Render budget invalid')
+    r=d['render'];fields(r,('engine','samples','diagnostic_resolution'),('sequence','movie','size','max_frames'),'render policy');require(r['engine'] in ('CYCLES','BLENDER_EEVEE','BLENDER_WORKBENCH'),'Unsupported engine');require(type(r['samples'])is int and 1<=r['samples']<=4096 and type(r['diagnostic_resolution'])is int and 128<=r['diagnostic_resolution']<=2048,'Render budget invalid')
     require(type(r.get('sequence',False))is bool and type(r.get('movie',False))is bool and (not r.get('movie') or r.get('sequence')),'Movie requires explicit sequence rendering')
     if r.get('sequence'):
         require(isinstance(r.get('size'),list) and len(r['size'])==2 and all(type(x)is int and 64<=x<=4096 and x%2==0 for x in r['size']),'Sequence requires even output dimensions');require(type(r.get('max_frames'))is int and 1<=r['max_frames']<=2000 and c['timeline']['end']-c['timeline']['start']<=r['max_frames'],'Sequence exceeds declared frame budget')

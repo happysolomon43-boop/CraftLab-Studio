@@ -185,17 +185,26 @@ def _load_rgba(path):
     return px.reshape(h, w, 4)
 
 
+def _to_linear(c):
+    return np.where(c <= 0.04045, c / 12.92, ((np.clip(c, 0, None) + 0.055) / 1.055) ** 2.4)
+
+
+def _to_srgb(c):
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
+
+
 def _composite(target_png, ghost_png=None, ghost_alpha=0.25):
     """Background, then the ghost layer at ghost_alpha, then the targets on top."""
     t = _load_rgba(target_png)
     out = np.empty(t.shape[:2] + (3,), dtype=np.float32)
-    out[:] = BG
+    out[:] = _to_linear(np.asarray(BG, dtype=np.float32))
     if ghost_png:
         g = _load_rgba(ghost_png)
         a = g[..., 3:4] * ghost_alpha
-        out = out * (1 - a) + g[..., :3] * a
+        out = out * (1 - a) + _to_linear(g[..., :3]) * a
     a = t[..., 3:4]
-    return out * (1 - a) + t[..., :3] * a
+    out = out * (1 - a) + _to_linear(t[..., :3]) * a
+    return _to_srgb(out).astype(np.float32)
 
 
 def _save_rgb(arr, path):

@@ -542,8 +542,9 @@ def apply_cuts(target, cutters, op="DIFFERENCE", solver="AUTO", overshoot=0.001,
         out["warnings"].append("boolean changed nothing: cutters miss the target, or the solver rejected "
                                "the input (non-manifold / flipped faces); try solver='EXACT' to compare")
     import sys
-    if "hostkit" in sys.modules:
-        sys.modules["hostkit"].clear_cache(target)
+    hostkit = sys.modules.get("visual_asset_engine.modeling.construction_hostkit")
+    if hostkit is not None:
+        hostkit.clear_cache(target)
     return out
 
 
