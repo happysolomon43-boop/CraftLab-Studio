@@ -132,6 +132,10 @@ def build(root,compiled,stage,host=None):
         if c.get('parent'):
             bpy.context.view_layer.update();mw=o.matrix_world.copy();o.parent=objects[c['parent']][0];o.matrix_world=mw
         objects[n]=[o];groups.setdefault(c['group'],[]).append(o.name)
+    for c in compiled['components']:
+        for o in objects.get(c['id'],()):
+            if c.get('geometry_role'):o['studio_geometry_role']=c['geometry_role']
+            if c.get('organic_group'):o['studio_organic_group']=c['organic_group']
     # Composite logical IDs are resolved after expansion. No phantom wall proxies.
     for k,names in compiled['logical'].items():
         if k not in objects and all(bpy.data.objects.get(n) is not None for n in names):objects[k]=[bpy.data.objects[n] for n in names]

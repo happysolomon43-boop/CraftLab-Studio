@@ -25,6 +25,7 @@ face normals, so flipped faces don't fake penetration depths.
 
 Spec keys used here: overall, parts, ground, contact_tolerance, collection,
 units ("m" default, or "mm": spec numbers and the report are in mm),
+geometry_roles ({object: role}; or the object property studio_geometry_role),
 expect_embedded ([[a, b], ...], fnmatch patterns: intended overlaps reported
 only as a count), max_verts, host (a host object name: ground defaults to off).
 """
@@ -46,6 +47,14 @@ MAX_VERTS = 250_000           # larger objects are skipped unless max_verts is r
 RAY_DIRS = [Vector(d).normalized() for d in ((0.0123, 0.0071, 1.0), (-0.0093, 0.0157, -1.0),
                                              (0.577, 0.5953, 0.5587))]
 _UNITS = {"m": (1.0, "m"), "mm": (1000.0, "mm"), "cm": (100.0, "cm")}
+
+# Surfaces that deform: defects that a rigid prop can tolerate are errors here.
+STRICT_ROLES = frozenset({"organic_skin", "deforming_hero"})
+CREASE_MIN_DIHEDRAL = 65.0    # degrees between faces; a flat surface is 180
+CREASE_MIN_EDGES = 4
+PAD_MAX_THICKNESS = 0.002     # metres
+PAD_MAX_OFFSET = 0.001
+PAD_MIN_COVERAGE = 0.2
 
 
 def target_objects(collection=None, names=None):
@@ -251,6 +260,101 @@ def _make_parts(obj, m, info):
     return parts, n_islands
 
 
+def _tris(m):
+    return m["co"][m["tri"]]
+
+
+def _crease_chains(m):
+    """Sizes of connected runs of manifold edges folded tighter than the limit."""
+    normals = []
+    for start, total in zip(m["ls"], m["lt"]):
+        p = m["co"][m["lv"][start:start + total]]
+        n = np.cross(p, np.roll(p, -1, axis=0)).sum(0)      # Newell's method
+        length = np.linalg.norm(n)
+        normals.append(n / length if length > 0 else n)
+    faces = {}
+    for face, (start, total) in enumerate(zip(m["ls"], m["lt"])):
+        for edge in m["le"][start:start + total]:
+            faces.setdefault(int(edge), []).append(face)
+    limit = math.cos(math.radians(180.0 - CREASE_MIN_DIHEDRAL))
+    sharp = [e for e, f in faces.items() if len(f) == 2 and float(np.dot(normals[f[0]], normals[f[1]])) < limit]
+    if not sharp:
+        return []
+    dsu = _DSU(len(m["co"]))
+    for e in sharp:
+        dsu.union(*(int(v) for v in m["edges"][e]))
+    size = {}
+    for e in sharp:
+        root = dsu.find(int(m["edges"][e][0]))
+        size[root] = size.get(root, 0) + 1
+    return sorted(size.values(), reverse=True)
+
+
+def _surfaces_cross(a, b, weld):
+    """True when triangles of two meshes intersect away from a shared, welded seam."""
+    ta, tb = _tris(a), _tris(b)
+    trees = [BVHTree.FromPolygons(m["co"].tolist(), m["tri"].tolist(), epsilon=0.0) for m in (a, b)]
+    for i, j in trees[0].overlap(trees[1]):
+        gap = np.linalg.norm(ta[i][:, None, :] - tb[j][None, :, :], axis=2).min()
+        if gap > weld:
+            return True
+    return False
+
+
+def _thickness(m, health):
+    """Mean wall thickness of a shell: 2V/A when closed, zero for an open sheet."""
+    t = _tris(m)
+    area = float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2)
+    if not health["closed"] or area <= 0:
+        return 0.0
+    return 2.0 * abs(health["volume"]) / area
+
+
+def _pad_coverage(shell, carrier):
+    """Share of the shell's faces lying almost on the carrier surface."""
+    tree = BVHTree.FromPolygons(carrier["co"].tolist(), carrier["tri"].tolist(), epsilon=0.0)
+    near = 0
+    for start, total in zip(shell["ls"], shell["lt"]):
+        centre = shell["co"][shell["lv"][start:start + total]].mean(0)
+        hit = tree.find_nearest(Vector(centre))
+        near += hit[0] is not None and hit[3] < PAD_MAX_OFFSET
+    return near / max(len(shell["ls"]), 1)
+
+
+def _assembled_shapes(tagged, errors, report):
+    """Role-aware defects of bodies assembled from separate primitive shapes."""
+    names = sorted(tagged)
+    for name in names:
+        m, role, _ = tagged[name]
+        if role not in STRICT_ROLES:
+            continue
+        chains = _crease_chains(m)
+        if chains and chains[0] >= CREASE_MIN_EDGES:
+            errors.append(f"HARD_INTERSECTION_CREASE: {name}: {chains[0]} contiguous edges folded below "
+                          f"{CREASE_MIN_DIHEDRAL:.0f} degrees.")
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            (ma, role_a, group_a), (mb, role_b, group_b) = tagged[a], tagged[b]
+            if (ma["co"].min(0) > mb["co"].max(0) + PAD_MAX_OFFSET).any() or \
+               (mb["co"].min(0) > ma["co"].max(0) + PAD_MAX_OFFSET).any():
+                continue
+            if group_a and group_a == group_b:
+                diag = np.linalg.norm(ma["co"].max(0) - ma["co"].min(0))
+                if _surfaces_cross(ma, mb, max(1e-6, float(diag) * 1e-5)):
+                    errors.append(f"ASSEMBLED_SHAPES_INTERSECTION: {a} and {b} pass through each other in "
+                                  f"organic group '{group_a}'; fuse them into one surface.")
+            for shell, carrier, role in ((a, b, role_b), (b, a, role_a)):
+                m = tagged[shell][0]
+                if role not in STRICT_ROLES and not (group_a and group_a == group_b):
+                    continue
+                if _thickness(m, report["objects"][shell]) >= PAD_MAX_THICKNESS:
+                    continue
+                cover = _pad_coverage(m, tagged[carrier][0])
+                if cover > PAD_MIN_COVERAGE:
+                    errors.append(f"STUCK_ON_PAD_ZFIGHT: {shell} lies on {carrier} over {cover:.0%} of its faces; "
+                                  "merge it into the surface or offset it.")
+
+
 def run(spec_path=None, spec=None, collection=None, names=None, tol=None,
         out_path=None, verbose=True, max_verts=None):
     if spec is None and spec_path:
@@ -274,6 +378,8 @@ def run(spec_path=None, spec=None, collection=None, names=None, tol=None,
 
     # Build parts (mesh islands) and per-object health.
     parts = []
+    tagged = {}
+    roles = spec.get("geometry_roles", {})
     for obj in objs:
         n0 = len(obj.data.vertices) if obj.type == "MESH" else 0
         if n0 > max_verts:
@@ -294,17 +400,23 @@ def run(spec_path=None, spec=None, collection=None, names=None, tol=None,
         p, h["islands"] = _make_parts(obj, m, info)
         parts += p
 
+        role = str(roles.get(obj.name) or obj.get("studio_geometry_role", ""))
+        group = str(obj.get("studio_organic_group", ""))
+        if role or group:
+            tagged[obj.name] = (m, role, group)
+        strict = errors if role in STRICT_ROLES else warnings
+
         # Per-object health findings.
         if h["nonmanifold_edges"]:
-            warnings.append(f"{obj.name}: {h['nonmanifold_edges']} edges shared by >2 faces (non-manifold).")
+            strict.append(f"{obj.name}: {h['nonmanifold_edges']} edges shared by >2 faces (non-manifold).")
         if h["loose_verts"] or h["loose_edges"]:
-            warnings.append(f"{obj.name}: loose geometry ({h['loose_verts']} verts, {h['loose_edges']} edges).")
+            strict.append(f"{obj.name}: loose geometry ({h['loose_verts']} verts, {h['loose_edges']} edges).")
         if h["degenerate_faces"]:
             errors.append(f"{obj.name}: {h['degenerate_faces']} zero-area faces.")
         if h["volume"] is not None and h["volume"] < 0:
             errors.append(f"{obj.name}: closed mesh with inverted normals (negative volume).")
         if any(s < 0 for s in obj.scale):
-            warnings.append(f"{obj.name}: negative scale {h['scale']} (flips normals, breaks bevels).")
+            strict.append(f"{obj.name}: negative scale {h['scale']} (flips normals, breaks bevels).")
         elif max(obj.scale) - min(obj.scale) > 1e-4 and obj.modifiers:
             warnings.append(f"{obj.name}: non-uniform scale {h['scale']} with modifiers; bevel/solidify will be uneven. Apply scale.")
         if h["open_boundary_edges"] and obj.type == "MESH":
@@ -315,6 +427,8 @@ def run(spec_path=None, spec=None, collection=None, names=None, tol=None,
         if not errors:
             errors.append("No checkable geometry (every object was skipped or empty).")
         return _finish(report, out_path, verbose)
+
+    _assembled_shapes(tagged, errors, report)
 
     lo = Vector((min(p["min"][i] for p in parts) for i in range(3)))
     hi = Vector((max(p["max"][i] for p in parts) for i in range(3)))

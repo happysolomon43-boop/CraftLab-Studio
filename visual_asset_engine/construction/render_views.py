@@ -21,7 +21,8 @@ Context renders (features inside or on an existing model):
     section=  ("y", 0.0) removes everything with world y < 0 (the front half, for the
               FRONT view); ("-x", 0.1) removes x > 0.1. Answers "is it really hollow?".
     min_line_px  thicken thin tubes for display only (curves and tube_mesh objects).
-    color_by  "object" (random per object), "material", or "role" (custom prop "role"
+    color_by  "single" (neutral grey clay, the default), "object" (random per
+            object), "material", or "role" (custom prop "role"
               on each object: channel, cut, part, magnet, keepout, ballast, ...).
     views=    names from VIEWS, or your own (name, azimuth, elevation, ortho) tuples for
               close-ups; combine with focus=(lo, hi) on the changed area.
@@ -48,6 +49,8 @@ from mathutils import Quaternion, Vector
 
 import visual_asset_engine.construction.check_geometry as check_geometry
 import visual_asset_engine.modeling.construction_modelkit as modelkit
+
+CLAY_COLOR = (0.55, 0.55, 0.55)
 
 VIEWS = [
     # name, azimuth deg (0 = front, 90 = right), elevation deg, orthographic
@@ -288,7 +291,7 @@ def _add_section(objs, section):
 
 def run(out_dir, mode="clay", res=512, collection=None, names=None, views=None,
         samples=32, sheet_name=None, context=None, ghost=True, ghost_alpha=0.25,
-        focus="target", section=None, min_line_px=0, color_by="object"):
+        focus="target", section=None, min_line_px=0, color_by="single"):
     scene = bpy.context.scene
     r = scene.render
     os.makedirs(out_dir, exist_ok=True)
@@ -319,7 +322,7 @@ def run(out_dir, mode="clay", res=512, collection=None, names=None, views=None,
     }
     shading = scene.display.shading
     saved_shading = {k: getattr(shading, k) for k in (
-        "light", "color_type", "single_color", "show_cavity", "show_object_outline", "show_shadows")}
+        "light", "color_type", "single_color", "show_cavity", "cavity_type", "show_object_outline", "show_shadows")}
     hidden, shown_tmp, temp, mods, colors, bevels = [], [], [], [], [], []
     try:
         for o in scene.objects:
@@ -368,7 +371,9 @@ def run(out_dir, mode="clay", res=512, collection=None, names=None, views=None,
         if mode == "clay":
             r.engine = "BLENDER_WORKBENCH"
             shading.light = "STUDIO"
-            shading.color_type = {"object": "RANDOM", "material": "MATERIAL", "role": "OBJECT"}[color_by]
+            shading.color_type = {"single": "SINGLE", "object": "RANDOM", "material": "MATERIAL", "role": "OBJECT"}[color_by]
+            if color_by == "single":
+                shading.single_color = CLAY_COLOR
             shading.show_cavity = True
             shading.cavity_type = "BOTH"
             shading.show_object_outline = True
@@ -418,6 +423,8 @@ def run(out_dir, mode="clay", res=512, collection=None, names=None, views=None,
                 bpy.ops.render.render(write_still=True)
                 if mode == "clay":
                     shading.color_type = ct
+                    if color_by == "single":
+                        shading.single_color = CLAY_COLOR
                 for o in objs:
                     o.hide_render = False
                 for o in ctx:
@@ -521,7 +528,7 @@ def live_view(az=-35, el=22, focus=None, xray=0.2, ortho=False, color_by=None, l
             if xray > 0:
                 sh.xray_alpha = xray
             if color_by:
-                sh.color_type = {"object": "RANDOM", "material": "MATERIAL", "role": "OBJECT"}[color_by]
+                sh.color_type = {"single": "SINGLE", "object": "RANDOM", "material": "MATERIAL", "role": "OBJECT"}[color_by]
             area.tag_redraw()
     bpy.app.driver_namespace.setdefault("render_views_previous", previous)
     return {"areas": len(previous), "center": tuple(round(c, 5) for c in center), "previous": previous}

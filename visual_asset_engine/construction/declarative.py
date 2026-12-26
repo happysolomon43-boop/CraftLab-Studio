@@ -8,6 +8,9 @@ import math
 from .contracts import fields, num, require, vec
 
 PROJECTIONS = ('box', 'planar', 'cylindrical', 'spherical')
+# Mirrors director_engine.creative.subject_graph.GEOMETRY_ROLES.
+GEOMETRY_ROLES = ('organic_skin', 'deforming_hero', 'rigid_prop', 'hair', 'garment', 'hardware', 'volume', 'card')
+
 RUNGS = ('S0', 'S1', 'S2', 'S3', 'S4', 'S5')
 LIGHT_TYPES = ('AREA', 'POINT', 'SUN', 'SPOT')
 MAX_COMPONENTS = 4096

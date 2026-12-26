@@ -59,3 +59,7 @@ All mandatory assertions for active stage and earlier stages are checked nativel
 ### Dialogue source
 
 The optional `timeline.audio.transcript` is a project-relative JSON file. Both audio and transcript must be registered sources and are included in run fingerprints. Required `craft-dialogue/1` fields: `schema`, `audio_sha256` and `segments`, each segment `{start_seconds,end_seconds,text}`; optional `provenance` records local transcription. Segments are ordered, nonoverlapping in audio seconds and must map wholly within the canonical scene clock. Native `dialogue` evidence records source/transcript fingerprints and inclusive-start/exclusive-end mapped frames. When present, the project requires `timeline:dialogue` review on performance/final. This checks the supplied evidence contract, not the correctness of ASR or lip-sync. Use the actual local audio and inspect the encoded picture; `construction transcribe` prepares a draft only. See Performance and Look.
+
+## Organic parts
+
+Components may set `geometry_role` (a `SubjectGraph` role) and `organic_group`. On `organic_skin` and `deforming_hero` parts, non-manifold edges, loose geometry, negative scale and hard intersection creases are geometry errors. Parts sharing an `organic_group` must not pass through each other (welded seams are fine), and thin pads must not lie on the carrier surface.

@@ -19,7 +19,7 @@ def compile_recipe(root,d):
         if 'emission' in m:vec(m['emission'],4,0,100);require(max(m['emission'][:3])<=1,'Emission RGB outside 0..1')
         if 'image' in m:inputs.add(m['image']);file(root,m['image'])
     cap=decl.component_cap(d);comps=rows(d['components'],'components',cap);require(comps,'No components');out=[];seen=set();logical={};materials=d['materials'];edited={};compiled_rigs=[]
-    common=('position','rotation','material','group','stage','bevel','smooth','parent','stage_rung')
+    common=('position','rotation','material','group','stage','bevel','smooth','parent','stage_rung','geometry_role','organic_group')
     extra={'box':('size',),'sphere':('radius','scale'),'cylinder':('radius','depth','segments'),'lathe':('profile','segments'),'profile':('points','depth'),'tube':('points','radius'),'mesh':('vertices','faces','foundation','foundation_source','foundation_part','foundation_metres_per_stud','surface_fit','surface_body'),'wall':('start','end','height','thickness','base','openings','uv_projection','uv_scale'),'text':('body','size','depth','font','align'),'panel':('size','states'),'custom':('script','objects'),'instance':('of',),'donor':('path','parts','fit','finish','native'),'span':('anchors','section','embed'),'fabrication':('recipe','metres_per_stud'),'metaball':('balls','resolution','threshold'),'curve':('points','radii','bevel_resolution')}
     for k,c in comps.items():
         kind=c.get('kind');require(kind in KINDS,f'{k}: unknown kind');surfacing=('modifiers','uv_projection','uv_scale') if kind in SURFACED else ();corner=('uvs','corner_uvs') if kind=='mesh' else ();fields(c,('id','kind','group'),common+extra[kind]+surfacing+corner,k);ident(c['group']);require(c.get('stage','structure') in STAGES,'Unknown component stage')
@@ -30,6 +30,9 @@ def compile_recipe(root,d):
             require(c.get('material') in materials,f'{k}: missing material')
             if kind!='panel' and 'image' in materials[c['material']]:require('uv_projection' in c or 'uvs' in c or 'corner_uvs' in c or 'foundation' in c or 'surface_fit' in c,f'{k}: textured {kind} needs UVs: set uv_projection, or mesh uvs/corner_uvs')
         require(c.get('stage_rung') is None or c['stage_rung'] in decl.RUNGS,f'{k}: stage_rung must be S0..S5')
+        require(c.get('geometry_role') is None or c['geometry_role'] in decl.GEOMETRY_ROLES,f'{k}: unknown geometry_role')
+        if 'organic_group' in c:ident(c['organic_group'])
+        require(kind not in ('custom','fabrication','donor','wall') or not set(c)&{'geometry_role','organic_group'},f'{k}: {kind} geometry sets studio_geometry_role/studio_organic_group on its own objects')
         if 'modifiers' in c:
             decl.validate_modifiers(c['modifiers'])
             textured=c.get('material') in materials and 'image' in materials[c['material']]
