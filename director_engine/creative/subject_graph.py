@@ -146,6 +146,27 @@ class SubjectGraph:
             "edges": [e.to_dict() for e in self.edges],
         }
 
+    def sha256(self) -> str:
+        from studio_core.types import token
+
+        return token(self.to_dict())
+
+    def get_socket(self, part_id: str, socket_name: str) -> dict[str, Any] | None:
+        for node in self.nodes:
+            if node.part_id == part_id:
+                sock = node.sockets.get(socket_name)
+                return copy.deepcopy(sock) if sock is not None else None
+        return None
+
+    def symmetric_partner(self, part_id: str) -> str | None:
+        for edge in self.edges:
+            if edge.relation == "symmetry_pair":
+                if edge.src == part_id:
+                    return edge.dst
+                if edge.dst == part_id:
+                    return edge.src
+        return None
+
 
 def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph:
     """Validate a ``studio-subject-graph/v1`` record fail-closed and return typed ``SubjectGraph``."""
@@ -210,11 +231,25 @@ def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph
         nodes_by_id[pid] = node
         parsed_nodes.append(node)
 
-    # Validate parent_id references
+    # Validate parent_id references and detect parent_id hierarchy cycles
+    parent_adj: dict[str, list[str]] = {pid: [] for pid in nodes_by_id}
+    parent_indeg: dict[str, int] = {pid: 0 for pid in nodes_by_id}
     for node in parsed_nodes:
         if node.parent_id is not None:
             need(node.parent_id != node.part_id, f"Self-loop parent_id on {node.part_id}")
             need(node.parent_id in nodes_by_id, f"Dangling parent_id {node.parent_id!r} on {node.part_id}")
+            parent_adj[node.part_id].append(node.parent_id)
+            parent_indeg[node.parent_id] += 1
+    pq: deque[str] = deque(pid for pid, d in parent_indeg.items() if d == 0)
+    pvisited = 0
+    while pq:
+        pu = pq.popleft()
+        pvisited += 1
+        for pv in parent_adj[pu]:
+            parent_indeg[pv] -= 1
+            if parent_indeg[pv] == 0:
+                pq.append(pv)
+    need(pvisited == len(nodes_by_id), "SubjectGraph contains a cycle across parent_id references")
 
     raw_edges = doc.get("edges") or []
     need(isinstance(raw_edges, list), "SubjectGraph edges must be a list")
@@ -255,10 +290,14 @@ def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph
         "SubjectGraph contains a cycle across acyclic relations (part_of/layer/support/contains)",
     )
 
-    # Validate symmetry_pair edges
+    # Validate symmetry_pair edges (side, role, socket names, reflected origins, and radii)
+    seen_sym_pairs: set[tuple[str, str]] = set()
     for edge in parsed_edges:
         if edge.relation != "symmetry_pair":
             continue
+        pair_key = (min(edge.src, edge.dst), max(edge.src, edge.dst))
+        need(pair_key not in seen_sym_pairs, f"Duplicate symmetry_pair edge for {pair_key}")
+        seen_sym_pairs.add(pair_key)
         a = nodes_by_id[edge.src]
         b = nodes_by_id[edge.dst]
         need(
@@ -289,6 +328,12 @@ def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph
             need(
                 err <= 1e-3,
                 f"symmetry_pair({a.part_id}, {b.part_id}) socket {sname!r} asymmetry {err:.4e} m > 1e-3 m",
+            )
+            ra = a.sockets[sname]["radius_m"]
+            rb = b.sockets[sname]["radius_m"]
+            need(
+                abs(ra - rb) <= 1e-3,
+                f"symmetry_pair({a.part_id}, {b.part_id}) socket {sname!r} radius asymmetry {abs(ra - rb):.4e} m > 1e-3 m",
             )
 
     return SubjectGraph(

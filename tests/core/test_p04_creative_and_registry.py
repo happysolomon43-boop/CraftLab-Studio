@@ -396,5 +396,99 @@ class TestOptionalHooksAndReview(unittest.TestCase):
             self.assertIn(handoff["status"], ("pending_smart_verify", "ok", "passed", "failed"))
 
 
+class TestP04Hardening(unittest.TestCase):
+    def test_subject_graph_parent_cycle_and_radius_symmetry(self) -> None:
+        g = TestSubjectGraph()._base_graph()
+        # parent_id cycle without part_of edge must fail
+        g["edges"] = []
+        g["nodes"][0]["parent_id"] = "arm_l"
+        with self.assertRaisesRegex(ValueError, "parent_id"):
+            subject_graph.validate_subject_graph(g)
+
+        # Duplicate symmetry_pair rejected
+        g = TestSubjectGraph()._base_graph()
+        g["edges"].append({"src": "arm_r", "dst": "arm_l", "relation": "symmetry_pair", "params": {}})
+        with self.assertRaisesRegex(ValueError, "Duplicate symmetry_pair"):
+            subject_graph.validate_subject_graph(g)
+
+        # Socket radius_m asymmetry rejected
+        g = TestSubjectGraph()._base_graph()
+        g["nodes"][2]["sockets"]["wrist"]["radius_m"] = 0.08
+        with self.assertRaisesRegex(ValueError, "radius asymmetry"):
+            subject_graph.validate_subject_graph(g)
+
+        # Helper methods on valid graph
+        sg = subject_graph.validate_subject_graph(TestSubjectGraph()._base_graph())
+        self.assertEqual(len(sg.sha256()), 64)
+        self.assertEqual(sg.symmetric_partner("arm_l"), "arm_r")
+        self.assertEqual(sg.symmetric_partner("torso"), None)
+        self.assertIsNotNone(sg.get_socket("torso", "neck"))
+
+    def test_narrative_helpers(self) -> None:
+        g = {
+            "schema": narrative.NARRATIVE_GRAPH_SCHEMA,
+            "beats": [
+                TestNarrativeGraph()._beat("b1", 0, 24, audience_knowledge=["bomb_under_table"], world_state={"door": "shut"}, importance="protected"),
+                TestNarrativeGraph()._beat("b2", 24, 48, importance="connective"),
+            ],
+        }
+        self.assertEqual(len(narrative.narrative_graph_sha256(g)), 64)
+        irony = narrative.dramatic_irony_facts(g["beats"][0])
+        self.assertEqual(irony["audience_only"], ["bomb_under_table"])
+        self.assertEqual(irony["world_only"], ["door"])
+        self.assertEqual([b["beat_id"] for b in narrative.connective_beats(g)], ["b2"])
+
+    def test_screenplay_hardening(self) -> None:
+        src = "FADE IN:\n\nINT./EXT. WORKSHOP - NIGHT #12A#\n\n[[draft note]]\nMira grabs the wrench.\n\nMIRA\nGo!\n\nCUT TO:\n"
+        sp = screenplay.parse_screenplay(src)
+        self.assertEqual(len(sp.scenes), 1)
+        self.assertEqual(sp.scenes[0].scene_id, "sc_12A")
+        self.assertEqual(sp.scenes[0].cast, ("MIRA",))
+        self.assertNotIn("CUT TO", sp.scenes[0].cast)
+        self.assertNotIn("FADE IN", sp.scenes[0].cast)
+        self.assertNotIn("[[draft note]]", " ".join(sp.scenes[0].action_blocks))
+        with self.assertRaises(ValueError):
+            screenplay.parse_screenplay(src, format="xml")
+        with self.assertRaises(ValueError):
+            screenplay.parse_screenplay(src, words_per_min=0)
+
+    def test_series_bible_resolution_and_mismatch(self) -> None:
+        sb = series_bible.SeriesBible(
+            series_id="s1",
+            cast={"mira": series_bible.CastWardrobeManifest(actor_id="mira", identity_bible_sha256="a" * 64, outfit_variants={"work": "apron"})},
+            world_bible=series_bible.WorldBible(sites={"shop": {"scale": "m"}}, lighting_presets={"night": {"kelvin": 3200}}),
+        )
+        self.assertEqual(len(sb.sha256()), 64)
+        self.assertEqual(sb.resolve_actor("mira", outfit="work")["outfit"], "apron")
+        self.assertEqual(sb.resolve_site("shop", lighting_preset="night")["lighting_preset"]["kelvin"], 3200)
+        with self.assertRaises(ValueError):
+            sb.resolve_actor("mira", outfit="missing")
+        bad = sb.to_dict()
+        bad["cast"]["wrong_key"] = bad["cast"].pop("mira")
+        with self.assertRaisesRegex(ValueError, "cast key"):
+            series_bible.SeriesBible.from_dict(bad)
+
+    def test_review_luma_warnings_and_packet_sha(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            blk = d / "blk.png"
+            wht = d / "wht.png"
+            Image.new("RGB", (32, 32), (0, 0, 0)).save(blk)
+            Image.new("RGB", (32, 32), (255, 255, 255)).save(wht)
+            pkt = review.build_pixel_review_packet({"schema": "cinematic-atelier/v2"}, [blk, wht], d / "out", blind=True)
+            self.assertEqual(len(pkt["packet_sha256"]), 64)
+            self.assertEqual(len(pkt["warnings"]), 2)
+            self.assertEqual(pkt["frames"][0]["luma_mean"], 0.0)
+            self.assertEqual(pkt["frames"][1]["luma_mean"], 255.0)
+
+    def test_catalog_get_entry_and_search(self) -> None:
+        e = catalog.get_entry("medium:cel")
+        self.assertIsNotNone(e)
+        self.assertEqual(e.kind, "medium")
+        self.assertIsNone(catalog.get_entry("medium:does_not_exist"))
+        hits = catalog.search("voxel", kind="medium")
+        self.assertTrue(hits and hits[0]["id"] == "medium:voxel")
+
+
 if __name__ == "__main__":
     unittest.main()

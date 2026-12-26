@@ -96,15 +96,63 @@ class SeriesBible:
             "world_bible": self.world_bible.to_dict(),
         }
 
+    def sha256(self) -> str:
+        from studio_core.types import token
+
+        return token(self.to_dict())
+
+    def resolve_actor(
+        self,
+        actor_id: str,
+        *,
+        outfit: str | None = None,
+        hair: str | None = None,
+        damage: str | None = None,
+    ) -> dict[str, Any]:
+        """Resolve an actor's immutable continuity record with optional variant checks."""
+        need(actor_id in self.cast, f"Unknown series actor: {actor_id!r}")
+        m = self.cast[actor_id]
+        if outfit is not None:
+            need(outfit in m.outfit_variants, f"Unknown outfit_variant {outfit!r} for {actor_id!r}")
+        if hair is not None:
+            need(hair in m.hair_variants, f"Unknown hair_variant {hair!r} for {actor_id!r}")
+        if damage is not None:
+            need(damage in m.damage_states, f"Unknown damage_state {damage!r} for {actor_id!r}")
+        return {
+            "actor_id": m.actor_id,
+            "identity_bible_sha256": m.identity_bible_sha256,
+            "voice_id": m.voice_id,
+            "outfit": m.outfit_variants.get(outfit) if outfit is not None else None,
+            "hair": m.hair_variants.get(hair) if hair is not None else None,
+            "damage": m.damage_states.get(damage) if damage is not None else None,
+        }
+
+    def resolve_site(self, site_id: str, *, lighting_preset: str | None = None) -> dict[str, Any]:
+        """Resolve a shared WorldBible site with optional lighting preset."""
+        need(site_id in self.world_bible.sites, f"Unknown WorldBible site: {site_id!r}")
+        preset = None
+        if lighting_preset is not None:
+            need(lighting_preset in self.world_bible.lighting_presets, f"Unknown lighting_preset: {lighting_preset!r}")
+            preset = copy.deepcopy(self.world_bible.lighting_presets[lighting_preset])
+        return {
+            "site_id": site_id,
+            "site": copy.deepcopy(self.world_bible.sites[site_id]),
+            "lighting_preset": preset,
+        }
+
     @classmethod
     def from_dict(cls, doc: dict[str, Any]) -> "SeriesBible":
         if not isinstance(doc, dict):
             raise SchemaError("SeriesBible must be an object")
+        series_id = str(doc.get("series_id", "")).strip()
+        need(bool(series_id), "SeriesBible series_id required")
         cast_raw = doc.get("cast") or {}
         cast = {k: CastWardrobeManifest.from_dict(v) for k, v in cast_raw.items()}
+        for key, manifest in cast.items():
+            need(key == manifest.actor_id, f"SeriesBible cast key {key!r} != actor_id {manifest.actor_id!r}")
         world = WorldBible.from_dict(doc.get("world_bible") or {})
         return cls(
-            series_id=str(doc["series_id"]),
+            series_id=series_id,
             cast=cast,
             world_bible=world,
             schema=str(doc.get("schema", "studio-series-bible/v1")),

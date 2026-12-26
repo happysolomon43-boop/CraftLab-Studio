@@ -13,8 +13,13 @@ from typing import Any
 
 from .breakdown import ProductionIntent
 
-_SLUG_RE = re.compile(r"^\s*(INT\.?/EXT\.?|INT\.|EXT\.)\s+(.+?)(?:\s*-\s*([A-Za-z0-9 ]+))?\s*$", re.I)
+_SLUG_RE = re.compile(
+    r"^\s*(INT\.?\s*/\s*EXT\.?|I/E\.?|INT\.|EXT\.)\s+(.+?)(?:\s*-\s*([A-Za-z0-9 ]+))?(?:\s*#\s*([A-Za-z0-9.-]+)\s*#)?\s*$",
+    re.I,
+)
 _CHAR_RE = re.compile(r"^[A-Z][A-Z0-9_ '.-]{0,40}(?:\s*\([^)]*\))?$")
+_TRANSITION_RE = re.compile(r"^(?:FADE IN:|FADE OUT\.?|CUT TO:|SMASH CUT TO:|MATCH CUT TO:|DISSOLVE TO:|WIPE TO:|IRIS OUT\.?|BLACK\.?)$", re.I)
+_NOTE_RE = re.compile(r"\[\[.*?\]\]")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -85,6 +90,10 @@ def parse_screenplay(
     medium: str = "realistic_3d",
 ) -> ScreenplayBreakdown:
     """Parse Fountain, plain-text sluglines, or structured JSON into ``ScreenplayBreakdown``."""
+    if format not in ("auto", "fountain", "text", "json"):
+        raise ValueError(f"Unsupported screenplay format: {format!r}")
+    if not isinstance(words_per_min, (int, float)) or words_per_min <= 0:
+        raise ValueError("words_per_min must be positive")
     stripped = source_text.strip()
     fmt = format
     if fmt == "auto":
@@ -114,7 +123,7 @@ def parse_screenplay(
             )
     else:
         lines = stripped.splitlines()
-        cur_heading: tuple[str, str, str] | None = None
+        cur_heading: tuple[str, str, str, str | None] | None = None
         cur_cast: set[str] = set()
         cur_actions: list[str] = []
         cur_dlg: list[dict[str, str]] = []
@@ -125,11 +134,11 @@ def parse_screenplay(
         def _flush() -> None:
             if cur_heading is None and not cur_actions and not cur_dlg:
                 return
-            prefix, loc, tod = cur_heading or ("INT.", "UNTITLED", "DAY")
+            prefix, loc, tod, explicit_id = cur_heading or ("INT.", "UNTITLED", "DAY", None)
             dur = _estimate_duration(cur_dlg, cur_actions, words_per_min)
             scenes.append(
                 ScreenplayScene(
-                    scene_id=f"sc_{len(scenes) + 1:03d}",
+                    scene_id=f"sc_{explicit_id}" if explicit_id else f"sc_{len(scenes) + 1:03d}",
                     heading_prefix=prefix,
                     location=loc,
                     time_of_day=tod,
@@ -143,17 +152,21 @@ def parse_screenplay(
             )
 
         for raw_line in lines:
-            line = raw_line.strip()
+            line = _NOTE_RE.sub("", raw_line).strip()
             if not line:
+                pending_speaker = None
+                continue
+            if _TRANSITION_RE.match(line):
                 pending_speaker = None
                 continue
             m = _SLUG_RE.match(line)
             if m:
                 _flush()
-                prefix = m.group(1).upper()
+                prefix = re.sub(r"\s+", "", m.group(1).upper())
                 loc = m.group(2).strip()
                 tod = (m.group(3) or "DAY").strip().upper()
-                cur_heading = (prefix, loc, tod)
+                explicit_id = m.group(4).strip() if m.group(4) else None
+                cur_heading = (prefix, loc, tod, explicit_id)
                 cur_cast, cur_actions, cur_dlg, cur_props, cur_wardrobe = set(), [], [], set(), set()
                 pending_speaker = None
                 continue

@@ -150,18 +150,36 @@ def collect_review_frames(doc, shot):
 def build_pixel_review_packet(doc, frame_paths, output_dir, *, blind=True):
     """Build minimal contact sheet, motion strip, and blind pixel-review packet."""
     import hashlib
+    from PIL import ImageStat
+
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     loaded = []
     entries = []
+    warnings = []
     for idx, fp in enumerate(frame_paths):
         p = Path(fp)
         need(p.is_file(), f'review frame missing: {p}')
         sha = hashlib.sha256(p.read_bytes()).hexdigest()
         with Image.open(p) as im:
             rgb = im.convert('RGB').copy()
+        gray_stat = ImageStat.Stat(rgb.convert('L'))
+        luma_mean = round(float(gray_stat.mean[0]), 2)
+        luma_std = round(float(gray_stat.stddev[0]), 2)
+        slot = f'frame_{idx:03d}'
+        if luma_mean <= 2.0 and luma_std <= 2.0:
+            warnings.append(f'{slot}: near-black frame (mean={luma_mean}, std={luma_std})')
+        elif luma_mean >= 253.0 and luma_std <= 2.0:
+            warnings.append(f'{slot}: near-clipped white frame (mean={luma_mean}, std={luma_std})')
         loaded.append(rgb)
-        entries.append({'slot': f'frame_{idx:03d}', 'sha256': sha, 'size': list(rgb.size), **({} if blind else {'path': str(p)})})
+        entries.append({
+            'slot': slot,
+            'sha256': sha,
+            'size': list(rgb.size),
+            'luma_mean': luma_mean,
+            'luma_std': luma_std,
+            **({} if blind else {'path': str(p)}),
+        })
 
     # Contact sheet (4 columns)
     contact_path = out / 'contact_sheet.png'
@@ -194,11 +212,13 @@ def build_pixel_review_packet(doc, frame_paths, output_dir, *, blind=True):
         'blind': bool(blind),
         'frame_count': len(entries),
         'frames': entries,
+        'warnings': warnings,
         'contact_sheet': str(contact_path) if loaded else None,
         'motion_strip': str(strip_path) if loaded else None,
         'direction_schema': (doc or {}).get('schema'),
         'status': 'pending_inspection',
     }
+    packet['packet_sha256'] = token(packet)
     write(out / 'pixel_review_packet.json', packet)
     return packet
 

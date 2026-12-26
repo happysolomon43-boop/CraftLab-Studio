@@ -905,6 +905,51 @@ def sha256_for_stage(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def get_entry(entry_id: str) -> CatalogEntry | None:
+    """Return a single registered :class:`CatalogEntry` by exact ID, or ``None``."""
+    for entry in all_entries():
+        if entry.id == entry_id:
+            return entry
+    return None
+
+
+def search(
+    query: str = "",
+    *,
+    stage: str | None = None,
+    kind: str | None = None,
+    only_available: bool = False,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Deterministic lexical search across all registry entries."""
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit must be a positive integer")
+    terms = set(re.findall(r"[a-z0-9]+", str(query).casefold()))
+    matches: list[tuple[int, int, int, str, dict[str, Any]]] = []
+    for entry in all_entries():
+        if stage is not None and stage not in entry.stages:
+            continue
+        if kind is not None and entry.kind != kind:
+            continue
+        avail = entry.live_available()
+        if only_available and not avail:
+            continue
+        haystack = set(re.findall(r"[a-z0-9]+", f"{entry.id} {entry.kind} {entry.summary}".casefold()))
+        overlap = len(terms & haystack) if terms else 1
+        if terms and overlap == 0:
+            continue
+        matches.append((-overlap, -int(avail), -entry.priority, entry.id, {
+            "id": entry.id,
+            "kind": entry.kind,
+            "stages": list(entry.stages),
+            "available": avail,
+            "priority": entry.priority,
+            "summary": entry.summary,
+        }))
+    matches.sort(key=lambda row: row[:4])
+    return [row[4] for row in matches[:limit]]
+
+
 __all__ = [
     "CAPABILITIES",
     "CAP_TAGS",
@@ -923,9 +968,11 @@ __all__ = [
     "capability_catalog",
     "craft_cards",
     "for_stage",
+    "get_entry",
     "match",
     "resolve_all",
     "retrieve_cards",
     "scanner",
+    "search",
     "sha256_for_stage",
 ]

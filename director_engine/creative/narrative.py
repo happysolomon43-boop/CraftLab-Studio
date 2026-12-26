@@ -1,5 +1,9 @@
 """Source-anchored narrative claims, audience knowledge and chronological presentation ledger."""
+import re
+
 from studio_core.types import need, fields, text, ident, integer, number, array, token, clock_check
+
+_OP_RE = re.compile(r'(action|shot):(\d+)')
 
 
 def analyze(score,context,shots):
@@ -30,7 +34,7 @@ def analyze(score,context,shots):
         text(row['basis'],'event rationale');op=text(row['operation'],'operation reference',128)
         # Bind events to an actual scheduled operation, not a claim of rendered success.
         local=f-s['start_frame'];native=score['beats'][b]['native']
-        match=__import__('re').fullmatch(r'(action|shot):(\d+)',op);need(match is not None,'operation must reference action:N or shot:N')
+        match=_OP_RE.fullmatch(op);need(match is not None,'operation must reference action:N or shot:N')
         typ,index=match[1],int(match[2]);seq=native.get('do',[]) if typ=='action' else score['beats'][b]['shots'];need(index<len(seq),'event operation does not exist')
         event_start=integer(seq[index]['frame'],0,s['end_frame']-s['start_frame']-1,typ+' frame');need(event_start<=local,'event precedes its operation')
         if typ=='shot':need(local<(seq[index+1]['frame'] if index+1<len(seq) else s['end_frame']-s['start_frame']),'event outside its shot')
@@ -151,4 +155,22 @@ def validate_narrative_graph(graph):
 def can_trim_or_merge_beat(beat):
     """Protected beats cannot be trimmed or merged during pacing compression."""
     return beat.get('importance') != 'protected'
+
+
+def narrative_graph_sha256(graph):
+    """Return canonical SHA-256 hex digest of a validated narrative graph."""
+    validate_narrative_graph(graph)
+    return token(graph)
+
+
+def dramatic_irony_facts(beat):
+    """Return fact IDs known to the audience but absent from world_state (or vice versa)."""
+    aud = set(beat.get('audience_knowledge') or ())
+    world = set((beat.get('world_state') or {}).keys())
+    return {'audience_only': sorted(aud - world), 'world_only': sorted(world - aud)}
+
+
+def connective_beats(graph):
+    """Return only beats eligible for pacing trim/merge (never protected beats)."""
+    return [b for b in graph.get('beats', []) if can_trim_or_merge_beat(b)]
 
