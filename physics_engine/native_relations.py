@@ -125,19 +125,19 @@ def world(mesh,position,yaw,scale):
 
 
 def sample_for(data,participant,frame,cache):
-    from visual_asset_engine.construction import publication as P
+    from visual_asset_engine.construction import publication as P, surface_cache
     from reference_engine.common import digest
     kind=participant['kind'];asset=participant['asset_id'];name=participant['instance'];component=participant['component'];key=(kind,asset)
     if key not in cache:
-        native=P.native_metadata(kind,asset);K.need(native is not None,'Mesh relation requires evaluated native collection: '+asset);d,m,r=native;cache[key]=(d,m,r,{x['frame']:x['components'] for x in K.read(d/'surfaces.json')['frames']})
-    d,m,r,rows=cache[key];K.need(m['files']==participant['files'],'Native relation dependency changed')
-    timing=r['timing'];start=data['production_frame_start'];fps=data['fps'];source=timing['start']+start+frame-timing['interval'][0] if timing['animated'] else timing['start'];K.need(not timing['animated'] or timing['fps']==fps and timing['interval'][0]<=start+frame<timing['interval'][1],'Native relation clock differs');K.need(component in rows[source],'Unknown evaluated relation component')
+        native=P.native_metadata(kind,asset);K.need(native is not None,'Mesh relation requires evaluated native collection: '+asset);d,m,r=native;frames=surface_cache.load(d)['frames'];numbers=getattr(frames,'frame_numbers',None) or [x['frame'] for x in frames];cache[key]=(d,m,r,frames,{n:i for i,n in enumerate(numbers)})
+    d,m,r,frames,index=cache[key];K.need(m['files']==participant['files'],'Native relation dependency changed')
+    timing=r['timing'];start=data['production_frame_start'];fps=data['fps'];source=timing['start']+start+frame-timing['interval'][0] if timing['animated'] else timing['start'];K.need(not timing['animated'] or timing['fps']==fps and timing['interval'][0]<=start+frame<timing['interval'][1],'Native relation clock differs');K.need(source in index,'Native relation frame was not sampled');components=frames[index[source]]['components'];K.need(component in components,'Unknown evaluated relation component')
     if kind=='set':K.need(data['set']==asset and name==asset,'Native set relation instance differs');pos,yaw,scale=[0,0,0],0,1
     elif kind=='articulated_rig':
         a=data['frames'][frame]['actors'][name];q=data['articulated'][name];K.need(a['vis'] and q['asset']==asset and q['files']==m['files'],'Native relation actor absent or changed');pos,yaw,scale=a['loc'],a['yaw'],q['scale']
     else:
         matches=[p for p in data['props'] if p.get('name')==name and p.get('asset')==asset];K.need(len(matches)==1,'Native relation prop absent');q=matches[0];K.need(not any(q.get(k) for k in ('path','orientation_path','attach','attachment','components')) and not any(name in str(v) for v in data.get('held',{}).values()),'Mesh relation requires static prop root; internally authored component motion is supported');K.need(next((v for t,v in reversed(q.get('vis',[])) if t<=frame/fps+1e-8),True),'Native relation prop hidden');pos,yaw,scale=q['pos'],math.radians(q['yaw']),q['scale']
-    return world(rows[source][component],pos,yaw,scale)
+    return world(components[component],pos,yaw,scale)
 
 
 def summary(spec,values):

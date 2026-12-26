@@ -4,6 +4,8 @@ The editable .blend remains authoritative; snapshots are measured views of it.
 import hashlib, math
 from pathlib import Path
 from . import contracts as c
+from . import dependencies as D
+from . import geometry_samples as G
 from .coordinates import require, matrix, CANONICAL, validate as coordinate, point, direction
 
 
@@ -18,12 +20,14 @@ def scalar(x):
 def mat(m):return [scalar(row) for row in m]
 
 
-# Single source of truth for both native adapters. Only self-contained modifiers:
-# node groups, simulations and cache-backed modifiers need signing/pinning first.
+# Single source of truth for both native adapters. Node groups, caches and
+# solvers are admitted only under the replay rules in `dependencies`.
+GEOMETRY=D.GEOMETRY
 MODIFIERS=frozenset({
  'ARMATURE','BEVEL','SUBSURF','MIRROR','SOLIDIFY','TRIANGULATE','WEIGHTED_NORMAL','ARRAY','SCREW',
  'DECIMATE','WELD','CAST','SIMPLE_DEFORM','EDGE_SPLIT','BOOLEAN','SKIN','SHRINKWRAP','MULTIRES',
  'REMESH','DISPLACE','SURFACE_DEFORM','DATA_TRANSFER','LATTICE','CURVE','CORRECTIVE_SMOOTH',
+ 'NODES','FLUID','CLOTH','COLLISION','MESH_SEQUENCE_CACHE','VOLUME_TO_MESH','MESH_TO_VOLUME',
 })
 
 
@@ -31,6 +35,7 @@ def require_local_modifiers(o,members):
     """Whitelisted type, and every datablock it points at belongs to the subject."""
     for m in o.modifiers:
         require(m.type in MODIFIERS,'Unsupported native modifier '+m.type)
+        if D.require_replayable_modifier(m,members):continue
         for prop in m.bl_rna.properties:
             if prop.type=='POINTER' and prop.identifier!='rna_type':
                 dep=getattr(m,prop.identifier,None)
@@ -64,12 +69,26 @@ NODE_PROPS={
 
 
 def image_signature(im):
-    require(im and im.source=='FILE' and im.packed_file is not None,'Texture must be an embedded single packed file; sequences/UDIM/external files unsupported')
-    require(len(im.packed_files)==1,'Multiple packed image tiles unsupported')
-    return {'name':im.name,'sha256':hashlib.sha256(bytes(im.packed_file.data)).hexdigest(),'size':list(im.size),'colorspace':im.colorspace_settings.name,'alpha_mode':im.alpha_mode}
+    require(im and im.source in ('FILE','TILED') and im.packed_file is not None,'Texture must be embedded as packed files; sequences and external files are unsupported')
+    tiles={}
+    if im.source=='TILED':
+        # UDIM: every declared tile must be packed, and every tile is hashed.
+        packed={p.tile_number:p.packed_file for p in im.packed_files}
+        require(sorted(packed)==sorted(t.number for t in im.tiles) and len(packed)==len(im.packed_files),'Every UDIM tile must be packed exactly once')
+        tiles={str(n):hashlib.sha256(bytes(packed[n].data)).hexdigest() for n in sorted(packed)}
+        sha=hashlib.sha256(''.join(n+':'+h+';' for n,h in tiles.items()).encode()).hexdigest()
+    else:
+        require(len(im.packed_files)==1,'Multiple packed image files unsupported')
+        sha=hashlib.sha256(bytes(im.packed_file.data)).hexdigest()
+    row={'name':im.name,'sha256':sha,'size':list(im.size),'colorspace':im.colorspace_settings.name,'alpha_mode':im.alpha_mode}
+    if tiles:row['tiles']=tiles
+    return row
 
 
 def material_signature(m):
+    if m is not None and getattr(m,'is_grease_pencil',False):
+        require(m.library is None and not m.animation_data,'Only local static Grease Pencil materials are supported')
+        return {'name':m.name,**G.grease_material_signature(m)}
     require(m is not None and m.library is None and m.use_nodes and m.node_tree,'Only local node-based materials are supported')
     require(not m.animation_data and not m.node_tree.animation_data,'Animated material graph requires a later specialized adapter')
     nodes=[];tree=m.node_tree
@@ -116,21 +135,52 @@ def mesh_signature(mesh,world=None):
 def id_of(o):return o.get('studio_component_id') if o else None
 
 
+def cache_blocks(objects):
+    """{datablock: is_sequence} for every file cache the objects read."""
+    out={}
+    for o in objects:
+        if o.type=='VOLUME' and o.data.filepath and o.data.packed_file is None:out[o.data]=bool(o.data.is_sequence)
+        for m in getattr(o,'modifiers',()):
+            if m.type=='MESH_SEQUENCE_CACHE' and m.cache_file is not None:out[m.cache_file]=bool(m.cache_file.is_sequence)
+    return out
+
+
+def require_mapped_caches(bpy,objects):
+    used=cache_blocks(objects)
+    for block in [*bpy.data.volumes,*bpy.data.cache_files]:
+        if block.filepath and getattr(block,'packed_file',None) is None and block.users:
+            require(block in used,'External media/cache is not read by a subject object: '+block.name)
+    for block,sequence in used.items():D.cache_members(bpy.path.abspath(block.filepath),sequence)
+
+
+def driver_targets(objects):
+    ids=set(objects)
+    for o in objects:
+        if o.data is not None:
+            ids.add(o.data)
+            if getattr(o.data,'shape_keys',None):ids.add(o.data.shape_keys)
+    return ids
+
+
 def supported_scene(bpy):
     scene=bpy.context.scene
     require(len(bpy.data.scenes)==1 and not bpy.data.libraries,'Subject must be a single local scene, no linked libraries')
-    require(not bpy.data.movieclips and not bpy.data.sounds and not bpy.data.volumes and not bpy.data.cache_files,'External media/cache dependencies unsupported')
+    require(not bpy.data.movieclips and not bpy.data.sounds,'External media dependencies unsupported')
     require((scene.sequence_editor is None or len(scene.sequence_editor.strips_all)==0),'Video sequence dependency unsupported')
     require(set(bpy.data.objects)==set(scene.objects),'Unmapped or unlinked native objects unsupported')
+    members=set(scene.objects);allowed=driver_targets(members)
+    require_mapped_caches(bpy,members)
     for o in scene.objects:
-        require(o.type in ('MESH','ARMATURE','EMPTY') and not o.library and (o.data is None or not o.data.library),'Subject scene supports local meshes, armatures and empties only')
+        require((o.type in GEOMETRY or o.type in ('ARMATURE','EMPTY')) and not o.library and (o.data is None or not o.data.library),'Unsupported or linked native object '+o.type)
         require(o.instance_type=='NONE' and not o.particle_systems,'Instances and particles require specialized adapter')
         require(o.parent is None or o.parent.name in scene.objects,'Parent is outside subject')
-        require(not o.animation_data or not o.animation_data.drivers,'Drivers require specialized adapter')
-        if o.type=='MESH':
-            require_local_modifiers(o,set(scene.objects))
+        owners=[o,o.data,getattr(o.data,'shape_keys',None) if o.data is not None else None]
+        for owner in owners:
+            data=getattr(owner,'animation_data',None) if owner is not None else None
+            for curve in (data.drivers if data else ()):D.require_safe_driver(curve,allowed)
+        if o.type in GEOMETRY:
+            require_local_modifiers(o,members)
             require(all(s.link=='DATA' and s.material is not None for s in o.material_slots),'Object-overridden or empty material slot unsupported')
-            require(not o.data.shape_keys or not o.data.shape_keys.animation_data or not o.data.shape_keys.animation_data.drivers,'Shape key drivers unsupported')
     return scene
 
 
@@ -143,11 +193,23 @@ def assign_ids(bpy,components):
         ob['studio_component_id']=k
 
 
+def extra_animation(o):
+    """NLA strips and drivers on one object; empty for ordinary subjects."""
+    data=o.animation_data;out={}
+    if data is None:return out
+    if data.nla_tracks:
+        out['nla']=[{'name':t.name,'mute':bool(t.mute),'strips':[{'action':s.action.name if s.action else None,
+            'range':[scalar(s.frame_start),scalar(s.frame_end),scalar(s.action_frame_start),scalar(s.action_frame_end)],
+            'blend':s.blend_type,'extrapolation':s.extrapolation,'influence':scalar(s.influence),'repeat':scalar(s.repeat),'scale':scalar(s.scale),'mute':bool(s.mute)} for s in t.strips]} for t in data.nla_tracks]
+    if data.drivers:out['drivers']=[D.driver_record(f,lambda i:i.get('studio_component_id') or i.name) for f in data.drivers]
+    return out
+
+
 def by_id(bpy):
     scene=supported_scene(bpy);out={}
     for o in scene.objects:
         k=id_of(o);require(isinstance(k,str) and k and k not in out,'Missing/duplicate stable component ID');out[k]=o
-    require(any(o.type=='MESH' for o in out.values()),'No subject mesh')
+    require(any(o.type in GEOMETRY for o in out.values()),'No subject geometry')
     return dict(sorted(out.items()))
 
 
@@ -175,6 +237,10 @@ def snapshot(bpy,frames,interfaces):
              'modifiers':[[m.name,m.type,id_of(getattr(m,'object',None))] for m in o.modifiers],
              'constraints':[[q.name,q.type,id_of(getattr(q,'target',None))] for q in o.constraints],
              'animation':o.animation_data.action.name if o.animation_data and o.animation_data.action else None}
+        row.update(extra_animation(o))
+        if o.type in D.NONMESH:
+            for m in o.data.materials:
+                if m is not None:materials[m.name]=material_signature(m)
         if o.type=='MESH':
             row['mesh'],row['mesh_properties'],row['normals']=mesh_signature(o.data)
             total+=len(row['mesh']['vertices']);require(total<=c.MAX_VERTICES,'Aggregate source mesh exceeds budget')
@@ -190,7 +256,9 @@ def snapshot(bpy,frames,interfaces):
         scene.frame_set(f);bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get();sample={};total=0
         for k,o in objects.items():
             e=o.evaluated_get(dg);row={'world':mat(e.matrix_world),'mesh':None}
+            if o.type in D.NONMESH:row['evaluated']=G.nonmesh(e,lambda p:list(p),1.0)
             if o.type=='MESH':
+                G.require_mesh_only_output(o,e)
                 m=e.to_mesh(preserve_all_data_layers=True,depsgraph=dg)
                 try:
                     row['mesh'],row['mesh_properties'],row['normals']=mesh_signature(m,e.matrix_world)

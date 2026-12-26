@@ -4,23 +4,29 @@ The .blend is the render authority; evaluated triangle samples are separately
 fingerprinted engineering evidence. Neither is an accepted film. No GLB/OBJ
 flattening is used for this representation.
 """
-import math, os, shutil, tempfile, zipfile, json, hashlib
+import collections.abc, math, os, shutil, tempfile, zipfile, json, hashlib
 from pathlib import Path
 from reference_engine.common import ROOT, digest, identifier, write
 from production_engine import kernel as K
 from visual_asset_engine.interoperability.coordinates import validate as coordinates
+from visual_asset_engine.interoperability import dependencies as D
+from . import surface_cache
 
 SCHEMA='studio-native-publication/v1'
 COLLECTION='StudioNativeSubject'
-KINDS={'prop','set','articulated_rig'}
-FILES={'model.blend','native_receipt.json','lineage.json','source_inputs.zip','surfaces.json'}
+KINDS={'prop','set','articulated_rig','world_master'}
+# Plus the surface evidence (surface_cache) and any pinned caches in the receipt.
+CORE_FILES={'model.blend','native_receipt.json','lineage.json','source_inputs.zip'}
+# Component kinds that carry triangle evidence, and those reduced to a digest.
+SURFACE_KINDS=D.MESHABLE|{'INSTANCER'}
+COMPONENT_KINDS=SURFACE_KINDS|D.NONMESH|{'ARMATURE','EMPTY','PROTOTYPE'}
 MAX_FRAMES = int(os.environ.get("STUDIO_MAX_FRAMES", "108000"))
 DEFAULT_CHUNK_FRAMES = 120
 MAX_VERTICES=2_000_000   # per evaluated frame
 MAX_TRIANGLES=4_000_000  # per evaluated frame
-# Whole-sequence bound while surfaces are still stored as in-memory JSON.
-MAX_SEQUENCE_VERTICES=8_000_000
-MAX_SEQUENCE_TRIANGLES=16_000_000
+# Frames are streamed, so the sequence bound protects verification time, not RAM.
+MAX_SEQUENCE_VERTICES=100_000_000
+MAX_SEQUENCE_TRIANGLES=200_000_000
 MAX_BYTES=2*1024**3
 
 
@@ -28,7 +34,7 @@ def kind_for(subject):
     kind=subject['kind']
     # A newly authored character is a native articulated actor, not a classic
     # avatar library record. The design still owns its semantic character identity.
-    kind='articulated_rig' if kind=='character' else kind
+    kind={'character':'articulated_rig','world':'world_master'}.get(kind,kind)
     K.need(kind in KINDS,'No native publication contract for '+kind)
     return kind
 
@@ -82,9 +88,9 @@ def frame_offset(timing,beat_start):
     return timing['interval'][0]-timing['start']-beat_start+1 if timing['animated'] else 0
 
 
-def surface_frame(data):
+def surface_frame(data,allow_empty=False):
     K.fields(data,('frame','components'));K.integer(data['frame'],0,100000,'native sample frame')
-    K.need(isinstance(data['components'],dict) and bool(data['components']) and len(data['components'])<=1024,'Missing native surface components')
+    K.need(isinstance(data['components'],dict) and (allow_empty or bool(data['components'])) and len(data['components'])<=1024,'Missing native surface components')
     nv=nt=0;boxes=[]
     for name,mesh in data['components'].items():
         identifier(name);K.fields(mesh,('vertices','triangles'));v,t=mesh['vertices'],mesh['triangles'];K.need(isinstance(v,list) and isinstance(t,list) and len(v)>=3 and bool(t),'Empty evaluated surface')
@@ -92,12 +98,37 @@ def surface_frame(data):
         for p in v:vector(p)
         K.need(all(isinstance(f,list) and len(f)==3 and len(set(f))==3 and all(type(i) is int and 0<=i<len(v) for i in f) for f in t),'Invalid evaluated triangle indices')
         boxes.append(bounds(v))
-    return nv,nt,union(boxes)
+    return nv,nt,union(boxes) if boxes else None
+
+
+def cache_table(receipt):
+    table=receipt.get('caches',{})
+    K.need(isinstance(table,dict) and len(table)<=D.MAX_CACHE_FILES,'Invalid native cache table')
+    for name,sha in table.items():
+        K.need(isinstance(name,str) and D.CACHE_NAME.match(name) is not None,'Invalid native cache name');K.sha(sha)
+    return table
+
+
+def member_names(directory,receipt):
+    return CORE_FILES|surface_cache.files_present(directory)|set(cache_table(receipt))
+
+
+def nonmesh_boxes(row,cs):
+    """Validate the digests recorded for geometry without triangles."""
+    expected={n for n,k in cs.items() if k in D.NONMESH};rows=row.get('nonmesh',{})
+    K.need(isinstance(rows,dict) and set(rows)==expected,'Non-mesh component membership differs')
+    boxes=[]
+    for name,v in rows.items():
+        K.fields(v,('kind','count','bounds','sha256'));K.need(v['kind']==cs[name],'Non-mesh component kind differs')
+        K.integer(v['count'],0,100_000_000,'non-mesh element count');K.sha(v['sha256'])
+        box=v['bounds'];K.need(isinstance(box,list) and len(box)==2,'Invalid non-mesh bounds');vector(box[0]);vector(box[1])
+        K.need(all(a<=b for a,b in zip(*box)),'Inverted non-mesh bounds');boxes.append(box)
+    return boxes
 
 
 def verify_receipt(receipt,surfaces,model_sha):
     from studio_core.types import parse_fps
-    K.fields(receipt,('schema','runtime','collection','kind','source_sha256','model_sha256','coordinates','origin_shift','timing','components','frames','bounds','size','capabilities','head','source_content','source_rigs','animation_sha256'))
+    K.fields(receipt,('schema','runtime','collection','kind','source_sha256','model_sha256','coordinates','origin_shift','timing','components','frames','bounds','size','capabilities','head','source_content','source_rigs','animation_sha256'),('caches',));cache_table(receipt)
     K.need(receipt['schema']==SCHEMA and receipt['collection']==COLLECTION and receipt['kind'] in KINDS,'Invalid native publication receipt');K.sha(receipt['source_sha256']);K.need(receipt['model_sha256']==model_sha,'Native model fingerprint differs')
     from blender_runtime import require_version
     K.need(isinstance(receipt['runtime'],list) and len(receipt['runtime'])==3 and all(type(x) is int and x>=0 for x in receipt['runtime']),'Invalid native runtime version');require_version(receipt['runtime']);coordinates(receipt['coordinates']);vector(receipt['origin_shift']);vector(receipt['size']);K.need(all(v>=0 for v in receipt['size']) and sum(v>0 for v in receipt['size'])>=2,'Invalid native bounds')
@@ -105,7 +136,8 @@ def verify_receipt(receipt,surfaces,model_sha):
     if t['animated']:
         K.need(isinstance(t['interval'],list) and len(t['interval'])==2,'Missing native production interval');a,z=t['interval'];K.integer(a,0,108000,'native interval start');K.integer(z,a+1,108000,'native interval end');K.need(z-a==t['end']-t['start']<=MAX_FRAMES,'Invalid native interval')
     else:K.need(t['interval'] is None,'Static asset cannot claim authored motion interval')
-    cs=receipt['components'];K.need(isinstance(cs,dict) and 1<=len(cs)<=1024,'Invalid native component map');K.need(all(identifier(n)==n and typ in ('MESH','CURVE','FONT','SURFACE','META','ARMATURE','EMPTY') for n,typ in cs.items()),'Invalid native component kind')
+    cs=receipt['components'];K.need(isinstance(cs,dict) and 1<=len(cs)<=1024,'Invalid native component map');K.need(all(identifier(n)==n and typ in COMPONENT_KINDS for n,typ in cs.items()),'Invalid native component kind')
+    K.need(receipt['kind']=='world_master' or not {'INSTANCER','PROTOTYPE'}&set(cs.values()),'Only a world master publishes instances')
     if receipt['kind']=='articulated_rig':K.need('ARMATURE' in cs.values() and isinstance(receipt['head'],dict),'Native actor needs armature and authored head landmark')
     else:K.need(receipt['head'] is None,'Only native actors declare head landmarks')
     if receipt['head'] is not None:
@@ -116,10 +148,12 @@ def verify_receipt(receipt,surfaces,model_sha):
     K.need(all(cs.get(n)=='ARMATURE' and isinstance(proof,dict) and proof.get('errors')==[] for n,proof in receipt['source_rigs'].items()),'Native rig source proof failed or does not name a registered armature')
     if receipt['head'] is not None:K.need(receipt['head']['component'] in receipt['source_rigs'],'Head armature lacks source deformation proof')
     K.need(('native_content' in caps)==bool(receipt['source_content']) and ('native_bone_deformation' in caps)==bool(receipt['source_rigs']),'Unsubstantiated native content/rig capability')
-    K.fields(surfaces,('schema','frames'));K.need(surfaces['schema']=='studio-native-surfaces/v1','Invalid surface evidence');rows=receipt['frames'];samples=surfaces['frames'];fs=local_frames(t);K.need(isinstance(rows,list) and isinstance(samples,list) and [r['frame'] for r in rows]==[r['frame'] for r in samples]==fs,'Incomplete native evaluated frame coverage')
+    K.fields(surfaces,('schema','frames'));K.need(surfaces['schema']=='studio-native-surfaces/v1','Invalid surface evidence');rows=receipt['frames'];samples=surfaces['frames'];fs=local_frames(t);K.need(isinstance(rows,list) and isinstance(samples,collections.abc.Sequence),'Invalid native evaluated frames')
+    numbers=samples.frame_numbers if hasattr(samples,'frame_numbers') else [r['frame'] for r in samples];K.need([r['frame'] for r in rows]==numbers==fs,'Incomplete native evaluated frame coverage')
     count=tri=0;boxes=[]
     for r,s in zip(rows,samples):
-        K.fields(r,('frame','surface_sha256','state_sha256','bounds','head','content'));K.sha(r['state_sha256']);K.need(r['surface_sha256']==K.canonical(s),'Native surface sample differs');a,b,box=surface_frame(s);count+=a;tri+=b;K.need(count<=MAX_SEQUENCE_VERTICES and tri<=MAX_SEQUENCE_TRIANGLES,'Aggregate native surface budget exceeded');K.need(set(s['components'])=={n for n,k in cs.items() if k in ('MESH','CURVE','FONT','SURFACE','META')},'Evaluated component membership differs');K.need(r['bounds']==box,'Native evaluated bounds differ');boxes.append(box)
+        K.fields(r,('frame','surface_sha256','state_sha256','bounds','head','content'),('nonmesh',));K.sha(r['state_sha256']);K.need(r['surface_sha256']==K.canonical(s),'Native surface sample differs');a,b,box=surface_frame(s,True);count+=a;tri+=b;K.need(count<=MAX_SEQUENCE_VERTICES and tri<=MAX_SEQUENCE_TRIANGLES,'Aggregate native surface budget exceeded');K.need(set(s['components'])=={n for n,k in cs.items() if k in SURFACE_KINDS},'Evaluated component membership differs')
+        parts=([box] if box else [])+nonmesh_boxes(r,cs);K.need(bool(parts),'Native frame has no geometry');box=union(parts);K.need(r['bounds']==box,'Native evaluated bounds differ');boxes.append(box)
         if receipt['head'] is not None:vector(r['head']);K.need(all(a-1e-5<=v<=b+1e-5 for a,b,v in zip(*box,r['head'])),'Actor head is outside evaluated geometry')
         else:K.need(r['head'] is None,'Unexpected head sample')
         K.need(isinstance(r['content'],dict) and set(r['content'])==set(receipt['source_content']),'Invalid native content samples')
@@ -152,11 +186,12 @@ def verify_directory(directory,name,kind=None):
     K.fields(m,('schema','asset','native_kind','license','source','author','category','size','files','behavior'))
     K.need(m['schema']==3 and m['asset']==name and m['native_kind'] in KINDS and (kind is None or kind==m['native_kind']),'Invalid native asset registry identity')
     for k in ('license','source','author','category'):K.text(m[k],k)
-    K.need(set(m['files'])==FILES and {p.name for p in d.iterdir()}==FILES|{'manifest.json'},'Unexpected or missing native publication member')
+    names=member_names(d,K.read(K.safe_file(d,'native_receipt.json')))
+    K.need(set(m['files'])==names and {p.name for p in d.iterdir()}==names|{'manifest.json'},'Unexpected or missing native publication member')
     size=0
     for n,h in m['files'].items():
         f=K.safe_file(d,n);size+=f.stat().st_size;K.need(size<=MAX_BYTES and digest(f)==h,'Native publication member changed: '+n)
-    r=K.read(d/'native_receipt.json');surfaces=K.read(d/'surfaces.json');verify_receipt(r,surfaces,m['files']['model.blend']);K.need(r['kind']==m['native_kind'] and r['size']==m['size'],'Native registry metadata differs from receipt')
+    r=K.read(d/'native_receipt.json');K.need(all(m['files'][n]==h for n,h in cache_table(r).items()),'Pinned cache differs from receipt');surfaces=surface_cache.load(d);verify_receipt(r,surfaces,m['files']['model.blend']);K.need(r['kind']==m['native_kind'] and r['size']==m['size'],'Native registry metadata differs from receipt')
     # Do not advertise ordinary rigid physics/attachment controls for arbitrary native geometry.
     K.need(m['behavior']=={'capabilities':[],'anchors':{},'joints':{}},'Native publication cannot claim unsupported legacy behavior')
     l=K.read(d/'lineage.json');K.fields(l,('schema','subject','construction_manifest_sha256','source_sha256','runtime','coordinates','clock','inputs_sha256'));K.need(l['schema']==SCHEMA and l['source_sha256']==r['source_sha256'] and l['coordinates']==r['coordinates'] and l['inputs_sha256']==m['files']['source_inputs.zip'],'Native publication lineage differs');identifier(l['subject']);K.sha(l['construction_manifest_sha256']);K.need(l['runtime']['version']==r['runtime'],'Native runtime lineage mismatch');K.sha(l['runtime']['sha256']);K.need(clock_info(l['clock'],r['timing']['animated'])==r['timing'],'Native publication clock lineage differs')
@@ -182,8 +217,9 @@ def register(work,asset,kind,rights):
     with reservation(dest.parent/('.'+asset+('.lock' if kind=='articulated_rig' else '.asset_lock'))):
         K.need(not dest.exists(),'Asset revision already exists');stage=Path(tempfile.mkdtemp(prefix='.native-',dir=dest.parent))
         try:
-            for n in FILES:shutil.copyfile(K.safe_file(work,n),stage/n)
-            r=K.read(stage/'native_receipt.json');m={'schema':3,'asset':asset,'native_kind':kind,'license':rights['license'],'source':rights['source'],'author':rights['author'],'category':'native_collection','size':r['size'],'behavior':{'capabilities':[],'anchors':{},'joints':{}},'files':{n:digest(stage/n) for n in sorted(FILES)}}
+            names=member_names(work,K.read(K.safe_file(work,'native_receipt.json')))
+            for n in names:shutil.copyfile(K.safe_file(work,n),stage/n)
+            r=K.read(stage/'native_receipt.json');m={'schema':3,'asset':asset,'native_kind':kind,'license':rights['license'],'source':rights['source'],'author':rights['author'],'category':'native_collection','size':r['size'],'behavior':{'capabilities':[],'anchors':{},'joints':{}},'files':{n:digest(stage/n) for n in sorted(names)}}
             write(stage/'manifest.json',m);verify_directory(stage,asset,kind);os.rename(stage,dest)
         finally:
             if stage.exists():shutil.rmtree(stage)

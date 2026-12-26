@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from production_engine import kernel as K
 from reference_engine.common import ROOT, digest, write
+from visual_asset_engine.construction import surface_cache
 from visual_asset_engine.construction import service, publication as P
 from physics_engine import assets
 from rigging_engine import native_armature
@@ -45,7 +46,7 @@ class NativePublicationTests(unittest.TestCase):
     def publish(self,candidate,kind,asset,head=None):
         work=self.root/'publication';work.mkdir();m=K.read(candidate/'manifest.json');clock=m['clock'];coords=m['coordinates_to_studs']
         job={'operation':'publication','source':str(candidate/'model.blend'),'snapshot':str(candidate/'inputs'),'expected':str(candidate/'native_receipt.json'),'reopened':str(candidate/'reopened.json'),'output':str(work),'kind':kind,'coordinates':coords,'clock':clock,'head':head}
-        runtime=service.native_worker(work,job,1800);r=K.read(work/'native_receipt.json');P.verify_receipt(r,K.read(work/'surfaces.json'),digest(work/'model.blend'))
+        runtime=service.native_worker(work,job,1800);r=K.read(work/'native_receipt.json');P.verify_receipt(r,surface_cache.load(work),digest(work/'model.blend'))
         lineage={'schema':P.SCHEMA,'subject':m['subject'],'construction_manifest_sha256':digest(candidate/'manifest.json'),'source_sha256':digest(candidate/'model.blend'),'runtime':runtime,'coordinates':coords,'clock':clock,'inputs_sha256':P.archive_inputs(candidate,work/'source_inputs.zip')};write(work/'lineage.json',lineage)
         self.assertEqual(lineage['source_sha256'],r['source_sha256']);dest,manifest=P.register(work,asset,kind,{'license':'Original fixture','source':'Studio test fixture','author':'Studio'})
         self.assertEqual(P.verify_directory(dest,asset,kind),(manifest,r));return dest,manifest,r

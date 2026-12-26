@@ -30,10 +30,16 @@ class WhitelistTest(unittest.TestCase):
         for name in ('PRINCIPLED_VOLUME', 'SHADERTORGB', 'VECT_TRANSFORM', 'BSDF_HAIR_PRINCIPLED'):
             self.assertIn(name, N.NODE_PROPS)
 
-    def test_unsigned_dependency_modifiers_stay_rejected(self):
-        for kind in ('NODES', 'FLUID', 'CLOTH', 'MESH_SEQUENCE_CACHE'):
-            with self.assertRaisesRegex(ValueError, 'Unsupported native modifier'):
-                I.require_local_modifiers(modified(kind), set())
+    def test_live_solvers_and_empty_caches_stay_rejected(self):
+        solvers = (NS(type='CLOTH', show_viewport=True, show_render=False),
+                   NS(type='FLUID', fluid_type='DOMAIN', show_viewport=False, show_render=True))
+        for solver in solvers:
+            with self.assertRaisesRegex(ValueError, 'Alembic/VDB cache'):
+                I.require_local_modifiers(NS(modifiers=[solver]), set())
+        with self.assertRaisesRegex(ValueError, 'no cache file'):
+            I.require_local_modifiers(NS(modifiers=[NS(type='MESH_SEQUENCE_CACHE', cache_file=None)]), set())
+        with self.assertRaisesRegex(ValueError, 'geometry node group'):
+            I.require_local_modifiers(NS(modifiers=[NS(type='NODES', node_group=None)]), set())
 
     def test_modifier_target_must_be_part_of_subject(self):
         cutter = Datablock()

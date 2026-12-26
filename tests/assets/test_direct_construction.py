@@ -3,6 +3,7 @@ import copy,json,shutil,tempfile,unittest
 from pathlib import Path
 from reference_engine.common import ROOT,digest,read
 from production_engine import kernel
+from visual_asset_engine.construction import surface_cache
 from visual_asset_engine.construction import service,specification,recipe,fabricated,assertions
 from fabrication_engine.publication import _build,_mesh_normalized
 from fabrication_engine.composition import resources
@@ -53,6 +54,6 @@ class NativeDirectConstruction(unittest.TestCase):
             job={'operation':'publication','source':str(q/'model.blend'),'snapshot':str(q/'inputs'),'expected':str(q/'native_receipt.json'),'reopened':str(q/'reopened.json'),'output':str(out),'kind':'prop','coordinates':m['coordinates_to_studs'],'clock':m['clock']}
             service.native_worker(out,job,300)
             proof=read(out/'native_receipt.json')
-            publication.verify_receipt(proof,read(out/'surfaces.json'),digest(out/'model.blend'))
+            publication.verify_receipt(proof,surface_cache.load(out),digest(out/'model.blend'))
             self.assertEqual(proof['source_content'],receipt['content'])
             self.assertFalse((p/'release.json').exists())
