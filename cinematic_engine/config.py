@@ -203,3 +203,15 @@ def plan(p, quality, samples, blur):
     return dict(backend=backend,samples=count,blur=p['motion_blur'] if p['motion_blur'] is not None else (blur if p['profile']=='standard' else .25),grade=merge(GRADES[p['grade']],p['grade_adjust']))
 
 def legacy(p): return p==resolve()
+
+
+def resolved_style_block(settings, shot_style=None, asset_style=None):
+    """Return canonical resolved StyleProfile dict without clamping resolution, exposure, or cadence."""
+    from director_engine.creative.breakdown import resolve_style
+
+    proj_style = settings.get('style_profile') if isinstance(settings, dict) else None
+    if proj_style is None:
+        proj_style = {'medium': 'realistic_3d', 'profile_id': f"style_{(settings or {}).get('profile', 'standard')}"}
+    seq_style = settings.get('sequence_style') if isinstance(settings, dict) else None
+    return resolve_style(proj_style, sequence_style=seq_style, shot_style=shot_style, asset_style=asset_style).to_dict()
+

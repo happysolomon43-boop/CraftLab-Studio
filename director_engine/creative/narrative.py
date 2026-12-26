@@ -1,5 +1,5 @@
 """Source-anchored narrative claims, audience knowledge and chronological presentation ledger."""
-from .contracts import *
+from studio_core.types import need, fields, text, ident, integer, number, array, token, clock_check
 
 
 def analyze(score,context,shots):
@@ -50,3 +50,105 @@ def analyze(score,context,shots):
         else:need(data<=known['audience'],'shot depends on information not yet established: '+row['shot'])
         history.append({**row,'frame':frame})
     return {'canon':list(canon.values()),'events':history,'final_knowledge':{k:sorted(v) for k,v in known.items()},'final_states':[{'entity':k[0],'property':k[1],'value':v} for k,v in sorted(state.items())],'limits':'Authored semantic ledger; exact quotation proves anchoring, not interpretation. Events require actual rendered observation.'}
+
+
+NARRATIVE_GRAPH_SCHEMA = 'studio-narrative-graph/v1'
+_CAUSAL_KINDS = frozenset({'causes', 'enables', 'contrasts', 'pays_off'})
+_ACYCLIC_CAUSAL = frozenset({'causes', 'enables'})
+_IMPORTANCE_KINDS = frozenset({'protected', 'connective'})
+
+
+def validate_narrative_graph(graph):
+    """Validate a ``studio-narrative-graph/v1`` causal beat DAG fail-closed."""
+    from collections import deque
+
+    fields(graph, ('schema', 'beats'), ('facts', 'sequences', 'shots', 'assets', 'environments', 'vfx_briefs'), label='narrative_graph')
+    need(graph['schema'] == NARRATIVE_GRAPH_SCHEMA, 'unsupported narrative graph schema')
+    beats = array(graph['beats'], 2048, 'narrative beats')
+    by_id = {}
+    for b in beats:
+        fields(
+            b,
+            (
+                'beat_id',
+                'start_frame',
+                'end_frame',
+                'objective',
+                'conflict',
+                'subtext',
+                'emotional_arc',
+                'causal_links',
+                'audience_knowledge',
+                'world_state',
+                'motifs',
+                'dialogue_meaning',
+                'silence_meaning',
+                'importance',
+            ),
+            label='narrative beat',
+        )
+        bid = text(b['beat_id'], 'beat_id', 128)
+        need(bid not in by_id, 'duplicate beat_id: ' + bid)
+        integer(b['start_frame'], 0, 10_000_000, 'beat start_frame')
+        integer(b['end_frame'], b['start_frame'] + 1, 10_000_000, 'beat end_frame')
+        arc = fields(b['emotional_arc'], ('valence', 'arousal', 'turn'), label='emotional_arc')
+        number(arc['valence'], -1.0, 1.0, 'emotional_arc.valence')
+        number(arc['arousal'], 0.0, 1.0, 'emotional_arc.arousal')
+        need(isinstance(arc['turn'], str) and bool(arc['turn'].strip()), 'emotional_arc.turn required')
+        need(isinstance(b['world_state'], dict), 'world_state must be a dict')
+        need(isinstance(b['audience_knowledge'], list), 'audience_knowledge must be a list')
+        need(isinstance(b['motifs'], list) and all(isinstance(m, str) for m in b['motifs']), 'motifs must be list[str]')
+        need(b['importance'] in _IMPORTANCE_KINDS, 'invalid beat importance: ' + str(b['importance']))
+        # audience_knowledge must remain distinct from world_state container
+        need(b['audience_knowledge'] is not b['world_state'], 'audience_knowledge must remain distinct from world_state')
+        by_id[bid] = b
+
+    # Track facts established strictly earlier in presentation order
+    fact_birth = {}
+    for b in sorted(beats, key=lambda x: (x['start_frame'], x['end_frame'], x['beat_id'])):
+        for fid in b['audience_knowledge']:
+            fact_birth.setdefault(fid, b['start_frame'])
+        for fid in b['world_state'].keys():
+            fact_birth.setdefault(fid, b['start_frame'])
+    if isinstance(graph.get('facts'), dict):
+        for fid, frame_idx in graph['facts'].items():
+            fact_birth[fid] = min(fact_birth.get(fid, frame_idx), int(frame_idx))
+
+    adj = {bid: [] for bid in by_id}
+    indeg = {bid: 0 for bid in by_id}
+    for b in beats:
+        for link in array(b['causal_links'], 128, 'causal_links'):
+            fields(link, ('to_beat', 'kind', 'fact_id'), label='causal_link')
+            to_bid = link['to_beat']
+            kind = link['kind']
+            fid = link['fact_id']
+            need(to_bid in by_id, 'dangling causal_link to_beat: ' + str(to_bid))
+            need(kind in _CAUSAL_KINDS, 'invalid causal_link kind: ' + str(kind))
+            need(isinstance(fid, str) and bool(fid.strip()), 'causal_link fact_id required')
+            if kind in _ACYCLIC_CAUSAL:
+                need(to_bid != b['beat_id'], 'self-loop causal edge on ' + b['beat_id'])
+                adj[b['beat_id']].append(to_bid)
+                indeg[to_bid] += 1
+            elif kind == 'pays_off':
+                need(
+                    fid in fact_birth and fact_birth[fid] < by_id[to_bid]['end_frame'] and fact_birth[fid] <= b['start_frame'],
+                    'pays_off references unestablished or future fact_id: ' + fid,
+                )
+
+    q = deque(bid for bid, deg in indeg.items() if deg == 0)
+    visited = 0
+    while q:
+        u = q.popleft()
+        visited += 1
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    need(visited == len(by_id), 'causal_links cycle detected across causes/enables edges')
+    return graph
+
+
+def can_trim_or_merge_beat(beat):
+    """Protected beats cannot be trimmed or merged during pacing compression."""
+    return beat.get('importance') != 'protected'
+

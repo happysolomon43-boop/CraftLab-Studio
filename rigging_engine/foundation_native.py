@@ -3,7 +3,7 @@ All edits are in object-local coordinates. A sculpt is not a new rig calibration
 """
 import math
 import re
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from visual_asset_engine.modeling.foundation import evaluate, fields, need, TOOLS
 
 

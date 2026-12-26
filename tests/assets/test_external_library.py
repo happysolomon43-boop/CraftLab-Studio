@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from visual_asset_engine import external_library as ext
-from production_engine.tool_selection import match
+from studio_registry.catalog import match
 from physics_engine import assets
 
 OBJ = b'v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n'

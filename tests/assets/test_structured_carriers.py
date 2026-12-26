@@ -106,7 +106,7 @@ class PhysicalTests(unittest.TestCase):
         a=assembly.validate_contract(x)['art_direction_sha256'];x['art_direction']['visual_identity']['description']='A different visual identity';b=assembly.validate_contract(x)['art_direction_sha256']
         self.assertNotEqual(a,b)
     def test_portable_geometry_uv_origin_and_fingerprint(self):
-        from director_engine.creative.contracts import token
+        from studio_core.types import token
         g={'vertices':[[0,0,0],[1,0,0],[0,0,1]],'faces':[[0,1,2]],'uvs':[[0,0],[1,0],[0,1]]}
         portable={'geometry':g,'attributes':{},'source_vertex_lineage':[0,1,2],'evidence':{'schema':'studio-native-portable-foundation/v1','source_sha256':'a'*64,'inspection_sha256':'b'*64,'geometry_sha256':token(g),'attributes_sha256':token({})}}
         c={'id':'part','kind':'native_surface','portable':portable,'surface':'display','studs_per_unit':2,'offset':[0,0,0]}

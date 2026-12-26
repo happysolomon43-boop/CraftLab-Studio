@@ -9,7 +9,7 @@ of arbitrary topology-dependent modifiers. Unsupported channels fail closed.
 """
 import math
 from collections import Counter
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from visual_asset_engine.modeling.foundation import fields, need, number
 from rigging_engine.foundation_native import capture
 

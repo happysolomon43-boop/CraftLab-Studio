@@ -44,7 +44,7 @@ def spec(raw):
 
 def source_dependencies(raw,host=False):
     from director_engine.creative.requirements import revision
-    from director_engine.creative.contracts import token
+    from studio_core.types import token
     def character_revision(name):
         d=ROOT/'assets'/'avatars_classic'/identifier(name)
         require((d/'avatar.json').is_file() and not d.is_symlink(),'Missing photograph character')

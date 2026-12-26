@@ -30,6 +30,8 @@ RETIRED_PRODUCTION = frozenset(
         "acceptance",
         "review",
         "progressive_native",
+        "tool_selection",
+        "capability_utilization",
     }
 )
 FORBIDDEN_UPWARD = frozenset(
@@ -185,6 +187,38 @@ class LayerDagTests(unittest.TestCase):
                 if rx.search(line):
                     hits.append(f"{rel.as_posix()}:{idx}: {line.strip()}")
         self.assertEqual(hits, [], "Retired P02 anti-patterns found:\n" + "\n".join(hits))
+
+    def test_zero_p04_retired_director_imports(self) -> None:
+        retired_dir = frozenset({"planner", "automatic", "staging", "brief"})
+        hits = []
+        for rel, p in _iter_prod_py():
+            tree = ast.parse(p.read_text(encoding="utf-8", errors="ignore"), str(rel))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name in ("director_engine.creative.contracts",) or any(
+                            alias.name == f"director_engine.{m}" or alias.name.startswith(f"director_engine.{m}.")
+                            for m in retired_dir
+                        ):
+                            hits.append(f"{rel}:{node.lineno} -> {alias.name}")
+                elif isinstance(node, ast.ImportFrom):
+                    mod = node.module or ""
+                    if mod == "director_engine.creative.contracts" or (
+                        mod == "director_engine.creative" and any(a.name == "contracts" for a in node.names)
+                    ):
+                        hits.append(f"{rel}:{node.lineno} -> from {mod}")
+                    if any(mod == f"director_engine.{m}" or mod.startswith(f"director_engine.{m}.") for m in retired_dir):
+                        hits.append(f"{rel}:{node.lineno} -> from {mod}")
+                    if mod == "director_engine" and any(a.name in retired_dir for a in node.names):
+                        hits.append(f"{rel}:{node.lineno} -> from director_engine import {[a.name for a in node.names]}")
+                    if rel.parts[0] == "director_engine" and node.level == 1:
+                        if mod in retired_dir or (mod == "" and any(a.name in retired_dir for a in node.names)):
+                            hits.append(f"{rel}:{node.lineno} -> relative director_engine import {mod}")
+                        if rel.parts[:2] == ("director_engine", "creative") and (
+                            mod == "contracts" or (mod == "" and any(a.name == "contracts" for a in node.names))
+                        ):
+                            hits.append(f"{rel}:{node.lineno} -> relative contracts import")
+        self.assertEqual(hits, [], "Retired P04 director imports found:\n" + "\n".join(hits))
 
 
 if __name__ == "__main__":

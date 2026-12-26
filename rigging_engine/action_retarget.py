@@ -12,7 +12,7 @@ from scipy.spatial.transform import Rotation
 from .native_armature import validate_action
 from reference_engine.common import read,write,digest
 from fabrication_engine.contracts import require,fields,number,vector,text
-from director_engine.creative.contracts import token
+from studio_core.types import token
 
 def proper(v,label):
     R=np.asarray(v,dtype=float)

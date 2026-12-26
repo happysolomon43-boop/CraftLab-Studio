@@ -921,9 +921,9 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 outputs[cli] = _delegate_py(cli, ["smoke"])
             return True, outputs, ["Inspect actual renders; smoke is not final visual acceptance."]
         if act == "capabilities":
-            from production_engine.capability_utilization import catalog
+            from studio_registry.catalog import capability_catalog
 
-            return True, catalog(), ["Capability planning/audit execution is deferred to P04."]
+            return True, capability_catalog(), warnings
         if act == "benchmark":
             from fabrication_engine import benchmark
 

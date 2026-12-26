@@ -5,7 +5,7 @@ This does not create the target topology, certify a UV unwrap, or transfer contr
 import numpy as np
 from .foundation import fields, need, number, validate_attributes, quantize
 from .native_edit import geometry
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from rigging_engine.surface_fit import closest, MAX_PAIRS
 
 

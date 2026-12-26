@@ -39,7 +39,7 @@ def author_rig(recipe):
 def foundation_native(action, source, output, *, starter=None, edits=None, meshes=None):
     """Run in a fresh Blender process; publish only successfully verified outputs."""
     from reference_engine.common import digest,write
-    from director_engine.creative.contracts import token
+    from studio_core.types import token
     from rigging_engine.foundation_native import validate_edits
     import os
     if action not in ('inspect','edit','retopo','garment-bake','rebind'):raise ValueError('Unknown native foundation action')

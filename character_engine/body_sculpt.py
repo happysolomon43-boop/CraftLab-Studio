@@ -7,7 +7,7 @@ Coordinates are native part-local X right, Y up, Z depth (not Blender Z up).
 import copy
 import numpy as np
 from visual_asset_engine.modeling.foundation import evaluate, normals, need, fields, subdivide
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from .geometry import PARTS
 
 

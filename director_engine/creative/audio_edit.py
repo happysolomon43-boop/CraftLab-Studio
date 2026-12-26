@@ -3,7 +3,7 @@ from pathlib import Path
 import wave
 import numpy as np
 from reference_engine.common import ROOT,digest
-from .contracts import *
+from studio_core.types import need, fields, text, ident, integer, number, array, token, clock_check
 SR=48000
 
 

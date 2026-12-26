@@ -5,7 +5,7 @@ semantic skeleton solver. Explicit weights are also supported. No existing rig
 is removed or guessed. Native evaluated pose evidence is required.
 """
 import math
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from visual_asset_engine.modeling.foundation import fields,need,number
 from visual_asset_engine.modeling.sculpt import vector
 from rigging_engine.foundation_native import capture

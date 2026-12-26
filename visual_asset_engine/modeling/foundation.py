@@ -7,7 +7,7 @@ attributes. It is not automatic retopology, UV unwrapping or rig certification.
 import copy
 import math
 import numpy as np
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from .native_edit import geometry
 from .sculpt import vector, topology
 

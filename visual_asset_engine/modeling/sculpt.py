@@ -6,7 +6,7 @@ import math
 import tempfile
 from pathlib import Path
 from reference_engine.common import read, write, digest, identifier
-from director_engine.creative.contracts import token
+from studio_core.types import token
 
 UPSTREAM='8e45dafc0f7906e5238dfffc1a2df742bd25f29d'
 

@@ -7,7 +7,7 @@ This is not a watertight inside/outside classifier or a cloth simulator.
 import numpy as np
 from visual_asset_engine.modeling.native_edit import geometry
 from visual_asset_engine.modeling.foundation import number, need, fields, quantize
-from director_engine.creative.contracts import token
+from studio_core.types import token
 
 MAX_PAIRS = 8_000_000
 

@@ -1,7 +1,7 @@
 """Required scene features: immutable registry revision and canonical placement binding."""
 from pathlib import Path
 from reference_engine.common import ROOT, digest, read
-from .contracts import fields, ident, text, integer, need, token
+from studio_core.types import fields, ident, text, integer, need, token
 
 
 def revision(kind, asset):

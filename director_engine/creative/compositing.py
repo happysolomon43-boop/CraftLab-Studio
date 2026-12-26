@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from scipy.spatial import Delaunay, QhullError
-from .contracts import need, integer, number, fields, text, array
+from studio_core.types import need, integer, number, fields, text, array
 
 OVERLAPS={'dissolve','wipe_left','wipe_right','wipe_up','wipe_down','wipe_radial','morph'}
 
@@ -136,7 +136,7 @@ def encode(video,target,clock,edits,size,quality,project=None):
                         need(project is not None,'registered handles require a project')
                         from .media import file as media_file
                         from reference_engine.common import run
-                        from .contracts import need as check
+                        from studio_core.types import need as check
                         for k in (('source',) if t['kind']=='replace' else ('outgoing','incoming')):
                             info=t[k];src=media_file(project,info);a0=info['start_frame'];raw=Path(tmp)/(k+'.raw')
                             # Scale uniformly to fit the canonical canvas; no aspect distortion.

@@ -4,7 +4,7 @@ from pathlib import Path
 from reference_engine.common import run,digest,probe
 from reference_engine.render import audio_hash,audio_stream,video_stream,stream_start
 from production_engine.verify.audit import video_report
-from .contracts import need,integer
+from studio_core.types import need,integer
 
 
 def finish(video,clock,transitions,quality='preview',project=None):

@@ -3,7 +3,7 @@ The Blender adapter is the only writer of native rig sources. Pure checks do not
 claim Blender deformation acceptance.
 """
 import math
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from reference_engine.common import identifier, read, digest
 from visual_asset_engine.modeling.native_edit import geometry
 from visual_asset_engine.modeling.sculpt import evaluate, vector, topology

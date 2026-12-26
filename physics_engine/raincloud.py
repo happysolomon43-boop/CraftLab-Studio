@@ -2,7 +2,7 @@
 The renderer consumes bounded, deterministic native samples; no imported camera or timeline.
 """
 import math
-from director_engine.creative.contracts import fields, ident, integer, number, need, token
+from studio_core.types import fields, ident, integer, number, need, token
 from reference_engine.common import digest
 from pathlib import Path
 
@@ -27,7 +27,7 @@ def revision(spec):
 
 
 def compile_effects(raw,plan,clock):
-    from director_engine.creative.contracts import array
+    from studio_core.types import array
     seen=set();fps=clock['fps'];defs=[]
     for row in array(raw,64,'timed effects'):
         spec=definition(row,clock['total_frames']);name=spec['id'];need(name not in seen,'duplicate timed effect');seen.add(name);defs.append(spec)

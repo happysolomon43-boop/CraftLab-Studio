@@ -4,7 +4,7 @@ from PIL import Image,ImageDraw
 import shutil,tempfile
 from reference_engine.common import digest,read,write
 from production_engine import workflow
-from .contracts import *
+from studio_core.types import need, fields, text, ident, integer, number, array, token, clock_check
 from .atelier import verify
 
 
@@ -140,3 +140,81 @@ def critique(d,quality,output,endpoint,model,key_env=None,allow_external=False):
             items.append(row)
     need(verified_report(d,quality,folder)==r,'creative evidence changed during critique')
     result={'schema':'creative-critique/v1','status':'advisory_requires_review','quality':quality,'video_sha256':r['video_sha256'],'direction_sha256':r['direction_sha256'],'observations':items,'limits':'Unverified model interpretation of sparse stills; no actual approval, listening, temporal performance assessment or automatic repair.'};write(out,result);return result
+
+
+def collect_review_frames(doc, shot):
+    """Return sorted frame indices covering a shot's boundaries, midpoint, events, and bindings."""
+    return sorted(sample_ids(doc, shot))
+
+
+def build_pixel_review_packet(doc, frame_paths, output_dir, *, blind=True):
+    """Build minimal contact sheet, motion strip, and blind pixel-review packet."""
+    import hashlib
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    loaded = []
+    entries = []
+    for idx, fp in enumerate(frame_paths):
+        p = Path(fp)
+        need(p.is_file(), f'review frame missing: {p}')
+        sha = hashlib.sha256(p.read_bytes()).hexdigest()
+        with Image.open(p) as im:
+            rgb = im.convert('RGB').copy()
+        loaded.append(rgb)
+        entries.append({'slot': f'frame_{idx:03d}', 'sha256': sha, 'size': list(rgb.size), **({} if blind else {'path': str(p)})})
+
+    # Contact sheet (4 columns)
+    contact_path = out / 'contact_sheet.png'
+    strip_path = out / 'motion_strip.png'
+    if loaded:
+        tw, th = 240, 135
+        cols = min(4, len(loaded))
+        rows = (len(loaded) + cols - 1) // cols
+        sheet = Image.new('RGB', (cols * tw, rows * th), (24, 26, 30))
+        draw = ImageDraw.Draw(sheet)
+        for k, im in enumerate(loaded):
+            thumb = im.copy()
+            thumb.thumbnail((tw - 8, th - 20))
+            x, y = (k % cols) * tw, (k // cols) * th
+            sheet.paste(thumb, (x + (tw - thumb.width) // 2, y + 4))
+            draw.text((x + 6, y + th - 15), f'#{k:03d}', fill='white')
+        sheet.save(contact_path)
+
+        # Horizontal motion strip
+        sw, sh_px = 160, 90
+        strip = Image.new('RGB', (sw * len(loaded), sh_px), (24, 26, 30))
+        for k, im in enumerate(loaded):
+            thumb = im.copy()
+            thumb.thumbnail((sw, sh_px))
+            strip.paste(thumb, (k * sw + (sw - thumb.width) // 2, (sh_px - thumb.height) // 2))
+        strip.save(strip_path)
+
+    packet = {
+        'schema': 'studio-pixel-review-packet/v1',
+        'blind': bool(blind),
+        'frame_count': len(entries),
+        'frames': entries,
+        'contact_sheet': str(contact_path) if loaded else None,
+        'motion_strip': str(strip_path) if loaded else None,
+        'direction_schema': (doc or {}).get('schema'),
+        'status': 'pending_inspection',
+    }
+    write(out / 'pixel_review_packet.json', packet)
+    return packet
+
+
+def submit_for_verification(doc, frames, context):
+    """Delegate scoring and gate verdicts to P12 verify/smart_verify.py when present."""
+    try:
+        from production_engine.verify import smart_verify  # type: ignore[attr-defined]
+    except ImportError:
+        return {
+            'schema': 'studio-verify-handoff/v1',
+            'status': 'pending_smart_verify',
+            'direction_schema': (doc or {}).get('schema'),
+            'frame_count': len(frames),
+            'context_keys': sorted(context.keys()) if isinstance(context, dict) else [],
+            'verdict': None,
+        }
+    return smart_verify.verify(doc, frames, context)
+

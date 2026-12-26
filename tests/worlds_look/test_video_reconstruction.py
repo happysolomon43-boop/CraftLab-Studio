@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from world_engine import video_reconstruction as vr, forms, generate
-from production_engine import tool_selection
+from studio_registry import catalog as tool_selection
 
 
 def images():

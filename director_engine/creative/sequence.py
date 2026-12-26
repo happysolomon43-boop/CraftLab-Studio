@@ -1,5 +1,5 @@
 """Editorial score: native cut boundaries and duration-preserving transitions."""
-from .contracts import *
+from studio_core.types import need, fields, text, ident, integer, number, array, token, clock_check
 from .compositing import OVERLAPS, mesh, window, check_retime
 from .media import range_ref
 

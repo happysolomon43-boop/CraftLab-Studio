@@ -7,7 +7,6 @@ import soundfile as sf
 from reference_engine.common import write,read,digest,ROOT
 from production_engine.workspace import create,reservation
 from roblox_adapter.adapter import story_module as town
-from director_engine import planner
 from rigging_engine import solve,detection
 from physics_engine import collisions,runtime as physics
 from visual_asset_engine import reconstruct
@@ -47,22 +46,6 @@ class Infrastructure(unittest.TestCase):
                 write(settings.SETTINGS,v)
                 with self.assertRaises(ValueError):settings.load()
             write(settings.SETTINGS,{'render_jobs':2,'voice':{'speed':1.2}});self.assertEqual(settings.load()['render_jobs'],2);self.assertEqual(settings.load()['voice']['edge_voice'],'en-US-AndrewNeural')
-
-class Director(unittest.TestCase):
-    def setUp(self):self.available={'set':{'park','baseplate'},'character':{'red','mia'},'prop':set()};self.plan={'cast':{},'beats':[{'text':'Leo walks in the park.'},{'text':'Mia waved.'}]}
-    def test_local_draft_native_bake(self):
-        p=planner.local_plan(self.plan,{'leo':'red','mia':'mia'},self.available);p=planner.validate_draft(self.plan,p,'script',self.available);self.assertEqual(p['beats'][0]['set'],'park');self.assertEqual(p['beats'][0]['do'][0]['do'],'walk');self.assertFalse(p['beats'][1]['review']['visual']);self.assertEqual(p['beats'][1]['do'][0]['who'],'mia')
-        with tempfile.TemporaryDirectory() as td:
-            write(Path(td)/'plan.json',p);native=town();plan=native.Plan(td,fps=30);data=native.build_beat(plan,0).bake(30);self.assertTrue(data['frames']);self.assertIn('leo',data['actors'])
-    def test_reject_timeline_or_unsafe_fields(self):
-        p=planner.local_plan(self.plan,{'leo':'red'},self.available);p['beats'][0]['text']='changed'
-        with self.assertRaises(ValueError):planner.validate_draft(self.plan,p,'script',self.available)
-        p=planner.local_plan(self.plan,{'leo':'red'},self.available);p['beats'][0]['do'][0]['execute']='bad'
-        with self.assertRaises(ValueError):planner.validate_draft(self.plan,p,'script',self.available)
-    def test_external_requires_consent(self):
-        with tempfile.TemporaryDirectory() as td:
-            d=Path(td);write(d/'plan.json',self.plan);(d/'script.txt').write_text('Leo walks.');
-            with patch.object(planner,'catalog_ids',return_value=self.available),self.assertRaisesRegex(ValueError,'allow-external'):planner.draft(d,endpoint='https://example.com',model='test')
 
 class Reconstruction(unittest.TestCase):
     def test_triangulation_geometry_and_reprojection(self):
@@ -142,7 +125,8 @@ class WorkflowIntegration(unittest.TestCase):
             def log_message(self,*args):pass
         with HTTPServer(('127.0.0.1',0),Handler) as server:
             thread=Thread(target=server.serve_forever,daemon=True);thread.start()
-            try:result=planner.request_model(f'http://127.0.0.1:{server.server_port}/v1/chat/completions','test',None,[{'role':'user','content':'test'}]);self.assertEqual(result['cast'],{'leo':'red'});self.assertEqual(got['model'],'test')
+            from studio_core.model_client import request_model
+            try:result=request_model(f'http://127.0.0.1:{server.server_port}/v1/chat/completions','test',None,[{'role':'user','content':'test'}],allow_egress=True);self.assertEqual(result['cast'],{'leo':'red'});self.assertEqual(got['model'],'test')
             finally:server.shutdown();thread.join()
     def test_reference_motion_and_dialogue_apply_bake(self):
         from studio_tools import apply_motion,apply_dialogue

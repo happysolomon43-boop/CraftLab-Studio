@@ -12,7 +12,8 @@ from reference_engine.common import ROOT,read,write,digest
 from fabrication_engine import publication,composition,surfaces
 from physics_engine import assets
 from director_engine.creative import requirements
-from production_engine import cache,tool_selection
+from production_engine import cache
+from studio_registry import catalog as tool_selection
 
 EXAMPLES=ROOT/'examples'/'fabrication'
 

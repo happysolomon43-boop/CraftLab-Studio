@@ -1,7 +1,7 @@
 """Explicitly authorized reference editing policy, bound to original footage."""
 from pathlib import Path
 from reference_engine.common import read,write,digest
-from .contracts import need,fields,text
+from studio_core.types import need,fields,text
 
 
 def get(d):

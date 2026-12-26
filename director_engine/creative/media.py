@@ -9,7 +9,7 @@ import shutil
 import tempfile
 import wave
 from reference_engine.common import read,write,digest,probe,run
-from .contracts import need,text,ident,integer
+from studio_core.types import need,text,ident,integer
 
 
 def directory(d):return Path(d)/'editorial_media'
@@ -73,5 +73,5 @@ def register(d,name,source,kind,authorization,*,fps=None):
 
 def range_ref(row,n,ctx):
     from studio_core.types import parse_fps
-    from .contracts import fields
+    from studio_core.types import fields
     fields(row,('asset','start_frame'),label='render handle');m=next((m for m in ctx.get('editorial_media',[]) if m['id']==row['asset'] and m['kind']=='video'),None);need(m is not None,'unknown registered visual handle');need(parse_fps(m['fps'])==parse_fps(ctx['clock']['fps']),'handle frame rate differs from production');integer(row['start_frame'],0,m['frames']-n,'render handle start');return {**row,'sha256':m['sha256'],'kind':'video','id':m['id'],'size':m['size'],'fps':m['fps'],'frames':m['frames']}

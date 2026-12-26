@@ -51,7 +51,7 @@ def validate_action(doc):
 
 def verify_rebind_receipt(receipt, blend, action, collection, armature):
     """Verify exact native reconstruction lineage; do not infer rig readiness from it."""
-    from director_engine.creative.contracts import token
+    from studio_core.types import token
     import re
     h=lambda v:isinstance(v,str) and re.fullmatch(r'[0-9a-f]{64}',v) is not None
     if receipt.get('schema') not in ('studio-native-rebind-receipt/v1','studio-native-garment-receipt/v1') or receipt.get('output_sha256')!=digest(blend) or receipt.get('reopened') is not True or receipt.get('production_approved') is not False or not all(h(receipt.get(k)) for k in ('source_sha256','blender_binary_sha256')):raise ValueError('Native rig receipt does not bind exact reopened output')
@@ -197,7 +197,7 @@ def install(bpy,scene,rigs,data,report=None):
             measured=verify_loaded(bpy,objects,arm,read(d/'sculpt_rig.json'))
         elif 'rebind_receipt.json' in m['files']:
             from .foundation_native import capture
-            from director_engine.creative.contracts import token
+            from studio_core.types import token
             row=verify_rebind_receipt(read(d/'rebind_receipt.json'),d/'model.blend',doc,m['collection'],m['armature']);parts=row.get('parts',{});cache=row.get('cache')
             # Older single-mesh receipts have no per-part geometry fingerprints.
             if parts:

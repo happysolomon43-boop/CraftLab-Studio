@@ -1,6 +1,6 @@
 import copy, math, tempfile, unittest
 from pathlib import Path
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from rigging_engine.foundation_native import plan_edit,shifted_shapes,validate_edits,verify_receipts
 from visual_asset_engine.modeling.topology_transfer import transfer
 from rigging_engine.surface_fit import fit_poses

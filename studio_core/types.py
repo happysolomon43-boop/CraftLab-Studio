@@ -6,6 +6,7 @@ Layer-0 module: standard library only. Zero domain imports.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import logging
 import math
@@ -32,7 +33,7 @@ def need(cond: Any, msg: str, *, exc: type[Exception] = SchemaError) -> None:
 require = need
 
 
-def ident(value: Any, *, label: str = "identifier") -> str:
+def ident(value: Any, label: str = "identifier") -> str:
     """Validate lowercase studio identifier matching ``[a-z][a-z0-9_]{0,63}``."""
     if not isinstance(value, str) or not _IDENT_RE.fullmatch(value):
         raise SchemaError(
@@ -48,6 +49,60 @@ def nonempty_text(value: Any, label: str = "text", limit: int = 32768) -> str:
     return value
 
 
+def text(value: Any, label: str = "text", limit: int = 4000) -> str:
+    """Validate nonempty bounded text (migrated from director_engine.creative.contracts)."""
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise SchemaError(f"{label} must be nonempty bounded text")
+    return value
+
+
+def integer(value: Any, lo: int, hi: int, label: str = "integer") -> int:
+    """Validate strict int (excluding bool) within inclusive bounds [lo, hi]."""
+    if type(value) is not int or not (lo <= value <= hi):
+        raise SchemaError(f"{label} outside integer range")
+    return value
+
+
+def number(value: Any, lo: float, hi: float, label: str = "number") -> int | float:
+    """Validate finite int/float (excluding bool) within inclusive bounds [lo, hi]."""
+    if type(value) not in (int, float) or not math.isfinite(value) or not (lo <= value <= hi):
+        raise SchemaError(f"{label} outside numeric range")
+    return value
+
+
+def array(value: Any, limit: int = 512, label: str = "array") -> list[Any]:
+    """Validate list with length <= limit."""
+    if not isinstance(value, list) or len(value) > limit:
+        raise SchemaError(f"{label} invalid or too long")
+    return value
+
+
+def token(value: Any) -> str:
+    """Compute canonical SHA-256 hex digest over strict JSON serialization."""
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    ).hexdigest()
+
+
+def clock_check(clock: Any) -> dict[str, Any]:
+    """Validate contiguous 0-based half-open [start_frame, end_frame) frame clock."""
+    fields(clock, ("fps", "total_frames", "segments"), label="clock")
+    fps_val = parse_fps(clock["fps"])
+    integer(clock["total_frames"], 1, math.ceil(fps_val.to_float() * 3600), "total frames")
+    last = 0
+    ids: set[Any] = set()
+    for row in array(clock["segments"], 512, "segments"):
+        fields(row, ("shot_id", "start_frame", "end_frame"), label="segment")
+        need(type(row["shot_id"]) in (str, int) and row["shot_id"] not in ids, "duplicate or invalid segment ID")
+        ids.add(row["shot_id"])
+        integer(row["start_frame"], 0, clock["total_frames"], "segment start")
+        integer(row["end_frame"], 1, clock["total_frames"], "segment end")
+        need(row["start_frame"] == last < row["end_frame"], "noncontiguous segment clock")
+        last = row["end_frame"]
+    need(last == clock["total_frames"], "incomplete clock")
+    return clock
+
+
 def finite(value: Any) -> bool:
     """Return True iff ``value`` is a finite int/float (excluding bool)."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
@@ -57,7 +112,6 @@ def fields(
     obj: Any,
     required: tuple[str, ...] = (),
     optional: tuple[str, ...] = (),
-    *,
     label: str = "object",
 ) -> dict[str, Any]:
     """Validate ``obj`` is a dict containing all ``required`` keys and no unknown keys."""

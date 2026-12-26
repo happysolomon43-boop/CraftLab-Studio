@@ -1,0 +1,111 @@
+"""Optional SeriesBible (`CastWardrobeManifest` + shared `WorldBible` sites).
+
+Lazy-imported only when requested for multi-episode productions needing
+immutable shared actor, wardrobe, voice, and site identifiers.
+"""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+from typing import Any
+
+from studio_core.io import SchemaError
+from studio_core.types import need
+
+
+@dataclasses.dataclass(frozen=True)
+class CastWardrobeManifest:
+    """Immutable per-actor continuity manifest across episodes."""
+
+    actor_id: str
+    identity_bible_sha256: str
+    outfit_variants: dict[str, str] = dataclasses.field(default_factory=dict)
+    hair_variants: dict[str, str] = dataclasses.field(default_factory=dict)
+    damage_states: dict[str, str] = dataclasses.field(default_factory=dict)
+    voice_id: str | None = None
+
+    def __post_init__(self) -> None:
+        need(isinstance(self.actor_id, str) and bool(self.actor_id.strip()), "actor_id required")
+        need(isinstance(self.identity_bible_sha256, str), "identity_bible_sha256 must be string")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "actor_id": self.actor_id,
+            "identity_bible_sha256": self.identity_bible_sha256,
+            "outfit_variants": dict(self.outfit_variants),
+            "hair_variants": dict(self.hair_variants),
+            "damage_states": dict(self.damage_states),
+            "voice_id": self.voice_id,
+        }
+
+    @classmethod
+    def from_dict(cls, doc: dict[str, Any]) -> "CastWardrobeManifest":
+        if not isinstance(doc, dict):
+            raise SchemaError("CastWardrobeManifest must be an object")
+        return cls(
+            actor_id=str(doc["actor_id"]),
+            identity_bible_sha256=str(doc.get("identity_bible_sha256", "")),
+            outfit_variants=dict(doc.get("outfit_variants") or {}),
+            hair_variants=dict(doc.get("hair_variants") or {}),
+            damage_states=dict(doc.get("damage_states") or {}),
+            voice_id=doc.get("voice_id"),
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class WorldBible:
+    """Shared reusable site IDs, lighting presets, and canonical layouts."""
+
+    sites: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
+    lighting_presets: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
+    canonical_layouts: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "sites": copy.deepcopy(self.sites),
+            "lighting_presets": copy.deepcopy(self.lighting_presets),
+            "canonical_layouts": copy.deepcopy(self.canonical_layouts),
+        }
+
+    @classmethod
+    def from_dict(cls, doc: dict[str, Any]) -> "WorldBible":
+        if not isinstance(doc, dict):
+            raise SchemaError("WorldBible must be an object")
+        return cls(
+            sites=copy.deepcopy(doc.get("sites") or {}),
+            lighting_presets=copy.deepcopy(doc.get("lighting_presets") or {}),
+            canonical_layouts=copy.deepcopy(doc.get("canonical_layouts") or {}),
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class SeriesBible:
+    """Multi-episode continuity container holding cast and world bibles."""
+
+    series_id: str
+    cast: dict[str, CastWardrobeManifest]
+    world_bible: WorldBible
+    schema: str = "studio-series-bible/v1"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": self.schema,
+            "series_id": self.series_id,
+            "cast": {k: v.to_dict() for k, v in sorted(self.cast.items())},
+            "world_bible": self.world_bible.to_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, doc: dict[str, Any]) -> "SeriesBible":
+        if not isinstance(doc, dict):
+            raise SchemaError("SeriesBible must be an object")
+        cast_raw = doc.get("cast") or {}
+        cast = {k: CastWardrobeManifest.from_dict(v) for k, v in cast_raw.items()}
+        world = WorldBible.from_dict(doc.get("world_bible") or {})
+        return cls(
+            series_id=str(doc["series_id"]),
+            cast=cast,
+            world_bible=world,
+            schema=str(doc.get("schema", "studio-series-bible/v1")),
+        )

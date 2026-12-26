@@ -95,7 +95,7 @@ def triangles(c):
             yield mapping[side],side,v,uv
     elif kind=='native_surface':
         fields(c,('id','kind','portable','surface','studs_per_unit','offset'),('yaw',),'native surface')
-        from director_engine.creative.contracts import token
+        from studio_core.types import token
         import re
         snap=fields(c['portable'],('geometry','attributes','source_vertex_lineage','evidence'),label='portable native geometry')
         e=snap['evidence'];require(isinstance(e,dict) and e.get('schema')=='studio-native-portable-foundation/v1','Expected inspected portable native geometry')

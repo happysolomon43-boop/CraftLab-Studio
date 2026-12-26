@@ -4,7 +4,7 @@ Pure validation can run outside Blender. A Blender adapter captures actual mesh 
 import math, tempfile
 from pathlib import Path
 from reference_engine.common import read, write, identifier, digest
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from .sculpt import vector, topology, obj_text
 
 

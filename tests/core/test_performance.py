@@ -12,7 +12,7 @@ from scipy.spatial.transform import Rotation
 from physics_engine import mesh_contact,mesh_cache,cloth
 from rigging_engine import contact
 from audio_tools import expression,performance
-from director_engine import brief,planner
+from reference_engine import intake as brief
 from reference_engine.common import write,digest,read
 
 
@@ -167,25 +167,6 @@ class ReferenceBrief(unittest.TestCase):
         self.assertEqual(brief.pair(a,a)['status'],'identical');self.assertEqual(brief.pair(np.zeros_like(a),np.ones_like(a))['status'],'insufficient_features')
     def fixture(self,p):
         a,b=self.images();cv2.imwrite(str(p/'a.png'),a);cv2.imwrite(str(p/'b.png'),b);write(p/'reference.json',{'shots':[{'id':'s1','start_frame':0,'end_frame':30,'evidence':[{'path':'a.png','seconds':0},{'path':'b.png','seconds':.8}]}]})
-    def test_brief_hash_and_tamper(self):
-        with tempfile.TemporaryDirectory() as t:
-            p=Path(t);self.fixture(p);r=brief.build(p);self.assertEqual(len(r['shots']),1);self.assertEqual(r['shots'][0]['apparent_image_motion'][0]['status'],'apparent_similarity');brief.verify(p,r)
-            (p/'a.png').write_bytes(b'changed')
-            with self.assertRaisesRegex(ValueError,'changed'):brief.verify(p,r)
-    def test_model_payload_uses_actual_brief_and_rejects_change(self):
-        with tempfile.TemporaryDirectory() as t:
-            p=Path(t);self.fixture(p)
-            def request(endpoint,model,key,messages):
-                self.assertTrue(any('Measured reference brief' in x.get('text','') for x in messages[1]['content']));return {'candidate':True}
-            with patch.object(planner,'request_model',side_effect=request):self.assertEqual(planner.model_plan(p,{},'reference',{},'https://example.test','model',None,True),{'candidate':True})
-            def changed(*args):
-                (p/'a.png').write_bytes(b'changed');return {}
-            with patch.object(planner,'request_model',side_effect=changed):
-                with self.assertRaises(ValueError):planner.model_plan(p,{},'reference',{},'https://example.test','model',None,True)
-
-    def test_local_expression_and_camera(self):
-        p={'cast':{},'beats':[{'text':'Leo smiled in the park.'},{'text':'Leo did not smile.'}]};available={'character':{'red'},'set':{'park','baseplate'},'prop':set()};r=planner.validate_draft(p,planner.local_plan(p,{'leo':'red'},available),'script',available)
-        self.assertEqual(r['beats'][0]['do'],[{'who':'leo','do':'face','face':'happy','at':0}]);self.assertEqual(r['beats'][0]['shots'][0]['size'],'close');self.assertEqual(r['beats'][1]['do'],[])
     def test_semantic_batch_continuity_and_complete_evidence(self):
         from director_engine import semantic
         from production_engine import workflow

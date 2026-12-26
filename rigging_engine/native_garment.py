@@ -6,7 +6,7 @@ cache. It is a shot asset, not a reusable pose-space corrective rig. Source
 geometry, collision parameters and sampling limitations remain reviewable.
 """
 import math
-from director_engine.creative.contracts import token
+from studio_core.types import token
 from visual_asset_engine.modeling.foundation import fields,need,number
 
 

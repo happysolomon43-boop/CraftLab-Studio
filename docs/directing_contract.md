@@ -4,7 +4,15 @@
 
 ## 1. Authoritative Score Contract: `model_contract.md`
 
-Read [director_engine/creative/model_contract.md](../director_engine/creative/model_contract.md) (`311L`, Parts `0, A, D, E, F, App B`) whenever authoring or validating a creative score. It governs exact score serialization, epistemic tagging (`observed`, `stated`, `inferred`, `authored`), engine-agnostic direction rules, and information-ledger causality. Keep this contract intact and wired to `director_engine/creative/atelier.py`.
+Read [director_engine/creative/model_contract.md](../director_engine/creative/model_contract.md) (`311L`, Parts `0, A, D, E, F, App B`) whenever authoring or validating a creative score. It governs exact score serialization, epistemic tagging (`observed`, `stated`, `inferred`, `authored`), engine-agnostic direction rules, and information-ledger causality. Keep this immutable contract intact and paired with `director_engine/creative/atelier.py` (`cinematic-atelier/v2`, requiring `breakdown_sha256`, `style_profile_id`, `timebase_ref`, and `vfx_briefs`).
+
+### Stage-Scoped Capability Registry Slot (`studio_registry/catalog.py`)
+
+`atelier.model_score()` injects the deterministic `< 4,096`-byte stage-scoped registry payload between the markers below and fails closed if either marker is missing or the payload exceeds `4,096` UTF-8 bytes.
+
+<!-- REGISTRY:BEGIN -->
+{}
+<!-- REGISTRY:END -->
 
 ## 2. Working Record Templates (T0–T13)
 

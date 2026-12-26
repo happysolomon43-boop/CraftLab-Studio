@@ -6,7 +6,7 @@ from pathlib import Path
 from reference_engine.common import ROOT,read,digest
 from visual_asset_engine.modeling.native_host import foundation_native
 from rigging_engine.native_armature import validate_action
-from director_engine.creative.contracts import token
+from studio_core.types import token
 
 
 class NativeFoundationRuntime(unittest.TestCase):

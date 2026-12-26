@@ -285,9 +285,7 @@ def main(argv=None):
         from director_engine.creative.knowledge import retrieve
         result=retrieve(x.query,x.limit)
     elif c=='direct':
-        from director_engine.planner import draft
-        if x.apply:raise ValueError('Direction drafts must be incorporated into the production design and applied through production_studio.py apply')
-        result=draft(project(x.name),read(x.cast) if x.cast else None,x.endpoint,x.model,x.key_env,x.allow_external,x.images,False)
+        raise ValueError('Legacy director_engine.planner is retired in P04; use director_engine.creative.atelier via production_studio.py plan')
     elif c=='world':
         from world_engine.generate import publish
         result={'set':str(publish(read(x.recipe),x.output))}
@@ -351,7 +349,7 @@ def main(argv=None):
             result=external_pack.inspect(x.archive);write(x.output,result)
         else:result=external_pack.extract(x.archive,read(x.report),x.member,x.output)
     elif c in ('tool-catalog','match-tools'):
-        from production_engine.tool_selection import CAPABILITIES, WORKFLOWS, match
+        from studio_registry.catalog import CAPABILITIES, WORKFLOWS, match
         if c=='match-tools':
             result=match(x.requirement,x.fact,exact_tool=x.tool,capability=x.capability)
         else:
@@ -359,8 +357,7 @@ def main(argv=None):
             result={key:[{'tool':tool,'prerequisites':facts,'capabilities':sorted(k for k,v in CAPABILITIES.items() if tool in v)} for tool,facts in candidates]
                     for key,candidates in WORKFLOWS.items() if not x.requirement or x.requirement==key}
     elif c=='selection-inspect':
-        from production_engine.tool_selection import inspect_project
-        result=inspect_project(project(x.name),x.output,x.motion_frames,x.still_frames)
+        raise ValueError('Legacy production_engine.tool_selection is retired in P04; use production_studio.py verify preflight')
     elif c=='preflight-stills':
         from production_engine.verify.still_preflight import render
         result=render(project(x.name),x.output,x.quality,x.budget)
@@ -585,11 +582,11 @@ def main(argv=None):
         from audio_tools.expression import synthesize
         result=synthesize(read(x.recipe),x.output);write(x.report,result)
     elif c=='reference-brief':
-        from director_engine.brief import build
+        from director_engine.semantic import _build_brief
         d=project(x.name);mode=workflow.mode(d)
         if mode not in ('reference','hybrid'):raise ValueError('Reference brief requires reference or hybrid project')
         ref=d if mode=='reference' else workflow.project(read(d/'production.json')['visual_project'])
-        result=build(ref);write(x.output,result)
+        result=_build_brief(ref);write(x.output,result)
     elif c=='starter-install':
         from character_engine.starter_library import install_packs
         result=install_packs(x.rigs,x.faces,private=x.private_use)

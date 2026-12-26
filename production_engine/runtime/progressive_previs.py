@@ -69,6 +69,64 @@ def _resolve_audio(proj: Path, audio: dict[str, Any] | None, silent: bool, start
     return None
 
 
+def compute_animatic_stats(
+    breakdown: Any,
+    subject_graphs: Sequence[Any] | None = None,
+    *,
+    cameras: Sequence[dict[str, Any]] | None = None,
+    frame_size: tuple[int, int] = (1280, 720),
+    proxy_bboxes: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Compute animatic proxy bbox screen-weight stats for ``compile_breakdown(..., animatic_stats=...)``."""
+    bd_dict = breakdown.to_dict() if hasattr(breakdown, "to_dict") else (dict(breakdown) if isinstance(breakdown, dict) else {})
+    shots = list(bd_dict.get("shots") or [])
+    w, h = int(frame_size[0]), int(frame_size[1])
+    nodes_summary: dict[str, list[dict[str, Any]]] = {}
+    for sg in subject_graphs or ():
+        sg_dict = sg.to_dict() if hasattr(sg, "to_dict") else dict(sg)
+        sid = str(sg_dict.get("subject_id", "subject"))
+        nodes_summary[sid] = [
+            {
+                "part_id": n["part_id"],
+                "geometry_role": n["geometry_role"],
+                "socket_names": sorted((n.get("sockets") or {}).keys()),
+            }
+            for n in sg_dict.get("nodes", [])
+        ]
+
+    resolved_bboxes: dict[str, dict[str, Any]] = {}
+    if isinstance(proxy_bboxes, dict):
+        for aid, per_shot in proxy_bboxes.items():
+            resolved_bboxes[str(aid)] = {str(k): dict(v) for k, v in per_shot.items()}
+    else:
+        for asset in bd_dict.get("assets") or []:
+            aid = str(asset.get("asset_id") or asset.get("id") or "")
+            if not aid:
+                continue
+            per_shot = {}
+            for sh in shots:
+                sh_id = str(sh.get("shot_id", sh.get("id", "")))
+                # Use declared proxy bbox height if attached, else conservative proxy fraction
+                est_h = float(asset.get("proxy_height_px", h * float(asset.get("proxy_height_frac", 0.2))))
+                per_shot[sh_id] = {
+                    "frame_w": w,
+                    "frame_h": h,
+                    "projected_bbox_height_px": max(0.0, min(float(h), est_h)),
+                    "coc_norm": float(asset.get("coc_norm", 0.0)),
+                    "blur_norm": float(asset.get("blur_norm", 0.0)),
+                }
+            resolved_bboxes[aid] = per_shot
+
+    return {
+        "schema": "studio-animatic-stats/v1",
+        "sw_source": "animatic_proxy",
+        "frame_size": [w, h],
+        "camera_count": len(cameras) if cameras else 0,
+        "subject_proxies": nodes_summary,
+        "proxy_bboxes": resolved_bboxes,
+    }
+
+
 def render(
     project_dir: Path | str,
     output_dir: Path | str | None = None,
@@ -88,6 +146,8 @@ def render(
     executable: Path | str | None = None,
     host_profile: dict[str, Any] | None = None,
     cache_dir: Path | str | None = None,
+    breakdown: Any = None,
+    subject_graphs: Sequence[Any] | None = None,
 ) -> dict[str, Any]:
     """Compile proxy SceneRevision, render via Blender workers, encode animatic.mp4, and audit."""
     proj = Path(project_dir).resolve()
@@ -99,6 +159,18 @@ def render(
     fr = _resolve_frame_range(proj, frame_range, fps_val.as_str())
     fmt = _draft_format(format_spec if format_spec is not None else snap.get("format_profile"))
     audio_cfg = _resolve_audio(proj, audio, silent, fr[0])
+
+    animatic_stats_path: str | None = None
+    if breakdown is not None or subject_graphs:
+        stats = compute_animatic_stats(
+            breakdown,
+            subject_graphs,
+            cameras=cameras,
+            frame_size=(fmt["width"], fmt["height"]),
+        )
+        stats_file = out / "animatic_stats.json"
+        write_json_atomic(stats_file, stats, sort_keys=True)
+        animatic_stats_path = str(stats_file)
 
     revision = compile_scene_revision(
         proj,
@@ -176,6 +248,7 @@ def render(
         "video": audit_rep,
         "build_receipt_path": build_res["receipt_path"],
         "render_receipt_path": render_res["receipt_path"],
+        "animatic_stats_path": animatic_stats_path,
     }
     write_json_atomic(out / "report.json", result, sort_keys=True)
     return result
@@ -200,4 +273,4 @@ def verify(project_dir: Path | str, output_dir: Path | str, *, decode: bool = Fa
     return rep
 
 
-__all__ = ["PREVIS_SCHEMA", "render", "verify"]
+__all__ = ["PREVIS_SCHEMA", "compute_animatic_stats", "render", "verify"]

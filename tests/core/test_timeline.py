@@ -6,7 +6,7 @@ import math
 import unittest
 from fractions import Fraction
 
-from director_engine.creative.contracts import clock_check
+from studio_core.types import clock_check
 from motion_engine.timeline import (
     QuatTrack,
     ScalarTrack,

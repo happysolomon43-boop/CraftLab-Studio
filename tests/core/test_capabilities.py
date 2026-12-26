@@ -12,7 +12,7 @@ from world_engine import generate,layout
 from physics_engine import cloth,rotating,runtime as physics
 from visual_asset_engine import surface,neural
 from audio_tools import spatial,performance
-from director_engine import planner,continuity
+from director_engine import continuity
 
 
 class CameraMotion(unittest.TestCase):
@@ -127,8 +127,6 @@ class AudioDirector(unittest.TestCase):
             p=Path(td);t=np.arange(16000)/16000
             for n,f in [('a',220),('b',1400),('sample',220)]:sf.write(p/(n+'.wav'),.5*np.sin(2*np.pi*f*t),16000)
             r=spatial.match({'enrolled':{'a':['a.wav'],'b':['b.wav']},'segments':['sample.wav'],'margin':.001},p);self.assertEqual(r['segments'][0]['candidate'],'a')
-    def test_director_negation(self):
-        p={'cast':{},'beats':[{'text':'Leo did not walk in the park.'}]};a={'character':{'red'},'set':{'park','baseplate'},'prop':set()};r=planner.local_plan(p,{'leo':'red'},a);self.assertEqual(r['beats'][0]['do'],[])
     def test_continuity_flags(self):
         p={'cast':{'hero':'red','friend':'mia'},'beats':[{'set':'park','place':{'hero':[0,0,0]},'do':[{'who':'hero','do':'walk','to':[0,5]}]},{'set':'park','place':{'hero':[0,0,0],'friend':[.5,0,0]},'shots':[{'on':['hero','friend'],'size':'close'}]}]};r=continuity.review(p);codes={f['code'] for f in r['flags']};self.assertEqual(codes,{'same_set_position_jump','actor_overlap_risk','tight_group_framing'});self.assertTrue(r['requires_review'])
 

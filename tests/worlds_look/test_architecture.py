@@ -116,9 +116,8 @@ class ArchitectureTests(unittest.TestCase):
         s=read(EXAMPLE);m=publication.publish(ROOT/'examples/fabrication/message_phone.json');d,_=assets.get(m['asset']);s['assets']=[{'id':'screen','prop':m['asset'],'revision':digest(d/'manifest.json'),'pos':[0,0,0]}]
         with self.assertRaisesRegex(ValueError,'Changing displays'):generate.recipe(s)
     def test_automatic_world_schema_and_tool_selection(self):
-        from director_engine.automatic import world_spec
-        from production_engine.tool_selection import match
-        s=simple();s['name']='auto_venue';s['evidence']=['shot_001'];self.assertEqual(world_spec(s,['shot_001'],set())['kind'],'architecture');self.assertEqual(match('set',['layout_recipe'],capability='authored_architecture')['selected'],'world')
+        from studio_registry.catalog import match
+        s=simple();s['name']='auto_venue';s.pop('evidence',None);self.assertEqual(generate.recipe(s)['metadata']['architecture']['recipe']['kind'],'architecture');self.assertEqual(match('set',['layout_recipe'],capability='authored_architecture')['selected'],'world')
 
 _ADAPTER_SNAP = None
 

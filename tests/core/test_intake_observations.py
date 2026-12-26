@@ -137,11 +137,9 @@ class TestIntakeAndPruning(unittest.TestCase):
             self.assertIsNotNone(man["audio"])
             self.assertEqual(len(man["audio"]["pcm_sha256"]), 64)
 
-    def test_pair_reexported_from_brief(self) -> None:
-        from director_engine.brief import pair as brief_pair
+    def test_pair_in_intake(self) -> None:
         from reference_engine.intake import pair as intake_pair
 
-        self.assertIs(brief_pair, intake_pair)
         img = np.zeros((64, 64), dtype=np.uint8)
         self.assertEqual(intake_pair(img, img)["status"], "identical")
 

@@ -1,7 +1,7 @@
 """Versioned actual-load receipts and bounded camera observations.
 Camera projections are advisory measurements, not picture approval.
 """
-from .contracts import need, token
+from studio_core.types import need, token
 
 
 def sample_frames(bindings, start, end):
