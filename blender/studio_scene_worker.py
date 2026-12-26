@@ -113,6 +113,278 @@ def _save_blend_atomic(bpy_mod: Any, out_blend: Path) -> str:
     return sha256_file(out_blend)
 
 
+def _resolve_rel_path(raw_path: str | Path, rel_base: Path) -> Path:
+    p = Path(raw_path)
+    return p.resolve() if p.is_absolute() else (rel_base / p).resolve()
+
+
+def _set_if_has(obj: Any, attr: str, value: Any) -> bool:
+    if obj is not None and hasattr(obj, attr):
+        setattr(obj, attr, value)
+        return True
+    return False
+
+
+def _keyframe_attr(obj: Any, data_path: str, frame: int) -> None:
+    if hasattr(obj, "keyframe_insert"):
+        obj.keyframe_insert(data_path=data_path, frame=int(frame))
+
+
+def _apply_object_transform_state(obj: Any, entry: dict[str, Any], frame: int | None = None) -> None:
+    """Apply transform/visibility/energy fields from a track key or state delta onto a Blender object."""
+    if "location" in entry and entry["location"] is not None:
+        loc = entry["location"]
+        if hasattr(obj, "location"):
+            obj.location = tuple(float(v) for v in loc)
+            if frame is not None:
+                _keyframe_attr(obj, "location", frame)
+    elif "pos_m" in entry and entry["pos_m"] is not None:
+        if hasattr(obj, "location"):
+            obj.location = tuple(float(v) for v in entry["pos_m"])
+            if frame is not None:
+                _keyframe_attr(obj, "location", frame)
+
+    if "rotation_euler" in entry and entry["rotation_euler"] is not None:
+        if hasattr(obj, "rotation_euler"):
+            obj.rotation_euler = tuple(float(v) for v in entry["rotation_euler"])
+            if frame is not None:
+                _keyframe_attr(obj, "rotation_euler", frame)
+    if "quat_wxyz" in entry and entry["quat_wxyz"] is not None:
+        if hasattr(obj, "rotation_mode"):
+            obj.rotation_mode = "QUATERNION"
+        if hasattr(obj, "rotation_quaternion"):
+            obj.rotation_quaternion = tuple(float(v) for v in entry["quat_wxyz"])
+            if frame is not None:
+                _keyframe_attr(obj, "rotation_quaternion", frame)
+    if "scale" in entry and entry["scale"] is not None:
+        if hasattr(obj, "scale"):
+            obj.scale = tuple(float(v) for v in entry["scale"])
+            if frame is not None:
+                _keyframe_attr(obj, "scale", frame)
+    if "angle_rad" in entry and entry["angle_rad"] is not None:
+        if hasattr(obj, "rotation_euler"):
+            axis = str(entry.get("axis", "z")).lower()
+            idx = {"x": 0, "y": 1, "z": 2}.get(axis, 2)
+            cur = list(getattr(obj, "rotation_euler", (0.0, 0.0, 0.0)))
+            while len(cur) < 3:
+                cur.append(0.0)
+            cur[idx] = float(entry["angle_rad"])
+            obj.rotation_euler = tuple(cur)
+            if frame is not None:
+                _keyframe_attr(obj, "rotation_euler", frame)
+
+    for vis_attr in ("hide_render", "hide_viewport"):
+        if vis_attr in entry and entry[vis_attr] is not None:
+            _set_if_has(obj, vis_attr, bool(entry[vis_attr]))
+            if frame is not None:
+                _keyframe_attr(obj, vis_attr, frame)
+    if "visible" in entry and entry["visible"] is not None:
+        hidden = not bool(entry["visible"])
+        _set_if_has(obj, "hide_render", hidden)
+        _set_if_has(obj, "hide_viewport", hidden)
+
+    data = getattr(obj, "data", None)
+    if "lens" in entry and entry["lens"] is not None and data is not None:
+        _set_if_has(data, "lens", float(entry["lens"]))
+        if frame is not None:
+            _keyframe_attr(data, "lens", frame)
+    if "energy" in entry and entry["energy"] is not None and data is not None:
+        _set_if_has(data, "energy", float(entry["energy"]))
+        if frame is not None:
+            _keyframe_attr(data, "energy", frame)
+    if "light_on" in entry and entry["light_on"] is not None:
+        _set_if_has(obj, "hide_render", not bool(entry["light_on"]))
+        if data is not None and not bool(entry["light_on"]):
+            _set_if_has(data, "energy", 0.0)
+    if "state_tag" in entry and entry["state_tag"] is not None:
+        try:
+            obj["studio_state_tag"] = str(entry["state_tag"])
+        except TypeError:
+            pass
+    if "damaged_frac" in entry and entry["damaged_frac"] is not None:
+        try:
+            obj["studio_damaged_frac"] = float(entry["damaged_frac"])
+        except TypeError:
+            pass
+
+
+def _apply_render_profile(scene: Any, revision: dict[str, Any]) -> bool:
+    """Apply EEVEE/Cycles render profile flags from render_settings and optional style_profile."""
+    rs = revision.get("render_settings") or {}
+    profile = rs.get("render_profile") or revision.get("render_profile") or {}
+    eevee = getattr(scene, "eevee", None)
+    render = getattr(scene, "render", None)
+
+    applied = False
+    if render is not None:
+        if "use_motion_blur" in profile:
+            applied |= _set_if_has(render, "use_motion_blur", bool(profile["use_motion_blur"]))
+        if "motion_blur_shutter" in profile:
+            applied |= _set_if_has(render, "motion_blur_shutter", float(profile["motion_blur_shutter"]))
+        if rs.get("engine") in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE") and hasattr(render, "engine"):
+            # Respect Blender 5.x BLENDER_EEVEE enum when caller uses BLENDER_EEVEE_NEXT
+            render.engine = rs["engine"]
+            applied = True
+        elif rs.get("engine") == "CYCLES" and hasattr(render, "engine"):
+            render.engine = "CYCLES"
+            applied = True
+
+    if eevee is not None:
+        if "samples" in rs and rs["samples"] is not None:
+            applied |= _set_if_has(eevee, "taa_render_samples", int(rs["samples"]))
+        if "use_raytracing" in profile:
+            applied |= _set_if_has(eevee, "use_raytracing", bool(profile["use_raytracing"]))
+        if "use_shadows" in profile:
+            applied |= _set_if_has(eevee, "use_shadows", bool(profile["use_shadows"]))
+        if "use_volumetric_shadows" in profile:
+            applied |= _set_if_has(eevee, "use_volumetric_shadows", bool(profile["use_volumetric_shadows"]))
+
+    cycles = getattr(scene, "cycles", None)
+    if cycles is not None and rs.get("engine") == "CYCLES":
+        if "samples" in rs and rs["samples"] is not None:
+            applied |= _set_if_has(cycles, "samples", int(rs["samples"]))
+        if "denoiser" in rs and rs["denoiser"] is not None:
+            use_denoise = str(rs["denoiser"]).upper() != "NONE"
+            applied |= _set_if_has(cycles, "use_denoising", use_denoise)
+    return applied
+
+
+def _ensure_world(bpy_mod: Any, scene: Any, revision: dict[str, Any]) -> bool:
+    """Ensure scene.world exists with a basic Background node so renders never start pitch-black."""
+    world = getattr(scene, "world", None)
+    if world is None:
+        worlds = getattr(bpy_mod.data, "worlds", None)
+        if worlds is None or not hasattr(worlds, "new"):
+            return False
+        world = worlds.new(f"WORLD_{revision.get('shot_id', 'scene')}")
+        scene.world = world
+
+    world_cfg = (revision.get("world") or {}).get("lighting") or {}
+    bg_color = world_cfg.get("background_color", (0.04, 0.05, 0.07, 1.0))
+    bg_strength = float(world_cfg.get("strength", 1.0))
+    if hasattr(world, "use_nodes"):
+        world.use_nodes = True
+    nt = getattr(world, "node_tree", None)
+    nodes = getattr(nt, "nodes", None) if nt is not None else None
+    bg = nodes.get("Background") if nodes is not None and hasattr(nodes, "get") else None
+    if bg is not None and hasattr(bg, "inputs"):
+        if "Color" in bg.inputs:
+            bg.inputs["Color"].default_value = tuple(float(c) for c in bg_color)
+        if "Strength" in bg.inputs:
+            bg.inputs["Strength"].default_value = bg_strength
+    return True
+
+
+def _apply_camera_spec(bpy_mod: Any, cam_obj: Any, cam_spec: dict[str, Any], rel_base: Path) -> bool:
+    """Apply static camera fields and optional track_ref keyframes; fail closed on missing track file."""
+    _apply_object_transform_state(cam_obj, cam_spec)
+    dof_spec = cam_spec.get("dof")
+    cam_data = getattr(cam_obj, "data", None)
+    if dof_spec and cam_data is not None and hasattr(cam_data, "dof"):
+        _set_if_has(cam_data.dof, "use_dof", bool(dof_spec.get("enabled", True)))
+        if "focus_distance" in dof_spec:
+            _set_if_has(cam_data.dof, "focus_distance", float(dof_spec["focus_distance"]))
+        if "aperture_fstop" in dof_spec:
+            _set_if_has(cam_data.dof, "aperture_fstop", float(dof_spec["aperture_fstop"]))
+
+    track_ref = cam_spec.get("track_ref")
+    if not track_ref:
+        return False
+    track_path = _resolve_rel_path(track_ref, rel_base)
+    need(track_path.is_file(), f"Declared camera track_ref missing: {track_path}")
+    track_doc = read_json_strict(track_path)
+    frames = track_doc.get("frames") if isinstance(track_doc, dict) else track_doc
+    need(isinstance(frames, list), f"Camera track_ref must contain a frames list: {track_path}")
+    for key in frames:
+        need(isinstance(key, dict) and "frame" in key, f"Invalid camera key in {track_path}")
+        _apply_object_transform_state(cam_obj, key, frame=int(key["frame"]))
+    return True
+
+
+def _apply_master_override_deltas(bpy_mod: Any, master_spec: dict[str, Any]) -> list[str]:
+    """Apply per-master override_deltas onto scene objects; fail closed on missing targets."""
+    deltas = master_spec.get("override_deltas") or {}
+    applied: list[str] = []
+    for target_name, payload in deltas.items():
+        obj = bpy_mod.data.objects.get(target_name)
+        need(obj is not None, f"override_deltas target object missing for {master_spec.get('subject_id')}: {target_name!r}")
+        need(isinstance(payload, dict), f"override_deltas[{target_name!r}] must be an object")
+        _apply_object_transform_state(obj, payload)
+        applied.append(target_name)
+    return applied
+
+
+def _apply_revision_tracks_and_overrides(
+    bpy_mod: Any,
+    revision: dict[str, Any],
+    rel_base: Path,
+) -> dict[str, Any]:
+    """Apply top-level tracks_ref, overrides.actions, and overrides.state_deltas (fail closed if unapplied)."""
+    applied_tracks = False
+    tracks_ref = revision.get("tracks_ref")
+    if tracks_ref:
+        tracks_path = _resolve_rel_path(tracks_ref, rel_base)
+        need(tracks_path.is_file(), f"Declared tracks_ref missing: {tracks_path}")
+        tracks_doc = read_json_strict(tracks_path)
+        need(isinstance(tracks_doc, dict), f"tracks_ref must be a JSON object: {tracks_path}")
+        objects_map = tracks_doc.get("objects") or {}
+        for obj_name, keys in objects_map.items():
+            obj = bpy_mod.data.objects.get(obj_name)
+            need(obj is not None, f"tracks_ref target object missing: {obj_name!r}")
+            need(isinstance(keys, list), f"tracks_ref.objects[{obj_name!r}] must be a list of keyframes")
+            for key in keys:
+                need(isinstance(key, dict) and "frame" in key, f"Invalid track key for {obj_name!r}")
+                _apply_object_transform_state(obj, key, frame=int(key["frame"]))
+        applied_tracks = True
+
+    overrides = revision.get("overrides") or {}
+    applied_actions: list[str] = []
+    for act_spec in overrides.get("actions") or ():
+        need(isinstance(act_spec, dict), "overrides.actions entry must be an object")
+        target_name = act_spec.get("object")
+        action_name = act_spec.get("action")
+        obj = bpy_mod.data.objects.get(target_name) if target_name else None
+        need(obj is not None, f"overrides.actions target object missing: {target_name!r}")
+        action = None
+        for act in getattr(bpy_mod.data, "actions", ()):
+            if getattr(act, "name", None) == action_name:
+                action = act
+                break
+        need(action is not None, f"overrides.actions action datablock missing: {action_name!r}")
+        if getattr(obj, "animation_data", None) is None and hasattr(obj, "animation_data_create"):
+            obj.animation_data_create()
+        need(getattr(obj, "animation_data", None) is not None, f"Cannot attach action to {target_name!r}")
+        obj.animation_data.action = action
+        applied_actions.append(f"{target_name}:{action_name}")
+
+    applied_deltas: list[str] = []
+    for delta in overrides.get("state_deltas") or ():
+        need(isinstance(delta, dict), "overrides.state_deltas entry must be an object")
+        entries: list[dict[str, Any]] = []
+        if "transforms" in delta or "joints_and_doors" in delta or "prop_states" in delta:
+            for item in delta.get("transforms") or ():
+                entries.append({**item, "target": item.get("entity_id")})
+            for item in delta.get("joints_and_doors") or ():
+                entries.append({**item, "target": item.get("id")})
+            for item in delta.get("prop_states") or ():
+                entries.append({**item, "target": item.get("id")})
+        else:
+            entries.append({**delta, "target": delta.get("target") or delta.get("entity_id") or delta.get("id")})
+        for item in entries:
+            target_name = item.get("target")
+            need(bool(target_name), f"state_delta entry missing target/entity_id/id: {item!r}")
+            obj = bpy_mod.data.objects.get(target_name)
+            need(obj is not None, f"state_delta target object missing: {target_name!r}")
+            _apply_object_transform_state(obj, item)
+            applied_deltas.append(str(target_name))
+
+    return {
+        "tracks_ref": applied_tracks,
+        "actions": applied_actions,
+        "state_deltas": applied_deltas,
+    }
+
+
 def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[str, Any]) -> dict[str, Any]:
     """Assemble Master-linked shot .blend with exact collection verification and relative // links."""
     from blender_runtime import require_version
@@ -137,10 +409,14 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
     scene.view_settings.look = revision["color"].get("look", "None")
     scene.view_settings.exposure = float(revision["color"].get("exposure", 0.0))
 
+    render_profile_applied = _apply_render_profile(scene, revision)
+    world_set = _ensure_world(bpy_mod, scene, revision)
+
     rel_base = Path(job["rel_base_dir"]).resolve()
     linked_masters: list[str] = []
     warnings: list[str] = []
     override_rebind_errors: list[str] = []
+    applied_master_deltas: list[str] = []
 
     def _link_collection(blend_path: Path, collection_name: str, *, expected_sha: str | None = None) -> str:
         resolved = blend_path.resolve(strict=True)
@@ -181,20 +457,18 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
         return compute_relative_blend_path(resolved, rel_base)
 
     for m in revision.get("masters", ()):
-        src = Path(m["blend_path"])
-        if not src.is_absolute():
-            src = (rel_base / src).resolve()
+        src = _resolve_rel_path(m["blend_path"], rel_base)
         rel_path = _link_collection(src, m["collection"], expected_sha=m.get("sha256"))
         linked_masters.append(rel_path)
+        applied_master_deltas.extend(_apply_master_override_deltas(bpy_mod, m))
 
     world_spec = revision.get("world")
     if world_spec:
-        wsrc = Path(world_spec["blend_path"])
-        if not wsrc.is_absolute():
-            wsrc = (rel_base / wsrc).resolve()
+        wsrc = _resolve_rel_path(world_spec["blend_path"], rel_base)
         _link_collection(wsrc, world_spec["collection"], expected_sha=world_spec.get("sha256"))
 
-    # Bind production cameras
+    # Bind production cameras and apply camera track_ref/DoF
+    applied_camera_tracks: list[str] = []
     for idx, cam_spec in enumerate(revision.get("cameras", ())):
         cid = cam_spec["id"]
         cam_obj = bpy_mod.data.objects.get(cid)
@@ -202,8 +476,12 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
             cam_data = bpy_mod.data.cameras.new(cid)
             cam_obj = bpy_mod.data.objects.new(cid, cam_data)
             scene.collection.objects.link(cam_obj)
+        if _apply_camera_spec(bpy_mod, cam_obj, cam_spec, rel_base):
+            applied_camera_tracks.append(cid)
         if cam_spec.get("active", idx == 0):
             scene.camera = cam_obj
+
+    applied_rev = _apply_revision_tracks_and_overrides(bpy_mod, revision, rel_base)
 
     anim_snap = _collect_anim_snapshot(bpy_mod)
     out_blend = Path(job["out_blend_path"]).resolve()
@@ -219,6 +497,15 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
         "frame_range": [f0, f1],
         "camera_matrix": _matrix_snapshot(getattr(scene, "camera", None)),
         "nla_strips": anim_snap["nla_strips"],
+        "applied": {
+            "render_profile": render_profile_applied,
+            "world_set": world_set,
+            "master_override_deltas": applied_master_deltas,
+            "camera_tracks": applied_camera_tracks,
+            "tracks_ref": applied_rev["tracks_ref"],
+            "actions": applied_rev["actions"],
+            "state_deltas": applied_rev["state_deltas"],
+        },
         "warnings": warnings,
         "elapsed_s": round(time.monotonic() - t0, 4),
     }
