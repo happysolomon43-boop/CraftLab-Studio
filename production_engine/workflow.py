@@ -145,6 +145,10 @@ def _initialize(name, mode, source, reference=None, full=False, vlm=False, cuts=
     need(mode in ("reference", "script", "hybrid"), "Invalid production mode")
     need((reference is not None) == (mode == "hybrid"), "Hybrid requires a separate visual reference; other modes do not")
     need(not (full or vlm or cuts) or mode != "script", "Analysis options require a reference video")
+    if vlm and os.environ.get("STUDIO_ALLOW_EGRESS") != "1":
+        from studio_core.io import ExternalAccessError
+
+        raise ExternalAccessError("VLM analysis requires explicit STUDIO_ALLOW_EGRESS=1")
     if mode == "reference":
         from reference_engine.analyze import analyze
 

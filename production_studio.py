@@ -236,8 +236,14 @@ def _build_parser() -> argparse.ArgumentParser:
     # 2. intake
     vi = sub.add_parser("intake", help="Source intake, frame extraction, tracking, observations.")
     isub = vi.add_subparsers(dest="action", required=True)
-    p = isub.add_parser("analyze", help="Analyze source and build production evidence.")
-    p.add_argument("project")
+    p = isub.add_parser("analyze", help="Analyze source media or existing project and build full-res intake evidence.")
+    p.add_argument("target", help="Source media file (with --project) or existing project name/path.")
+    p.add_argument("--project", help="New project name under projects/ when analyzing a source media file.")
+    p.add_argument("--full", action="store_true", help="Run offline rea_video decompose (--no-vlm --no-stems --no-ocr).")
+    p.add_argument("--vlm", action="store_true", help="Run VLM-enabled rea_video decompose (requires STUDIO_ALLOW_EGRESS=1).")
+    p.add_argument("--fps", help="Optional rational output FPS (e.g. 24000/1001, 24, 30).")
+    p.add_argument("--cuts", help="Optional JSON file with reviewed source-frame cut indices.")
+    p.add_argument("--transcribe", action="store_true", help="Trigger word alignment hook when audio is present.")
     p = isub.add_parser("frames", help="Inspect frame count/stream metadata of a source video.")
     p.add_argument("media")
     p = isub.add_parser("track", help="Track a role bounding box in a shot.")
@@ -247,7 +253,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--box", nargs=4, type=float, required=True)
     p.add_argument("--start", type=int)
     p.add_argument("--end", type=int)
-    p = isub.add_parser("observe", help="Inspect existing production_evidence/evidence.json.")
+    p = isub.add_parser("observe", help="Build or load validated observation-set/v1 bundle for a project.")
     p.add_argument("project")
 
     # 3. plan
@@ -401,7 +407,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=int, default=600)
     p = vsub.add_parser("doctor", help="Check Python, core deps, libcairo2, FFmpeg filters, and Blender.")
     p.add_argument("--offline-core", action="store_true", help="Pass when offline core deps are healthy even if Blender is absent.")
-    p = vsub.add_parser("smoke", help="Run native Blender smoke suites (requires Blender).")
+    p = vsub.add_parser("smoke", help="Run native Blender smoke suites or targeted offline smoke checks (--only intake).")
+    p.add_argument("--only", choices=("intake",), help="Run a single targeted smoke check without Blender.")
     p = vsub.add_parser("capabilities", help="Inspect declarative capability catalog (planning deferred to P04).")
     p.add_argument("subop", nargs="?", default="catalog")
     p = vsub.add_parser("benchmark", help="Run or verify native fabrication diagnostic benchmark.")
@@ -503,7 +510,38 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
         from production_engine import evidence, workflow
 
         if act == "analyze":
-            d = _resolve_project(args.project)
+            if args.project:
+                from reference_engine.intake import analyze as intake_analyze
+
+                src_path = Path(args.target).resolve(strict=True)
+                d = intake_analyze(
+                    src_path,
+                    args.project,
+                    full=bool(args.full),
+                    vlm=bool(args.vlm),
+                    cuts=args.cuts,
+                    fps=args.fps,
+                    project_root=ROOT / "projects",
+                    transcribe=bool(args.transcribe),
+                )
+                with workflow.lock(d):
+                    e = evidence.build(d)
+                manifest = read_json_strict(d / "intake" / "intake_manifest.json")
+                return (
+                    True,
+                    {
+                        "project_dir": str(d),
+                        "manifest": str(d / "intake" / "intake_manifest.json"),
+                        "is_vfr": manifest["is_vfr"],
+                        "fps": manifest["fps"],
+                        "frames": len(manifest["frames"]),
+                        "shots": len(e["shots"]),
+                        "candidate_cuts": len(e["candidate_cuts"]),
+                        "rea_decompose": manifest.get("rea_decompose"),
+                    },
+                    warnings,
+                )
+            d = _resolve_project(args.target)
             with workflow.lock(d):
                 e = evidence.build(d)
             return True, {"shots": len(e["shots"]), "candidate_cuts": len(e["candidate_cuts"]), "path": str(d / "production_evidence/evidence.json")}, warnings
@@ -518,11 +556,19 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             with workflow.lock(d):
                 return True, {"track_file": str(build(d, args.shot, args.role, args.box, args.start, args.end))}, warnings
         if act == "observe":
+            from reference_engine.observations import build_observation_set, validate_observation_set
+
             d = _resolve_project(args.project)
+            obs_path = d / "intake" / "observation_set.json"
+            if (d / "intake" / "intake_manifest.json").is_file() or (d / "reference.json").is_file():
+                doc = build_observation_set(d, write_file=True)
+                return True, validate_observation_set(doc), warnings
+            if obs_path.is_file():
+                return True, validate_observation_set(read_json_strict(obs_path)), warnings
             ep = d / "production_evidence/evidence.json"
-            if not ep.is_file():
-                raise SchemaError(f"Evidence file missing: {ep}; run `intake analyze` first")
-            return True, read_json_strict(ep), warnings
+            if ep.is_file():
+                return True, read_json_strict(ep), warnings
+            raise SchemaError(f"Intake manifest/evidence missing in {d}; run `intake analyze` first")
 
     if verb == "plan":
         from production_engine import workflow
@@ -818,6 +864,54 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             )
             return bool(res.get("all_suites_passed", False)), res, warnings
         if act == "smoke":
+            if getattr(args, "only", None) == "intake":
+                import tempfile
+                import time
+                import numpy as np
+                from PIL import Image
+                from reference_engine.intake import (
+                    analyze_still,
+                    build_crop_transform,
+                    map_points,
+                    validate_crop_transform,
+                )
+                from reference_engine.observations import build_observation_set, validate_observation_set
+                from reference_engine.perf_capture import capture_performance
+                from visual_asset_engine.reconstruct import mask4_iou, validate_mask4
+
+                t0 = time.monotonic()
+                with tempfile.TemporaryDirectory(prefix="intake_smoke_") as td:
+                    tp = Path(td)
+                    still_p = tp / "still.png"
+                    Image.new("RGB", (160, 90), (40, 80, 120)).save(still_p)
+                    man = analyze_still(still_p, tp / "intake", crop_box=(10, 5, 110, 85), dst_size=(200, 160))
+                    ct = validate_crop_transform(man["crop_transform"])
+                    pts = np.array([[10.0, 5.0], [60.0, 45.0], [109.0, 84.0]])
+                    rt = map_points(ct["dst_to_src"], map_points(ct["src_to_dst"], pts))
+                    max_rt_err = float(np.max(np.abs(rt - pts)))
+                    m = np.zeros((16, 16), dtype=np.uint8)
+                    m[4:12, 4:12] = 255
+                    m[0:2, 0:2] = 64
+                    m[2:4, 2:4] = 128
+                    validate_mask4(m)
+                    iou = mask4_iou(m, m)["iou"]
+                    perf = capture_performance(str(still_p), "prop_01", ["base", "tip"])
+                    obs = build_observation_set(tp, write_file=True)
+                    validate_observation_set(obs)
+                elapsed = round(time.monotonic() - t0, 4)
+                return (
+                    True,
+                    {
+                        "only": "intake",
+                        "elapsed_s": elapsed,
+                        "crop_roundtrip_max_px": max_rt_err,
+                        "mask4_self_iou": iou,
+                        "perf_capture_status": perf.get("status"),
+                        "observation_schema": obs["schema"],
+                        "diag_cameras": [c["id"] for c in obs["cameras"]],
+                    },
+                    warnings,
+                )
             import settings
 
             if not settings.blender_exe(required=False):

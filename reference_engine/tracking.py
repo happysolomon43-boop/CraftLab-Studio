@@ -69,7 +69,8 @@ def build(d,shot_id,role,box,start_frame=None,end_frame=None):
     add_rea()
     from rea_video.media import video_info,iter_frames
     info=video_info(src)
-    frames=((i,img) for i,img in enumerate(iter_frames(str(src),info,480)) if i>=start)
+    native_width=info.display_size[0] or info.width
+    frames=((i,img) for i,img in enumerate(iter_frames(str(src),info,native_width)) if i>=start)
     from itertools import takewhile
     samples=list(track_frames(takewhile(lambda pair:pair[0]<end,frames),box))
     if len(samples)!=end-start:raise ValueError('Incomplete decoded track range')

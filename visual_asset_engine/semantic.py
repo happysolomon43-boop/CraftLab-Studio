@@ -30,8 +30,12 @@ def segment(image,model,output,classes,selected,size=512,minimum=.6):
     return {'output':str(output),'image_sha256':digest(image),'model_sha256':digest(model),'coverage':float(np.mean(mask>0)),'selected':selected,'requires_review':True,'limits':'Model-specific class logits, no automatic geometry fitting.'}
 
 
-def repair(image,output,mask_output,maximum_fraction=.05,radius=3):
-    """Repair only small enclosed transparent defects, leaving exterior and large unknown regions intact."""
+def repair(image,output,mask_output,maximum_fraction=.05,radius=3,*,protected_mask=None,protected_regions=None):
+    """Repair only small enclosed transparent defects, leaving exterior, large, and protected regions intact.
+
+    Never inpaints protected unreadable text, signage, logos, or markings; reports them as
+    ``epistemic_tag: "observed"`` with ``readability: "unreadable"``.
+    """
     if not 0<maximum_fraction<=.2 or type(radius) is not int or not 1<=radius<=10:raise ValueError('Invalid repair bounds')
     output=Path(output);mask_output=Path(mask_output)
     if output.resolve()==mask_output.resolve() or any(p.exists() or p.suffix.lower()!='.png' for p in (output,mask_output)):raise ValueError('Choose distinct unused PNG outputs')
@@ -41,14 +45,43 @@ def repair(image,output,mask_output,maximum_fraction=.05,radius=3):
         a=np.array(im.convert('RGBA'))
     holes=(a[:,:,3]==0).astype(np.uint8);n,lab,stats,_=cv2.connectedComponentsWithStats(holes,8);mask=np.zeros_like(holes)
     h,w=holes.shape
+    prot=np.zeros((h,w),dtype=bool)
+    if protected_mask is not None:
+        pm=np.asarray(protected_mask)
+        if pm.shape!=(h,w):raise ValueError(f'protected_mask shape {pm.shape} does not match image ({h},{w})')
+        prot|=pm>0
+    skipped_protected=[]
+    for region in (protected_regions or ()):
+        if not isinstance(region,dict):continue
+        if 'bbox_xyxy' in region:
+            x0,y0,x1,y1=[int(round(v)) for v in region['bbox_xyxy']]
+            x0,y0=max(0,x0),max(0,y0);x1,y1=min(w,x1),min(h,y1)
+            prot[y0:y1,x0:x1]=True
+            skipped_protected.append({'label':region.get('label','protected'),'bbox_xyxy':[x0,y0,x1,y1],'epistemic_tag':'observed','readability':'unreadable'})
+        elif 'polygon' in region:
+            pts=np.asarray(region['polygon'],dtype=np.int32).reshape(-1,1,2)
+            if len(pts)>=3:
+                poly_mask=np.zeros((h,w),dtype=np.uint8)
+                cv2.fillPoly(poly_mask,[pts],1)
+                prot|=poly_mask>0
+                xs,ys=pts[:,0,0],pts[:,0,1]
+                skipped_protected.append({'label':region.get('label','protected'),'bbox_xyxy':[int(max(0,xs.min())),int(max(0,ys.min())),int(min(w,xs.max()+1)),int(min(h,ys.max()+1))],'epistemic_tag':'observed','readability':'unreadable'})
+    # Dilate protected border by 1px so holes touching a protected boundary are never altered.
+    prot_guard=cv2.dilate(prot.astype(np.uint8),np.ones((3,3),np.uint8),iterations=1)>0 if np.any(prot) else prot
+    refused_protected_pixels=0
     for i in range(1,n):
         x,y,bw,bh,area=stats[i]
         if x==0 or y==0 or x+bw==w or y+bh==h or area>maximum_fraction*h*w:continue
-        mask[lab==i]=255
+        comp=(lab==i)
+        if np.any(comp & prot_guard):
+            refused_protected_pixels+=int(np.count_nonzero(comp))
+            continue
+        mask[comp]=255
     if np.count_nonzero(mask)>maximum_fraction*h*w:raise ValueError('Combined repair area exceeds limit')
-    rgb=cv2.inpaint(a[:,:,:3],mask,radius,cv2.INPAINT_TELEA);a[mask>0,:3]=rgb[mask>0];a[mask>0,3]=255
+    if np.any(mask):
+        rgb=cv2.inpaint(a[:,:,:3],mask,radius,cv2.INPAINT_TELEA);a[mask>0,:3]=rgb[mask>0];a[mask>0,3]=255
     Image.fromarray(a).save(output);Image.fromarray(mask).save(mask_output)
-    return {'output':str(output),'inferred_mask':str(mask_output),'pixels_repaired':int(np.count_nonzero(mask)),'requires_review':True,'limits':'Local image inpainting, not recovery of unseen texture.'}
+    return {'output':str(output),'inferred_mask':str(mask_output),'pixels_repaired':int(np.count_nonzero(mask)),'refused_protected_pixels':refused_protected_pixels,'protected_regions':skipped_protected,'epistemic_tag':'inferred' if np.any(mask) else 'observed','requires_review':True,'limits':'Local image inpainting, not recovery of unseen texture. Protected markings are never inpainted.'}
 
 
 def color_evidence(image):

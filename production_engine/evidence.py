@@ -44,23 +44,29 @@ def build(d,track=None):
     d=Path(d); m=read(d/'reference.json'); src=d/m['reference']
     if digest(src)!=m['sha256']: raise ValueError('Source changed')
     add_rea()
-    from rea_video.media import video_info,extract_frames
+    from rea_video.media import video_info
     from rea_video.shots import build_track
+    from reference_engine.intake import extract_frames_lossless
     if track is None: track=build_track(str(src),video_info(src))
     cuts=cut_candidates(track,[s['source']['start_frame'] for s in m['shots']],fps=m.get('fps',30))
     folder=d/'production_evidence';folder.mkdir(exist_ok=True)
+    cs_folder=folder/'contact_sheets';cs_folder.mkdir(exist_ok=True)
     picks=[]
     for c in cuts:
-        i=c['source_frame']; c['frames']=[f'production_evidence/cut_{i:07d}_{f:07d}.jpg' for f in (i-1,i)]
+        i=c['source_frame']; c['frames']=[f'production_evidence/cut_{i:07d}_{f:07d}.png' for f in (i-1,i)]
         picks.extend(zip((i-1,i),(d/p for p in c['frames'])))
-    if picks: extract_frames(src,picks,width=360)
+    if picks: extract_frames_lossless(src,picks,preserve_full_res=True)
+    sheet_files=[]
     for n in range(0,len(cuts),8):
         page=Image.new('RGB',(720,4*224),'#131923'); draw=ImageDraw.Draw(page)
         for j,c in enumerate(cuts[n:n+8]):
             x=j%2*360;y=j//2*224;draw.text((x+3,y+3),f"f{c['source_frame']} / {c['seconds']:.3f}s",fill='white')
             for k,p in enumerate(c['frames']):
-                with Image.open(d/p) as im: page.paste(ImageOps.contain(im,(176,198)),(x+k*180,y+22))
-        page.save(folder/f'candidate_page_{n//8+1:03d}.jpg',quality=92)
+                with Image.open(d/p) as im: page.paste(ImageOps.contain(im.convert('RGB'),(176,198)),(x+k*180,y+22))
+        sname=f'candidate_page_{n//8+1:03d}.jpg'
+        page.save(cs_folder/sname,quality=92)
+        sheet_files.append(sname)
+    write(cs_folder/'manifest.json',{'schema':'contact-sheets/v1','purpose':'visual_preview_only','geometry_safe':False,'sheets':sheet_files})
     shots=[]
     for s in m['shots']:
         shots.append({'shot_id':s['id'],'start_frame':s['start_frame'],'end_frame':s['end_frame'],

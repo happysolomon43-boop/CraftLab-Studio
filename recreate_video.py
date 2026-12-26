@@ -33,8 +33,11 @@ def main():
         tools={n:shutil.which(n) for n in ('ffmpeg','ffprobe')}; tools['blender']=settings.blender_exe(required=False)
         for n,p in tools.items(): print(n,':',p or 'MISSING')
         print('Core Python modules missing:',missing or 'none')
-        print('Full REA optional packages:',{n:importlib.util.find_spec(n) is not None for n in ('onnxruntime','videomd','sherpa_onnx')})
-        if missing or not all(tools.values()): sys.exit(1)
+        from reference_engine.common import add_rea
+        add_rea()
+        rea_ok = {n: importlib.util.find_spec(n) is not None for n in ('rea_video.media', 'rea_video.shots')}
+        print('REA runtime modules:', rea_ok)
+        if missing or not all(tools.values()) or not all(rea_ok.values()): sys.exit(1)
 if __name__=='__main__':
     print('DEPRECATED: Use `python3 production_studio.py intake ...` (legacy shim retained until P12).',file=sys.stderr)
     try: main()

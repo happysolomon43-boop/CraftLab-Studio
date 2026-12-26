@@ -8,24 +8,7 @@ from reference_engine.common import read,digest,write
 from production_engine.evidence import metrics
 
 
-def pair(a,b):
-    """Robust image-plane similarity transform; not a recovered 3D camera."""
-    if a.shape!=b.shape or a.ndim!=2:raise ValueError('Reference evidence images must share grayscale dimensions')
-    if np.array_equal(a,b):return {'status':'identical','inliers':0,'matches':0,'translation_fraction':[0.,0.],'scale':1.,'rotation_deg':0.}
-    orb=cv2.ORB_create(nfeatures=900);ka,da=orb.detectAndCompute(a,None);kb,db=orb.detectAndCompute(b,None)
-    if da is None or db is None or len(da)<2 or len(db)<2:return {'status':'insufficient_features','inliers':0,'matches':0}
-    matches=cv2.BFMatcher(cv2.NORM_HAMMING,crossCheck=True).match(da,db);matches=sorted(matches,key=lambda m:m.distance)[:400];matches=[m for m in matches if m.distance<=55]
-    n=len(matches)
-    if n<8:return {'status':'insufficient_matches','inliers':0,'matches':n}
-    p=np.array([ka[m.queryIdx].pt for m in matches]);q=np.array([kb[m.trainIdx].pt for m in matches]);cv2.setRNGSeed(0)
-    matrix,mask=cv2.estimateAffinePartial2D(p,q,method=cv2.RANSAC,ransacReprojThreshold=2.5,maxIters=1000,confidence=.99,refineIters=10)
-    if matrix is None or mask is None:return {'status':'unresolved','inliers':0,'matches':n}
-    good=mask.ravel().astype(bool);count=int(good.sum());h,w=a.shape
-    coverage=float(np.prod(np.ptp(p[good],axis=0))/(w*h)) if count else 0.
-    if count<8 or count/n<.5 or coverage<.06:return {'status':'weak_spatial_support','inliers':count,'matches':n,'coverage':coverage}
-    scale=math.hypot(matrix[0,0],matrix[1,0]);rot=math.degrees(math.atan2(matrix[1,0],matrix[0,0]));center=np.array([w/2,h/2]);shift=matrix[:,:2]@center+matrix[:,2]-center
-    residual=np.linalg.norm((p[good]@matrix[:,:2].T+matrix[:,2])-q[good],axis=1)
-    return {'status':'apparent_similarity','inliers':count,'matches':n,'coverage':coverage,'translation_fraction':[float(shift[0]/w),float(shift[1]/h)],'scale':scale,'rotation_deg':rot,'median_residual_px':float(np.median(residual))}
+from reference_engine.intake import pair  # noqa: F401 - re-exported canonical ORB matcher
 
 
 def build(ref):
