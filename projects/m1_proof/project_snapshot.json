@@ -1,0 +1,79 @@
+{
+  "project_id": "m1_proof",
+  "active_fps": "24000/1001",
+  "format_profile": "16:9",
+  "shots": {
+    "sh010": {
+      "frame_range": [
+        0,
+        96
+      ],
+      "masters": [
+        {
+          "subject_id": "actor",
+          "collection": "MASTER_actor",
+          "blend_path": "../../assets/actor_proxy.blend"
+        }
+      ],
+      "world": {
+        "collection": "WORLD_main",
+        "blend_path": "../../worlds/world_W1.blend"
+      },
+      "cameras": [
+        {
+          "id": "CAM_SH010",
+          "kind": "production",
+          "active": true
+        }
+      ]
+    },
+    "sh020": {
+      "frame_range": [
+        96,
+        192
+      ],
+      "masters": [
+        {
+          "subject_id": "actor",
+          "collection": "MASTER_actor",
+          "blend_path": "../../assets/actor_proxy.blend"
+        }
+      ],
+      "world": {
+        "collection": "WORLD_main",
+        "blend_path": "../../worlds/world_W1.blend"
+      },
+      "cameras": [
+        {
+          "id": "CAM_SH020",
+          "kind": "production",
+          "active": true
+        }
+      ]
+    },
+    "sh030": {
+      "frame_range": [
+        192,
+        264
+      ],
+      "masters": [
+        {
+          "subject_id": "actor",
+          "collection": "MASTER_actor",
+          "blend_path": "../../assets/actor_proxy.blend"
+        }
+      ],
+      "world": {
+        "collection": "WORLD_main",
+        "blend_path": "../../worlds/world_W1.blend"
+      },
+      "cameras": [
+        {
+          "id": "CAM_SH030",
+          "kind": "production",
+          "active": true
+        }
+      ]
+    }
+  }
+}
