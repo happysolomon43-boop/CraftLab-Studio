@@ -125,13 +125,46 @@ def _set_if_has(obj: Any, attr: str, value: Any) -> bool:
     return False
 
 
-def _keyframe_attr(obj: Any, data_path: str, frame: int) -> None:
-    if hasattr(obj, "keyframe_insert"):
-        obj.keyframe_insert(data_path=data_path, frame=int(frame))
+def _ensure_editable_override(id_block: Any, *, create_anim: bool = False) -> None:
+    """Clear Blender 5.3.1 is_system_override=True and ensure animation_data exists before editing/keyframing."""
+    if id_block is None:
+        return
+    ovr = getattr(id_block, "override_library", None)
+    if ovr is not None and hasattr(ovr, "is_system_override"):
+        ovr.is_system_override = False
+    if create_anim and getattr(id_block, "animation_data", None) is None and hasattr(id_block, "animation_data_create"):
+        id_block.animation_data_create()
+
+
+def _ensure_editable_data(obj: Any, *, create_anim: bool = False) -> Any:
+    """Ensure a linked datablock (e.g. LIGHT_*/CAMERA) has a local library override before keyframing."""
+    data = getattr(obj, "data", None)
+    if data is None:
+        return None
+    if (
+        getattr(data, "library", None) is not None
+        and getattr(data, "override_library", None) is None
+        and hasattr(data, "override_create")
+    ):
+        data = data.override_create(remap_local_usages=True)
+        if getattr(obj, "data", None) is not data and hasattr(obj, "data"):
+            try:
+                obj.data = data
+            except (AttributeError, TypeError):
+                pass
+    _ensure_editable_override(data, create_anim=create_anim)
+    return data
+
+
+def _keyframe_attr(id_block: Any, data_path: str, frame: int) -> None:
+    _ensure_editable_override(id_block, create_anim=True)
+    if hasattr(id_block, "keyframe_insert"):
+        id_block.keyframe_insert(data_path=data_path, frame=int(frame))
 
 
 def _apply_object_transform_state(obj: Any, entry: dict[str, Any], frame: int | None = None) -> None:
     """Apply transform/visibility/energy fields from a track key or state delta onto a Blender object."""
+    _ensure_editable_override(obj, create_anim=frame is not None)
     if "location" in entry and entry["location"] is not None:
         loc = entry["location"]
         if hasattr(obj, "location"):
@@ -183,7 +216,11 @@ def _apply_object_transform_state(obj: Any, entry: dict[str, Any], frame: int | 
         _set_if_has(obj, "hide_render", hidden)
         _set_if_has(obj, "hide_viewport", hidden)
 
-    data = getattr(obj, "data", None)
+    needs_data = any(
+        k in entry and entry[k] is not None
+        for k in ("lens", "energy", "light_on")
+    )
+    data = _ensure_editable_data(obj, create_anim=frame is not None) if needs_data else getattr(obj, "data", None)
     if "lens" in entry and entry["lens"] is not None and data is not None:
         _set_if_has(data, "lens", float(entry["lens"]))
         if frame is not None:
@@ -351,8 +388,7 @@ def _apply_revision_tracks_and_overrides(
                 action = act
                 break
         need(action is not None, f"overrides.actions action datablock missing: {action_name!r}")
-        if getattr(obj, "animation_data", None) is None and hasattr(obj, "animation_data_create"):
-            obj.animation_data_create()
+        _ensure_editable_override(obj, create_anim=True)
         need(getattr(obj, "animation_data", None) is not None, f"Cannot attach action to {target_name!r}")
         obj.animation_data.action = action
         applied_actions.append(f"{target_name}:{action_name}")
@@ -444,16 +480,23 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
         inst.instance_type = "COLLECTION"
         inst.instance_collection = coll
         scene.collection.objects.link(inst)
-        ovr = None
+        created_override = False
         if hasattr(coll, "override_hierarchy_create"):
             try:
-                ovr = coll.override_hierarchy_create(scene, bpy_mod.context.view_layer, reference=inst)
+                coll.override_hierarchy_create(scene, bpy_mod.context.view_layer, reference=inst)
             except TypeError:
-                ovr = coll.override_hierarchy_create(scene, bpy_mod.context.view_layer)
+                coll.override_hierarchy_create(scene, bpy_mod.context.view_layer)
+            created_override = True
         elif hasattr(inst, "override_hierarchy_create"):
-            ovr = inst.override_hierarchy_create(scene, bpy_mod.context.view_layer)
-        if ovr is not None and hasattr(bpy_mod.data.objects, "remove"):
-            bpy_mod.data.objects.remove(inst, do_unlink=True)
+            inst.override_hierarchy_create(scene, bpy_mod.context.view_layer)
+            created_override = True
+        # Blender 5.3.1 override_hierarchy_create() may return None even on success;
+        # always remove the temporary LINK_* instancer so masters are never duplicated at rest pose.
+        if created_override and hasattr(bpy_mod.data.objects, "remove"):
+            if inst.name in bpy_mod.data.objects:
+                bpy_mod.data.objects.remove(inst, do_unlink=True)
+            for obj in getattr(bpy_mod.data, "objects", ()):
+                _ensure_editable_override(obj)
         return compute_relative_blend_path(resolved, rel_base)
 
     for m in revision.get("masters", ()):
