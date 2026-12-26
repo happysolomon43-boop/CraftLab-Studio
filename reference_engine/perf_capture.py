@@ -10,7 +10,9 @@ human pose estimators or GPU weights.
 
 from __future__ import annotations
 
+import copy
 import importlib.util
+import math
 from pathlib import Path
 from typing import Any, Callable
 
@@ -21,38 +23,42 @@ PERF_CAPTURE_SCHEMA = "perf-capture/v1"
 VALID_EPISTEMIC_TAGS = frozenset(t.value for t in EpistemicTag)
 
 
-def has_perf_capture_backend() -> bool:
-    """Return True only if an optional pose-estimation backend is installed."""
+def has_perf_capture_backend(model_path: str | None = None) -> bool:
+    """Return True only when an explicit detector backend or model file is available."""
+    if model_path and Path(model_path).is_file():
+        return True
     for mod in ("mediapipe", "mmpose", "ultralytics", "onnxruntime"):
         if importlib.util.find_spec(mod) is not None:
             return True
     return False
 
 
-def _validate_keypoint_tuple(name: str, val: Any) -> list[Any]:
+def _validate_keypoint_tuple(name: str, val: Any, *, frame_idx: int) -> list[Any]:
     if not isinstance(val, (list, tuple)) or len(val) != 5:
-        raise SchemaError(f"Keypoint {name!r} must be [x, y, z_or_null, conf, epistemic_tag]")
+        raise SchemaError(f"Keypoint {name!r} at frame {frame_idx} must be [x, y, z_or_null, conf, epistemic_tag]")
     x, y, z, conf, tag = val
-    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
-        raise SchemaError(f"Keypoint {name!r} x/y must be numeric")
-    if z is not None and not isinstance(z, (int, float)):
-        raise SchemaError(f"Keypoint {name!r} z must be numeric or null")
-    if not isinstance(conf, (int, float)) or not (0.0 <= float(conf) <= 1.0):
-        raise SchemaError(f"Keypoint {name!r} confidence must be in [0, 1], got {conf!r}")
+    if not (isinstance(x, (int, float)) and math.isfinite(x) and isinstance(y, (int, float)) and math.isfinite(y)):
+        raise SchemaError(f"Keypoint {name!r} at frame {frame_idx} x/y must be finite numbers")
+    if z is not None and not (isinstance(z, (int, float)) and math.isfinite(z)):
+        raise SchemaError(f"Keypoint {name!r} at frame {frame_idx} z must be finite or null")
+    if not (isinstance(conf, (int, float)) and math.isfinite(conf) and 0.0 <= float(conf) <= 1.0):
+        raise SchemaError(f"Keypoint {name!r} at frame {frame_idx} confidence must be in [0, 1], got {conf!r}")
     if not isinstance(tag, str) or tag not in VALID_EPISTEMIC_TAGS:
-        raise SchemaError(f"Keypoint {name!r} invalid epistemic_tag: {tag!r}")
+        raise SchemaError(f"Keypoint {name!r} at frame {frame_idx} invalid epistemic_tag: {tag!r}")
     return [float(x), float(y), (float(z) if z is not None else None), float(conf), tag]
 
 
-def parse_perf_capture(doc: dict[str, Any]) -> dict[str, Any]:
-    """Strictly validate a perf-capture/v1 bundle with arbitrary keypoint_names."""
-    if not isinstance(doc, dict):
-        raise SchemaError("perf_capture document must be a dict")
-    if doc.get("schema") != PERF_CAPTURE_SCHEMA:
-        raise SchemaError(f"Expected schema {PERF_CAPTURE_SCHEMA!r}, got {doc.get('schema')!r}")
+def validate_perf_capture(doc: dict[str, Any]) -> dict[str, Any]:
+    """Strictly validate a species-agnostic perf-capture/v1 document."""
+    if not isinstance(doc, dict) or doc.get("schema") != PERF_CAPTURE_SCHEMA:
+        raise SchemaError(f"Expected schema {PERF_CAPTURE_SCHEMA!r}")
+    if doc.get("status") == "skipped":
+        return copy.deepcopy(doc)
+
     subject_id = doc.get("subject_id")
     if not isinstance(subject_id, str) or not subject_id.strip():
         raise SchemaError("perf_capture.subject_id must be a non-empty string")
+
     kp_names = doc.get("keypoint_names")
     if not isinstance(kp_names, list) or not kp_names or any(not isinstance(n, str) or not n for n in kp_names):
         raise SchemaError("perf_capture.keypoint_names must be a non-empty list of strings")
@@ -68,29 +74,32 @@ def parse_perf_capture(doc: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(edge, (list, tuple)) or len(edge) != 2:
             raise SchemaError(f"Invalid bone_graph edge: {edge!r}")
         a, b = str(edge[0]), str(edge[1])
-        if a not in kp_set or b not in kp_set:
-            raise SchemaError(f"bone_graph edge [{a!r}, {b!r}] references unknown keypoint")
+        if a not in kp_set or b not in kp_set or a == b:
+            raise SchemaError(f"bone_graph edge [{a!r}, {b!r}] references unknown or identical keypoints")
         clean_edges.append([a, b])
 
     raw_frames = doc.get("frames")
     if not isinstance(raw_frames, list):
         raise SchemaError("perf_capture.frames must be a list")
     clean_frames: list[dict[str, Any]] = []
-    prev_pts = None
+    prev_pts: float | None = None
+    prev_idx = -1
     for f in raw_frames:
         if not isinstance(f, dict):
             raise SchemaError("Each perf_capture frame entry must be a dict")
         idx = f.get("frame_idx")
         pts_num = f.get("pts_num")
         pts_den = f.get("pts_den")
-        if type(idx) is not int or idx < 0:
-            raise SchemaError(f"Invalid frame_idx: {idx!r}")
+        if type(idx) is not int or idx <= prev_idx:
+            raise SchemaError(f"Non-monotonic frame_idx: {idx!r}")
         if type(pts_num) is not int or type(pts_den) is not int or pts_den <= 0:
             raise SchemaError(f"Invalid rational PTS for frame {idx}: {pts_num}/{pts_den}")
         pts_val = pts_num / pts_den
         if prev_pts is not None and pts_val <= prev_pts:
             raise SchemaError(f"Non-monotonic PTS in perf_capture at frame {idx}")
         prev_pts = pts_val
+        prev_idx = idx
+
         kps_raw = f.get("keypoints") or {}
         if not isinstance(kps_raw, dict):
             raise SchemaError(f"Frame {idx} keypoints must be a dict")
@@ -98,7 +107,7 @@ def parse_perf_capture(doc: dict[str, Any]) -> dict[str, Any]:
         for kname, kval in kps_raw.items():
             if kname not in kp_set:
                 raise SchemaError(f"Frame {idx} has unknown keypoint {kname!r}")
-            kps_clean[kname] = _validate_keypoint_tuple(kname, kval)
+            kps_clean[kname] = _validate_keypoint_tuple(kname, kval, frame_idx=idx)
         clean_frames.append(
             {
                 "frame_idx": idx,
@@ -117,16 +126,22 @@ def parse_perf_capture(doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def parse_perf_capture(doc: dict[str, Any]) -> dict[str, Any]:
+    """Validate and return a perf-capture/v1 document."""
+    return validate_perf_capture(doc)
+
+
 def fill_occluded_spans(doc: dict[str, Any], *, max_gap_frames: int = 8) -> dict[str, Any]:
     """Linearly interpolate missing interior keypoint spans up to ``max_gap_frames``.
 
     Every filled sample is strictly tagged ``conf=0.0`` and ``epistemic_tag="inferred"``
     so occluded spans never masquerade as observed tracks.
     """
-    parsed = parse_perf_capture(doc)
+    parsed = validate_perf_capture(doc)
+    if parsed.get("status") == "skipped":
+        return parsed
     frames = parsed["frames"]
-    n = len(frames)
-    if n < 3 or max_gap_frames < 1:
+    if len(frames) < 3 or max_gap_frames < 1:
         return parsed
 
     for kp_name in parsed["keypoint_names"]:
@@ -152,7 +167,7 @@ def fill_occluded_spans(doc: dict[str, Any], *, max_gap_frames: int = 8) -> dict
                     0.0,
                     EpistemicTag.INFERRED.value,
                 ]
-    return parsed
+    return validate_perf_capture(parsed)
 
 
 def capture_performance(
@@ -161,15 +176,21 @@ def capture_performance(
     keypoint_names: list[str],
     bone_graph: list[list[str]] | None = None,
     *,
+    model_path: str | None = None,
     backend_fn: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Run optional performance capture or skip cleanly when backends are absent."""
+    """Run optional performance capture or skip cleanly when backend weights are absent."""
     if not keypoint_names:
         raise SchemaError("keypoint_names must be non-empty")
     if backend_fn is not None:
         raw = backend_fn(str(source), subject_id, list(keypoint_names))
-        return parse_perf_capture(raw)
-    if not has_perf_capture_backend():
+        if isinstance(raw, dict):
+            raw.setdefault("schema", PERF_CAPTURE_SCHEMA)
+            raw.setdefault("subject_id", str(subject_id))
+            raw.setdefault("keypoint_names", list(keypoint_names))
+            raw.setdefault("bone_graph", [list(e) for e in (bone_graph or [])])
+            return validate_perf_capture(raw)
+    if not has_perf_capture_backend(model_path):
         return {
             "schema": PERF_CAPTURE_SCHEMA,
             "status": "skipped",
@@ -193,6 +214,7 @@ def capture_performance(
 __all__ = [
     "PERF_CAPTURE_SCHEMA",
     "has_perf_capture_backend",
+    "validate_perf_capture",
     "parse_perf_capture",
     "fill_occluded_spans",
     "capture_performance",
