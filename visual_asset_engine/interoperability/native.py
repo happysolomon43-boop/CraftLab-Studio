@@ -18,6 +18,32 @@ def scalar(x):
 def mat(m):return [scalar(row) for row in m]
 
 
+# Single source of truth for both native adapters. Only self-contained modifiers:
+# node groups, simulations and cache-backed modifiers need signing/pinning first.
+MODIFIERS=frozenset({
+ 'ARMATURE','BEVEL','SUBSURF','MIRROR','SOLIDIFY','TRIANGULATE','WEIGHTED_NORMAL','ARRAY','SCREW',
+ 'DECIMATE','WELD','CAST','SIMPLE_DEFORM','EDGE_SPLIT','BOOLEAN','SKIN','SHRINKWRAP','MULTIRES',
+ 'REMESH','DISPLACE','SURFACE_DEFORM','DATA_TRANSFER','LATTICE','CURVE','CORRECTIVE_SMOOTH',
+})
+
+
+def require_local_modifiers(o,members):
+    """Whitelisted type, and every datablock it points at belongs to the subject."""
+    for m in o.modifiers:
+        require(m.type in MODIFIERS,'Unsupported native modifier '+m.type)
+        for prop in m.bl_rna.properties:
+            if prop.type=='POINTER' and prop.identifier!='rna_type':
+                dep=getattr(m,prop.identifier,None)
+                if dep is not None and hasattr(dep,'id_data') and dep.id_data==dep:
+                    require(dep in members,'External native modifier dependency '+prop.identifier)
+
+
+def material_output_linked(nodes):
+    """An active output with a surface or a volume shader."""
+    return any(n.type=='OUTPUT_MATERIAL' and n.is_active_output and
+               (n.inputs['Surface'].is_linked or n.inputs['Volume'].is_linked) for n in nodes)
+
+
 NODE_PROPS={
  'BSDF_PRINCIPLED':('distribution','subsurface_method'), 'OUTPUT_MATERIAL':('target','is_active_output'),
  'TEX_IMAGE':('interpolation','projection','projection_blend','extension'), 'RGB':(), 'VALUE':(),
@@ -28,6 +54,12 @@ NODE_PROPS={
  'SEPARATE_COLOR':('mode',),'COMBINE_COLOR':('mode',),'SEPRGB':(),'COMBRGB':(),
  'SEPARATE_XYZ':(),'COMBINE_XYZ':(),'EMISSION':(),'BSDF_TRANSPARENT':(),
  'MIX_SHADER':(),'ADD_SHADER':(),'REROUTE':(), 'GAMMA':(), 'INVERT':(),
+ 'PRINCIPLED_VOLUME':(), 'VOLUME_SCATTER':('phase',), 'VOLUME_ABSORPTION':(), 'VOLUME_INFO':(),
+ 'BLACKBODY':(), 'FRESNEL':(), 'LAYER_WEIGHT':(), 'AMBIENT_OCCLUSION':('samples','inside','only_local'),
+ 'DISPLACEMENT':('space',), 'VECTOR_DISPLACEMENT':('space',), 'SUBSURFACE_SCATTERING':('falloff',),
+ 'NEW_GEOMETRY':(), 'SHADERTORGB':(), 'BSDF_TOON':('component',), 'OBJECT_INFO':(), 'LIGHT_PATH':(),
+ 'CAMERA':(), 'VECT_TRANSFORM':('vector_type','convert_from','convert_to'), 'HAIR_INFO':(),
+ 'BSDF_HAIR_PRINCIPLED':('model','parametrization'),
 }
 
 
@@ -50,7 +82,7 @@ def material_signature(m):
         if n.type=='TEX_IMAGE':row['image']=image_signature(n.image)
         nodes.append(row)
     links=sorted([[l.from_node.name,l.from_socket.identifier,l.to_node.name,l.to_socket.identifier] for l in tree.links])
-    require(any(n.type=='OUTPUT_MATERIAL' and n.is_active_output and n.inputs['Surface'].is_linked for n in tree.nodes),'Missing linked active material surface')
+    require(material_output_linked(tree.nodes),'Missing linked active material output')
     fields=('diffuse_color','metallic','roughness','surface_render_method','use_backface_culling','use_backface_culling_shadow','use_backface_culling_lightprobe','use_transparency_overlap','displacement_method')
     return {'name':m.name,'settings':{k:scalar(getattr(m,k)) for k in fields if hasattr(m,k)},'nodes':nodes,'links':links}
 
@@ -96,7 +128,7 @@ def supported_scene(bpy):
         require(o.parent is None or o.parent.name in scene.objects,'Parent is outside subject')
         require(not o.animation_data or not o.animation_data.drivers,'Drivers require specialized adapter')
         if o.type=='MESH':
-            require(all(m.type in ('ARMATURE','BEVEL','SUBSURF','MIRROR','SOLIDIFY','TRIANGULATE','WEIGHTED_NORMAL') for m in o.modifiers),'Unsupported native modifier')
+            require_local_modifiers(o,set(scene.objects))
             require(all(s.link=='DATA' and s.material is not None for s in o.material_slots),'Object-overridden or empty material slot unsupported')
             require(not o.data.shape_keys or not o.data.shape_keys.animation_data or not o.data.shape_keys.animation_data.drivers,'Shape key drivers unsupported')
     return scene

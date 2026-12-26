@@ -14,8 +14,8 @@ from visual_asset_engine.interoperability import native as I
 from visual_asset_engine.interoperability.coordinates import validate as coordinates
 
 GEOMETRY={'MESH','CURVE','FONT','SURFACE','META'}
-MODIFIERS={'ARMATURE','BEVEL','SUBSURF','MIRROR','SOLIDIFY','TRIANGULATE','WEIGHTED_NORMAL','ARRAY','SCREW','DECIMATE','WELD','CAST','SIMPLE_DEFORM','EDGE_SPLIT'}
-NODE_PROPS={**I.NODE_PROPS,'TEX_NOISE':('noise_dimensions','noise_type','normalize'), 'HUE_SAT':(), 'MAP_RANGE':('data_type','interpolation_type','clamp'), 'VALTORGB':(), 'TEX_WAVE':('wave_type','bands_direction','rings_direction','wave_profile'), 'TEX_VORONOI':('voronoi_dimensions','distance','feature','normalize'), 'TEX_GRADIENT':('gradient_type',), 'TEX_CHECKER':(), 'TEX_BRICK':('offset','offset_frequency','squash','squash_frequency'), 'TEX_WHITE_NOISE':('noise_dimensions',), 'TEX_MAGIC':('turbulence_depth',), 'BSDF_DIFFUSE':(), 'BSDF_GLASS':('distribution',), 'BSDF_REFRACTION':('distribution',), 'BSDF_GLOSSY':('distribution',), 'GROUP':(), 'GROUP_INPUT':(), 'GROUP_OUTPUT':('is_active_output',), 'ATTRIBUTE':('attribute_type','attribute_name'), 'VERTEX_COLOR':('layer_name',)}
+MODIFIERS=I.MODIFIERS
+NODE_PROPS={**I.NODE_PROPS,'TEX_NOISE':('noise_dimensions','noise_type','normalize'), 'HUE_SAT':(), 'MAP_RANGE':('data_type','interpolation_type','clamp'), 'VALTORGB':(), 'TEX_WAVE':('wave_type','bands_direction','rings_direction','wave_profile'), 'TEX_VORONOI':('voronoi_dimensions','distance','feature','normalize'), 'TEX_GRADIENT':('gradient_type',), 'TEX_CHECKER':(), 'TEX_BRICK':('offset','offset_frequency','squash','squash_frequency'), 'TEX_WHITE_NOISE':('noise_dimensions',), 'TEX_MAGIC':('turbulence_depth',), 'BSDF_DIFFUSE':(), 'BSDF_GLASS':('distribution',), 'BSDF_REFRACTION':('distribution',), 'BSDF_GLOSSY':('distribution',), 'GROUP':(), 'GROUP_INPUT':(), 'GROUP_OUTPUT':('is_active_output',), 'ATTRIBUTE':('attribute_type','attribute_name'), 'VERTEX_COLOR':('layer_name',), 'CURVE_RGB':()}
 
 
 def scalar(v):return I.scalar(v)
@@ -37,6 +37,8 @@ def tree_signature(nt,stack=(),budget=None):
             sig=I.image_signature(n.image);sig.pop('name');row['image']=sig
         if n.type=='VALTORGB':
             ramp=n.color_ramp;row['ramp']={'mode':ramp.color_mode,'hue':ramp.hue_interpolation,'interpolation':ramp.interpolation,'elements':[[scalar(e.position),scalar(e.color)] for e in ramp.elements]}
+        if n.type=='CURVE_RGB':
+            cm=n.mapping;row['curves']={'clip':bool(cm.use_clip),'extend':cm.extend,'black':scalar(cm.black_level),'white':scalar(cm.white_level),'points':[[[scalar(p.location),p.handle_type] for p in cv.points] for cv in cm.curves]}
         if n.type=='GROUP':row['group']=tree_signature(n.node_tree,(*stack,nt),budget)
         nodes.append(row)
     interface=[]
@@ -49,7 +51,7 @@ def tree_signature(nt,stack=(),budget=None):
 def mat_signature(m):
     K.need(m is not None and not m.library and m.use_nodes and m.node_tree,'Native material must have a local shader graph')
     nt=m.node_tree;graph=tree_signature(nt)
-    K.need(any(n.type=='OUTPUT_MATERIAL' and n.is_active_output and n.inputs['Surface'].is_linked for n in nt.nodes),'Native material has no active surface')
+    K.need(I.material_output_linked(nt.nodes),'Native material has no active surface or volume')
     return {'settings':{k:scalar(getattr(m,k)) for k in ('diffuse_color','metallic','roughness','surface_render_method','use_backface_culling','use_backface_culling_shadow','use_backface_culling_lightprobe','use_transparency_overlap','displacement_method') if hasattr(m,k)},**graph}
 
 
@@ -184,14 +186,7 @@ def validate_objects(objects):
         K.need(o.instance_type=='NONE' and not o.particle_systems and not o.constraints and not o.hide_render,'Unsupported source instance, particle system, constraint or hidden object')
         if o.type=='ARMATURE':K.need(not any(b.constraints for b in o.pose.bones),'Source bone constraints require a specialized adapter')
         if o.type in GEOMETRY:
-            for m in o.modifiers:
-                K.need(m.type in MODIFIERS,'Unsupported native modifier '+m.type)
-                for prop in m.bl_rna.properties:
-                    if prop.type=='POINTER' and prop.identifier!='rna_type':
-                        dep=getattr(m,prop.identifier,None)
-                        # Only references to a managed object may enter a local modifier.
-                        if dep is not None and hasattr(dep,'id_data') and dep.id_data==dep:
-                            K.need(dep in members,'External native modifier dependency '+prop.identifier)
+            I.require_local_modifiers(o,members)
             K.need(all(s.link=='DATA' and s.material is not None for s in o.material_slots),'Empty or object-overridden native material slot')
             if o.type=='FONT':
                 for font in (o.data.font,o.data.font_bold,o.data.font_italic,o.data.font_bold_italic):
@@ -212,8 +207,10 @@ def content_value(o):
     def source(sock):
         K.need(len(sock.links)==1,'Ambiguous native panel shader link');return sock.links[0].from_node
     n=source(bs.inputs['Base Color']);seen=set()
-    while n.type=='MIX_RGB':
-        K.need(n.name not in seen and n.name.startswith('Select_') and not n.inputs[0].is_linked and (abs(n.inputs[0].default_value)<=1e-6 or abs(n.inputs[0].default_value-1)<=1e-6),'Native panel state is not discrete');seen.add(n.name);n=source(n.inputs[2 if n.inputs[0].default_value>.5 else 1])
+    # Legacy MixRGB sockets are (factor, A, B) = 0,1,2; ShaderNodeMix in RGBA mode uses 0,6,7.
+    while n.type=='MIX_RGB' or (n.type=='MIX' and n.data_type=='RGBA'):
+        K.need(n.name not in seen and n.name.startswith('Select_') and not n.inputs[0].is_linked and (abs(n.inputs[0].default_value)<=1e-6 or abs(n.inputs[0].default_value-1)<=1e-6),'Native panel state is not discrete');seen.add(n.name)
+        a,b=(1,2) if n.type=='MIX_RGB' else (6,7);n=source(n.inputs[b if n.inputs[0].default_value>.5 else a])
     K.need(n.type=='TEX_IMAGE' and (n.name=='Artwork' or n.name.startswith('State_')),'Native panel lost exact image chain')
     return {'image_sha256':I.image_signature(n.image)['sha256']}
 
@@ -251,7 +248,7 @@ def sample(bpy,by,coords,shift,head,content_ids,frame,*,capture_state=None):
 def sample_all(bpy,by,coords,shift,head,content_ids,frames):
     surfaces=[];rows=[];nv=nt=0
     for f in frames:
-        surface,row=sample(bpy,by,coords,shift,head,content_ids,f);a,b,_=P.surface_frame(surface);nv+=a;nt+=b;K.need(nv<=P.MAX_VERTICES and nt<=P.MAX_TRIANGLES,'Native evaluated sequence exceeds publication budget');surfaces.append(surface);rows.append(row)
+        surface,row=sample(bpy,by,coords,shift,head,content_ids,f);a,b,_=P.surface_frame(surface);nv+=a;nt+=b;K.need(nv<=P.MAX_SEQUENCE_VERTICES and nt<=P.MAX_SEQUENCE_TRIANGLES,'Native evaluated sequence exceeds publication budget');surfaces.append(surface);rows.append(row)
     return surfaces,rows
 
 

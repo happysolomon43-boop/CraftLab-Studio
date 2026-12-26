@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-3 — donor repair core
+- **Last Completed:** `P05` MI-4 — shared publication whitelist (partial `P05.2`)
 - **Next Active:** `P05` — remaining work packages
-- **Active Sub-Step:** `P05.1` Layer 3 + `native.py` node/UV/light fixes; `P05.2` shared whitelist; `P05.3` `sculpt_pipeline.py`; `P05.4` rest of donor repair, `uv_bake.py`, Forma parity
+- **Active Sub-Step:** `P05.2` deferred items (MI-4 row); `P05.1` Layer 3 + `native.py` node/UV/light fixes; `P05.3` `sculpt_pipeline.py`, geometry checks; `P05.4` rest of donor repair, `uv_bake.py`, Forma parity
 - **Open Blockers:** Blender 5.x+ unavailable on this VM; `P05` cannot be marked `done` without live verification
 - **Last Updated (UTC):** 2026-12-26
 
@@ -23,7 +23,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | `M1` | **Early Proof Film** (`8–12 s` shared-world proxy scene) | `done` | `projects/m1_proof/m1_proxy.mp4` + `DEFECTS.md` | Reverse angle must preserve changed prop/door state | 2026-12-26 |
 | `P03` | Full-Res Intake, `rea-video` Pruning & 4-Value Masks | `done` | `test_intake_observations` `19/19`; 7/8 full suites green | `mask_0_64_128_255` + `ObservationSet` (`224d8a8`) | 2026-12-26 |
 | `P04` | Creative Director, `ProductionBreakdown` & `studio_registry/` | `done` | `test_p04`+`layer_dag`+`creative` `71/71`; `core` (`cap` `34`, `perf` `19`/1 skip, `sys` `23`); `docs_contracts` `9/9`; `editorial_audio` `117/117`; `arch` `20/20`; `doctor --offline-core` OK; `scan-leaks rrs` `0` hits / `3,060` files | Harvested & deleted `tool_selection`, `capability_utilization`, `contracts`, `planner`/`automatic`/`staging`/`brief` | 2026-12-26 |
-| `P05` | Sandboxed `bpy`, `S0–S5` Sculpt, Donor Repair & UV Bake | `in_progress` | MI-1..MI-3 (see log) | Keep `trusted_scripts` gate until Layer 3 | 2026-12-26 |
+| `P05` | Sandboxed `bpy`, `S0–S5` Sculpt, Donor Repair & UV Bake | `in_progress` | MI-1..MI-4 (see log) | Keep `trusted_scripts` gate until Layer 3 | 2026-12-26 |
 | `P06` | Hard-Surface, 3-Tier Props, Garments & Stylized Mediums | `todo` | — | `SW` `0.08`/`0.25` default + story overrides | — |
 | `P07` | Layered World Building (`W0–W6`), Path B & `StateDelta` | `todo` | — | Optional `M1` world refresh after exit | — |
 | `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `todo` | — | Keep `world_engine/blender_backend.py` | — |
@@ -62,6 +62,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-26 | `P05` | MI-2 small fixes: BVH cache clear used wrong module name; sliver-triangle division in `closest()`/`transfer()`; typed `CorrespondenceError`; linear-light review compositing; `diagnostic_resolution` cap 2048 | `construction_modelkit.py`, `topology_transfer.py`, `surface_fit.py`, `render_views.py`, `specification.py`, `tests/assets/test_p05_fixes.py` | `tests/assets` PASS (`417`, `25` skip); `tests/core` PASS (`304`, `3` skip) | `BVHTree` + normal-cone transfer and clay default still todo; live Blender unverified (kit and renderer changes) |
 | 2026-12-26 | `P05` | Repaired 2 `worlds_look` errors left by P04: stale `tool_selection` import; deleted obsolete `timed_effects` cross-cut test (feature removed from `atelier.py` v2) | `tests/worlds_look/{test_native_authoring,test_feature_bindings}.py`, `PHYSICS_README.md` | `tests/worlds_look` PASS (`145`, `2` skip); `docs_contracts` PASS (`9`) | P04 row did not list `worlds_look`; `docs/directing_contract.md` T9 still names schema `v1` |
 | 2026-12-26 | `P05` | MI-3 (`P05.4` part): `donor_repair.py` pure-NumPy core (welded topology map, edge-path geodesic zones, boundary-pinned Taubin); session verification | `visual_asset_engine/modeling/donor_repair.py`, `tests/assets/test_donor_repair.py` | `assets` `422` (`25` skip), `core` `304` (`3` skip), `worlds_look` `145` (`2` skip), `rig_motion_fx` `73`, `editorial_audio` `117`, `docs_contracts` `9`, `tests_contact_craft` `41`, `tests_starter` `26`: all PASS; `scan-leaks rrs` `0` hits / `2,895` files | Todo: custom-normal rotation, ARAP/cage fit, `.glb`/`.blend` donor intake; delivered as patch scripts (no push credentials in this session) |
+| 2026-12-26 | `P05` | MI-4 (`P05.2` part): one shared modifier/node whitelist, dependency check now also in interop, volume-only outputs, RGBA `Mix` panel reader, per-frame surface budget (sequence cap `8M` verts / `16M` tris) | `interoperability/native.py`, `construction/{native_publication,publication}.py`, `tests/assets/test_publication_whitelist.py` | `assets` `429` (`25` skip), `core` `304` (`3` skip), `worlds_look` `145` (`2` skip), `rig_motion_fx` `73`, `editorial_audio` `117`, `docs_contracts` `9`, `tests_contact_craft` `41`, `tests_starter` `26`: all PASS; `scan-leaks rrs` `0` hits; live Blender unverified | Plan node names corrected to Blender ids (`PRINCIPLED_VOLUME`, `SHADERTORGB`, `VECT_TRANSFORM`). Deferred: `NODES`/sim/cache modifiers, non-mesh geometry, UDIM, `world_master`, drivers/NLA, binary sequence caches, `native.py` `MixRGB` migration (`MIX_RGB` kept) |
 
 ---
 

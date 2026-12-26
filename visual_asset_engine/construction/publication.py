@@ -16,8 +16,11 @@ KINDS={'prop','set','articulated_rig'}
 FILES={'model.blend','native_receipt.json','lineage.json','source_inputs.zip','surfaces.json'}
 MAX_FRAMES = int(os.environ.get("STUDIO_MAX_FRAMES", "108000"))
 DEFAULT_CHUNK_FRAMES = 120
-MAX_VERTICES=2_000_000
-MAX_TRIANGLES=4_000_000
+MAX_VERTICES=2_000_000   # per evaluated frame
+MAX_TRIANGLES=4_000_000  # per evaluated frame
+# Whole-sequence bound while surfaces are still stored as in-memory JSON.
+MAX_SEQUENCE_VERTICES=8_000_000
+MAX_SEQUENCE_TRIANGLES=16_000_000
 MAX_BYTES=2*1024**3
 
 
@@ -116,7 +119,7 @@ def verify_receipt(receipt,surfaces,model_sha):
     K.fields(surfaces,('schema','frames'));K.need(surfaces['schema']=='studio-native-surfaces/v1','Invalid surface evidence');rows=receipt['frames'];samples=surfaces['frames'];fs=local_frames(t);K.need(isinstance(rows,list) and isinstance(samples,list) and [r['frame'] for r in rows]==[r['frame'] for r in samples]==fs,'Incomplete native evaluated frame coverage')
     count=tri=0;boxes=[]
     for r,s in zip(rows,samples):
-        K.fields(r,('frame','surface_sha256','state_sha256','bounds','head','content'));K.sha(r['state_sha256']);K.need(r['surface_sha256']==K.canonical(s),'Native surface sample differs');a,b,box=surface_frame(s);count+=a;tri+=b;K.need(count<=MAX_VERTICES and tri<=MAX_TRIANGLES,'Aggregate native surface budget exceeded');K.need(set(s['components'])=={n for n,k in cs.items() if k in ('MESH','CURVE','FONT','SURFACE','META')},'Evaluated component membership differs');K.need(r['bounds']==box,'Native evaluated bounds differ');boxes.append(box)
+        K.fields(r,('frame','surface_sha256','state_sha256','bounds','head','content'));K.sha(r['state_sha256']);K.need(r['surface_sha256']==K.canonical(s),'Native surface sample differs');a,b,box=surface_frame(s);count+=a;tri+=b;K.need(count<=MAX_SEQUENCE_VERTICES and tri<=MAX_SEQUENCE_TRIANGLES,'Aggregate native surface budget exceeded');K.need(set(s['components'])=={n for n,k in cs.items() if k in ('MESH','CURVE','FONT','SURFACE','META')},'Evaluated component membership differs');K.need(r['bounds']==box,'Native evaluated bounds differ');boxes.append(box)
         if receipt['head'] is not None:vector(r['head']);K.need(all(a-1e-5<=v<=b+1e-5 for a,b,v in zip(*box,r['head'])),'Actor head is outside evaluated geometry')
         else:K.need(r['head'] is None,'Unexpected head sample')
         K.need(isinstance(r['content'],dict) and set(r['content'])==set(receipt['source_content']),'Invalid native content samples')
