@@ -8,7 +8,7 @@ from fractions import Fraction
 import argparse, copy, hashlib, html, json, shutil, subprocess, tempfile, zipfile
 from reference_engine.common import ROOT, project, digest, identifier, write
 from production_engine import kernel
-from . import specification as spec, evidence, assertions, techniques
+from . import specification as spec, evidence, assertions, techniques, isolation
 from .contracts import require, fields, rel, file, sha, canonical, STAGES, rows
 from visual_asset_engine.interoperability import coordinates
 from production_engine.time_contracts import camera_at, dialogue_evidence, encode_movie as encode
@@ -111,15 +111,25 @@ def snapshot_inputs(ctx,stage):
     return originals,scan(inputs,exclude=())
 
 
-def native_worker(stage,job,timeout):
+def native_worker(stage,job,timeout,*,confine=None):
+    """Run one construction job. `confine` = {'read','write','scratch'} applies the Layer 3 OS sandbox."""
     from visual_asset_engine.modeling.native_host import command
     from blender_runtime import executable_identity,require_version,run_native
     args=command();args.insert(1,'--background');identity=executable_identity(args[0]);exe=Path(identity['executable']);binary=digest(exe)
     request=stage/'worker_request.json';write(request,job)
+    argv=args+['--python-exit-code','1','--python',str(ROOT/'blender/studio_construction_worker.py'),'--',str(request)];env=None
+    if confine:
+        argv=isolation.wrap([str(exe),*argv[1:]],read=isolation.runtime_read_paths(exe,ROOT)+[str(p) for p in confine['read']],write=[*confine['write'],confine['scratch']],limits=isolation.default_limits(timeout),listing=[ROOT])
+        env=isolation.minimal_env(confine['scratch'])
+    log_name='blender.log' if job['operation']!='verify_candidate' else 'blender_verify.log'
     try:
-        with (stage/'blender.log').open('w',encoding='utf8') as log:
-            run_native(args+['--python-exit-code','1','--python',str(ROOT/'blender/studio_construction_worker.py'),'--',str(request)],cwd=stage,stdout=log,stderr=subprocess.STDOUT,timeout=timeout,check=True)
+        with (stage/log_name).open('w',encoding='utf8') as log:
+            try:run_native(argv,cwd=stage,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=timeout,check=True)
+            except subprocess.CalledProcessError as exc:
+                if not confine:raise
+                raise RuntimeError(f'Sandboxed worker exited {exc.returncode}; see {log_name}') from None
         require(digest(exe)==binary,'Configured Blender binary changed during construction')
+        if job['operation']=='verify_candidate':return {'version':identity['version'],'sha256':binary}
         receipt=kernel.read(stage/'native_receipt.json');require_version(receipt['runtime']);require(receipt['runtime']==identity['version'],'Native runtime differs from configured executable')
         return {'version':identity['version'],'sha256':binary}
     finally:request.unlink(missing_ok=True)
@@ -158,6 +168,31 @@ def validate_native(stage,local_stage,d,c,runtime):
     return receipt
 
 
+def custom_authorization(compiled,allow_trusted_scripts):
+    """Decide how custom builder Python may run. Returns None when the recipe has none.
+
+    With the OS sandbox available no extra authorization is needed. Without it the run
+    fails closed unless the operator explicitly accepts layers 1-2 only.
+    """
+    if not any(c['kind']=='custom' for c in compiled['components']):return None
+    host=isolation.probe()
+    require(host['enforced'] or allow_trusted_scripts is True,f"Custom Python needs OS isolation that this host lacks ({host['reason']}); review the script and pass --allow-trusted-scripts to run it without")
+    return {'filesystem':host['filesystem'] if host['enforced'] else 'none','landlock_abi':host['landlock_abi'],'sandbox_net_isolation':host['sandbox_net_isolation'] if host['enforced'] else 'audit_hook_fallback','enforced':host['enforced'],'authorized_without_isolation':not host['enforced']}
+
+
+def build_confined(temp,work,stage,timeout,inputs):
+    """Run custom builders against a sealed read-only input copy, then re-check the saved file in a fresh process."""
+    sealed=temp/'sealed';shutil.copytree(work/'inputs',sealed);scratch=temp/'scratch';scratch.mkdir()
+    runtime=native_worker(work,{'operation':'build','snapshot':str(sealed),'output':str(work),'stage':stage},timeout,confine={'read':[sealed],'write':[work],'scratch':scratch})
+    require(scan(sealed,exclude=())==inputs,'Custom execution changed the sealed input snapshot')
+    receipt=kernel.read(work/'native_receipt.json');model=digest(work/'model.blend')
+    check=temp/'verify';check.mkdir();result=check/'result.json'
+    native_worker(work,{'operation':'verify_candidate','model':str(work/'model.blend'),'output':str(result),'max_verts':kernel.read(work/'inputs/specification.json')['geometry'].get('max_verts',250000)},timeout,confine={'read':[work],'write':[],'scratch':check})
+    report=kernel.read(result);require(digest(work/'model.blend')==model,'Candidate changed during fresh-process verification')
+    require(report['geometry_sha256']==receipt['geometry_sha256'],'Candidate geometry differs when reopened in a fresh process')
+    return runtime
+
+
 def candidate_path(root,subject,run_id):
     identifier(subject);identifier(run_id);return rel(root,f'{STORE}/{subject}/{run_id}')
 
@@ -169,19 +204,20 @@ def build(root,request_path,stage,run_id,*,timeout=1800,allow_trusted_scripts=Fa
         exploration=None
         if _trial is not None:
             raise ValueError('Engineering trial workflow superseded in P01; use build/verify directly')
-        require(not ctx['blockers'],'; '.join(ctx['blockers']));require(stage in ctx['stages'],'Stage is not applicable');require(not d.get('trusted_scripts') or allow_trusted_scripts is True,'Trusted custom Python requires explicit execution authorization')
+        require(not ctx['blockers'],'; '.join(ctx['blockers']));require(stage in ctx['stages'],'Stage is not applicable');sandbox=custom_authorization(c,allow_trusted_scripts)
         if stage=='final' and d['purpose']=='animation':require(c['source'].get('rigs') or any(a['kind']=='motion' for r in d['requirements'] if r['mandatory'] for a in r.get('assertions',[])),'Animation requires authored rig or declared custom performance')
         out=candidate_path(root,subject,run_id) if exploration is None else rel(root,f'{TRIALS}/{subject}/{run_id}');require(not out.exists(),'Construction candidate ID already exists');out.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='.construction-',dir=out.parent) as temp:
             work=Path(temp)/'candidate';work.mkdir();originals,inputs=snapshot_inputs(ctx,work);tk=toolkit_hash();status='failed';runtime=None;error=None
             try:
-                runtime=native_worker(work,{'operation':'build','snapshot':str(work/'inputs'),'output':str(work),'stage':stage},timeout)
+                if sandbox and sandbox['enforced']:runtime=build_confined(Path(temp),work,stage,timeout,inputs)
+                else:runtime=native_worker(work,{'operation':'build','snapshot':str(work/'inputs'),'output':str(work),'stage':stage},timeout)
                 receipt=validate_native(work,stage,d,c,runtime)
                 if receipt['sequence'] and d['render'].get('movie'):write(work/'movie.json',encode(c['timeline'],work/'frames',work/'inputs',work/'movie.mp4'))
                 require(scan(work/'inputs',exclude=())==inputs,'Native execution changed source snapshot');require(all(digest(input_file(root,p))==h for p,h in originals.items()),'Original construction inputs changed');require(toolkit_hash()==tk,'Construction toolkit changed during run');s,_=kernel.load(root);require(s['contract_sha256']==ctx['kernel']['contract_sha256'] and s['generation']==ctx['kernel']['generation'],'Production contract/state changed during construction');kernel.authority_current(root,s['contract'],s['native_metadata_sha256'],s['native_reference_sha256']);status='construction_candidate'
             except (ValueError,OSError,RuntimeError,KeyError,TypeError,IndexError,ImportError,subprocess.SubprocessError,SystemExit) as exc:
                 error=str(exc) or type(exc).__name__;(work/'failure.txt').write_text(error+'\n',encoding='utf8')
-            manifest={'schema':BUNDLE,'subject':subject,'run':run_id,'stage':stage,'status':status,'contract_sha256':ctx['kernel']['contract_sha256'],'generation':ctx['kernel']['generation'],'request_path':request_path,'spec_path':ctx['spec_path'],'originals':originals,'snapshot_files':inputs,'toolkit_sha256':tk,'clock':ctx['clock'],'coordinates_to_studs':ctx['coordinates'],'requirement_map':ctx['request']['requirement_map'],'review_obligations':checks_for(d,c,stage,ctx['stages']),'runtime':runtime,'error':error,'files':scan(work),'production_accepted':False}
+            manifest={'schema':BUNDLE,'subject':subject,'run':run_id,'stage':stage,'status':status,'contract_sha256':ctx['kernel']['contract_sha256'],'generation':ctx['kernel']['generation'],'request_path':request_path,'spec_path':ctx['spec_path'],'originals':originals,'snapshot_files':inputs,'toolkit_sha256':tk,'clock':ctx['clock'],'coordinates_to_studs':ctx['coordinates'],'requirement_map':ctx['request']['requirement_map'],'review_obligations':checks_for(d,c,stage,ctx['stages']),'runtime':runtime,'sandbox':sandbox,'error':error,'files':scan(work),'production_accepted':False}
             write(work/'manifest.json',manifest);require(not out.exists(),'Construction destination appeared');work.rename(out)
         manifest_sha=digest(out/'manifest.json')
         return {'path':out.relative_to(root).as_posix(),'status':status,'error':error,'production_accepted':False,'manifest_sha256':manifest_sha,'generation':kernel.load(root)[0]['generation']}

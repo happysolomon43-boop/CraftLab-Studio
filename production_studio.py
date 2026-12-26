@@ -146,6 +146,15 @@ def _run_doctor(*, offline_core: bool = False) -> tuple[bool, dict[str, Any], li
     else:
         warnings.append("Blender 5.x+ unavailable on this host; native 3D render gates require Blender.")
 
+    from visual_asset_engine.construction import isolation
+
+    builder_sandbox = isolation.probe()
+    if not builder_sandbox["enforced"]:
+        warnings.append(
+            f"Custom builder OS sandbox unavailable ({builder_sandbox['reason']}); "
+            "custom recipes need --allow-trusted-scripts on this host."
+        )
+
     forma_present = (ROOT / "vendor" / "forma").is_dir()
     core_ok = (
         py_ok
@@ -174,6 +183,8 @@ def _run_doctor(*, offline_core: bool = False) -> tuple[bool, dict[str, Any], li
         "blender_available": bool(blender),
         "host_profile": host_profile,
         "blender_source": source_info(),
+        "builder_sandbox": builder_sandbox,
+        "sandbox_net_isolation": builder_sandbox["sandbox_net_isolation"],
         "optional_forma_present": forma_present,
         "offline_core_ok": core_ok,
         "mode": "offline-core" if offline_core else "full",
