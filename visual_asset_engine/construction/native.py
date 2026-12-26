@@ -94,13 +94,13 @@ def build(root,compiled,stage,host=None):
         elif kind=='profile':o=mk.extrude_profile(n,c['points'],c['depth'],pos,rot,coll=coll)
         elif kind=='tube':o=mk.tube(n,c['points'],c['radius'],location=pos,coll=coll);o.rotation_euler=Euler([math.radians(a) for a in rot])
         elif kind=='mesh':
-            edited=compiled.get('edited',{}).get(n);authored=c.get('uvs',c.get('corner_uvs'))
+            edited=compiled.get('edited',{}).get(n);authored=c.get('uvs',c.get('corner_uvs'));per_corner='corner_uvs' in c
             # Authored corner data is in face order, so winding must not be recalculated under it.
             o=mk.mesh_from_data(n,c['vertices'],c['faces'],coll=coll,recalc_normals=edited is None and authored is None);o.location=pos;o.rotation_euler=Euler([math.radians(a) for a in rot])
             if edited is not None:authored=edited['geometry']['uvs']
             if authored is not None:
                 require(len(o.data.polygons)==len(c['faces']),f'{n}: Blender rejected faces, so UVs cannot be matched')
-                set_uvs(o.data,decl.loop_values(authored,[l.vertex_index for l in o.data.loops],len(o.data.vertices)))
+                set_uvs(o.data,decl.loop_values(authored,[l.vertex_index for l in o.data.loops],len(o.data.vertices),per_corner=per_corner))
         elif kind=='text':
             data=bpy.data.curves.new(n,'FONT');data.body=c['body'];data.size=c['size'];data.extrude=c.get('depth',0);data.align_x=c.get('align','CENTER');
             if 'font' in c:data.font=bpy.data.fonts.load(str(file(root,c['font'])))
@@ -123,7 +123,7 @@ def build(root,compiled,stage,host=None):
         else:raise ValueError('Unsupported component '+kind)
         if c.get('uv_projection'):
             if o.type!='MESH':o=mk.convert_to_mesh(o)
-            me=o.data;set_uvs(me,decl.project_uvs([list(v.co) for v in me.vertices],[list(p.vertices) for p in me.polygons],c['uv_projection'],c.get('uv_scale',1)),'ProjectedUV')
+            me=o.data;size=o.scale;set_uvs(me,decl.project_uvs([[v.co[i]*size[i] for i in range(3)] for v in me.vertices],[list(p.vertices) for p in me.polygons],c['uv_projection'],c.get('uv_scale',1)),'ProjectedUV')
         if kind not in ('panel','instance'):mk.assign(o,materials[c['material']])
         if c.get('bevel') and kind not in ('text','panel','instance'):mk.finish(o,bevel=c['bevel'])
         if c.get('smooth'):mk.shade_smooth(o)

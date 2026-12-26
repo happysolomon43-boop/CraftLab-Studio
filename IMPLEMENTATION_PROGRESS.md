@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-6 — `P05.1` recipe, native and modelkit features (verification partial)
-- **Next Active:** `P05` — finish `P05.1` verification and tests, then `P05.2` deferred items
-- **Active Sub-Step:** add tests for `declarative.py`; run native construction and publication tests with live Blender
-- **Open Blockers:** None. Blender 5.3.1 verification runs through the `bpy` module (test-only CLI stand-in, not an official Blender binary)
+- **Last Completed:** `P05` MI-7 — `P05.1` defect fixes and declarative tests
+- **Next Active:** `P05` — `P05.2` deferred whitelist items
+- **Active Sub-Step:** non-mesh sampling, `NODES`/cache modifiers, UDIM, `world_master`, drivers/NLA, binary sequence caches
+- **Open Blockers:** Live Blender verification: no Blender or `bpy` in the session that built MI-7 onward (package installs off)
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -65,7 +65,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-26 | `P05` | MI-4 (`P05.2` part): one shared modifier/node whitelist, dependency check now also in interop, volume-only outputs, RGBA `Mix` panel reader, per-frame surface budget (sequence cap `8M` verts / `16M` tris) | `interoperability/native.py`, `construction/{native_publication,publication}.py`, `tests/assets/test_publication_whitelist.py` | `assets` `429` (`25` skip), `core` `304` (`3` skip), `worlds_look` `145` (`2` skip), `rig_motion_fx` `73`, `editorial_audio` `117`, `docs_contracts` `9`, `tests_contact_craft` `41`, `tests_starter` `26`: all PASS; `scan-leaks rrs` `0` hits; live Blender unverified | Plan node names corrected to Blender ids (`PRINCIPLED_VOLUME`, `SHADERTORGB`, `VECT_TRANSFORM`). Deferred: `NODES`/sim/cache modifiers, non-mesh geometry, UDIM, `world_master`, drivers/NLA, binary sequence caches, `native.py` `MixRGB` migration (`MIX_RGB` kept) |
 | 2026-12-27 | `P05` | MI-5 (`P05.1` Layer 3): `isolation.py` (Landlock allow-list, private network namespace, rlimits, clean env, fail-closed launcher); custom builds use a sealed input copy and a fresh-process geometry re-check; flag-free only when enforced; `doctor` and manifest record it | `construction/{isolation,service}.py`, `blender/studio_construction_worker.py`, `production_studio.py`, handbook, `tests/assets/test_isolation.py` | `test_isolation`+`test_sandbox`+`test_service` `60/60`; live Blender 5.3.1 (`bpy`): kernel blocks outside write/read/network and `libraries.write`; `service.build` with a custom component succeeds, denied import fails | Departure from plan: `--allow-trusted-scripts` drops only the OS-isolation requirement, AST/audit layers always apply. Pathname unix sockets not covered; names (not contents) under studio root are listable |
 | 2026-12-27 | `P05` | MI-6 (`P05.1`): textures on UV-mapped kinds, `scope` component cap, `modifiers[]`, `metaball`/`curve` kinds, `stage_rung`, `ShaderNodeMix`, seam-preserving UVs, 4 light types, 5 kit builders | `construction/{declarative,recipe,native}.py`, `modeling/construction_modelkit.py` | Live Blender 5.3.1 (`bpy`) script: all new kinds, modifiers, UVs, lights and builders build; no new unit tests yet; native construction/publication tests NOT run | Declarative modifiers are self-contained only (boolean/shrinkwrap stay in custom builders); UV-map and shrinkwrap-side fixes applied after the live run |
-
+| 2026-12-27 | `P05` | MI-7 (`P05.1` hardening + tests): fixed corner/vertex UV ambiguity in `loop_values`, textured wall-aperture parts without UVs, `remesh` silently discarding UVs and unbounded remesh cost, box projection ignoring object scale, zero-area cylinder cap UVs, `TypeError` on malformed modifier rows; documented new scene features in `CONTRACTS.md` | `construction/{declarative,recipe,native}.py`, `handbook/CONTRACTS.md`, `tests/assets/test_declarative.py` | `python3 -m unittest tests.assets.test_declarative tests.assets.test_service`: PASS (`58/58`); full suites NOT run (owner instruction) | No Blender/`bpy` in this session: `native.py` changes unverified live; delivered as patch scripts (no commit access) |
 ---
 
 ## Optional `M1` Proof Film Refreshes

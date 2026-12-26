@@ -15,6 +15,7 @@ _SCOPE_CAPS = {'prop': 1024, 'set': MAX_COMPONENTS, 'world': MAX_COMPONENTS}
 MAX_MODIFIERS = 8
 MAX_METABALLS = 512
 MAX_METABALL_CELLS = 8_000_000  # bounds voxel work: (extent / resolution) ** 3
+MAX_REMESH_FACES = 2_000_000
 
 # Self-contained modifiers only: anything that needs a second object belongs in a custom builder.
 _MODIFIER_FIELDS = {
@@ -45,7 +46,7 @@ def validate_modifiers(rows):
     require(isinstance(rows, list) and len(rows) <= MAX_MODIFIERS, f'modifiers: at most {MAX_MODIFIERS} entries')
     copies = 1
     for row in rows:
-        require(isinstance(row, dict) and row.get('type') in _MODIFIER_FIELDS,
+        require(isinstance(row, dict) and isinstance(row.get('type'), str) and row['type'] in _MODIFIER_FIELDS,
                 f'Unknown modifier; choose one of {sorted(_MODIFIER_FIELDS)}')
         kind = row['type']
         required, optional = _MODIFIER_FIELDS[kind]
@@ -63,8 +64,8 @@ def validate_modifiers(rows):
             copies *= 2
         elif kind == 'mirror':
             axes = row['axes']
-            require(isinstance(axes, list) and axes and len(set(axes)) == len(axes)
-                    and all(a in ('x', 'y', 'z') for a in axes), 'mirror axes must be distinct x, y, z')
+            require(isinstance(axes, list) and axes and all(a in ('x', 'y', 'z') for a in axes)
+                    and len(set(axes)) == len(axes), 'mirror axes must be distinct x, y, z')
             copies *= 2 ** len(axes)
         elif kind == 'array':
             copies *= _integer(row['count'], 2, 256, 'array count')
@@ -135,6 +136,22 @@ def validate_light(light_row):
     num(light_row.get('spot_blend', .15), 0, 1)
 
 
+def remesh_face_estimate(dimensions, voxel_size):
+    """Upper estimate of voxel-remesh output: the bounding-box area measured in voxels."""
+    x, y, z = dimensions
+    return math.ceil(2 * (x * y + y * z + x * z) / (voxel_size * voxel_size))
+
+
+def _newell(points):
+    """Unnormalised face normal; robust for concave and non-planar faces."""
+    normal = [0.0, 0.0, 0.0]
+    for p, q in zip(points, points[1:] + points[:1]):
+        normal[0] += (p[1] - q[1]) * (p[2] + q[2])
+        normal[1] += (p[2] - q[2]) * (p[0] + q[0])
+        normal[2] += (p[0] - q[0]) * (p[1] + q[1])
+    return normal
+
+
 def project_uvs(vertices, faces, mode, scale=1.0):
     """One UV pair per face corner, in face order. `scale` is metres per texture tile (box only)."""
     require(mode in PROJECTIONS, f'Unknown UV projection {mode!r}')
@@ -144,12 +161,17 @@ def project_uvs(vertices, faces, mode, scale=1.0):
     out = []
     for face in faces:
         points = [vertices[i] for i in face]
+        if mode == 'cylindrical':
+            normal = _newell(points)
+            length = math.sqrt(sum(n * n for n in normal))
+            if length and abs(normal[2]) > .99 * length:
+                # A cap has no height to unwrap, so it gets a disc-shaped planar chart instead.
+                flip = 1 if normal[2] > 0 else -1
+                out.extend([.5 + flip * (p[0] - center[0]) / span[0], .5 + (p[1] - center[1]) / span[1]]
+                           for p in points)
+                continue
         if mode == 'box':
-            normal = [0.0, 0.0, 0.0]  # Newell: robust for concave and non-planar faces
-            for p, q in zip(points, points[1:] + points[:1]):
-                normal[0] += (p[1] - q[1]) * (p[2] + q[2])
-                normal[1] += (p[2] - q[2]) * (p[0] + q[0])
-                normal[2] += (p[0] - q[0]) * (p[1] + q[1])
+            normal = _newell(points)
             axis = max(range(3), key=lambda a: abs(normal[a]))
             u, v = {0: (1, 2), 1: (0, 2), 2: (0, 1)}[axis]
             # Flip U on back-facing sides so lettering never reads mirrored.
@@ -179,21 +201,27 @@ def project_uvs(vertices, faces, mode, scale=1.0):
     return out
 
 
-def loop_values(values, loop_vertex_indices, vertex_count):
-    """Expand per-vertex or per-corner data to one value per loop, preserving split seams."""
-    loops = len(loop_vertex_indices)
-    if len(values) == vertex_count:
-        return [values[i] for i in loop_vertex_indices]
-    require(len(values) == loops, f'Expected {vertex_count} vertex or {loops} corner values, got {len(values)}')
-    return list(values)
+def loop_values(values, loop_vertex_indices, vertex_count, *, per_corner=False):
+    """One value per loop. The caller names the domain: counts alone cannot tell them apart."""
+    if per_corner:
+        loops = len(loop_vertex_indices)
+        require(len(values) == loops, f'Expected {loops} corner values, got {len(values)}')
+        return list(values)
+    require(len(values) == vertex_count, f'Expected {vertex_count} vertex values, got {len(values)}')
+    return [values[i] for i in loop_vertex_indices]
 
 
 # ---------------------------------------------------------------- Blender
 
 def apply_modifiers(obj, rows):
     """Add a validated non-destructive stack; evaluated geometry is what gets audited."""
+    copies = 1
     for index, row in enumerate(rows):
         kind = row['type']
+        if kind == 'array':
+            copies *= row['count']
+        elif kind == 'mirror':
+            copies *= 2 ** len(row['axes'])
         m = obj.modifiers.new(f'{index:02d}_{kind}', {'subsurf': 'SUBSURF'}.get(kind, kind.upper()))
         if kind == 'bevel':
             m.width, m.segments = row['width'], row.get('segments', 3)
@@ -217,6 +245,12 @@ def apply_modifiers(obj, rows):
         elif kind == 'decimate':
             m.ratio = row['ratio']
         elif kind == 'remesh':
+            # Measured from the mesh itself: Object.dimensions can lag behind a fresh edit.
+            dimensions = [(max(v.co[a] for v in obj.data.vertices) - min(v.co[a] for v in obj.data.vertices))
+                          * abs(obj.scale[a]) for a in range(3)]
+            estimate = remesh_face_estimate(dimensions, row['voxel_size']) * copies
+            require(estimate <= MAX_REMESH_FACES,
+                    f'{obj.name}: voxel_size {row["voxel_size"]} would remesh to about {estimate} faces')
             m.mode, m.voxel_size = 'VOXEL', row['voxel_size']
 
 

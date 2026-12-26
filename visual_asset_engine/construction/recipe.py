@@ -30,7 +30,10 @@ def compile_recipe(root,d):
             require(c.get('material') in materials,f'{k}: missing material')
             if kind!='panel' and 'image' in materials[c['material']]:require('uv_projection' in c or 'uvs' in c or 'corner_uvs' in c or 'foundation' in c or 'surface_fit' in c,f'{k}: textured {kind} needs UVs: set uv_projection, or mesh uvs/corner_uvs')
         require(c.get('stage_rung') is None or c['stage_rung'] in decl.RUNGS,f'{k}: stage_rung must be S0..S5')
-        if 'modifiers' in c:decl.validate_modifiers(c['modifiers'])
+        if 'modifiers' in c:
+            decl.validate_modifiers(c['modifiers'])
+            textured=c.get('material') in materials and 'image' in materials[c['material']]
+            require(not any(m['type']=='remesh' for m in c['modifiers']) or not (textured or set(c)&{'uv_projection','uvs','corner_uvs'}),f'{k}: remesh discards UVs; use it only on untextured components')
         if 'uv_projection' in c:require(c['uv_projection'] in decl.PROJECTIONS and not set(c)&{'uvs','corner_uvs','foundation','surface_fit'},f'{k}: choose one UV source');num(c.get('uv_scale',1),.001,1000)
         require('uv_scale' not in c or c.get('uv_projection')=='box',f'{k}: uv_scale applies to box projection only')
         if kind=='metaball':require(not set(c)&{'bevel'},'Metaball surface takes modifiers, not bevel');decl.validate_metaball(c)
@@ -68,6 +71,7 @@ def compile_recipe(root,d):
                     exact=edited[body['id']]['geometry'] if body['id'] in edited else geometry({'vertices':body['vertices'],'faces':body['faces'],'uvs':None});require(geometry(recipe['body'])==exact,'Surface fit body does not match evaluated scene foundation')
                     result=fit(recipe)
                 edited[k]=result
+                require('image' not in materials[c['material']] or result['geometry'].get('uvs') is not None,f'{k}: textured mesh edit produced no UVs')
                 c={**c,'vertices':result['geometry']['vertices'],'faces':result['geometry']['faces']}
             v=c['vertices'];f=c['faces'];require(3<=len(v)<=250000 and 1<=len(f)<=250000,'Mesh budget');[vec(p) for p in v]
             for face in f:require(isinstance(face,list) and 3<=len(face)<=128 and len(set(face))==len(face) and all(type(i)is int and 0<=i<len(v) for i in face),'Invalid face')
@@ -78,7 +82,7 @@ def compile_recipe(root,d):
             require(isinstance(c.get('openings',[]),list) and len(c.get('openings',[]))<=32,'Invalid aperture array');require(not set(c)&{'position','rotation','parent'},'Wall uses world endpoints/base');num(c.get('base',0),-1000,1000)
             children=wall_parts(c);require(children,'No solid wall cells');logical[k]=[x['id'] for x in children]
             for a in children:
-                require(a['material'] in materials,'Unknown aperture material');out.append({**a,'group':c['group'],'stage':c.get('stage','structure'),'bevel':c.get('bevel',0),**{k:c[k] for k in ('uv_projection','uv_scale','stage_rung') if k in c}})
+                require(a['material'] in materials,'Unknown aperture material');require('image' not in materials[a['material']] or 'uv_projection' in c,f'{k}: textured wall part {a["id"]} needs uv_projection');out.append({**a,'group':c['group'],'stage':c.get('stage','structure'),'bevel':c.get('bevel',0),**{k:c[k] for k in ('uv_projection','uv_scale','stage_rung') if k in c}})
         elif kind=='text':
             text(c['body'],'exact lettering');num(c['size'],.0001,100);num(c.get('depth',0),0,1);require(c.get('align','CENTER') in ('LEFT','CENTER','RIGHT'),'Invalid text alignment')
             if 'font' in c:inputs.add(c['font']);file(root,c['font'])
