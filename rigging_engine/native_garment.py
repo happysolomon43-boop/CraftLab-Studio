@@ -466,13 +466,44 @@ def build_panel_mesh_data(pattern):
                 # Keep boundary corners and interior grid points inside or on panel polygon.
                 cx = px - (min_x + span_x * 0.5)
                 cy = py - (min_y + span_y * 0.5)
+                # Apply dart pinch and pleat fold shaping offsets in local panel coordinates.
+                z_fold = 0.0
+                for dart in p.get('darts', ()):
+                    ax, ay = dart['apex']
+                    dx, dy = px - ax, py - ay
+                    depth = float(dart['depth_m'])
+                    if 0.0 <= dy <= depth or -depth <= dy <= 0.0:
+                        t_d = abs(dy) / max(1e-6, depth)
+                        half_w = max(1e-6, float(dart['width_m']) * 0.5)
+                        if abs(dx) < half_w:
+                            z_fold += (1.0 - abs(dx) / half_w) * t_d * float(dart['width_m']) * 0.35
+                for pleat in p.get('pleats', ()):
+                    x0, y0 = pleat['start']
+                    x1, y1 = pleat['end']
+                    sdx, sdy = x1 - x0, y1 - y0
+                    slen2 = sdx * sdx + sdy * sdy
+                    if slen2 > 1e-12:
+                        proj = max(0.0, min(1.0, ((px - x0) * sdx + (py - y0) * sdy) / slen2))
+                        qx, qy = x0 + proj * sdx, y0 + proj * sdy
+                        dist_p = math.hypot(px - qx, py - qy)
+                        width_p = max(1e-4, float(pleat['depth_m']))
+                        if dist_p < width_p:
+                            if pleat['fold'] == 'knife':
+                                z_fold += (1.0 - dist_p / width_p) * width_p
+                            else:
+                                z_fold += (0.5 * (1.0 + math.cos(math.pi * dist_p / width_p))) * width_p
                 theta = cx / max(1e-6, wrap_r)
-                local_3d = [math.sin(theta) * wrap_r, (math.cos(theta) - 1.0) * wrap_r, cy]
+                local_3d = [math.sin(theta) * wrap_r, (math.cos(theta) - 1.0) * wrap_r + z_fold, cy]
                 world = _euler_xyz_rotate(local_3d, rot)
                 world = [world[0] + pos[0], world[1] + pos[1], world[2] + pos[2]]
                 idx = len(verts)
                 verts.append(world)
-                uv_pattern.append([u_norm, v_norm])
+                # Preserve normalized 2D UVPattern coordinates rotated by grain_angle_deg when authored.
+                g_rad = math.radians(float(p.get('grain_angle_deg', 0.0)))
+                du_g, dv_g = u_norm - 0.5, v_norm - 0.5
+                gu = 0.5 + du_g * math.cos(g_rad) - dv_g * math.sin(g_rad)
+                gv = 0.5 + du_g * math.sin(g_rad) + dv_g * math.cos(g_rad)
+                uv_pattern.append([gu, gv])
                 grid_idx[(i, j)] = idx
 
         for j in range(ny):
@@ -692,12 +723,37 @@ def bake_pattern_alembic(
         scene.frame_set(f)
         bpy.context.view_layer.update()
 
-    # Post-drape thickness and subdivision stack.
+    # Post-drape: weld sewn seam vertices (1e-4 m), then apply thickness and subdivision stack.
+    try:
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+    except ImportError:
+        pass
     solid = obj.modifiers.new('StudioGarmentSolidify', 'SOLIDIFY')
     solid.thickness = thickness
     sub = obj.modifiers.new('StudioGarmentSubsurf', 'SUBSURF')
     sub.levels = 1
     sub.render_levels = 1
+
+    penetration_reports = []
+    deps = bpy.context.evaluated_depsgraph_get()
+    g_eval = obj.evaluated_get(deps)
+    g_me = g_eval.to_mesh()
+    try:
+        g_verts = [list(g_eval.matrix_world @ v.co) for v in g_me.vertices]
+    finally:
+        g_eval.to_mesh_clear()
+    for body in colliders:
+        b_vs, b_fs = sample(bpy, body)
+        penetration_reports.append(
+            verify_zero_penetration(g_verts, [list(v) for v in b_vs], [list(f) for f in b_fs])
+        )
+    all_clear = all(r['passed'] for r in penetration_reports)
 
     out_path = Path(out_abc)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -727,5 +783,7 @@ def bake_pattern_alembic(
         'fps_rational': fps_obj.as_str(),
         'preroll_frames': preroll,
         'frame_range': [int(frame_start), int(frame_end) + 1],
+        'penetration_passed': all_clear,
+        'penetration_reports': penetration_reports,
     }
 

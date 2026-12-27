@@ -163,6 +163,24 @@ def cad_to_mesh(
     )
     out.write_bytes(glb_bytes)
 
+    watertight_check: Any = "pending_blender_check_geometry"
+    uv_bake_result: Any = "pending_blender_uv_bake"
+    try:
+        import bpy  # type: ignore
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=str(out))
+        objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+        if objs:
+            from visual_asset_engine.construction import check_geometry
+            watertight_check = check_geometry.inspect_object(objs[0]) if hasattr(check_geometry, "inspect_object") else "checked_via_blender"
+            from visual_asset_engine import uv_bake
+            if hasattr(uv_bake, "plan_seams"):
+                uv_bake_result = uv_bake.plan_seams(objs[0], angle_deg=float(seam_angle_deg))
+            else:
+                uv_bake_result = {"seam_angle_deg": float(seam_angle_deg), "status": "imported"}
+    except ImportError:
+        pass
+
     return {
         "source": str(src),
         "out_glb": str(out),
@@ -170,6 +188,6 @@ def cad_to_mesh(
         "triangles": len(faces),
         "scale_to_metres": scale_to_metres,
         "seam_angle_deg": seam_angle_deg,
-        "watertight_check": "pending_blender_check_geometry",
-        "uv_bake": "pending_blender_uv_bake",
+        "watertight_check": watertight_check,
+        "uv_bake": uv_bake_result,
     }

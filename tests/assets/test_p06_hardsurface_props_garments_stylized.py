@@ -479,7 +479,81 @@ class P06CurvedPbrAndStylizedTests(unittest.TestCase):
         self.assertNotIn("grease_pencils_v3", attr_names)
         self.assertNotIn("gpencil_data", attr_names)
         self.assertNotIn("strokes", attr_names - {"add_strokes"})
+        self.assertIn("gran_mix", src)
+        self.assertIn('uv_layers.new(name="UVMap")', src)
+        self.assertIn("cycles_dot_product_fallback", src)
         _ = code_only
+
+    def test_surfaces_emission_track_and_pbr_maps(self):
+        from fabrication_engine import surfaces
+
+        out = surfaces.surface_specs(
+            {
+                "beacon": {
+                    "color": "#ffaa22",
+                    "metallic": 0.2,
+                    "roughness": 0.35,
+                    "coat": 0.5,
+                    "coat_roughness": 0.1,
+                    "emission": 1.0,
+                    "emission_track": [[0, 0.0], [12, 8.5], [24, 2.0]],
+                    "metallic_map": "metal.png",
+                    "roughness_map": "rough.png",
+                    "normal_map": "normal.png",
+                }
+            },
+            {},
+        )
+        self.assertEqual(out["beacon"]["emission_track"], [[0, 0.0], [12, 8.5], [24, 2.0]])
+        self.assertEqual(out["beacon"]["metallic_map"], "metal.png")
+        with self.assertRaises(ValueError):
+            surfaces.surface_specs(
+                {"bad": {"color": "#ffffff", "emission_track": [[0, -1.0]]}},
+                {},
+            )
+
+    def test_garment_darts_pleats_and_grain_angle(self):
+        from rigging_engine import native_garment
+
+        base_pattern = {
+            "schema": "studio-garment-pattern/v1",
+            "garment_id": "skirt_pleat_01",
+            "units": "metres",
+            "panels": [
+                {
+                    "panel_id": "front",
+                    "fabric_id": "wool",
+                    "grain_angle_deg": 0.0,
+                    "outline_2d_m": [[0.0, 0.0], [0.4, 0.0], [0.4, 0.5], [0.0, 0.5]],
+                    "place_3d": {"position": [0.0, 0.0, 0.8], "rotation_euler": [0.0, 0.0, 0.0], "wrap_radius_m": 0.25},
+                    "grid_spacing_m": 0.05,
+                }
+            ],
+            "seams": [],
+            "uv_pattern_layer": "UVPattern",
+            "cache": {"format": "abc", "rel_path": "caches/skirt.abc", "fps_rational": "24000/1001", "preroll_frames": 24},
+        }
+        shaped_pattern = {
+            **base_pattern,
+            "panels": [
+                {
+                    **base_pattern["panels"][0],
+                    "grain_angle_deg": 45.0,
+                    "darts": [{"apex": [0.2, 0.35], "width_m": 0.08, "depth_m": 0.2}],
+                    "pleats": [{"start": [0.1, 0.0], "end": [0.1, 0.25], "depth_m": 0.04, "fold": "knife"}],
+                }
+            ],
+        }
+        flat = native_garment.build_panel_mesh_data(base_pattern)
+        shaped = native_garment.build_panel_mesh_data(shaped_pattern)
+        self.assertNotEqual(flat["vertices"], shaped["vertices"])
+        self.assertNotEqual(flat["uv_pattern"], shaped["uv_pattern"])
+
+    def test_photography_atomic_bake_and_import_obj_removed(self):
+        photo_src = (ROOT / "fabrication_engine" / "photography.py").read_text(encoding="utf-8")
+        self.assertIn("write_json_atomic(stage/'bake.json',data)", photo_src)
+        self.assertNotIn("frames/'0001.png'", photo_src)
+        self.assertFalse((ROOT / "character_engine" / "import_obj.py").exists())
 
 
 if __name__ == "__main__":

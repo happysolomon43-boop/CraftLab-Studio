@@ -18,10 +18,13 @@ def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
             if key in s:
                 if socket not in bs.inputs:raise ValueError('Native shader lacks authored property: '+socket)
                 bs.inputs[socket].default_value=s[key]
-        if s['emission']>0:
+        if s['emission']>0 or s.get('emission_track'):
             base=bs.inputs['Base Color'];links=list(base.links)
             if len(links)!=1:raise ValueError('Fabricated emissive surface lost its atlas link')
             mat.node_tree.links.new(links[0].from_socket,bs.inputs['Emission Color'])
+        for frame_num,strength in sorted(s.get('emission_track',())):
+            bs.inputs['Emission Strength'].default_value=float(strength)
+            bs.inputs['Emission Strength'].keyframe_insert(data_path='default_value',frame=int(frame_num)+1)
         alpha_mode=s.get('alpha_mode','OPAQUE')
         if alpha_mode!='OPAQUE':
             base_links=list(bs.inputs['Base Color'].links)
@@ -35,6 +38,14 @@ def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
                     mat.node_tree.links.new(thresh.outputs['Value'],bs.inputs['Alpha'])
                 else:
                     mat.node_tree.links.new(tex_node.outputs['Alpha'],bs.inputs['Alpha'])
+        for mkey,socket in (('metallic_map','Metallic'),('roughness_map','Roughness')):
+            if mkey in s and socket in bs.inputs:
+                mpath=d/str(s[mkey])
+                if mpath.is_file():
+                    mtex=mat.node_tree.nodes.new('ShaderNodeTexImage')
+                    mtex.image=bpy.data.images.load(str(mpath),check_existing=True)
+                    mtex.image.colorspace_settings.name='Non-Color'
+                    mat.node_tree.links.new(mtex.outputs['Color'],bs.inputs[socket])
         if 'normal_map' in s and 'Normal' in bs.inputs:
             nmap_path=d/str(s['normal_map'])
             if nmap_path.is_file():

@@ -12,18 +12,26 @@ def surface_specs(spec,artworks):
     require(isinstance(spec,dict) and 1<=len(spec)<=128,'Invalid named surface count')
     result={}
     for name,s in sorted(spec.items()):
-        identifier(name);fields(s,(),('artwork','color','roughness','metallic','emission','ior','transmission','coat','coat_roughness','anisotropy','alpha_mode','alpha_cutoff','normal_map','smooth_shading'),'surface')
+        identifier(name);fields(s,(),('artwork','color','roughness','metallic','emission','emission_track','ior','transmission','coat','coat_roughness','anisotropy','alpha_mode','alpha_cutoff','normal_map','metallic_map','roughness_map','smooth_shading'),'surface')
         require(('artwork' in s)!=('color' in s),'Each surface needs artwork or a solid color')
         alpha_mode=s.get('alpha_mode','OPAQUE')
         require(alpha_mode in ('OPAQUE','MASK','BLEND'),"alpha_mode must be 'OPAQUE', 'MASK', or 'BLEND'")
         alpha_cutoff=number(s.get('alpha_cutoff',0.5),0,1,'alpha_cutoff')
         if 'artwork' in s:require(s['artwork'] in artworks,'Unknown surface artwork')
         elif alpha_mode=='OPAQUE':require(color(s['color'])[3]==255,'Opaque physical solid surfaces must have alpha=255')
-        if 'normal_map' in s:require(s['normal_map'] in artworks or isinstance(s['normal_map'],str),'Invalid normal_map reference')
+        for mkey in ('normal_map','metallic_map','roughness_map'):
+            if mkey in s:require(s[mkey] in artworks or isinstance(s[mkey],str),f'Invalid {mkey} reference')
         if 'smooth_shading' in s:require(type(s['smooth_shading']) is bool,'smooth_shading must be boolean')
+        if 'emission_track' in s:
+            track=s['emission_track']
+            require(isinstance(track,list) and len(track)>=1,'emission_track must be a non-empty list of [frame, strength] pairs')
+            for pt in track:
+                require(isinstance(pt,(list,tuple)) and len(pt)==2,'emission_track key must be [frame, strength]')
+                integer(pt[0],0,1_000_000,'emission_track frame')
+                number(pt[1],0,100,'emission_track strength')
         for key,lo,hi in [('ior',1,3),('transmission',0,1),('coat',0,1),('coat_roughness',0,1),('anisotropy',0,1)]:
             if key in s:number(s[key],lo,hi,key)
-        entry={**s,'roughness':number(s.get('roughness',.65),0,1,'roughness'),'metallic':number(s.get('metallic',0),0,1,'metallic'),'emission':number(s.get('emission',0),0,5,'emission')}
+        entry={**s,'roughness':number(s.get('roughness',.65),0,1,'roughness'),'metallic':number(s.get('metallic',0),0,1,'metallic'),'emission':number(s.get('emission',0),0,100,'emission')}
         if 'alpha_mode' in s:entry['alpha_mode']=alpha_mode
         if 'alpha_cutoff' in s:entry['alpha_cutoff']=alpha_cutoff
         result[name]=entry
