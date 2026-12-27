@@ -20,15 +20,15 @@ Follow [Getting started](TUTORIAL.md). Install Python, Blender 5.2 or later and 
 
 ```sh
 python -m pip install -r requirements.txt
-python production_studio.py doctor
-python production_studio.py smoke
+python production_studio.py verify doctor
+python production_studio.py verify smoke
 ```
 
 Inspect real smoke renders. Optional model and voice providers require separate setup and authorization.
 
 ## Production workflow
 
-Use `python production_studio.py prepare script|reference|hybrid NAME SOURCE` (hybrid requires `--reference`). Prepare narration before design enrollment, inspect source/clock, then follow [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md) through Understand, Previsualize, Engineer, Manufacture, Integrate, Realize, Elevate and Accept. The controller derives readiness from the registered design and evidence. See [Showrunner Protocol](SHOWRUNNER.md) and [Production guide](PRODUCTION_README.md).
+Use `python production_studio.py project new NAME --mode script|reference|hybrid --source SOURCE` (hybrid requires `--reference`). Prepare narration before design enrollment, inspect source/clock, then follow [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md) through Understand, Previsualize, Engineer, Manufacture, Integrate, Realize, Elevate and Accept. The controller derives readiness from the registered design and evidence. See [Showrunner Protocol](SHOWRUNNER.md) and [Production guide](PRODUCTION_README.md).
 
 ## System guides
 

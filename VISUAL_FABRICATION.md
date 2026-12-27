@@ -17,20 +17,20 @@ Use T13 (Showrunner §9.7/§16) to record what a carrier communicates, whether t
 From the Studio root, in an isolated authoring workspace:
 
 ```sh
-python production_studio.py visual fabricate-art examples/fabrication/event_artwork.json visual_work/lyra_art
-python production_studio.py visual fabricate-prop examples/fabrication/event_poster.json
-python production_studio.py visual fabrication-inspect lyra_poster_v1 --replay
-python production_studio.py visual fabricate-prop examples/fabrication/letter.json
-python production_studio.py visual fabrication-inspect daniel_letter_v1 --replay
-python production_studio.py visual fabricate-prop examples/fabrication/message_phone.json
-python production_studio.py visual fabrication-inspect message_phone_v1 --replay
-python production_studio.py visual fabrication-frame examples/fabrication/field_console.json display 12 visual_work/console_frame
-python production_studio.py visual fabricate-prop examples/fabrication/field_console.json
-python production_studio.py visual fabrication-tracks field_console_v1
-python production_studio.py visual fabrication-inspect field_console_v1 --replay
-python production_studio.py visual photograph examples/fabrication/family_portrait.json --validate-only
-python production_studio.py visual photograph examples/fabrication/family_portrait.json
-python production_studio.py visual photograph-inspect family_portrait_v1
+python visual_asset_studio.py fabricate-art examples/fabrication/event_artwork.json visual_work/lyra_art
+python visual_asset_studio.py fabricate-prop examples/fabrication/event_poster.json
+python visual_asset_studio.py fabrication-inspect lyra_poster_v1 --replay
+python visual_asset_studio.py fabricate-prop examples/fabrication/letter.json
+python visual_asset_studio.py fabrication-inspect daniel_letter_v1 --replay
+python visual_asset_studio.py fabricate-prop examples/fabrication/message_phone.json
+python visual_asset_studio.py fabrication-inspect message_phone_v1 --replay
+python visual_asset_studio.py fabrication-frame examples/fabrication/field_console.json display 12 visual_work/console_frame
+python visual_asset_studio.py fabricate-prop examples/fabrication/field_console.json
+python visual_asset_studio.py fabrication-tracks field_console_v1
+python visual_asset_studio.py fabrication-inspect field_console_v1 --replay
+python visual_asset_studio.py photograph examples/fabrication/family_portrait.json --validate-only
+python visual_asset_studio.py photograph examples/fabrication/family_portrait.json
+python visual_asset_studio.py photograph-inspect family_portrait_v1
 ```
 
 The example names are not preinstalled. Choose new names and revisions to publish variants. `fabricate-art` produces a fresh output directory with PNGs, a composition report and the original resource snapshot; it does not register a prop. `fabricate-prop` creates a rigid, textured managed mesh with named material slots, optical properties and evaluated display schedules where authored. `fabrication-inspect` verifies the immutable registry entry and returns the complete surface/lettering/imagery evidence. `--replay` regenerates the composition, mesh and atlas from the published resource snapshot and compares the recorded evidence and decoded texture pixels. Reproducibility is for a compatible Pillow/FreeType and compression environment; a different renderer build may produce different pixels. No command here grants rendered acceptance.
@@ -185,14 +185,14 @@ The managed carrier revision remains immutable. The production controller compil
 
 Existing ordinary fabricated props and manually scheduled displays remain supported. To derive a streamed revision from a prepared functional asset:
 
-    python production_studio.py visual fabrication-migrate ASSET NEW_REVISION
+    python visual_asset_studio.py fabrication-migrate ASSET NEW_REVISION
 
 The command retains the old publication, reconstructs the new one from the packed input snapshot, verifies the geometry, atlas, rights and exact evaluated artwork/content at every canonical frame, and retains the parent asset and recipe fingerprints in the derivative. Select the new revision through ordinary design revision, never by editing a previous registry entry. Existing projects using advanced functional assets must renew affected production evidence when enrolling the protected carrier obligations. Add the applicable capability tags and T13 study, retain all previous exact assertions, and use `revise` with the current generation. Remove any stale generated `carrier_contracts` snapshot from the authored amendment so the controller can compile its new exact snapshot. Released projects remain immutable.
 
 Run the isolated native diagnostic suite with:
 
-    python production_studio.py fabrication-benchmark run OUTPUT_DIRECTORY
-    python production_studio.py fabrication-benchmark verify OUTPUT_DIRECTORY
+    python production_studio.py verify benchmark run OUTPUT_DIRECTORY
+    python production_studio.py verify benchmark verify OUTPUT_DIRECTORY
 
 It constructs an original instrument with an evaluated armature-operated control and a canonical hinge response, a bound editorial carrier and a wayfinding panel. It checks actual native frame receipts, physical assembly, exact content, encoded portrait playback and asset revisions. Diagnostic output is not a registered eight-stage production or a universal artistic quality certificate.
 

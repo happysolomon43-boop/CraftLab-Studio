@@ -6,7 +6,7 @@ Use [Production Workflow](../STUDIO_PROGRESSIVE_WORKFLOW.md) and the creative sc
 
 ## 0d. Making and keeping new sets
 
-Design the place against the source and actual cast first. Compare the catalog with original construction or adaptation; select only a matching set. For measured built locations, author `kind: architecture` with the [Environment Atelier](../docs/worlds.md), compile using `production_studio.py tools world-inspect --recipe RECIPE.json` and publish with `tools world RECIPE.json`. Fit the openings, trims, materials, support assemblies, managed graphics and routes before staging; static mounts carry exact revisions. Moving items and changing screens remain named beat props. For specialized geometry not covered by declarative recipes, trusted native set builders also support the following construction path:
+Design the place against the source and actual cast first. Compare the catalog with original construction or adaptation; select only a matching set. For measured built locations, author `kind: architecture` with the [Environment Atelier](../docs/worlds.md), compile using `studio_tools.py world-inspect --recipe RECIPE.json` and publish with `tools world RECIPE.json`. Fit the openings, trims, materials, support assemblies, managed graphics and routes before staging; static mounts carry exact revisions. Moving items and changing screens remain named beat props. For specialized geometry not covered by declarative recipes, trusted native set builders also support the following construction path:
 
 1. Create `render/setlib/<name>.py` with `build(rng, lk)`. Use the helpers from `sets.py` and `sets_school.py`:
    - `Batch` boxes;
@@ -42,7 +42,7 @@ Interpret the protected script in Understand, then establish each location and p
 ## 2. Voice and timings
 
 ```
-python production_studio.py voice <name> --target <seconds>
+python production_studio.py audio voice <name> --target <seconds>
 ```
 
 This makes `audio/vo_raw.*` (if there is none yet), tightens pauses, speeds the voice to the target length and force-aligns every word into `timings.json`.

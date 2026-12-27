@@ -13,11 +13,11 @@ Studio scene geometry: right-handed Blender XYZ, Z up, scene dimensions in studs
 From the Studio root, with the existing configured Blender >=5.2 runtime:
 
 ```
-python production_studio.py interop capture examples/interoperability/capture.json /absolute/path/plate_v1
-python production_studio.py interop refine /absolute/path/plate_v1 examples/interoperability/refine.json /absolute/path/plate_v2
-python production_studio.py interop verify /absolute/path/plate_v2
-python production_studio.py interop recheck /absolute/path/plate_v2
-python production_studio.py interop capture examples/interoperability/managed_capture.json /absolute/path/hinged_candidate
+python -m visual_asset_engine.interoperability.host capture examples/interoperability/capture.json /absolute/path/plate_v1
+python -m visual_asset_engine.interoperability.host refine /absolute/path/plate_v1 examples/interoperability/refine.json /absolute/path/plate_v2
+python -m visual_asset_engine.interoperability.host verify /absolute/path/plate_v2
+python -m visual_asset_engine.interoperability.host recheck /absolute/path/plate_v2
+python -m visual_asset_engine.interoperability.host capture examples/interoperability/managed_capture.json /absolute/path/hinged_candidate
 ```
 
 Capture accepts an explicit `studio-native-capture/v1` request. Source `kind` is `mesh`, `glb`, `blend`, or `managed_glb`. File sources have `path` and an explicit list of local `attachments` (source recipes/provenance); managed GLB has the registry `asset` ID and retains all registry member bytes. Each request supplies subject ID, complete one-to-one stable component ID to object name mapping, explicit coordinates, sorted sample frames, source/license/author, and optional named interfaces (the `interfaces` object is required but may be empty). An interface is a component ID, kind (`anchor`, `pivot`, `contact`), source-world point and unit direction at the first sample, optionally a named bone on an armature. Native sampling derives a local reference and evaluates the interface against each sampled world/bone transform. These are authored anchors, not proven physical contact. Source attachments are preserved, not executed; attaching a Forma recipe is not proof of its evaluation. `managed_glb` reads actual existing registered GLB, checks bounds and retains the existing joint/anchor declaration as source metadata; no automatic joint animation is created by capture. The existing renderer still owns actual managed articulation.

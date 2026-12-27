@@ -30,7 +30,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Run `python production_studio.py doctor`. If Blender is not found, copy `settings.example.json` to `settings.json` and set the Blender executable path. Confirm FFmpeg and FFprobe are on PATH. `python setup_check.py` provides further checks; `--fix` explicitly permits installation. `python production_studio.py smoke` runs real Blender acceptance jobs; **inspect the rendered images** before production. Private Starter Rigs require individually reviewed calibration as described in `STARTER_RIG_INTEGRATION.md` and `CHARACTER_ATELIER.md`; native characters can be used without them.
+Run `python production_studio.py verify doctor`. If Blender is not found, copy `settings.example.json` to `settings.json` and set the Blender executable path. Confirm FFmpeg and FFprobe are on PATH. `python setup_check.py` provides further checks; `--fix` explicitly permits installation. `python production_studio.py verify smoke` runs real Blender acceptance jobs; **inspect the rendered images** before production. Private Starter Rigs require individually reviewed calibration as described in `STARTER_RIG_INTEGRATION.md` and `CHARACTER_ATELIER.md`; native characters can be used without them.
 
 To record the complete installed Python package environment after successful checks, use `python dependency_lock.py record environment.json`. On the same Python/platform a clean environment can replay it with `python dependency_lock.py install environment.json` or compare it with `verify`. Record Blender/FFmpeg versions and model files separately. Optional voice/model providers require their own setup and authorization.
 
@@ -40,8 +40,8 @@ If you authorize use of an external Google Drive asset collection, configure cre
 
 ```sh
 python3 setup_studio_drive.py --source "$STUDIO_DRIVE_SOURCE" --folder-url "$STUDIO_DRIVE_FOLDER_URL"
-python3 production_studio.py visual external-sources
-python3 production_studio.py visual external-search "$STUDIO_DRIVE_SOURCE" "wooden chest" --kind model
+python3 visual_asset_studio.py external-sources
+python3 visual_asset_studio.py external-search "$STUDIO_DRIVE_SOURCE" "wooden chest" --kind model
 ```
 
 The launcher registers the source and indexes **metadata only**, not the collection’s asset bodies. It prompts for a Google Drive API key if one is not already in `STUDIO_DRIVE_API_KEY`. If public API-key access is insufficient, use an authorized read-only `STUDIO_DRIVE_ACCESS_TOKEN` with the regular Studio CLI (`visual external-register`, then `visual external-index ... --allow-external`); the launcher specifically selects the key route. Do not embed keys in source, archives or production outputs. Its child-process credential does not persist in your shell: later live requests need their own authorized environment, or the launcher can forward a single CLI command after `--`. Local catalogue search requires a completed index but no new network request. A failed index is a blocker for that source, not proof that the collection is empty.

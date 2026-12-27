@@ -4,7 +4,7 @@ Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). App
 
 The visual asset engine serves script, reference and hybrid productions. It provides a local, evidence-guided image-to-UV workflow and an explicit rigid R6 model adaptation workflow. The agent must inspect actual image evidence, author surface correspondences, select or create compatible geometry, and inspect actual renders. The software does **not** infer complete 3D geometry, unseen garment surfaces or a rig from one photograph. No network/API is required for the local tools.
 
-Start in the extracted `Roblox_Reference_Studio` folder. Use the existing dependency installation and `python production_studio.py doctor`. Every command below is available as `python production_studio.py visual ...` or equivalently `python visual_asset_studio.py ...`. Use Python 3.11/3.12, existing numpy/Pillow/OpenCV dependencies, FFmpeg for video-frame intake, and Blender 5.2 or later for render acceptance and optional model extraction. No new mandatory paid tools.
+Start in the extracted `Roblox_Reference_Studio` folder. Use the existing dependency installation and `python production_studio.py verify doctor`. Every command below is available as `python visual_asset_studio.py ...`. Use Python 3.11/3.12, existing numpy/Pillow/OpenCV dependencies, FFmpeg for video-frame intake, and Blender 5.2 or later for render acceptance and optional model extraction. No new mandatory paid tools.
 
 ## External asset sources
 
@@ -15,10 +15,10 @@ Use a Google Cloud project with the Drive API enabled and `STUDIO_DRIVE_API_KEY`
 Example with an authorized shared folder (verify contents and licensing before use):
 
 ```sh
-python3 production_studio.py visual external-register <source_name> 'https://drive.google.com/drive/folders/<FOLDER_ID>'
-python3 production_studio.py visual external-index <source_name> --allow-external
-python3 production_studio.py visual external-search <source_name> 'chair' --kind model
-python3 production_studio.py visual external-fetch <source_name> FILE_ID --max-bytes 50000000 --allow-external
+python3 visual_asset_studio.py external-register <source_name> 'https://drive.google.com/drive/folders/<FOLDER_ID>'
+python3 visual_asset_studio.py external-index <source_name> --allow-external
+python3 visual_asset_studio.py external-search <source_name> 'chair' --kind model
+python3 visual_asset_studio.py external-fetch <source_name> FILE_ID --max-bytes 50000000 --allow-external
 ```
 
 Use the real ID reported by search, not the placeholder. An explicit byte budget applies to one selected file; a cached verified revision requires no network. Files larger than the budget, files with unknown size or blocked downloads, stale metadata, truncated transfers and checksum mismatches fail closed. A collection of archives may require downloading an entire selected archive; its individual internal members cannot be searched or downloaded by Drive file ID. Google Workspace files and shortcuts are skipped. No automatic thumbnail or model downloads occur during indexing, searches or creative context. API metadata calls still use a small amount of network data, and Drive permissions and quotas apply.
@@ -28,7 +28,7 @@ The catalog and immutable revision cache default to `~/.cache/roblox_reference_s
 Inspect a fetched model via `visual inspect-model PATH` or the existing Blender inspection and extraction tools. Fetch required textures explicitly; remote sidecar references are not automatically resolved. For a reviewed triangulated single-material OBJ with an optional cached compatible texture, publish using:
 
 ```sh
-python3 production_studio.py visual external-publish-prop <source_name> FILE_ID chair_v1 --license 'ACTUAL LICENSE TERMS' --author 'ACTUAL AUTHOR' --texture-id TEXTURE_FILE_ID
+python3 visual_asset_studio.py external-publish-prop <source_name> FILE_ID chair_v1 --license 'ACTUAL LICENSE TERMS' --author 'ACTUAL AUTHOR' --texture-id TEXTURE_FILE_ID
 ```
 
 Omit `--texture-id` for reviewed untextured assets. Rights and author must describe the actual asset; a shared link or free download is not a license. The existing prop registry validates mesh and texture and stores file ID, remote revision and SHA-256 in provenance. Multi-material models, `.blend`, rigged characters and complete sets still require the existing inspected conversion, character/rig registration or world publication paths. Do not automatically execute scripts or load untrusted Blender files with auto-execution enabled. Archive contents must be inspected separately before extraction. Review actual camera placement and performance before production acceptance.
@@ -46,10 +46,10 @@ Provide a reference recipe, for example:
 Paths are relative to the recipe file (or explicit local absolute paths). `view`: front/back/left/right/top/bottom/detail/unknown. Use separate full-body views and close-ups of patterns, footwear, jewellery, bags, hair and buttons. Label unknown/occluded details instead of guessing; provide additional pictures if essential. Prefer orthographic/neutral lighting, consistent views and unobstructed surfaces.
 
 ```sh
-python production_studio.py visual register-images references.json
-python production_studio.py visual image-sheet hero_wardrobe_v1 inspection.png
-python production_studio.py visual capture source.mp4 42 frame42.png
-python production_studio.py visual mask frame42.png mask42.png --rect 20 30 180 320
+python visual_asset_studio.py register-images references.json
+python visual_asset_studio.py image-sheet hero_wardrobe_v1 inspection.png
+python visual_asset_studio.py capture source.mp4 42 frame42.png
+python visual_asset_studio.py mask frame42.png mask42.png --rect 20 30 180 320
 ```
 
 `capture` uses the zero-based decoded source frame index, not a 30 FPS output frame index. `mask` is a GrabCut proposal initialized by an explicit pixel rectangle strictly inside the source image; inspect and correct it. Use a same-size grayscale mask (white = keep, black = exclude) for the registered normalized image. GrabCut is not semantic segmentation. It may fail on complex backgrounds and should not be used blindly. Whole-image palettes may include background; projected crop palettes better characterize the selected region.
@@ -65,9 +65,9 @@ First select or create a canonical managed R6 identity using `character_studio.p
 Coordinates above are examples, not applicable to arbitrary images. Allowed target parts: Torso, Left Arm, Right Arm, Left Leg, Right Leg. Up to 30 unique part/surface patches. Optional `mask` per patch is relative to recipe. Optional `clothing`, `accessories`, `fabric` use the established character recipe schema; `mesh` means existing native JSON attachment, not raw OBJ (use component conversion). For texture-based garments, omit opaque 3D overlays that would hide the projected pattern. Head/face identity is not changed through wardrobe projection. For complex face/hair changes create a new identity, not an outfit.
 
 ```sh
-python production_studio.py visual project-outfit outfit_reference.json visual_work/outfit_v1
-python production_studio.py visual publish-outfit visual_work/outfit_v1/outfit.json
-python production_studio.py visual turnaround cinema_hero_v1_reference_jacket_v1 visual_work/turnaround_v1
+python visual_asset_studio.py project-outfit outfit_reference.json visual_work/outfit_v1
+python visual_asset_studio.py publish-outfit visual_work/outfit_v1/outfit.json
+python visual_asset_studio.py turnaround cinema_hero_v1_reference_jacket_v1 visual_work/turnaround_v1
 ```
 
 `project-outfit` creates an actual body PNG, rectified input patches, a native `outfit.json`, a projection report and a dependency seal. It begins from the canonical atlas. It retains all unmapped and masked texels; it does **not** automatically synthesize the back of a garment. The report gives mapped part/surface, coverage fraction, number of texels, local palette, evidence and missing surfaces. Inspect the generated atlas and crop patches; review seam transitions, baked lighting and missing sides. Generate a new workspace to correct issues. `publish-outfit` checks the hashes of the generated atlas/recipe/report/patches, source images/masks, components, reference manifest and canonical identity before passing the recipe to the existing immutable wardrobe library. The seal detects ordinary accidental changes, not a malicious party who can rewrite both files and hashes. Preserve the work directory for provenance. Its local dependency paths are intentionally bound to the current workspace; regenerate projection if moved. Native `character_studio.py build` remains available for deliberately authored recipes, but does not enforce this separate projection seal.
@@ -83,7 +83,7 @@ Register detail images with the same intake system. An explicit component recipe
 ```
 
 ```sh
-python production_studio.py visual build-component bag_reference.json visual_work/bag
+python visual_asset_studio.py build-component bag_reference.json visual_work/bag
 ```
 
 Categories: `hair`, `clothing`, `accessory`, `identity`. Procedural choices are in `CHARACTER_README.md`. The tool measures a crop's palette and assigns the dominant colour (or reviewed explicit color). `mode: texture` rectifies the crop and saves a flattened RGB texture with transparent pixels filled by a selected base colour. Use `color` for geometry whose simple UV layout cannot reproduce a complex image. A procedural garment can repeat the same texture on several panels; this is not a full unwrapping or an automatically fitted replica. The output contains `component.json` (a native recipe fragment), `component_report.json`, `reference_patch.png` and when applicable `texture.png` or `mesh.json`. Merge the fragment into a managed identity/outfit recipe, keeping relative paths rooted at its output folder or converting to explicit local absolute paths. Hair belongs to a canonical identity, not an outfit variant. For a mesh attachment use `component: {"mesh":"fitted.obj","axes":"blender","part":"Head","name":"custom_hat"}`; supply local, already-fitted geometry, or use the character tools to adjust scale/offset and inspect it. New mesh geometry must be authored or provided; image projection does not invent a three-dimensional handbag, gown, hair mesh or custom shoe. Compatible PBR textures and 3D shapes remain supported by the existing wardrobe subsystem. Use registered premium props for furniture and other static objects (`physics_studio.py register`); the reference image store can document their appearance. Visual asset engine does not implement general image-to-3D environment or furniture generation.
@@ -100,11 +100,11 @@ Categories: `hair`, `clothing`, `accessory`, `identity`. Procedural choices are 
 - FBX, GLB, glTF, OBJ, BLEND: optional Blender inventory and explicitly selected rest-mesh extraction; code supplied but unverified without Blender. Use trusted local files only. For glTF provide external buffers/textures in the expected locations; FBX/BLEND may have separate textures. Blender bridge uses factory startup and disables auto-execution; this is not a sandbox for untrusted files. Treat any complex source materials/texture dependencies as unresolved until checked. Bake a single opaque texture per rigid part or specify an actual reviewed flat color. Material baking itself is not automated by this tool.
 
 ```sh
-python production_studio.py visual inspect-model hero.glb
-python production_studio.py visual blender-inspect hero.glb visual_work/model_inventory
-python production_studio.py visual extract-model hero.glb part_mapping.json visual_work/model_parts
+python visual_asset_studio.py inspect-model hero.glb
+python visual_asset_studio.py blender-inspect hero.glb visual_work/model_inventory
+python visual_asset_studio.py extract-model hero.glb part_mapping.json visual_work/model_parts
 # Offline alternative for named OBJ pieces:
-python production_studio.py visual split-obj hero.obj part_mapping.json visual_work/model_parts --selector object --axes blender
+python visual_asset_studio.py split-obj hero.obj part_mapping.json visual_work/model_parts --selector object --axes blender
 ```
 
 `part_mapping.json` must map exactly six distinct mesh names, e.g. `{"Torso":"Body","Head":"Head","Left Arm":"Arm_L","Right Arm":"Arm_R","Left Leg":"Leg_L","Right Leg":"Leg_R"}`. Inspect actual object names first. Extraction produces OBJ geometry and inventory, not an animated character. It exports evaluated rest mesh positions in world-space, triangulates, preserves active UV per corner and transformed normals, and reverses winding for mirrored transforms. Provide reviewed material textures/colors and pivots in the next step. Complex multi-material or alpha materials need external baking/adjustments. For a one-piece rig, explicitly separate geometry first. Separate hair, hats or garments can be exported as additional fitted OBJ attachments and registered in the model recipe.
@@ -123,9 +123,9 @@ Fitting modes:
 Optional `attachments` array records `name`, `category` (`hair`, `identity`, `clothing`, `accessory`), `part`, `mesh`, `axes`, `space` (`local` = already in attached part's local coordinates in target units; `shared` = source-world coordinates with the same global shared fit), and exactly one `texture` or `color`. Hair attaches to Head. The native library protects hair/identity geometry. Wardrobe variants replace non-identity clothing/accessories by design; explicitly include desired ones when authoring a variant. Clothing built into the body mesh cannot be removed simply by switching textures. External character facial textures stay static and are protected from legacy face swaps. Managed layered face tracks cannot be applied without a separate adapted facial system.
 
 ```sh
-python production_studio.py visual import-character model_recipe.json
+python visual_asset_studio.py import-character model_recipe.json
 python character_studio.py inspect my_character_v1
-python production_studio.py visual turnaround my_character_v1 visual_work/model_turnaround
+python visual_asset_studio.py turnaround my_character_v1 visual_work/model_turnaround
 ```
 
 The imported model becomes a normal managed identity in `assets/avatars_classic/<identity>_v<version>/`, including `avatar.json`, body atlas, protected static head texture, import report, original recipe and integrity manifest. Source model input file hashes and license/source declaration are recorded; keep the original source separately. It can be selected in the native `cast` and reference `cast`, baked with R6 motion, camera and ground-contact systems, and reused across productions. The direct import path was tested with actual six-part OBJ geometry, texture packing and native/reference scene baking. The source model's original skeleton is not used.
@@ -135,23 +135,23 @@ Body textures are repacked into a five-part 2048x1024 atlas; the head has its ow
 ## 5. Inspection and correction
 
 ```sh
-python production_studio.py visual turnaround my_character_v1 visual_work/turnaround
-python production_studio.py visual compare reference_crop.png render_crop.png visual_work/color_check.json
-python production_studio.py visual smoke
+python visual_asset_studio.py turnaround my_character_v1 visual_work/turnaround
+python visual_asset_studio.py compare reference_crop.png render_crop.png visual_work/color_check.json
+python visual_asset_studio.py smoke
 ```
 
-Turnaround renders four actual 270x480 Blender frames (front/left/back/right) through the existing cinematic renderer, with bounds-based framing. It generates a contact sheet and SHA-256 report; the visual-review state remains pending. Optional `--cpu` uses Cycles CPU. `compare` measures aligned visible-pixel CIE Lab Delta E 76 and crop palettes. Supply corresponding crops with comparable lighting/scale/view; this is a colour diagnostic, not semantic or geometric similarity. Inspect silhouette, material appearance, fit, pivot contact, outfit coverage, accessories, back/side details and animated clothing before approving a production. Production preview/final reviews and original audio gates remain mandatory. `visual smoke` builds two original synthetic fixtures and renders both through Blender; it fails explicitly if Blender is unavailable. `production_studio.py smoke` includes it after the other acceptance harnesses. No test-double frame can certify visual quality.
+Turnaround renders four actual 270x480 Blender frames (front/left/back/right) through the existing cinematic renderer, with bounds-based framing. It generates a contact sheet and SHA-256 report; the visual-review state remains pending. Optional `--cpu` uses Cycles CPU. `compare` measures aligned visible-pixel CIE Lab Delta E 76 and crop palettes. Supply corresponding crops with comparable lighting/scale/view; this is a colour diagnostic, not semantic or geometric similarity. Inspect silhouette, material appearance, fit, pivot contact, outfit coverage, accessories, back/side details and animated clothing before approving a production. Production preview/final reviews and original audio gates remain mandatory. `visual smoke` builds two original synthetic fixtures and renders both through Blender; it fails explicitly if Blender is unavailable. `production_studio.py verify smoke` includes it after the other acceptance harnesses. No test-double frame can certify visual quality.
 
 ## 6. Reproducible bundled examples and tests
 
 `examples/visual_assets/` contains original synthetic garment panels, valid reference/UV projection recipes and a complete compatible OBJ character with six separate pieces and textures. They are demonstration inputs, not real reference footage. `generate_fixtures.py` reproduces them. Run from project root:
 
 ```sh
-python production_studio.py visual register-images examples/visual_assets/register_images.json
-python production_studio.py visual project-outfit examples/visual_assets/project_outfit.json visual_work/example_outfit
-python production_studio.py visual publish-outfit visual_work/example_outfit/outfit.json
-python production_studio.py visual import-character examples/visual_assets/import_character.json
-python production_studio.py visual turnaround visual_assets_example_model_v1 visual_work/example_model_render
+python visual_asset_studio.py register-images examples/visual_assets/register_images.json
+python visual_asset_studio.py project-outfit examples/visual_assets/project_outfit.json visual_work/example_outfit
+python visual_asset_studio.py publish-outfit visual_work/example_outfit/outfit.json
+python visual_asset_studio.py import-character examples/visual_assets/import_character.json
+python visual_asset_studio.py turnaround visual_assets_example_model_v1 visual_work/example_model_render
 python -m unittest discover -s tests_visual -v
 ```
 

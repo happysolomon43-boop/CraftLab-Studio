@@ -6,15 +6,15 @@ The Studio construction engine operates inside the governed production workflow 
 
 ## Commands and contracts
 
-From the Studio root, use `python production_studio.py construction --help` and `python production_studio.py construction catalog [technique]`. The catalogue has 104 specialist entries and resolves dependencies/review obligations; these are not 104 autonomous algorithms. `examples/construction/{assembly,gallery}` provide self-contained construction input and kernel contract fixtures. Prepare the project and register its production design using [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). The example kernel contracts are internal fixtures, not alternative film entry points. Place the construction inputs inside the project, map them to the registered subject and requirements, and complete the engineering gate before production manufacturing. After Previsualize, `construction trial PROJECT REQUEST STAGE RUN --generation N --route construct --hypothesis "specific design question"` executes an isolated trial; `--route adapt --donor ASSET.json` consumes exact registered donor geometry. `construction inspect-trial PROJECT SUBJECT RUN` returns verified evidence. `construction inspect-reuse PROJECT SUBJECT RUN ASSET.json --generation N` renders the exact reuse revision. Trials cannot publish or advance maturity. After engineering, `construction adopt-trial PROJECT SUBJECT TRIAL RUN --generation N` transfers a reviewed winning trial into normal construction candidates, subject to all compiled craftsmanship checks. Diagnostic commands include:
+From the Studio root, use `python production_studio.py asset build -- --help` and `python production_studio.py asset build -- catalog [technique]`. The catalogue has 104 specialist entries and resolves dependencies/review obligations; these are not 104 autonomous algorithms. `examples/construction/{assembly,gallery}` provide self-contained construction input and kernel contract fixtures. Prepare the project and register its production design using [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). The example kernel contracts are internal fixtures, not alternative film entry points. Place the construction inputs inside the project, map them to the registered subject and requirements, and complete the engineering gate before production manufacturing. After Previsualize, `construction trial PROJECT REQUEST STAGE RUN --generation N --route construct --hypothesis "specific design question"` executes an isolated trial; `--route adapt --donor ASSET.json` consumes exact registered donor geometry. `construction inspect-trial PROJECT SUBJECT RUN` returns verified evidence. `construction inspect-reuse PROJECT SUBJECT RUN ASSET.json --generation N` renders the exact reuse revision. Trials cannot publish or advance maturity. After engineering, `construction adopt-trial PROJECT SUBJECT TRIAL RUN --generation N` transfers a reviewed winning trial into normal construction candidates, subject to all compiled craftsmanship checks. Diagnostic commands include:
 
 ```text
-python production_studio.py construction validate <project> construction_request.json
-python production_studio.py construction build <project> construction_request.json final candidate_1
-python production_studio.py construction inspect <project> <subject> candidate_1
-python production_studio.py construction review-input <project> <subject> candidate_1 <review.json>
-python production_studio.py construction package <project> <subject> candidate_1 <fresh-external.zip>
-python production_studio.py construction bridge <project> <subject> candidate_1 stud_revision <rights.json>
+python production_studio.py asset build -- validate <project> construction_request.json
+python production_studio.py asset build -- build <project> construction_request.json final candidate_1
+python production_studio.py asset build -- inspect <project> <subject> candidate_1
+python production_studio.py asset build -- review-input <project> <subject> candidate_1 <review.json>
+python production_studio.py asset build -- package <project> <subject> candidate_1 <fresh-external.zip>
+python production_studio.py asset build -- bridge <project> <subject> candidate_1 stud_revision <rights.json>
 ```
 
 `validate` checks source bytes, kernel authority, mandatory local-to-kernel requirement mapping, section/technique dependencies and exact clock interval. `build` uses the specified diagnostic stage (`structure`, `detail`, `surface`, `performance`, `final`); these are construction execution depths, not a second production lifecycle. The service does not advance M0–M7 or mark requirements verified. Out-of-order diagnostic builds are allowed; mandatory progression and evidence adoption are enforced by the craftsmanship and production gates. Existing source paths must be local, relative to the spec, nonsymlink files. Use `studio-construction-spec/v1`. Candidate execution and review records belong to the controller, not to the input specification. The `craft-scene/1` scene recipe is a supported construction input format. Explicit authorization `--allow-trusted-scripts` is required to run a spec allowing custom Python. Trusted code is not sandboxed. Do not run untrusted scripts or checkpoints.
@@ -51,7 +51,7 @@ Construction receipts compare original and fitted evaluated geometry, topology, 
 
 ### Rest-aware action transfer
 
-Use `python production_studio.py visual retarget-action SOURCE TARGET MAPPING OUTPUT`
+Use `python visual_asset_studio.py retarget-action SOURCE TARGET MAPPING OUTPUT`
 to derive an ordinary skeletal action and a source-bound receipt. Provide explicit
 bone correspondences, rotation basis, local or global-delta transfer, unmatched
 target rest policy and facial-track mappings or exclusions. Proper rotation

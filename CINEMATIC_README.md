@@ -21,7 +21,7 @@ Run actual Blender smoke renders and inspect them on the intended hardware. Nume
 ```sh
 python setup_check.py
 python -m pip install -r requirements_reference.txt
-python production_studio.py doctor
+python production_studio.py verify doctor
 python cinematic.py doctor
 python -m unittest discover -s tests_cinematic -v
 python -m unittest discover -s tests_reference -v

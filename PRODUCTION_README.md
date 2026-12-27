@@ -6,17 +6,17 @@ The unified production entry point is `production_studio.py`. It is an **agent-d
 
 ## Start
 
-Use `production_studio.py prepare --help`, then [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). All three source modes have identical governance, preserving their distinct source/clock policies. The kernel compiles the design and requires actual evidence for every stage. `status` and `advance` are authoritative.
+Use `production_studio.py project new --help`, then [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). All three source modes have identical governance, preserving their distinct source/clock policies. The kernel compiles the design and requires actual evidence for every stage. `status` and `advance` are authoritative.
 
 ## Evidence and intentional reconstruction
 
 Reference preparation writes the existing timeline and evidence, plus `production_evidence/evidence.json` containing measured colour distributions, apparent motion, additional cut candidates and 100 ms mixed-audio RMS windows. RMS times are relative to the start of the decoded audio, not an aligned transcript; use the source stream offset when aligning it to picture. Candidate sheets show the two adjacent frames around each suggested cut. The score is a review-priority heuristic, not a cut probability. Review all overview and shot sheets. Correct real missed cuts via a new project and `--cuts reviewed_cuts.json` (the complete sorted source-frame cut list, not only additions). A reference plan has one authored beat per reviewed source shot. Preserve source output-frame bounds. Authorized visual recutting can add internal cuts and editorial windows under `EDITORIAL.md`. See `REFERENCE_README.md` and cinematic, character, motion and physics documentation for the native scene schema, reusable assets, motion and physics.
 
 ```sh
-python production_studio.py inventory --query shelter
-python production_studio.py inventory --query jacket
+python production_studio.py asset list --query shelter
+python production_studio.py asset list --query jacket
 python production_studio.py evidence episode01
-python production_studio.py track episode01 shot_001 hero --box 0.2 0.15 0.5 0.7 --start 12 --end 40
+python production_studio.py intake track episode01 shot_001 hero --box 0.2 0.15 0.5 0.7 --start 12 --end 40
 ```
 
 `track` uses a reviewer-supplied normalized `[x,y,width,height]` box at the selected starting frame, not automatic actor discovery. Optional start/end are absolute source-frame indices, end exclusive, within one detected/reviewed shot. Use actual observed box coordinates, not the illustrative numbers above. The output is a 2D optical-flow track; it stops tracking after loss, cannot infer 3D positions or guarantee identity, and must be checked/re-anchored on occlusion or drift. The inventory searches installed characters, sets, native props and registered premium assets. It does not download external assets or guarantee aesthetic suitability. Use versioned managed characters/wardrobes for continuity, and obtain appropriate licences for all external assets/audio.
@@ -37,13 +37,13 @@ Native authoring, calibrated motion and physical simulation operate under their 
 
 ## Visual asset preparation
 
-Use `python production_studio.py visual --help` and read `VISUAL_ASSET_README.md`. Register AI-generated fashion images or selected video frames, project reviewed surface patches to actual character UVs, generate component recipes, or adapt an explicitly mapped six-part 3D character. Published assets use the existing managed identity registry, so all three production modes select them through their normal cast/wardrobe plans. The optional Blender model extraction and actual turnaround must be tested in Blender; imported arbitrary skinned rigs are not supported. `smoke` includes the visual asset engine acceptance harness. Reference approvals/cache include the new code and local reference assets conservatively. Do not enable external transmission or publish private reference images.
+Use `python visual_asset_studio.py --help` and read `VISUAL_ASSET_README.md`. Register AI-generated fashion images or selected video frames, project reviewed surface patches to actual character UVs, generate component recipes, or adapt an explicitly mapped six-part 3D character. Published assets use the existing managed identity registry, so all three production modes select them through their normal cast/wardrobe plans. The optional Blender model extraction and actual turnaround must be tested in Blender; imported arbitrary skinned rigs are not supported. `smoke` includes the visual asset engine acceptance harness. Reference approvals/cache include the new code and local reference assets conservatively. Do not enable external transmission or publish private reference images.
 
 Use [Environment Atelier](docs/worlds.md) for built locations requiring specific architectural identity. Publish the measured structure, named material palette, fixtures and validated artwork mounts through `tools world`; keep timed device content and animated props at beat level. The set revision binds embedded managed dependencies, and `architecture_loaded` verifies instantiated named components for a required architectural set. Review the actual encoded environment, including meaningful surface content and interaction; neither set membership nor load receipts prove that a particular detail is visible.
 
 ## Independent authoring and production
 
-Use `python production_studio.py tools workspace` to create independent asset/code trees for unrelated concurrent jobs. The base runtime remains a shared library within one workspace. The unified controller also exposes review-gated direction, motion reconstruction, world and audio authoring through `tools`. See [SYSTEM_TOOLS.md](SYSTEM_TOOLS.md).
+Use `python studio_tools.py workspace` to create independent asset/code trees for unrelated concurrent jobs. The base runtime remains a shared library within one workspace. The unified controller also exposes review-gated direction, motion reconstruction, world and audio authoring through `tools`. See [SYSTEM_TOOLS.md](SYSTEM_TOOLS.md).
 
 ## Review-bound grade correction
 

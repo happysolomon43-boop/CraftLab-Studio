@@ -55,5 +55,5 @@ Build performance top-down per beat:
 
 - Verify rig action covers the full half-open shot interval `[start, end)`.
 - Inspect contact stills at every grip, release, seat, and plant frame (zero unintended gaps `> 2 mm` or sink `> 3 mm`).
-- Run `production_studio.py motion inspect ...` / `motion smoke` (when Blender is installed) and review encoded playback for pops, gimbal flips, foot sliding, or occluded faces.
+- Run `motion_studio.py inspect ...` / `motion smoke` (when Blender is installed) and review encoded playback for pops, gimbal flips, foot sliding, or occluded faces.
 - Check continuity across cuts: prop ownership, hand attachment, seated/standing state, and `StateDelta` persist into reverse angles.

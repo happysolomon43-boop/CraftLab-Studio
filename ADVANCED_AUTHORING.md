@@ -2,7 +2,7 @@
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 
-All commands run inside the isolated runtime. Use `python production_studio.py tools --help` for the unified CLI. Assets are versioned and hash-bound; changes require the normal review and production verification. Work only with authorized source material. Neural weights, prepared rigs and prepared simulation files are external inputs, not bundled dependencies.
+All commands run inside the isolated runtime. Use `python studio_tools.py --help` for the unified CLI. Assets are versioned and hash-bound; changes require the normal review and production verification. Work only with authorized source material. Neural weights, prepared rigs and prepared simulation files are external inputs, not bundled dependencies.
 
 ## Direction and continuity
 
@@ -13,8 +13,8 @@ The local director recognizes a bounded vocabulary of actions and locations, pre
 1. Prepare a trusted Blender file containing one self-contained collection of meshes, empties and an explicitly named armature. Pack image textures. Remove constraints, object drivers and shape drivers. Geometry must be skinned, scaled for the native world, and use an origin compatible with the native actor's torso-height root. Classic proxy bounds still control framing and contact calculations.
 2. Generate a `skeletal-action/v1` document using `tools retarget LANDMARKS.json RIG.json ACTION.json`. The bone graph must be parent-first and match the source rig's local rest rotation matrices; every frame must include every mapped bone, with normalized WXYZ quaternions. Times are seconds, increasing from zero, and the action must cover the entire beat. Finger bones are supported when explicitly mapped and included in the source armature; automatic finger tracking is not supplied. A skeleton and proximity-weighted skin can be built from a named rest-landmark graph as described below.
 3. Optionally supply `shape_tracks` in the action: `[{"object":"Face","shape":"Smile","keys":[[0,0],[0.5,1],[1,0]]}]`. Each existing named shape key receives values in 0–1, starting at time zero. Source shape animation is cleared. This is authored facial performance, not inferred facial muscle motion.
-4. `python production_studio.py tools register-rig actor_v1 model.blend action.json --collection Character --armature Armature --license TERMS --author NAME --source ORIGIN`
-5. `python production_studio.py tools apply-rig PROJECT 0 hero actor_v1 --scale 1`
+4. `python studio_tools.py register-rig actor_v1 model.blend action.json --collection Character --armature Armature --license TERMS --author NAME --source ORIGIN`
+5. `python studio_tools.py apply-rig PROJECT 0 hero actor_v1 --scale 1`
 
 The beat's `articulated` mapping uses `{"hero":{"asset":"actor_v1","scale":1}}`. The native renderer installs the registered rig under the native actor's root and hides the classic visible proxy. Native face, held-prop and advanced body overlays that conflict with that mapping are rejected. A rig action is beat-local, not automatically retargeted across multiple scenes. Inspect real Blender skinning, root alignment, shape timing and object visibility before acceptance.
 
@@ -37,8 +37,8 @@ Use native beat `physics` entries alongside existing effects and prop paths.
 For externally prepared Blender cloth, fluid, soft-body, rigid or destruction geometry:
 
 ```sh
-python production_studio.py tools export-simulation prepared.blend sequence_recipe.json exported_sequence
-python production_studio.py tools register-simulation water_v1 exported_sequence --license TERMS --author NAME --source ORIGIN
+python studio_tools.py export-simulation prepared.blend sequence_recipe.json exported_sequence
+python studio_tools.py register-simulation water_v1 exported_sequence --license TERMS --author NAME --source ORIGIN
 ```
 
 The recipe is `{"start":1,"end":60,"fps":30,"objects":["WaterSurface"]}`. The trusted Blender scene must already have the necessary simulation settings, caches and evaluated mesh objects; the exporter advances preceding frames and samples evaluated world-space triangles. It does not create or bake arbitrary Blender physics setups. The sequence has contiguous numbered JSON files and a `sequence.json` containing each SHA-256. Maximum 3600 frames, 150000 vertices and 300000 triangles per frame, 512 MiB sequence. Native acceptance requires comparing exported geometry against the source simulation and actually rendering it.
@@ -62,8 +62,8 @@ For an identifiable built location, use the measured architecture contract in [E
 Layouts use explicit dimensions and deterministic geometry; floorplan shared doors must match and walls must align. Terrain uses stylized terraces rather than continuous heightfields. The ground-route tool is a bounded horizontal grid search against registered conservative rotated box and managed-prop footprints. Separate height and crowd scheduling tools are described below.
 
 ```sh
-python production_studio.py tools route two_rooms.json route.json --start -5 -3 --goal 5 3
-python production_studio.py tools apply-route PROJECT 0 hero route.json --gait walk
+python studio_tools.py route two_rooms.json route.json --start -5 -3 --goal 5 3
+python studio_tools.py apply-route PROJECT 0 hero route.json --gait walk
 ```
 
 Use the same registered recipe and matching actor start placement. The application regenerates the route from registered geometry, rejects conflicting actor direction and fits movement to the beat only when the gait speed is within bounds. The actor position follows the route; gait animation remains stylized. Inspect turns, stride and contact visually.
@@ -131,8 +131,8 @@ A dialogue stem may include `"room":{"file":"measured_ir.wav","wet":0.25}`. The 
 `tools infer-rig MESH.json RIG_RECIPE.json REPORT.json` accepts an indexed triangle mesh with `vertices` and `faces` only. The geometry must contain exactly fifteen disconnected, internally welded, bilaterally symmetric rigid segments in a horizontal-arm upright T-pose (XYZ, Z up, +X anatomical right, +Y forward). The three central parts are lower torso, upper torso and head; each side contains upper/lower arm, hand, upper/lower leg and foot. Inference uses connected components, bounding boxes and adjacent seam positions. It rejects ambiguous or asymmetric layouts; it does not infer front orientation or joints inside arbitrary continuous geometry. The generated `rigid_parts` assignment gives every vertex exactly one unit-weight bone; all triangles must belong to a single segment. Pass the recipe directly to `build-rig`. A synthetic geometry example is in `examples/characters/segmented_t_pose.json`.
 
 ```sh
-python production_studio.py tools infer-rig examples/characters/segmented_t_pose.json segmented_rig.json segmented_review.json
-python production_studio.py tools build-rig segmented_rig.json character.blend skeleton.json
+python studio_tools.py infer-rig examples/characters/segmented_t_pose.json segmented_rig.json segmented_review.json
+python studio_tools.py build-rig segmented_rig.json character.blend skeleton.json
 ```
 
 For a registered articulated rig, `tools measure-rig ASSET_ID BOUNDS.json --head-bone BONE [--fps 30]` opens a separate Blender process and uses the native articulated installer at unit scale on an identity root. It measures evaluated vertex extents and the explicit head-bone midpoint for each sampled action time. Output includes model/action hashes. Attach it using `tools apply-rig PROJECT BEAT ACTOR ASSET_ID --bounds BOUNDS.json [--scale 1]`. The native actor converts local envelopes and head anchors to world space and unions neighboring sample boxes between observations. Camera framing, cinematic focus anchors and actor-overlap diagnostics consume these values. The envelopes are approximate between samples; Use the optional `--ground-mesh` switch with `--bounds` to replace proxy vertical grounding with the scaled, interpolated minimum Z of the measured mesh while retaining the native `root.ground` blend and authored airborne motion. For explicit articulated limb targets and measured prop attachment, use the performance tools described below. Render the actual rig and compare measured bounds, scale and feet on the floor. Measurement itself requires Blender; numerical contract tests use explicitly synthetic envelopes.
@@ -142,10 +142,10 @@ For a registered articulated rig, `tools measure-rig ASSET_ID BOUNDS.json --head
 The same exact-clock registered mesh cache accepts numerical simulations generated locally:
 
 ```sh
-python production_studio.py tools soft-body examples/simulation/soft_block.json soft_sequence
-python production_studio.py tools convex-bodies examples/simulation/convex_transfer.json collision_sequence
-python production_studio.py tools break-block examples/simulation/block_breakup.json breakup_sequence
-python production_studio.py tools register-simulation soft_block_v1 soft_sequence --license CC0-1.0 --author "Actual author" --source "Original geometry and simulation recipe"
+python studio_tools.py soft-body examples/simulation/soft_block.json soft_sequence
+python studio_tools.py convex-bodies examples/simulation/convex_transfer.json collision_sequence
+python studio_tools.py break-block examples/simulation/block_breakup.json breakup_sequence
+python studio_tools.py register-simulation soft_block_v1 soft_sequence --license CC0-1.0 --author "Actual author" --source "Original geometry and simulation recipe"
 ```
 
 The soft-body recipe specifies `vertices`, `tetrahedra` (zero-based indices), optional `pins`, `fps` (1–120), `frames` (2–3600), `substeps` and `iterations` (1–32), `gravity`, `floor`, `damping`, `edge_stiffness`, `volume_stiffness`, initial `velocity`, and optional static sphere `colliders` (`center`, `radius`). It calculates positive tetrahedral volumes, discards shared interior faces, rejects degenerate, duplicate and nonmanifold connectivity, integrates volume-weighted masses, and resolves edge-length, volume, floor and sphere constraints. Inversions, unresolved penetration and excessive calculation budgets are rejected. Supply a conforming, nonintersecting tetrahedral mesh; the validation is not an arbitrary volumetric-mesh intersection proof. Up to 2,048 vertices and 4,096 tetrahedra. There is no self-collision, fluid behavior or calibrated continuum material law.
@@ -159,10 +159,10 @@ The convex-body recipe has 1–12 `bodies` with local `vertices` (4–64 points)
 The bounded particle liquid solver integrates gravity and velocity, compression-only density constraints calibrated to a regular lattice, symmetric velocity smoothing, rectangular walls and up to eight static spheres. It extracts a triangulated nearest-particle implicit surface with scikit-image marching cubes, clipped to the domain and obstacle surfaces. Install scikit-image with the other system dependencies. The solver accepts 8–1,200 particles, 2–600 frames, 1–120 FPS, 2–16 substeps, 1–10 iterations and surface resolution 16–96, subject to computation and grid budgets. `domain` and `fill` are pairs of three-dimensional min/max corners, `spacing` sets the initial lattice, `gravity` and `velocity` are three-vectors, and `viscosity` controls numerical velocity smoothing rather than a calibrated fluid parameter. Particle count is conserved; the default `fixed_radius` surface may change substantially in volume. Optional `surface_volume_mode: "preserve_initial"` fits the implicit surface radius to the first reconstructed volume, within `surface_volume_tolerance` (0.001–0.05, default 0.005). The fit is bounded; an unreachable target fails rather than being silently accepted. This does not change particle dynamics or establish physical incompressibility. The supplied `liquid_volume_fit.json` demonstrates the opt-in mode. No two-way coupling, validated incompressible free-surface accuracy or continuous collision guarantee is claimed. Use short, controlled stylized liquid effects and inspect the actual result.
 
 ```bash
-python production_studio.py tools liquid examples/simulation/liquid_drop.json liquid_sequence
-python production_studio.py tools impact-break examples/simulation/impact_break.json impact_sequence
-python production_studio.py tools register-simulation liquid_drop_v1 liquid_sequence --license CC0-1.0 --author "Actual author" --source "Original simulation recipe"
-python production_studio.py tools apply-simulation PROJECT 0 examples/simulation/liquid_placement.json
+python studio_tools.py liquid examples/simulation/liquid_drop.json liquid_sequence
+python studio_tools.py impact-break examples/simulation/impact_break.json impact_sequence
+python studio_tools.py register-simulation liquid_drop_v1 liquid_sequence --license CC0-1.0 --author "Actual author" --source "Original simulation recipe"
+python studio_tools.py apply-simulation PROJECT 0 examples/simulation/liquid_placement.json
 ```
 
 `impact-break` computes the first vertical floor-impact time and normal kinetic energy from block size, initial center, downward speed, gravity and mass. If the energy meets `break_energy` within the output clock, the intact block transitions to a prepartitioned convex fragment sequence at the first output frame at or after impact. `fragment_energy_fraction` allocates a bounded fraction of impact energy to zero-net-momentum fragment velocities; restitution controls the common rebound velocity. Their combined energy budget cannot exceed the normal impact energy. Otherwise the block follows the intact convex solver. This is a stylized threshold-triggered breakup, not material stress or crack propagation.

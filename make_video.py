@@ -40,7 +40,7 @@ def cmd_new(a):
         json.dump(dict(cast={}, beats=beats), open(pp, "w", encoding="utf8"), indent=2)
     print("ready:", d)
     print("Next: prepare and inspect narration and alignment, register the source and production design, then follow the production workflow. See STUDIO_PROGRESSIVE_WORKFLOW.md.")
-    print("python production_studio.py voice", a.name, "--target SECONDS")
+    print("python production_studio.py audio voice", a.name, "--target SECONDS")
 
 
 def make_voice(d):

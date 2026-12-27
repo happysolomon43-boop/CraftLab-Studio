@@ -21,10 +21,10 @@ Optional extra FK controls are considered only when present and measured respons
 Run from the extracted studio root. Use actual supplied ZIP paths. In the private edition skip installation because the assets are already installed.
 
 ```sh
-python production_studio.py tools starter-install "/path/to/Roblox Starter Rigs v1.2.zip" "/path/to/Roblox HD Faces.zip" --private-use
-python production_studio.py tools starter-audit
-python production_studio.py tools starter-catalog --output ../starter_catalog.json
-python production_studio.py tools starter-face-sheets ../private_face_review
+python studio_tools.py starter-install "/path/to/Roblox Starter Rigs v1.2.zip" "/path/to/Roblox HD Faces.zip" --private-use
+python studio_tools.py starter-audit
+python studio_tools.py starter-catalog --output ../starter_catalog.json
+python studio_tools.py starter-face-sheets ../private_face_review
 ```
 
 The audit verifies each stored original hash. The catalog lists all face IDs and unreviewed filename suggestions; these suggestions are not image-based emotional classifications. The review sheets show the real images and have a numbered index mapping each tile to the stable ID and original hash. Keep these sheets private, too. A private installation is not automatically a calibrated animation library.
@@ -34,7 +34,7 @@ The audit verifies each stored original hash. The catalog lists all face IDs and
 Install a compatible Blender version and configure the executable using the existing studio setup. Run `starter-probe` separately for each of the seven IDs, choosing a new output path:
 
 ```sh
-python production_studio.py tools starter-probe blocky ../blocky_probe.json
+python studio_tools.py starter-probe blocky ../blocky_probe.json
 ```
 
 The probe appends the source collection in an empty Blender scene, inspects visible meshes and image nodes, removes source animation actions, preserves control constraints, tests both values of the identified limb/toe settings, rejects residual active IK or invalid drivers, measures neutral mesh bounds, samples local rotations about all three axes, and measures corresponding evaluated mesh motion. A probe that fails is diagnostic evidence, not a valid profile. It does not silently choose an arbitrary FK polarity. Review the original rig's actual neutral pose, forward direction, materials and image node paths in Blender before preparing the profile. Only a human/authorized visual reviewer can approve the calibration. The numeric probe does not decide which face node is semantically correct.
@@ -54,7 +54,7 @@ The review JSON has these fields (the example is deliberately **not an approval*
 After inspecting real Blender results, set `reviewed` true, document the evidence, specify the measured source-to-native yaw in degrees, and optionally choose the exact `face_target` object, material slot number and nested node-name list from `image_nodes`. A non-null face target requires an explicit reviewed `neutral` face ID. Map other native moods and `viseme:a`, `viseme:e`, `viseme:o`, `viseme:u`, `viseme:m`, `viseme:f`, `viseme:l` as needed. The values are real catalog IDs, not filenames or arbitrary texture indexes. Missing authored mapped moods or visemes are rejected instead of pretending the required performance is present. Whole-face texture swapping is discrete, not a deformable independent eye, mouth and brow rig; independent gaze, blink, strength and emotion/viseme layering are not reproduced by this backend. If no appropriate mouth textures exist, keep the existing native layered face or use another verified facial system rather than approving an inaccurate map.
 
 ```sh
-python production_studio.py tools starter-profile blocky ../blocky_probe.json ../blocky_review.json
+python studio_tools.py starter-profile blocky ../blocky_probe.json ../blocky_review.json
 ```
 
 This publishes a local source-bound profile. Review each rig independently. Profile registration does not grant any visual production approval. Recalibrate after changing the source asset or moving to a Blender version without matching verified evidence; preserve the previous profile separately before installing a reviewed replacement. Existing cached renders and review signatures depend on the installed asset/profile bytes.
@@ -66,7 +66,7 @@ Native cast entries remain real registered classic/managed character IDs for sta
 For a persistent cast assignment, create a local JSON file containing role-to-rig IDs, e.g. `{"hero":"blocky","parent":"woman"}` (roles must exist in the production plan). Then:
 
 ```sh
-python production_studio.py tools starter-cast my_project ../starter_cast.json
+python studio_tools.py starter-cast my_project ../starter_cast.json
 ```
 
 This validates all placed beats in memory, binds the selected rig to each placed instance of that role, preserves the authoritative clock and other actors, and atomically publishes the plan with affected visual reviews invalidated. The same mapping may be declared as `starter_cast` in a coordinator recipe; it executes after native clock/motion/routes and before dialogue and quality review. A role may instead use per-beat `starter_rigs` entries (`beat`, `actor`, `starter`, optional `scale`, `controls`, `face_keys`). Do not combine persistent and per-beat rig selections for the same actor or another articulated override. The inventory exposes `starter_rig` entries with calibration status; an external agent can select a reviewed rig through these typed tools. Raw automatic vision does not yet independently choose or calibrate Starter Rigs.
@@ -74,7 +74,7 @@ This validates all placed beats in memory, binds the selected rig to each placed
 For one beat, create a placement JSON `{"starter":"blocky","scale":1.0}` and run:
 
 ```sh
-python production_studio.py tools starter-apply my_project 0 hero ../placement.json
+python studio_tools.py starter-apply my_project 0 hero ../placement.json
 ```
 
 `scale` is relative to the hidden native proxy height and bounded to 0.5–2.0. Optional `controls` is a mapping from reviewed extra bone names to `[beat-local seconds, [w,x,y,z]]` unit quaternion keys. Optional `face_keys` is an explicit list of `[beat-local seconds, face_id]` keys. Both start at zero and must stay within the exact beat clock. An explicit whole-face track cannot coexist with semantic facial tracks. Native primary motion and root translation/yaw remain authoritative; native gestures, travel and authored compatible motion tracks are baked on the same clock. The renderer conjugates native Euler rotations into the reviewed neutral bone axes and keeps quaternion signs continuous, interpolates extra keys, and normalizes the source visible mesh to the native proxy height. Each actor gets its own rig and face material instance. Native pose/face timing is not reinterpreted or retimed from audio.
