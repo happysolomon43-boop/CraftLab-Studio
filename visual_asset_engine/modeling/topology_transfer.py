@@ -6,7 +6,7 @@ import numpy as np
 from visual_asset_engine.modeling.sculpt_pipeline.foundation import fields, need, number, validate_attributes, quantize
 from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
 from studio_core.types import token
-from rigging_engine.surface_fit import closest, MAX_PAIRS
+from rigging_engine.surface_index import TriangleIndex
 
 
 class CorrespondenceError(ValueError):
@@ -38,10 +38,11 @@ def _matchable(points,triangles,target_faces,spec):
         need(isinstance(source,list) and len(source)==len(triangles) and isinstance(target,list) and len(target)==len(points) and all(isinstance(t,str) and t for t in source+target),'One part:layer tag per source face and target vertex')
         tags=(np.asarray(source),np.asarray(target))
 
-    def allowed(start,stop):
-        normal=normals[start:stop]
-        mask=(normal@face.T>=NORMAL_CONE)|(np.linalg.norm(normal,axis=1)==0)[:,None]|sliver[None,:]
-        if tags is not None:mask&=tags[1][start:stop,None]==tags[0][None,:]
+    flat=np.linalg.norm(normals,axis=1)==0
+
+    def allowed(point,triangle):
+        mask=(np.sum(normals[point]*face[triangle],axis=1)>=NORMAL_CONE)|flat[point]|sliver[triangle]
+        if tags is not None:mask&=tags[1][point]==tags[0][triangle]
         return mask
     return allowed
 
@@ -51,7 +52,6 @@ def transfer(spec):
     need(spec['schema']=='studio-topology-transfer/v1','Invalid topology transfer schema')
     source=geometry(spec['source']);target=geometry(spec['target']);attrs=validate_attributes(spec['attributes'],len(source['vertices']));maximum=number(spec['maximum_distance'],1e-8,10)
     p=np.asarray(target['vertices'],float);v=np.asarray(source['vertices'],float);faces=np.asarray(source['faces']);tri=v[faces]
-    need(len(p)*len(tri)<=MAX_PAIRS,'Topology transfer pair budget exceeded; partition the mesh into reviewed regions')
     tagged=[k for k in ('source_face_tags','target_vertex_tags') if k in spec]
     need(len(tagged)!=1 and not (tagged and 'correspondence' in spec),'Part tags need both sides and apply to automatic matching only')
     if 'correspondence' in spec:
@@ -62,8 +62,15 @@ def transfer(spec):
             w=row['barycentric'];need(isinstance(w,list) and len(w)==3,'Expected barycentric triple');w=[number(x,0,1) for x in w];need(abs(sum(w)-1)<=1e-7,'Barycentric weights must sum to one');ids.append(i);weights.append(w)
         ids=np.asarray(ids);weights=np.asarray(weights);q=np.sum(tri[ids]*weights[:,:,None],axis=1)
     else:
-        q,_,_,ids=closest(p,tri,correspondence=True,allowed=_matchable(p,tri,np.asarray(target['faces']),spec))
-        if (ids<0).any():raise CorrespondenceError(f'{int((ids<0).sum())} target vertices have no source face with a matching part and facing')
+        index=TriangleIndex(tri);allowed=_matchable(p,tri,np.asarray(target['faces']),spec)
+        q,ids=index.nearest(p,radius=maximum+1e-9,allowed=allowed)
+        missing=np.flatnonzero(ids<0)
+        if len(missing):
+            # Say which rule failed: nothing eligible at all, or only too far away.
+            sample=missing[:32]
+            _,anywhere=index.nearest(p[sample],allowed=lambda point,triangle:allowed(sample[point],triangle))
+            if (anywhere<0).any():raise CorrespondenceError(f'{len(missing)} target vertices have no source face with a matching part and facing')
+            raise CorrespondenceError('Target exceeds authorized surface correspondence distance')
         a,b,c=np.moveaxis(tri[ids],1,0);ab=b-a;ac=c-a;d=q-a;aa=np.sum(ab*ab,axis=1);bb=np.sum(ab*ac,axis=1);cc=np.sum(ac*ac,axis=1);ad=np.sum(ab*d,axis=1);cd=np.sum(ac*d,axis=1);den=np.sum(np.cross(ab,ac)**2,axis=1);s=(cc*ad-bb*cd)/den;t=(aa*cd-bb*ad)/den;weights=np.clip(np.stack([1-s-t,s,t],axis=1),0,1);weights/=weights.sum(axis=1)[:,None]
     distance=np.linalg.norm(p-q,axis=1)
     if not float(distance.max())<=maximum+1e-9:raise CorrespondenceError('Target exceeds authorized surface correspondence distance')
