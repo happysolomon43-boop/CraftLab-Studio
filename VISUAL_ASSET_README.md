@@ -218,6 +218,21 @@ Use [Native mesh and articulated asset authoring](NATIVE_AUTHORING.md) for signe
 
 Use external geometry as a possible foundation, not as the source of arbitrary story-specific lettering or imagery. Compose original surface artwork, actual cast-consistent photographs and display states through `VISUAL_FABRICATION.md`; compare donor geometry against the intended surface, material slots, UVs, interaction and camera. For static translating reference footage, `ENVIRONMENT_ATELIER.md` documents local feature/camera estimation, planar and nonplanar surface candidates, verified fitting and constrained dressing. Source metadata and reconstruction candidates are not installed assets. Publish compatible local geometry and its content before binding the exact revision, instance/mount and interval; inspect the actual picture.
 
+## Base-mesh fitting (P05.3)
+
+Fits an owner-approved base to target proportions. Topology, UVs, weights, ARKit shape keys and the rig are kept; the base file is checked by SHA-256 and never written.
+
+```
+python3 visual_asset_studio.py base-fit roblox_female_base_rigged.blend fit.json courier_body.blend
+```
+
+`fit.json`: `{"schema":"studio-base-fit/v1","base_id":"female_r1","height_m":1.72,"measurements":{"hip_height_m":0.86,"waist_width_m":0.24},"ratios":{"head":0.85}}`
+
+- `measurements` (metres): `head_height_m`, `hip_height_m`, `torso_length_m`, `arm_length_m`, `shoulder_span_m`, `chest_width_m`, `waist_width_m`, `hip_width_m`. Each is met within 2 mm or the fit is refused.
+- `ratios` (0.75–1.35): the parameters behind those, plus `arm_girth`, `leg_girth`, `hand`, `foot`, `depth`. Do not give a ratio and a measurement for the same thing.
+- A receipt `<output>.fit.json` records the solved ratios, measurements, hashes and seam gaps. Folded triangles, floating feet, wrong height or an opened joint reject the output.
+- Extra meshes in the file are listed as `unfitted_meshes`. Continue with `asset-scaffold` and `asset-rung`.
+
 ## Asset rungs S0–S5
 
 Each rung is recorded in `<asset_dir>/rung_manifest.json`, one step at a time. The command produces the evidence itself from the `.blend` (geometry check, clay views, UV audit, Identity Bible sheet, pose clearance); it does not accept report files. Failed gates exit with code 3 and do not advance.

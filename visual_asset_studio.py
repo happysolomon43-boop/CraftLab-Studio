@@ -41,6 +41,7 @@ def main(argv=None):
     q=s.add_parser('sculpt-assembly');q.add_argument('recipe')
     q=s.add_parser('sculpt-rig');q.add_argument('recipe');q.add_argument('--validate-only',action='store_true')
     q=s.add_parser('donor-repair',help='repair a donor mesh from a reviewed recipe into a new .blend');q.add_argument('asset');q.add_argument('recipe');q.add_argument('output')
+    q=s.add_parser('base-fit',help='fit the approved base mesh to target proportions');q.add_argument('blend');q.add_argument('spec');q.add_argument('output')
     q=s.add_parser('asset-scaffold',help='copy a .blend into the canonical MASTER_<id> collections');q.add_argument('blend');q.add_argument('asset_id');q.add_argument('output')
     q=s.add_parser('sculpt-brush',help='apply grab/inflate/crease/smooth strokes into a new .blend');q.add_argument('blend');q.add_argument('strokes');q.add_argument('output')
     q=s.add_parser('asset-rung',help='produce and record S0-S5 gate evidence');q.add_argument('directory');q.add_argument('asset_id');q.add_argument('rung');q.add_argument('--subject-graph',required=True);q.add_argument('--brief',help='S0 brief with metric height');q.add_argument('--bake-from',action='append',default=[],metavar='LOW=HIGH');q.add_argument('--bake-resolution',type=int,default=1024);q.add_argument('--blend');q.add_argument('--poses');q.add_argument('--detail',action='append',default=[]);q.add_argument('--resolution',type=int,default=768);q.add_argument('--samples',type=int,default=32,help='shaded render samples')
@@ -137,6 +138,9 @@ def main(argv=None):
         if c=='asset-scaffold':r=rung_host.scaffold(a.blend,a.asset_id,a.output)
         elif c=='sculpt-brush':r=rung_host.sculpt_brush(a.blend,a.strokes,a.output)
         else:r=rung_host.submit(a.directory,a.asset_id,a.rung,subject_graph=a.subject_graph,brief=a.brief,bake_from=a.bake_from,bake_resolution=a.bake_resolution,blend=a.blend,poses=a.poses,detail=a.detail,resolution=a.resolution,samples=a.samples)
+    elif c=='base-fit':
+        from visual_asset_engine.modeling.sculpt_pipeline import base_fit_host
+        r=base_fit_host.fit_base(a.blend,a.spec,a.output)
     elif c=='native-sculpt':
         from visual_asset_engine.modeling.native_host import author
         r=author(a.blend,a.recipe)
