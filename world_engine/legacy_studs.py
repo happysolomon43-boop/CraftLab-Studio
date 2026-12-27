@@ -223,7 +223,7 @@ class Compiler:
         for a in rows(s.get('assets',[]),256,'assets'):self.asset(a)
         dressing=None
         if 'dressing' in s:
-            from .dressing import solve
+            from .legacy_studs_dressing import solve
             dressing=solve(self,s['dressing'])
         for l in rows(s.get('lights',[]),64,'lights'):
             fields(l,('id','pos','color','energy','radius'),label='practical light');p=vector(l['pos'],3,-160,160,'light position');require(inside([p[0],p[1],p[0],p[1]],self.stage) and 0<=p[2]<=40,'Light outside stage');require(color(l['color'])[3]==255 and len(l['color'])==7,'Light RGB required');self.add({'id':identifier(l['id']),'kind':'point','pos':p,'color':l['color'],'energy':number(l['energy'],0,50000,'light energy'),'radius':number(l['radius'],.01,10,'light radius')})

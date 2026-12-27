@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.3` MI-1 — world contracts, residency, state-delta
-- **Next Active:** `P07.3` — metric `dressing.py`, then assembler + `publish_world()`, reader rewires, `place_pipeline.py`
-- **Active Sub-Step:** `P07.3` dressing grammars
+- **Last Completed:** `P07.3` MI-2 — metric dressing grammars
+- **Next Active:** `P07.4` — `blender_backend.py` assembler and `publish_world()`, then reader rewires, `place_pipeline.py`
+- **Active Sub-Step:** `P07.4` world assembler
 - **Open Blockers:** Standalone Blender absent (checks use the `bpy` 5.3.1 module)
 - **Last Updated (UTC):** 2026-12-27
 
@@ -66,6 +66,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.2` MI-2: `terrain_env.py` (from the owner's draft) with heightfields, erosion, talus, road/river carving, scatter; added rock and foliage families, leaf-card textures, W5 decals clipped to real triangles 2 mm proud, W6 ridge/skyline/treeline, sky and mist. Fixed: a road reshaped terrain anywhere on the map (now bounded by `max_cut_reach_m`) | `world_engine/terrain_env.py`, `tests/worlds_look/test_terrain_env.py` | `test_terrain_env` `17/17`; Cycles render inspected (`bpy` 5.3.1) | Blender objects for these records come in `P07.4` |
 | 2026-12-27 | `P07` | `P07.2` MI-3: `layout.py` and `crowd.py` are now metric over `navmesh` (timed `[t,x,y,yaw,z]` keys for `path_transform`, door waits, smooth turns, storey-aware staggering with separation >= 2 capsule radii). Stud district/floor-plan generator, ground router and crowd moved to `legacy_studs_layout.py`; `height_route.py`, cube-grid `terrain` kind, `terrain-route` verb and their tests deleted | `world_engine/{layout,crowd,legacy_studs_layout}.py`, `studio_tools.py`, `tests/worlds_look/test_world_layout.py` | new tests, navmesh, paths, architecture, content, feature bindings, capabilities, layer DAG, docs contracts: PASS | `P07.2` done. Legacy studs files move to `roblox_adapter/` with the `P07.3` reader rewire |
 | 2026-12-27 | `P07` | `P07.3` MI-1: `kits_and_assembly.py` with `world-bible/v1`, `kit-asset/v1` (texel-density gate, socket graph), `zone-residency/v1` solver and canonical `state-delta/v1` with a rational-time story track | `world_engine/kits_and_assembly.py`, `tests/worlds_look/test_world_contracts.py` | `test_world_contracts`, `test_world_shell`, `test_layer_dag`: `35/35` PASS | `publish_world()` follows the Blender assembler |
+| 2026-12-27 | `P07` | `P07.3` MI-2: metric `dressing.py` (`dressing-kit/v1`): six grammars, <1 mm raycast grounding, oriented-box and triangle anti-clip, nested undo, actor-path and hero-face clearance, footfall marks, hand overrides, W4 to W3 promotion. Studs solver moved to `legacy_studs_dressing.py` | `world_engine/{dressing,legacy_studs_dressing,legacy_studs}.py`, `tests/worlds_look/test_dressing_grammars.py` | `test_dressing_grammars`, `test_content_construction`, `test_layer_dag`: `37/37` PASS | Grammars take measured surfaces from the director; deriving them from the shell is not automatic |
 
 ---
 
