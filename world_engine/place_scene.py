@@ -16,6 +16,7 @@ import numpy as np
 from fabrication_engine.contracts import fields, identifier, number, require, vector
 
 from . import place_solve as P
+from . import place_visibility as V
 from .architecture import CLEARANCE, compile_shell
 from .kits_and_assembly import validate_kit_asset
 
@@ -30,6 +31,7 @@ CORNER_REACH = 0.75            # walls ending this close to their intersection s
 WALL_THICKNESS = 0.2
 CEILING_FROM = 1.9
 KIT_REVEAL = 0.005             # keeps sockets of adjacent bays from meeting at right angles
+PLANE_REACH = 0.02             # a stamped vertex sits on its measured plane
 
 
 def _seed(text):
@@ -605,34 +607,36 @@ def rebuild(job, inventory_record, solved):
 
 
 # ---- vertex stamps ---------------------------------------------------------------
-def seen_by(solved, views, point, normal=None):
-    """Number of calibrated views that have ``point`` in frame, unmasked and from its front side."""
-    by_frame = {v.frame_idx: v for v in views}
-    count = 0
-    for frame, camera in solved.cameras.items():
-        if not camera.calibrated or (normal is not None and (camera.centre - point) @ normal <= 0):
-            continue
-        pixel, depth = camera.project(point)
-        if depth[0] <= 0 or not (0 <= pixel[0][0] < camera.size[0] and 0 <= pixel[0][1] < camera.size[1]):
-            continue
-        count += by_frame[frame].allows(pixel[0]) if frame in by_frame else 1
-    return count
+def plane_facing(row):
+    """The side a measured element must be viewed from."""
+    if row['kind'] == 'wall':
+        return np.array(row['plane']['normal'], float)
+    return np.array([0.0, 0.0, -1.0 if row['kind'] == 'ceiling' else 1.0])
 
 
-def stamp(shell, inventory_record, solved, views):
-    """``{object id: {'tags': default, 'observed': [vertex indices]}}`` for a compiled shell.
-
-    A vertex is observed only if it lies on a measured plane, has a backed point
-    of that plane within the support radius, and two calibrated views see it.
-    """
+def built_elements(inventory_record):
+    """``{shell object id: inventory element}`` for the surfaces the rebuild actually measured."""
     planes = {}
     if inventory_record['mode'] == 'measured':
         planes['floor_ground'] = inventory_record['floor']
         planes.update({w['id']: w for w in inventory_record['walls']})
         if inventory_record['ceiling'] is not None:
             planes['roof'] = inventory_record['ceiling']
+    return planes
+
+
+def stamp(shell, inventory_record, solved, views, occluders=None):
+    """``{object id: {'tags': default, 'observed': [vertex indices]}}`` for a compiled shell.
+
+    A vertex is observed only if it lies on a measured plane, has a backed point
+    of that plane within the support radius, and two calibrated views really see
+    it: in frame, unmasked, from the front, with nothing in the way.
+    """
+    planes = built_elements(inventory_record)
     backed = solved.backed() if solved is not None and len(solved.points) else np.zeros(0, bool)
     radius = inventory_record['support_radius_m']
+    if occluders is None:
+        occluders = V.scene_soup({'objects': shell['objects']}, props=inventory_record['props'])
     out = {}
     for obj in shell['objects']:
         row = planes.get(obj['id'])
@@ -641,14 +645,12 @@ def stamp(shell, inventory_record, solved, views):
             normal = np.array(row['plane']['normal'])
             offset = row['plane']['offset_m']
             support = solved.points[[i for i in row['point_index'] if backed[i]]]
-            facing = None if row['kind'] != 'floor' else np.array([0.0, 0.0, 1.0])
-            if row['kind'] == 'wall':
-                facing = normal
-            for k, vertex in enumerate(np.asarray(obj['vertices'], float)):
-                if (abs(vertex @ normal - offset) <= 0.02 and len(support)
-                        and np.linalg.norm(support - vertex, axis=1).min() <= radius
-                        and seen_by(solved, views, vertex, facing) >= 2):
-                    observed.append(k)
+            vertices = np.asarray(obj['vertices'], float)
+            near = [k for k in np.nonzero(np.abs(vertices @ normal - offset) <= PLANE_REACH)[0]
+                    if len(support) and np.linalg.norm(support - vertices[k], axis=1).min() <= radius]
+            if near:
+                seen = V.views_seeing(solved, views, vertices[near], occluders, plane_facing(row))
+                observed = [int(k) for k, count in zip(near, seen) if count >= 2]
         out[obj['id']] = {'default': 'authored' if inventory_record['mode'] == 'points_only' else 'inferred',
                           'vertex_count': len(obj['vertices']), 'observed': observed}
     return out

@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.3` MI-4b-1 — `place_scene.py` (Path B steps 5-6)
-- **Next Active:** `P07.3` MI-4b-2 — `place_overlay.py`, `place_pipeline.py` (steps 7-8)
-- **Active Sub-Step:** overlay verification and orchestrator
-- **Open Blockers:** none. Note: photographs render the published world only (`masters=[]` since P02, cast not linked)
+- **Last Completed:** `P07` Path B step 8 (audited matched/oblique overlay verification); Path B steps 1-6, `P07.1`, `P07.2`, `P07.3` dressing/assembly and `P07.4` backend were completed before it
+- **Next Active:** `P07` — Path B step 7 (`delight()` handoff package), then the `place_pipeline.py` orchestrator, CLI wiring, Blender smoke and exit gate
+- **Active Sub-Step:** `P07.3` `place_pipeline.py`
+- **Open Blockers:** none. Note: photographs render the published world only (`masters=[]` since P02, cast not linked). Baseline suites not run (owner instruction).
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -73,6 +73,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.4` MI-3: shots pin a published world via `shot_world.expand()` (zone residency, proxy/production selections), worker links and swaps them and receipts must report `worlds_loaded`; a single world camera places a track-less shot camera inside the residency frustum; proxy clay has a camera-only shade so roofed rooms are readable. Fixed: default `BLENDER_EEVEE_NEXT` crashed the build worker in Blender 5; photographs compiled with an invalid tier, format and world block | `world_engine/{shot_world,blender_backend}.py`, `production_engine/runtime/{scene_compiler,native_scene_blender}.py`, `blender/studio_scene_worker.py`, `production_studio.py`, `fabrication_engine/photography.py`, `tests/worlds_look/test_world_shot_link.py` | `bpy` 5.3.1: `test_world_shot_link` 7/7; `test_world_assembly{,_full}`, `test_world_readers`, `test_scene_compiler`, `test_layer_dag`, `test_time_contracts` 36/36; Cycles proxy and production renders inspected; `check_imports` 0. Baseline suites not run | EEVEE rendering not exercised (no GPU here) |
 | 2026-12-27 | `P07` | `P07.3` MI-4a: Path B intake (hash-checked frames, dynamic-actor exclusion from 4-value masks), tracks and local-SfM solvers, gravity and metric-scale lock, sparse-evidence gate; COLMAP request falls back with a note | `world_engine/{place_solve,video_reconstruction}.py`, `tests/worlds_look/{place_fixtures,test_place_solve}.py` | `test_place_solve` 12/12 PASS. Baseline suites not run | Positive local-SfM path is covered with the orchestrator |
 | 2026-12-27 | `P07` | `P07.3` MI-4b-1: `place_scene.py` (Path B steps 5-6): deterministic wall/floor/surface/ceiling segmentation, corner butt joints, openings and props from job marks only, `world-shell/v2` rebuild with W2 kit bays, blockout for sparse input, `observed` vertex stamps | `world_engine/place_scene.py`, `tests/worlds_look/test_place_scene.py` | `test_place_scene` 8/8 PASS | An estimated scale tags everything `inferred`; openings are not guessed from point gaps |
+| 2026-12-27 | `P07` | Path B step 8: independent `observed` audit (hard gate), line-of-sight stamping, software z-buffer, matched + held-out oblique overlays, silhouette IoU, opening reprojection, evidence distance | `world_engine/{place_visibility,place_overlay,place_scene}.py`, `tests/worlds_look/test_place_overlay.py` | `python3 -m unittest tests.worlds_look.test_place_overlay tests.worlds_look.test_place_scene tests.worlds_look.test_place_solve` → PASS (`35/35`); contact sheet inspected | Patch 13 |
 
 ---
 
