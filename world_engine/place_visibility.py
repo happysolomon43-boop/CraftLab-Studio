@@ -16,6 +16,7 @@ from fabrication_engine.contracts import require
 from . import assembly_plan
 
 NEAR_M = 0.05
+MAX_RENDER_PX = 1280
 SURFACE_TOLERANCE_M = 0.005     # a hit this close to either end of a sight line is the end itself
 _PAIRS = 2_000_000              # points x triangles evaluated per block
 _BOX = ((0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
@@ -224,3 +225,45 @@ def rasterize(K, R, t, size, soup):
             window[closer] = z[closer]
             ids[y0:y1 + 1, x0:x1 + 1][closer] = owner
     return depth, ids
+
+
+# ---- the undistorted pinhole frame every Path B image is drawn in ---------------
+def render_frame(camera, max_px=MAX_RENDER_PX):
+    """``(K, (width, height))`` for an undistorted image of this camera, at most ``max_px`` wide or tall."""
+    width, height = camera.size
+    factor = min(1.0, max_px / max(width, height))
+    size = (max(1, round(width * factor)), max(1, round(height * factor)))
+    K = np.array(camera.K, float)
+    K[0] *= size[0] / width
+    K[1] *= size[1] / height
+    return K, size
+
+
+def project_pinhole(K, camera, points):
+    """``(pixels, depth)`` in a render frame. Points behind the near plane get ``nan`` pixels."""
+    local = np.asarray(points, float).reshape(-1, 3) @ camera.R.T + camera.t
+    depth = local[:, 2]
+    safe = np.where(depth > NEAR_M, depth, np.nan)
+    return np.c_[K[0, 0] * local[:, 0] / safe + K[0, 2], K[1, 1] * local[:, 1] / safe + K[1, 2]], depth
+
+
+def undistorted_photo(view, camera, K, size):
+    """The photograph, lens distortion removed, resampled into the render frame ``(K, size)``."""
+    import cv2
+    image = view.image
+    if np.any(camera.dist):
+        image = cv2.undistort(image, camera.K, camera.dist)
+    return image if image.shape[1::-1] == size else cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+
+
+def undistorted_usable(view, camera, K, size):
+    """The static-pixel mask in the same frame as :func:`undistorted_photo`."""
+    import cv2
+    if view.usable is None:
+        return np.ones((size[1], size[0]), bool)
+    mask = view.usable.astype(np.uint8)
+    if np.any(camera.dist):
+        mask = cv2.undistort(mask, camera.K, camera.dist)
+    if mask.shape[::-1] != size:
+        mask = cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST)
+    return mask.astype(bool)

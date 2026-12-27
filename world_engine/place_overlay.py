@@ -28,7 +28,6 @@ REPORT_SCHEMA = 'place-verification/v1'
 TAG_BGR = {'observed': (70, 190, 60), 'stated': (200, 140, 40), 'inferred': (30, 160, 245),
            'authored': (190, 70, 190)}
 EVIDENCE_BGR = {'on_surface': (90, 230, 90), 'behind_surface': (160, 160, 160), 'in_front': (40, 40, 255)}
-MAX_RENDER_PX = 1280
 DEFAULT_HOLDOUT_DEG = 35.0
 EVIDENCE_TOLERANCE_M = 0.05
 SURFACE_WARN_M = 0.1
@@ -93,38 +92,11 @@ def orbit(camera, focus, degrees):
     return replace(camera, R=rotation, t=-rotation @ centre, method='virtual_holdout', dist=np.zeros(5))
 
 
-def render_frame(camera, max_px=MAX_RENDER_PX):
-    """``(K, (width, height))`` for drawing an undistorted image of this camera."""
-    width, height = camera.size
-    factor = min(1.0, max_px / max(width, height))
-    size = (max(1, round(width * factor)), max(1, round(height * factor)))
-    K = np.array(camera.K, float)
-    K[0] *= size[0] / width
-    K[1] *= size[1] / height
-    return K, size
-
-
 def undistorted_pixels(camera, pixels, K):
     """Source-image pixels moved into the undistorted render frame described by ``K``."""
     import cv2
     pixels = np.asarray(pixels, float).reshape(-1, 1, 2)
     return cv2.undistortPoints(pixels, camera.K, camera.dist, P=K).reshape(-1, 2)
-
-
-def _photo(view, camera, K, size):
-    import cv2
-    image = view.image
-    if np.any(camera.dist):
-        image = cv2.undistort(image, camera.K, camera.dist)
-    return image if image.shape[1::-1] == size else cv2.resize(image, size, interpolation=cv2.INTER_AREA)
-
-
-def _project(K, camera, points):
-    """Pinhole pixels and depth in a render frame."""
-    local = np.asarray(points, float).reshape(-1, 3) @ camera.R.T + camera.t
-    z = local[:, 2]
-    safe = np.where(z > V.NEAR_M, z, np.nan)
-    return np.c_[K[0, 0] * local[:, 0] / safe + K[0, 2], K[1, 1] * local[:, 1] / safe + K[1, 2]], z
 
 
 def _normals(depth, K):
@@ -174,7 +146,7 @@ def _legend(title):
 def _draw_prop_boxes(image, K, camera, props):
     import cv2
     for _, corners in V.prop_boxes(props):
-        pixels, depth = _project(K, camera, corners)
+        pixels, depth = V.project_pinhole(K, camera, corners)
         if np.any(depth <= V.NEAR_M):
             continue
         points = np.rint(pixels).astype(int)
@@ -251,7 +223,7 @@ def classify_evidence(K, camera, depth, points, gaps, tolerance=EVIDENCE_TOLERAN
     ``on_surface``, so a wall seen edge-on cannot raise a false alarm; the depth
     image only says which side an off-model point falls on.
     """
-    pixels, z = _project(K, camera, points)
+    pixels, z = V.project_pinhole(K, camera, points)
     height, width = depth.shape
     out = []
     for (x, y), own, gap in zip(pixels, z, gaps):
@@ -344,23 +316,21 @@ def opening_checks(job, spec, inventory_record, solved):
 # ---- drawing -------------------------------------------------------------------
 def _matched_image(view, camera, K, size, soup, tags, ids, depth, solved, props):
     import cv2
-    photo = _photo(view, camera, K, size).astype(float)
+    photo = V.undistorted_photo(view, camera, K, size).astype(float)
     table = _colour_table(soup, tags)
     covered = ids >= 0
     out = photo * 0.85
     out[covered] = out[covered] * 0.65 + table[ids[covered]] * 0.35
     edge = _edges(ids, _normals(depth, K))
     out[edge] = (255, 255, 255)
-    if view.usable is not None:
-        usable = cv2.resize(view.usable.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST).astype(bool)
-        out[~usable] = out[~usable] * 0.35
+    out[~V.undistorted_usable(view, camera, K, size)] *= 0.35
     out = np.clip(out, 0, 255).astype(np.uint8)
     _draw_prop_boxes(out, K, camera, props)
     # Observed pixel (dot) against the solved point reprojected (line end): the residual, drawn.
     index = [i for i, seen in enumerate(solved.pixels) if view.frame_idx in seen]
     if index:
         seen = undistorted_pixels(camera, [solved.pixels[i][view.frame_idx] for i in index], K)
-        again, z = _project(K, camera, solved.points[index])
+        again, z = V.project_pinhole(K, camera, solved.points[index])
         for a, b, d in zip(seen, again, z):
             if d > V.NEAR_M:
                 cv2.circle(out, (int(round(a[0])), int(round(a[1]))), 2, (0, 255, 255), -1, cv2.LINE_AA)
@@ -406,7 +376,6 @@ def _save(path, image):
 # ---- step 8 --------------------------------------------------------------------
 def verify(job, spec, shell, inventory_record, stamps, solved, views, soup, out_dir):
     """Draw the overlays, measure the fit and apply the one hard gate."""
-    import cv2
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     holdout = float(number(job.get('holdout_deg', DEFAULT_HOLDOUT_DEG), 5, 60, 'holdout_deg'))
@@ -422,16 +391,14 @@ def verify(job, spec, shell, inventory_record, stamps, solved, views, soup, out_
         view, camera = by_frame.get(frame), cameras[frame]
         if view is None or view.image is None:
             continue
-        K, size = render_frame(camera)
+        K, size = V.render_frame(camera)
         depth, ids = V.rasterize(K, camera.R, camera.t, size, soup)
         overlays.append(_save(out_dir / f'matched_{frame:06d}.png', _matched_image(
             view, camera, K, size, soup, tags, ids, depth, solved, props)))
         errors = [e[frame] for e in solved.errors() if frame in e and e[frame] <= P.REPROJ_GATE_PX]
         matched.append({'view': frame, 'model_coverage': round(float((ids >= 0).mean()), 4),
                         'rms_reproj_px': round(float(np.sqrt(np.mean(np.square(errors)))), 4) if errors else None})
-        usable = np.ones(ids.shape, bool)
-        if view.usable is not None:
-            usable = cv2.resize(view.usable.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST).astype(bool)
+        usable = V.undistorted_usable(view, camera, K, size)
         for mark in marks:
             if frame in mark['views']:
                 outline = _polygon_mask(undistorted_pixels(camera, mark['views'][frame], K), size)
@@ -453,7 +420,7 @@ def verify(job, spec, shell, inventory_record, stamps, solved, views, soup, out_
             focus = np.array([(x0 + x1) / 2, (y0 + y1) / 2, 1.0])
         for angle in (holdout, -holdout):
             camera = orbit(base, focus, angle)
-            K, size = render_frame(camera)
+            K, size = V.render_frame(camera)
             depth, ids = V.rasterize(K, camera.R, camera.t, size, soup)
             image, counts = _oblique_image(K, camera, soup, tags, ids, depth, points, gaps, angle, props)
             overlays.append(_save(out_dir / f"oblique_{'plus' if angle > 0 else 'minus'}.png", image))
