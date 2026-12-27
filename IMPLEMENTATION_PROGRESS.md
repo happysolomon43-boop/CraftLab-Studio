@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.3` MI-2 — metric dressing grammars
-- **Next Active:** `P07.4` — `blender_backend.py` assembler and `publish_world()`, then reader rewires, `place_pipeline.py`
-- **Active Sub-Step:** `P07.4` world assembler
-- **Open Blockers:** Standalone Blender absent (checks use the `bpy` 5.3.1 module)
+- **Last Completed:** `P07.4` MI-1 — metric world assembler and `publish_world()`
+- **Next Active:** `P07.4` MI-2 — reader rewires to the published world, then `place_pipeline.py`
+- **Active Sub-Step:** `P07.4` reader rewires
+- **Open Blockers:** `blender_backend.py` has not run in real Blender; the live assembly test skips without `bpy`
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -67,6 +67,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.2` MI-3: `layout.py` and `crowd.py` are now metric over `navmesh` (timed `[t,x,y,yaw,z]` keys for `path_transform`, door waits, smooth turns, storey-aware staggering with separation >= 2 capsule radii). Stud district/floor-plan generator, ground router and crowd moved to `legacy_studs_layout.py`; `height_route.py`, cube-grid `terrain` kind, `terrain-route` verb and their tests deleted | `world_engine/{layout,crowd,legacy_studs_layout}.py`, `studio_tools.py`, `tests/worlds_look/test_world_layout.py` | new tests, navmesh, paths, architecture, content, feature bindings, capabilities, layer DAG, docs contracts: PASS | `P07.2` done. Legacy studs files move to `roblox_adapter/` with the `P07.3` reader rewire |
 | 2026-12-27 | `P07` | `P07.3` MI-1: `kits_and_assembly.py` with `world-bible/v1`, `kit-asset/v1` (texel-density gate, socket graph), `zone-residency/v1` solver and canonical `state-delta/v1` with a rational-time story track | `world_engine/kits_and_assembly.py`, `tests/worlds_look/test_world_contracts.py` | `test_world_contracts`, `test_world_shell`, `test_layer_dag`: `35/35` PASS | `publish_world()` follows the Blender assembler |
 | 2026-12-27 | `P07` | `P07.3` MI-2: metric `dressing.py` (`dressing-kit/v1`): six grammars, <1 mm raycast grounding, oriented-box and triangle anti-clip, nested undo, actor-path and hero-face clearance, footfall marks, hand overrides, W4 to W3 promotion. Studs solver moved to `legacy_studs_dressing.py` | `world_engine/{dressing,legacy_studs_dressing,legacy_studs}.py`, `tests/worlds_look/test_dressing_grammars.py` | `test_dressing_grammars`, `test_content_construction`, `test_layer_dag`: `37/37` PASS | Grammars take measured surfaces from the director; deriving them from the shell is not automatic |
+| 2026-12-27 | `P07` | `P07.4` MI-1: `assembly_plan.py`, headless `blender_backend.py`, atomic immutable `publish_world()`/`load_world()`, shot linking; studs renderer moved to `legacy_studs_backend.py`. Fixed: scatter tints never reached the backend; leaf cards missed the texture budget | `world_engine/{assembly_plan,blender_backend,legacy_studs_backend,kits_and_assembly}.py`, `tests/worlds_look/test_world_assembly.py` | 6 PASS, 1 live-Blender test SKIPPED where authored (backend exercised against a recording `bpy` only) | Run the live test in Blender 5.x |
 
 ---
 

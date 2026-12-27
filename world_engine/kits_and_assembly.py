@@ -6,8 +6,14 @@ Pure Python in metres, right-handed Z-up. Blender assembly lives in
 ``state-delta/v1`` is owned here and imported downward by physics, VFX and
 editorial code, so every consumer reads the same door, prop and light state.
 """
+import json
 import math
+import os
+import re
+import shutil
+import tempfile
 from fractions import Fraction
+from pathlib import Path
 
 from fabrication_engine.contracts import color, fields, identifier, integer, number, require, text, vector
 
@@ -499,3 +505,162 @@ class StoryTrack:
         end = self._time(start) + Fraction(frames - 1) / _fps(fps_rational)
         return validate_state_delta({'schema': DELTA_SCHEMA, 'source_shot_id': shot_id, 'end_frame': frames - 1,
                                      'fps_rational': fps_rational, **self.state_at(end)})
+
+
+# ---- publication -------------------------------------------------------------
+ASSEMBLY_SCHEMA = 'world-assembly/v1'
+MANIFEST_NAME = 'world_assembly.json'
+LEAF_TEXTURE_PX = 512
+
+
+def _run_blender(base):
+    from blender_runtime import run_managed
+    run_managed(Path(__file__).with_name('blender_backend.py'), [str(base)], project_dir=base,
+                timeout_s=3600, log_path=base / 'blender.log')
+
+
+def _stage_resources(plan, root, staging, budget_mb):
+    """Copy every pinned input into the staging folder and generate the leaf cards."""
+    from PIL import Image
+    import numpy as np
+    from .assembly_plan import pin_files, sha256
+    from .terrain_env import leaf_alpha
+
+    cards = {key: record.pop('leaf_card') for key, record in plan['materials'].items() if 'leaf_card' in record}
+    habits = {card['habit']: card['seed'] for key, card in cards.items()
+              if 'base_color_tex' not in plan['materials'][key]['textures']}
+    pins = pin_files(plan, root, budget_mb, extra_texels=len(habits) * LEAF_TEXTURE_PX**2)
+    (staging / 'resources').mkdir()
+    staged = {}
+    for name, digest in pins['files'].items():
+        staged[name] = f'resources/{digest}{Path(name).suffix.lower()}'
+        shutil.copyfile(Path(root) / name, staging / staged[name])
+        require(sha256((staging / staged[name]).read_bytes()) == digest, f'World resource changed mid-build: {name}')
+    for record in plan['materials'].values():
+        record['textures'] = {key: staged[name] for key, name in record['textures'].items()}
+    if plan['sky'] and plan['sky']['kind'] == 'hdri':
+        plan['sky'] = {**plan['sky'], 'path': staged[plan['sky']['path']]}
+    for light in plan['lights']:
+        if 'ies_path' in light:
+            light['ies_path'] = staged[light['ies_path']]
+    for habit, seed in habits.items():
+        pixels = np.round(np.clip(leaf_alpha(habit, seed, LEAF_TEXTURE_PX), 0, 1) * 255).astype(np.uint8)
+        Image.fromarray(pixels[::-1].copy()).save(staging / f'resources/leaf_{habit}.png')   # PNG rows run top down
+    for key, card in cards.items():
+        if card['habit'] in habits:
+            plan['materials'][key]['textures']['base_color_tex'] = f"resources/leaf_{card['habit']}.png"
+        plan['materials'][key]['alpha'] = True
+    return pins
+
+
+def _world_sockets(instances, kits):
+    result = []
+    for piece in instances:
+        for socket in kits[piece['kit_asset_id']]['sockets']:
+            normal = _apply(piece['transform_4x4'], socket['local_normal'], direction=True)
+            length = math.sqrt(sum(c * c for c in normal))
+            result.append({'id': f"{piece['id']}.{socket['id']}", 'kit_asset_id': piece['kit_asset_id'],
+                           'pos_m': [round(v, 6) for v in _apply(piece['transform_4x4'], socket['local_pos_m'])],
+                           'normal': [round(c / length, 6) for c in normal],
+                           'compatible_tags': socket['compatible_tags']})
+    return result
+
+
+def publish_world(bible, out_dir, *, root, terrain=None, shell=None, kits=None, kit_meshes=None, dressing=None,
+                  item_meshes=None, scatters=(), heroes=(), weathering=None, vistas=None, materials=None,
+                  assemble=None, registry=None, source_license='unspecified'):
+    """Build ``masters/world_<id>/`` once, atomically, and register it as immutable.
+
+    ``root`` is the project folder that texture, HDRI and IES paths are relative
+    to. ``assemble(staging_dir)`` defaults to headless Blender. ``registry`` is an
+    ``AssetRegistry``; ``None`` uses the one under ``root`` and ``False`` skips it.
+    """
+    from .assembly_plan import build_plan, canonical, sha256
+
+    bible = validate_world_bible(bible)
+    kits = {name: validate_kit_asset(record) for name, record in (kits or {}).items()}
+    require(all(name == record['kit_id'] for name, record in kits.items()), 'Kit keys must equal their kit_id')
+    graph = socket_graph((shell or {}).get('kit_bays', []), kits)
+    world = f"world_{bible['world_id']}"
+    # The registry's ID rule, checked before an expensive Blender run rather than after it.
+    require(re.fullmatch(r'[a-z][a-z0-9_]{0,63}', world),
+            'world_id must be lowercase letters, digits or underscores, at most 58 characters')
+    masters = Path(out_dir).resolve() / 'masters'
+    final = masters / world
+    require(not final.exists(), f'{world} is already published; worlds are immutable, so use a new world_id')
+    plan = build_plan(bible, terrain=terrain, shell=shell, kits=kits, kit_meshes=kit_meshes, dressing=dressing,
+                      item_meshes=item_meshes, scatters=scatters, heroes=heroes, weathering=weathering,
+                      vistas=vistas, materials=materials)
+
+    masters.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f'.{world}-', dir=masters))
+    try:
+        pins = _stage_resources(plan, root, staging, bible['residency_budgets']['max_tex_mb'])
+        encoded = canonical(plan)
+        (staging / 'plan.json').write_bytes(encoded)
+        (assemble or _run_blender)(staging)
+
+        blend = staging / f'{world}.blend'
+        require(blend.is_file(), 'Blender did not write the world master')
+        data = blend.read_bytes()
+        require(data[:7] == b'BLENDER', 'The world master is not an uncompressed .blend')
+        audit = json.loads((staging / 'report.json').read_text(encoding='utf-8'))
+        require(audit.get('plan_sha256') == sha256(encoded), 'Blender assembled a different plan')
+        for key in ('objects', 'carriers', 'lights'):
+            require(audit.get(key) == len(plan[key]), f'Assembled {key} count differs from the plan')
+        require(audit.get('nav_hidden') is True, 'NAV_COLLISION must be hidden from renders')
+
+        layers = {}
+        for row in plan['objects']:
+            layers[row['layer']] = layers.get(row['layer'], 0) + 1
+        for row in plan['carriers']:
+            layers[row['layer']] = layers.get(row['layer'], 0) + len(row['points']['variants'])
+        manifest = {
+            'schema': ASSEMBLY_SCHEMA, 'world_id': bible['world_id'], 'units': 'metres', 'up': 'Z',
+            'seed': bible['seed'], 'blend': {'name': blend.name, 'sha256': sha256(data), 'bytes': len(data)},
+            'plan_sha256': audit['plan_sha256'], 'source_files': pins['files'], 'texture_mb': pins['texture_mb'],
+            'collections': plan['collections'], 'layer_counts': layers, 'stats': plan['stats'],
+            'zones': plan['zones'], 'levels': (shell or {}).get('levels', []),
+            'openings': (shell or {}).get('openings', []), 'bounds_m': (shell or {}).get('bounds_m'),
+            'kit_instances': plan['kit_instances'], 'sockets': _world_sockets(plan['kit_instances'], kits),
+            'socket_graph': graph, 'lights': plan['lights'], 'materials': sorted(plan['materials']),
+            'sky': plan['sky'], 'mist': plan['mist'], 'blender': audit.get('blender'),
+        }
+        (staging / MANIFEST_NAME).write_bytes(canonical(manifest) + b'\n')
+        # Textures, HDRI and IES profiles are packed into the .blend, so staged copies go too.
+        published = {MANIFEST_NAME, 'plan.json', blend.name}
+        for leftover in staging.iterdir():            # logs, reports and broker scratch are not the world
+            if leftover.name not in published:
+                shutil.rmtree(leftover) if leftover.is_dir() else leftover.unlink()
+        os.rename(staging, final)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+    if registry is not False:
+        try:
+            if registry is None:
+                from production_engine.asset_registry import AssetRegistry
+                registry = AssetRegistry(root)
+            names = (MANIFEST_NAME, 'plan.json', f'{world}.blend')
+            registry.register_asset(
+                world, {name: final / name for name in names}, source_license=source_license,
+                provenance={'kind': 'world', 'immutable': True, 'directory': str(final)},
+                tags=('world', 'immutable'), epistemic_tag='authored',
+                revision_id=sha256((final / MANIFEST_NAME).read_bytes())[:12], alias=None)
+        except BaseException:
+            shutil.rmtree(final, ignore_errors=True)  # an unregistered master would block a retry
+            raise
+    return manifest
+
+
+def load_world(directory):
+    """Read a published world, refusing a changed master."""
+    from .assembly_plan import sha256
+    directory = Path(directory)
+    manifest = json.loads((directory / MANIFEST_NAME).read_text(encoding='utf-8'))
+    require(manifest.get('schema') == ASSEMBLY_SCHEMA, f'Expected schema {ASSEMBLY_SCHEMA}')
+    name = manifest['blend']['name']
+    require(Path(name).name == name, 'Unsafe master file name')
+    require(sha256((directory / name).read_bytes()) == manifest['blend']['sha256'], 'World master changed')
+    return manifest
