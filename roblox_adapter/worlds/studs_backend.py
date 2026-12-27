@@ -1,5 +1,5 @@
 """Render authored architectural finishes using the same native set builders."""
-from .legacy_studs import validate
+from .studs import validate
 
 
 def material(S, name, finish):

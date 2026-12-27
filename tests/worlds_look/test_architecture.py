@@ -5,12 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT,read,write,digest
-from world_engine import generate
-from world_engine import legacy_studs_layout as layout
-from world_engine import legacy_studs as architecture
+from roblox_adapter.worlds import recipes as generate
+from roblox_adapter.worlds import studs_layout as layout
+from roblox_adapter.worlds import studs as architecture
 from physics_engine import assets
 from fabrication_engine import publication
-from reference_engine import set_builder
+from roblox_adapter.worlds import set_builder
 from director_engine.creative import requirements
 
 EXAMPLE=ROOT/'examples/world/event_venue.json'
@@ -87,7 +87,7 @@ class ArchitectureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Missing or duplicate'):architecture.loaded_receipt(meta,obs[:-1])
     def test_backend_instantiation_and_finish_properties(self):
         from types import SimpleNamespace as NS
-        from world_engine import blender_backend
+        from roblox_adapter.worlds import studs_backend
         spec=self.mount();r=generate.recipe(spec);meta={**r['metadata'],'reference_geometry':r['objects']};loaded=[];materials={}
         class Mat(dict):pass
         class Nodes(dict):
@@ -101,7 +101,7 @@ class ArchitectureTests(unittest.TestCase):
         def obj(*args,**kwargs):o={};loaded.append(o);return o
         def prop(p):o=obj();o['studio_asset_revision']=digest(assets.get(p['asset'])[0]/'manifest.json');return o
         S=NS(mat=make_mat,box=obj,plane=obj,point=obj,prop=prop)
-        blender_backend.build(S,meta);self.assertEqual(architecture.loaded_receipt(meta,loaded),architecture.expected_receipt(meta));glass=materials[spec['name']+'_glazing'];self.assertEqual(glass.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value,1);self.assertTrue(glass['studio_architectural_finish']);self.assertEqual(materials[spec['name']+'_metal'].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value,.72)
+        studs_backend.build(S,meta);self.assertEqual(architecture.loaded_receipt(meta,loaded),architecture.expected_receipt(meta));glass=materials[spec['name']+'_glazing'];self.assertEqual(glass.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value,1);self.assertTrue(glass['studio_architectural_finish']);self.assertEqual(materials[spec['name']+'_metal'].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value,.72)
     def test_reference_scene_bake(self):
         from reference_engine.runtime import load_clip
         from bounce.core import setinfo

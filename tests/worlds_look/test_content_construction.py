@@ -9,12 +9,29 @@ from reference_engine.common import ROOT,read,write,digest
 from physics_engine import assets
 from fabrication_engine import publication,content
 from director_engine.creative import requirements,atelier,render_evidence,review
-from world_engine import generate,forms
-from world_engine import legacy_studs_layout as layout
-from world_engine import legacy_studs as architecture
-from reference_engine import set_builder
+from world_engine import forms
+from roblox_adapter.worlds import recipes as generate
+from roblox_adapter.worlds import studs_layout as layout
+from roblox_adapter.worlds import studs as architecture
+from roblox_adapter.worlds import set_builder
 from bounce.core import setinfo
 from tests.worlds_look.test_architecture import simple
+
+_ADAPTER_SNAP = None
+
+
+def setUpModule():
+    global _ADAPTER_SNAP
+    from production_engine.inventory import ADAPTER_REGISTRY
+    from roblox_adapter import register_adapter
+    _ADAPTER_SNAP = ADAPTER_REGISTRY.snapshot()
+    register_adapter(ADAPTER_REGISTRY)
+
+
+def tearDownModule():
+    from production_engine.inventory import ADAPTER_REGISTRY
+    ADAPTER_REGISTRY.restore(_ADAPTER_SNAP)
+
 
 class ExactContent(unittest.TestCase):
     def setUp(self):

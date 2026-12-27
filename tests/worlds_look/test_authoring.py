@@ -10,8 +10,8 @@ from visual_asset_engine import semantic
 from director_engine import semantic as direction
 from audio_tools import diarization,neural,acoustics,performance
 from physics_engine import cloth,runtime as physics
-from world_engine import generate
-from world_engine import legacy_studs_layout as studs
+from roblox_adapter.worlds import recipes as generate
+from roblox_adapter.worlds import studs_layout as studs
 
 
 class AutomaticMotion(unittest.TestCase):

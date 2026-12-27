@@ -10,7 +10,7 @@ from visual_asset_engine.construction import surface_cache
 from visual_asset_engine.construction import service, publication as P
 from physics_engine import assets
 from rigging_engine import native_armature
-from reference_engine import set_builder
+from roblox_adapter.worlds import set_builder
 from bounce.core import setinfo
 
 

@@ -55,6 +55,18 @@ def fingerprint(paths: Any, root: Path | str = ROOT, *, strict_missing: bool = F
     return h.hexdigest()
 
 
+def _set_inputs(name: str) -> tuple[list[Path], set[str]]:
+    """Files that decide a set's render and the asset ids it places."""
+    from . import world_library
+
+    world = world_library.resolve_world(name, root=ROOT)
+    if world is not None:
+        return sorted(world.paths.values()), {m["asset_id"] for m in world.manifest.get("mounts", [])}
+    library = world_library.legacy_library()
+    files, placed = library.set_dependencies(name) if library is not None else ([], set())
+    return files, placed | {name}  # a native set collection is pinned by its own asset folder
+
+
 def managed_inputs(plan: dict[str, Any]) -> list[Path]:
     """Return pinned registry blobs & local asset files directly referenced by ``plan``."""
     from .asset_registry import AssetRegistry
@@ -79,24 +91,9 @@ def managed_inputs(plan: dict[str, Any]) -> list[Path]:
         if base.endswith("_night") and base != "baseplate_night":
             base = base[:-6]
         if base:
-            set_dir = B / "render" / "setlib"
-            for ext in (".json", ".py"):
-                cand = set_dir / f"{base}{ext}"
-                if cand.is_file():
-                    out.append(cand)
-            meta = set_dir / f"{base}.json"
-            if meta.is_file():
-                try:
-                    doc = read_json_strict(meta)
-                    for g in doc.get("reference_geometry", []):
-                        if g.get("kind") == "library" and g.get("prop"):
-                            names.add(str(g["prop"]))
-                    for slot in doc.get("architecture", {}).get("recipe", {}).get("dressing", []):
-                        for a in slot.get("candidates", []):
-                            if a.get("prop"):
-                                names.add(str(a["prop"]))
-                except Exception:
-                    pass
+            files, placed = _set_inputs(base)
+            out.extend(files)
+            names.update(placed)
 
     for name in sorted(names):
         target_id = idx["aliases"].get(name, name)
@@ -117,18 +114,20 @@ def managed_inputs(plan: dict[str, Any]) -> list[Path]:
 _SHARED_INPUTS_CACHE: list[Path] | None = None
 
 
+def _adapter_enabled() -> bool:
+    from . import world_library
+
+    return world_library.legacy_library() is not None
+
+
 def _core_code_files() -> list[Path]:
     global _SHARED_INPUTS_CACHE
-    if _SHARED_INPUTS_CACHE is not None:
-        return _SHARED_INPUTS_CACHE
+    adapter_on = _adapter_enabled()
+    if _SHARED_INPUTS_CACHE is not None and _SHARED_INPUTS_CACHE[0] == adapter_on:
+        return _SHARED_INPUTS_CACHE[1]
     files: list[Path] = []
-    scan_dirs = (
+    scan_dirs: list[Path] = [
         ROOT / "studio_core",
-        B / "core",
-        B / "camera",
-        B / "moves",
-        B / "render",
-        B / "tools",
         ROOT / "blender",
         ROOT / "audio_tools",
         ROOT / "reference_engine",
@@ -142,8 +141,16 @@ def _core_code_files() -> list[Path]:
         ROOT / "rigging_engine",
         ROOT / "world_engine",
         ROOT / "fabrication_engine",
-        ROOT / "roblox_adapter",
-    )
+    ]
+    if adapter_on:
+        scan_dirs.extend([
+            B / "core",
+            B / "camera",
+            B / "moves",
+            B / "render",
+            B / "tools",
+            ROOT / "roblox_adapter",
+        ])
     suffixes = {".py", ".json", ".md", ".blend", ".png", ".jpg", ".obj", ".mesh", ".wav", ".ttf"}
     for directory in scan_dirs:
         if not directory.is_dir():
@@ -157,8 +164,9 @@ def _core_code_files() -> list[Path]:
         p = ROOT / rel_file
         if p.is_file():
             files.append(p)
-    _SHARED_INPUTS_CACHE = sorted(set(files))
-    return _SHARED_INPUTS_CACHE
+    result = sorted(set(files))
+    _SHARED_INPUTS_CACHE = (adapter_on, result)
+    return result
 
 
 def shared_inputs(plan: dict[str, Any] | None = None) -> list[Path]:

@@ -150,6 +150,14 @@ def apply_starter_placements(d,placements=None,cast=None):
         return {'plan':str(p),'placements':results,'review_required':True,'private_only':True}
 
 
+def _stud_sets():
+    """The Roblox adapter's stud-set system; metric ``world-project/v1`` specs never need it."""
+    from production_engine import world_library
+    from production_engine.inventory import discover_adapters
+    discover_adapters()
+    return world_library.require_legacy_library('This stud-unit world')
+
+
 def main(argv=None):
     a=argparse.ArgumentParser(description=__doc__);s=a.add_subparsers(dest='command',required=True)
     p=s.add_parser('workspace',help='Create isolated studio runtime');p.add_argument('destination');p.add_argument('--project',action='append',default=[])
@@ -165,8 +173,8 @@ def main(argv=None):
     p=s.add_parser('creative-knowledge',help='Retrieve relevant creative craft from integrated knowledge');p.add_argument('query');p.add_argument('--limit',type=int,default=12)
     p=s.add_parser('world',help='Publish authored native world');p.add_argument('recipe');p.add_argument('--output')
     p=s.add_parser('world-inspect',help='Compile or inspect an architectural set without rendering');g=p.add_mutually_exclusive_group(required=True);g.add_argument('--recipe');g.add_argument('--set');p.add_argument('--output')
-    p=s.add_parser('world-reconstruct',help='Estimate architectural geometry from a static source shot and write review evidence');p.add_argument('video');p.add_argument('output');p.add_argument('--start',type=int,required=True);p.add_argument('--end',type=int,required=True);p.add_argument('--step',type=int,required=True);p.add_argument('--focal-px',type=float);p.add_argument('--span-studs',type=float,required=True);p.add_argument('--thickness',type=float,default=.12);p.add_argument('--material',default='measured_finish');p.add_argument('--roi',type=float,nargs=4)
-    p=s.add_parser('world-fit',help='Fit reviewed reconstruction surfaces into an architectural recipe');p.add_argument('recipe');p.add_argument('evidence');p.add_argument('output');p.add_argument('--patch',action='append',required=True);p.add_argument('--rotation',type=float,nargs=3,required=True);p.add_argument('--translation',type=float,nargs=3,required=True);p.add_argument('--scale',type=float,required=True);p.add_argument('--review',required=True);p.add_argument('--source')
+    p=s.add_parser('world-reconstruct',help='Estimate architectural geometry from a static source shot and write review evidence');p.add_argument('video');p.add_argument('output');p.add_argument('--start',type=int,required=True);p.add_argument('--end',type=int,required=True);p.add_argument('--step',type=int,required=True);p.add_argument('--focal-px',type=float);p.add_argument('--span-m',type=float,required=True,help='Authored metric size of the reconstructed region');p.add_argument('--thickness',type=float,default=.03,help='Closure thickness in metres');p.add_argument('--material',default='measured_finish');p.add_argument('--roi',type=float,nargs=4)
+    p=s.add_parser('world-fit',help='Fit reviewed reconstruction surfaces into a world-shell/v2 recipe');p.add_argument('recipe');p.add_argument('evidence');p.add_argument('output');p.add_argument('--patch',action='append',required=True);p.add_argument('--rotation',type=float,nargs=3,required=True);p.add_argument('--translation',type=float,nargs=3,required=True);p.add_argument('--scale',type=float,required=True);p.add_argument('--review',required=True);p.add_argument('--source')
     p=s.add_parser('pose',help='Extract 2D landmarks using explicitly supplied ONNX model');p.add_argument('video');p.add_argument('model');p.add_argument('output');p.add_argument('--size',type=int,default=192);p.add_argument('--stride',type=int,default=1);p.add_argument('--max-frames',type=int,default=1800);p.add_argument('--layout',choices=('nchw','nhwc'),default='nchw');p.add_argument('--normalization',choices=('unit','raw'),default='unit')
     p=s.add_parser('triangulate');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('retarget');p.add_argument('landmarks');p.add_argument('rig');p.add_argument('output')
@@ -286,18 +294,24 @@ def main(argv=None):
     elif c=='direct':
         raise ValueError('Legacy director_engine.planner is retired in P04; use director_engine.creative.atelier via production_studio.py plan')
     elif c=='world':
-        from world_engine.generate import publish
-        result={'set':str(publish(read(x.recipe),x.output))}
+        spec=read(x.recipe)
+        if isinstance(spec,dict) and spec.get('schema')=='world-project/v1':
+            from world_engine.world_project import publish_project
+            result=publish_project(x.recipe,x.output)
+        else:
+            result={'set':str(_stud_sets().recipes.publish(spec,x.output))}
     elif c=='world-reconstruct':
         from world_engine.video_reconstruction import reconstruct_video,write_review
-        report,images=reconstruct_video(x.video,x.start,x.end,x.step,focal_px=x.focal_px,span_studs=x.span_studs,thickness=x.thickness,material=x.material,roi=x.roi);result=write_review(report,images,x.output)
+        report,images=reconstruct_video(x.video,x.start,x.end,x.step,focal_px=x.focal_px,span_m=x.span_m,thickness=x.thickness,material=x.material,roi=x.roi);result=write_review(report,images,x.output)
     elif c=='world-fit':
         from world_engine.video_reconstruction import fit
         if Path(x.output).exists():raise ValueError('Choose a new fitted recipe path')
         doc=fit(read(x.recipe),x.evidence,x.patch,rotation=x.rotation,translation=x.translation,scale=x.scale,review=x.review,source_path=x.source);write(x.output,doc);result={'output':x.output,'forms':len(doc['forms']),'review_required':True}
     elif c=='world-inspect':
-        from world_engine.legacy_studs import recipe,inspect
-        result=recipe(read(x.recipe)) if x.recipe else inspect(x.set)
+        from production_engine import world_library
+        world=None if x.recipe else world_library.resolve_world(x.set)
+        if world is not None:result={'world':world.asset_id,'revision':world.revision,'capabilities':world.capabilities(),'manifest':world.manifest}
+        else:result=_stud_sets().studs.recipe(read(x.recipe)) if x.recipe else _stud_sets().studs.inspect(x.set)
         if x.output:write(x.output,result)
     elif c=='pose':
         from rigging_engine.detection import video
@@ -402,12 +416,9 @@ def main(argv=None):
             b.setdefault('articulated',{})[x.actor]=spec;b['review']={'visual':False,'notes':''}
             write(p,doc);result={'plan':str(p),'review_required':True}
     elif c=='route':
-        from world_engine.legacy_studs_layout import route
         r=read(x.recipe)
-        if 'objects' not in r:
-            from world_engine.generate import recipe
-            r=recipe(r)
-        result=route(r,x.start,x.goal,x.clearance,x.step);write(x.output,result)
+        if 'objects' not in r:r=_stud_sets().recipes.recipe(r)
+        result=_stud_sets().studs_layout.route(r,x.start,x.goal,x.clearance,x.step);write(x.output,result)
     elif c=='texture-atlas':
         from visual_asset_engine.surface import atlas
         r=read(x.recipe);base=Path(x.recipe).resolve().parent;mesh=(base/r['mesh']).resolve()
@@ -457,7 +468,7 @@ def main(argv=None):
         from physics_engine.mesh_cache import register
         result=register(x.id,x.directory,x.license,x.author,x.source)
     elif c=='apply-route':
-        from world_engine.legacy_studs_layout import motion_tracks,route
+        layout=_stud_sets().studs_layout;motion_tracks,route=layout.motion_tracks,layout.route
         from reference_engine.runtime import require_story_backend
         d=project(x.name)
         if x.beat<0:raise ValueError('Invalid beat')
@@ -479,11 +490,10 @@ def main(argv=None):
         if out.exists():raise ValueError('Choose unused action output')
         doc=apply(read(x.action),read(x.phonemes),x.object,read(x.mapping),x.transition);write(out,doc);result={'output':str(out),'shape_tracks':len(doc['shape_tracks']),'review_required':True}
     elif c=='crowd-route':
-        from world_engine.generate import recipe
-        from world_engine.legacy_studs_layout import schedule_crowd as schedule
-        result=schedule(recipe(read(x.world)),read(x.spec),x.duration);write(x.output,result)
+        sets=_stud_sets()
+        result=sets.studs_layout.schedule_crowd(sets.recipes.recipe(read(x.world)),read(x.spec),x.duration);write(x.output,result)
     elif c=='apply-crowd':
-        from world_engine.legacy_studs_layout import schedule_crowd as schedule,crowd_tracks as tracks
+        layout=_stud_sets().studs_layout;schedule,tracks=layout.schedule_crowd,layout.crowd_tracks
         from reference_engine.runtime import require_story_backend
         d=project(x.name)
         if x.beat<0:raise ValueError('Invalid beat')

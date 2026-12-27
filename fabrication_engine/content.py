@@ -92,6 +92,17 @@ def _assert_report(e,assertion,report,surface):
             p=e.get('photographs',{}).get(r['resource'],{});require(p.get('asset')==expected['photograph'] and p.get('revision')==expected['revision'],'Required photograph differs')
             if 'cast' in expected:require({k:v['identity'] for k,v in p['dependencies']['cast'].items()}==expected['cast'],'Required photograph identities differ')
 
+def _set_mount(asset,mount_id,surface):
+    """The mounted prop and its rendered instance name, from the world manifest or a stud set."""
+    from production_engine import world_library
+    world=world_library.resolve_world(asset)
+    if world is None:
+        return world_library.require_legacy_library('set '+asset).set_mount(asset,mount_id,surface)
+    mount=world.mount(mount_id);require(mount is not None,'Required mount absent')
+    if mount.get('surface'):require(mount['surface']==surface,'Required content is not outward wall-mount surface')
+    return mount['asset_id'],asset+'_'+mount['id']
+
+
 def bind(kind,asset,instance,placement,assertions,lo,hi):
     check(assertions)
     from visual_asset_engine.construction.publication import native_metadata
@@ -110,11 +121,7 @@ def bind(kind,asset,instance,placement,assertions,lo,hi):
     for a in assertions:
         if kind=='set':
             require('mount' in a,'Set content requires a named architectural mount')
-            meta=read(ROOT/'bounce/render/setlib'/(asset+'.json'));require('architecture' in meta,'Set content requires authored architecture')
-            found=[o for o in meta['reference_geometry'] if o['id']==a['mount'] and o['kind']=='library'];require(len(found)==1,'Required mount absent')
-            p=found[0];target=p['prop'];name=asset+'_'+p['id'];track=None
-            mount=next((m for m in meta['architecture']['evidence']['mounts'] if m['id']==a['mount']),None)
-            if mount and mount['kind']=='wall':require(mount.get('surface')==a['surface'],'Required content is not outward wall-mount surface')
+            target,name=_set_mount(asset,a['mount'],a.get('surface'));track=None
         else:
             require('mount' not in a,'Prop content cannot name a set mount');target=asset;name=instance;track=placement.get('display_tracks')
         result.append({'instance':name,**inspect_surface(target,a,track,lo,hi)})

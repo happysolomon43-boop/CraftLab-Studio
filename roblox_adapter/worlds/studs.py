@@ -216,14 +216,14 @@ class Compiler:
         if 'ceiling' in s:
             q=fields(s['ceiling'],('height','thickness','material'),label='ceiling');h=number(q['height'],.5,30,'ceiling height');t=number(q['thickness'],.02,1,'ceiling thickness');x,y,u,v=self.stage;self.box('ceiling',[(x+u)/2,(y+v)/2,h+t/2],[u-x,v-y,t],q['material'])
         form_evidence=[];total_triangles=0
-        from .forms import compile_form
+        from world_engine.forms import compile_form
         for f in rows(s.get('forms',[]),64,'architectural forms'):
             ob,proof=_stored_form(f,compile_form);total_triangles+=proof['triangles'];require(total_triangles<=60000,'Architectural form triangle budget exceeded');lo,hi=proof['bounds'];require(inside([lo[0],lo[1],hi[0],hi[1]],[self.stage[0]-2,self.stage[1]-2,self.stage[2]+2,self.stage[3]+2]) and lo[2]>=-1 and hi[2]<=40,'Measured form outside construction envelope');ob['color']=self.materials[self.mat(ob['finish'])]['color'];self.add(ob);form_evidence.append(proof)
         for f in rows(s.get('fixtures',[]),128,'fixtures'):self.fixture(f)
         for a in rows(s.get('assets',[]),256,'assets'):self.asset(a)
         dressing=None
         if 'dressing' in s:
-            from .legacy_studs_dressing import solve
+            from .studs_dressing import solve
             dressing=solve(self,s['dressing'])
         for l in rows(s.get('lights',[]),64,'lights'):
             fields(l,('id','pos','color','energy','radius'),label='practical light');p=vector(l['pos'],3,-160,160,'light position');require(inside([p[0],p[1],p[0],p[1]],self.stage) and 0<=p[2]<=40,'Light outside stage');require(color(l['color'])[3]==255 and len(l['color'])==7,'Light RGB required');self.add({'id':identifier(l['id']),'kind':'point','pos':p,'color':l['color'],'energy':number(l['energy'],0,50000,'light energy'),'radius':number(l['radius'],.01,10,'light radius')})
@@ -234,7 +234,7 @@ class Compiler:
             fields(r,('id','start','goal','clearance'),('step',),'route check');rid=identifier(r['id']);require(rid not in seen,'Duplicate route id');seen.add(rid);start=vector(r['start'],2,-160,160,'route start');goal=vector(r['goal'],2,-160,160,'route goal');require(start!=goal,'Route endpoints must differ');clearance=number(r['clearance'],.1,4,'route clearance');step=number(r.get('step',.5),.1,2,'route step')
             route_cost+=(int((self.stage[2]-self.stage[0])/step)+1)*(int((self.stage[3]-self.stage[1])/step)+1)*sum(o['kind'] in ('box','mesh','library') for o in self.objects);require(route_cost<=100_000_000,'Architectural route inspection budget exceeded')
             if check_routes:
-                from .legacy_studs_layout import route
+                from .studs_layout import route
                 p=route(result,start,goal,clearance,step);require(math.dist(p['points'][0],start)<1e-6 and math.dist(p['points'][-1],goal)<1e-6,'Route endpoints must be on the navigation grid');proof.append({'id':rid,**p})
         require(set(self.materials)=={o['finish'] for o in self.objects if 'finish' in o},'Unused architectural material palette entry')
         evidence={'schema':SCHEMA,'geometry_sha256':fingerprint(self.objects),'recipe_sha256':fingerprint(s),'materials':self.materials,'dependencies':self.dependencies,'openings':self.openings,'zones':self.zones,'mounts':self.mounts,'routes':proof,'object_count':len(self.objects),'rendered_review':False}
@@ -278,7 +278,7 @@ def validate(meta, objects, *, check_routes=True):
 
 
 def inspect(name, directory=None):
-    from reference_engine.set_builder import LIB
+    from .set_builder import LIB
     path=(directory or LIB)/(identifier(name)+'.json');meta=read(path);require('architecture' in meta and meta['architecture']['recipe']['name']==name,'Set is not a matching architectural publication');return {'set':name,'evidence':validate(meta,meta['reference_geometry']),'metadata_sha256':digest(path)}
 
 

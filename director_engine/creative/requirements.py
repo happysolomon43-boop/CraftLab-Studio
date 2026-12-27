@@ -2,6 +2,29 @@
 from pathlib import Path
 from reference_engine.common import ROOT, digest, read
 from studio_core.types import fields, ident, text, integer, need, token
+from production_engine import world_library
+
+
+def _set_revision(asset):
+    """A published world first, then a stud set (adapter on), then a native set collection."""
+    world = world_library.resolve_world(asset)
+    if world is not None:
+        files = {'world:' + name: sha for name, sha in world.files.items()}
+        for mount in world.manifest.get('mounts', []):
+            files['prop:' + mount['asset_id']] = revision('prop', mount['asset_id'])['revision']
+        return {'revision': token(files), 'files': files, 'capabilities': world.capabilities(),
+                'world': world.load_receipt()}
+    library = world_library.legacy_library()
+    if library is not None and asset in library.setinfo.SETS:
+        return library.set_revision(asset, revision)
+    from visual_asset_engine.construction.publication import native_metadata
+    native = native_metadata('set', asset)
+    if native is not None:
+        directory, manifest, receipt = native
+        return {'revision': digest(directory / 'manifest.json'), 'files': manifest['files'],
+                'capabilities': list(receipt['capabilities'])}
+    need(library is None, 'unknown set ' + asset)
+    world_library.require_legacy_library('unknown set ' + asset + ': it')
 
 
 def revision(kind, asset):
@@ -27,9 +50,7 @@ def revision(kind, asset):
                 direction=evidence.get('assembly_contract',{}).get('art_direction_sha256')
                 if direction:metadata['fabrication_art_direction_sha256']=direction
             return {'revision': digest(directory/'manifest.json'), 'files': manifest['files'], 'capabilities': caps, **metadata}
-        from bounce.core.propinfo import PROPS
-        need(asset in PROPS, 'unknown prop '+asset)
-        return {'revision': token([PROPS[asset],digest(ROOT/'bounce/core/propinfo.py'),digest(ROOT/'bounce/render/proplib.py')]),'files':{},'capabilities':[]}
+        return world_library.require_legacy_library('unknown prop ' + asset + ': it').prop_revision(asset)
     if kind == 'articulated_rig':
         from rigging_engine.native_armature import get
         d,m,doc=get(asset)
@@ -54,37 +75,7 @@ def revision(kind, asset):
             return {'revision':token(files),'files':files,'capabilities':['calibrated_atelier_foundation'],'atelier':{'starter':b['starter'],'files':b['files'],**({'foundation_edits':b['foundation_edits']} if 'foundation_edits' in b else {}),**({'starter_fits':b['starter_fits']} if 'starter_fits' in b else {})}}
         return {'revision':token(files),'files':files,'capabilities':[]}
     if kind == 'set':
-        d=ROOT/'bounce/render/setlib'
-        paths=[d/(asset+x) for x in ('.json','.py')]
-        from bounce.core import setinfo
-        need(asset in setinfo.SETS,'unknown set '+asset)
-        files={str(p.relative_to(ROOT)):digest(p) for p in paths if p.is_file()}
-        if not files:
-            files={str(p.relative_to(ROOT)):digest(p) for p in (ROOT/'bounce/render/sets.py', ROOT/'bounce/render/sets_school.py', ROOT/'bounce/core/setinfo.py') if p.is_file()}
-        caps=[]
-        # Include managed geometry embedded in published sets.
-        if paths[0].is_file():
-            meta=read(paths[0])
-            if 'native_collection' in meta:
-                from visual_asset_engine.construction.publication import native_metadata
-                native=native_metadata('set',asset);need(native is not None,'Missing native set collection');nd,nm,nr=native
-                need(meta['native_collection']==digest(nd/'manifest.json'),'Native set collection revision changed')
-                need(meta.get('reference_geometry')==[{'kind':'library','prop':asset,'pos':[0,0,0]}],'Native set placement changed')
-                files['native:'+asset]=meta['native_collection'];return {'revision':token(files),'files':files,'capabilities':nr['capabilities']}
-            if 'architecture' in meta:
-                from world_engine.legacy_studs import validate
-                need(meta['architecture']['recipe']['name']==asset,'Architectural set identity mismatch')
-                e=validate(meta,meta['reference_geometry'])
-                caps=['authored_architecture']
-                if e['openings']:caps.append('structural_openings')
-                if e.get('forms'):caps.append('measured_architectural_forms')
-                if any(f.get('reconstruction') for f in e.get('forms',[])):caps.append('calibrated_architectural_reconstruction')
-                for prop in e['dependencies']:files['prop:'+prop]=revision('prop',prop)['revision']
-                if e.get('dressing'):caps.append('constraint_dressed_environment')
-                if any('mapped_graphic_surface' in a.get('required_capabilities',[]) and 'wall_mount' in a for a in meta['architecture']['recipe'].get('assets',[])+[x['placement'] for x in e.get('dressing',{}).get('decisions',[]) if 'placement' in x]):caps.append('architectural_graphic_mounts')
-            for row in meta.get('reference_geometry',[]):
-                if row['kind']=='library':files['prop:'+row['prop']]=revision('prop',row['prop'])['revision']
-        return {'revision':token(files),'files':files,'capabilities':caps}
+        return _set_revision(asset)
     raise ValueError('Unsupported feature kind: '+str(kind))
 
 
@@ -233,7 +224,8 @@ def verify_render(bake, report):
             from visual_asset_engine.construction.publication import native_metadata
             d,m,r=native_metadata(row['kind'],row['asset_id']);instance=row['instance'];rows=[x for x in report.get('native_collections_loaded',[]) if x['asset_id']==row['asset_id'] and x['instance']==instance]
             need(len(rows)==1 and rows[0]['receipt_sha256']==m['files']['native_receipt.json'] and rows[0]['revision']==digest(d/'manifest.json') and rows[0]['evaluated_frames']==(len(bake['frames']) if r['timing']['animated'] else 1),'Missing evaluated native collection load evidence')
-        if row['kind']=='set' and 'authored_architecture' in row['dependency']['capabilities']:
-            from world_engine.legacy_studs import expected_receipt
-            meta=read(ROOT/'bounce/render/setlib'/(row['asset_id']+'.json'))
-            need(report.get('architecture_loaded')==expected_receipt(meta),'Incomplete architectural component load receipt')
+        if row['kind']=='set' and 'published_world' in row['dependency']['capabilities']:
+            need(row['dependency'].get('world') in report.get('worlds_loaded',[]),'Missing exact published world load receipt')
+        elif row['kind']=='set' and 'authored_architecture' in row['dependency']['capabilities']:
+            library=world_library.require_legacy_library('set '+row['asset_id'])
+            need(report.get('architecture_loaded')==library.set_receipt(row['asset_id']),'Incomplete architectural component load receipt')

@@ -121,7 +121,7 @@ The `tools world` and `tools world-inspect` commands accept the measured `forms`
 
 ### Architectural video reconstruction and fitting
 
-`tools world-reconstruct VIDEO EVIDENCE --start A --end B --step N --span-studs S [--focal-px F --roi X Y W H --thickness T --material FINISH]` estimates static scene feature correspondences, camera poses and visible surface candidates with local OpenCV/SciPy. Use decoded frames from one translating shot. `tools world-fit RECIPE EVIDENCE OUTPUT --patch ID [--patch ID ...] --rotation RX RY RZ --translation X Y Z --scale S --review "actual reviewed alignment" [--source VIDEO]` verifies source/evidence, applies a uniform 3D transform, and checks the architecture recipe including routes. It is not a render, automatic approval or dense reconstruction. The report distinguishes estimated topology/scale and authored closure; see `ENVIRONMENT_ATELIER.md` for exact limits.
+`tools world-reconstruct VIDEO EVIDENCE --start A --end B --step N --span-m S [--focal-px F --roi X Y W H --thickness T --material FINISH]` estimates static scene feature correspondences, camera poses and visible surface candidates with local OpenCV/SciPy. Use decoded frames from one translating shot. `tools world-fit RECIPE EVIDENCE OUTPUT --patch ID [--patch ID ...] --rotation RX RY RZ --translation X Y Z --scale S --review "actual reviewed alignment" [--source VIDEO]` verifies source/evidence, applies a uniform 3D transform, and checks the architecture recipe including routes. It is not a render, automatic approval or dense reconstruction. The report distinguishes estimated topology/scale and authored closure; see `ENVIRONMENT_ATELIER.md` for exact limits.
 
 ### Native worker capacity
 

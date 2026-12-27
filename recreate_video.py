@@ -22,8 +22,8 @@ def main():
         from reference_engine.inspect_frames import inspect_frames
         inspect_frames(args.video,args.start,args.end,args.step,args.out)
     elif args.cmd=='set':
-        from reference_engine.set_builder import create_set
-        create_set(args.recipe)
+        from production_engine import world_library
+        world_library.require_legacy_library('A declarative stud set').set_builder.create_set(args.recipe)
     elif args.cmd=='validate':
         from reference_engine.validate import validate
         print(validate(project(args.name)))

@@ -212,8 +212,9 @@ def register(work,asset,kind,rights):
     """Atomic immutable registry commit, called only by the production publisher."""
     from production_engine.workspace import reservation
     work=Path(work);dest=registry_dir(kind,asset);dest.parent.mkdir(parents=True,exist_ok=True)
-    from bounce.core.propinfo import PROPS
-    K.need(asset not in PROPS,'Native publication conflicts with built-in prop')
+    from production_engine.inventory import _parse_static_dict
+    reserved=_parse_static_dict(Path(__file__).resolve().parents[2]/'bounce/core/propinfo.py','PROPS')  # read, never imported
+    K.need(asset not in reserved,'Native publication conflicts with built-in prop')
     with reservation(dest.parent/('.'+asset+('.lock' if kind=='articulated_rig' else '.asset_lock'))):
         K.need(not dest.exists(),'Asset revision already exists');stage=Path(tempfile.mkdtemp(prefix='.native-',dir=dest.parent))
         try:
@@ -262,20 +263,30 @@ def actor_samples(receipt,scene):
 
 
 def validate_set_metadata(meta,asset):
-    from reference_engine.set_builder import LIB
-    from bounce.core import setinfo
+    """A ``world-shell/v2`` walkable shell, or the stud metadata the Roblox renderer needs."""
+    from production_engine import world_library
+    K.need(world_library.resolve_world(asset) is None,'Set revision already exists')
+    if isinstance(meta,dict) and meta.get('schema')=='world-shell/v2':
+        from world_engine.architecture import compile_shell
+        K.need(meta.get('name')==asset,'World shell name must match the set id')
+        compile_shell(meta)
+        return meta
+    library=world_library.require_legacy_library('set '+asset+' with stud metadata')
     K.fields(meta,('use','look','surface','stage'),('lanes','spots'));K.text(meta['use'],'set use');K.need(meta['look'] in ('day','night','hall','hall_night','room','dusk','aerial','interior') and meta['surface'] in ('grass','concrete','tile','wood','carpet','asphalt'),'Invalid native set look or walking surface');v=vector(meta['stage'],4);K.need(v[0]<v[2] and v[1]<v[3],'Invalid native set stage')
     for k,n in [('lanes',4),('spots',3)]:
         rows=meta.get(k,[]);K.need(isinstance(rows,list) and len(rows)<=128,'Invalid native set placements')
         for row in rows:vector(row,n)
-    K.need(asset not in setinfo.SETS and not (LIB/(asset+'.json')).exists() and not (LIB/(asset+'.py')).exists(),'Set revision already exists')
+    library.check_new_set(asset)
     return meta
 
 
 def register_set(work,asset,meta,revision):
-    from reference_engine.set_builder import create_set
-    from bounce.core import setinfo
-    validate_set_metadata(meta,asset);recipe=Path(work)/'set_recipe.json';write(recipe,{'name':asset,'metadata':{**meta,'native_collection':revision},'objects':[{'kind':'library','prop':asset,'pos':[0,0,0]}]});result=create_set(recipe);setinfo._load_setlib();return result
+    validate_set_metadata(meta,asset)
+    if meta.get('schema')=='world-shell/v2':  # the published collection is the set; no renderer stub
+        return registry_dir('set',asset)/'manifest.json'
+    from production_engine import world_library
+    recipe=Path(work)/'set_recipe.json';write(recipe,{'name':asset,'metadata':{**meta,'native_collection':revision},'objects':[{'kind':'library','prop':asset,'pos':[0,0,0]}]})
+    return world_library.require_legacy_library('set '+asset).register_set(recipe)
 
 
 def verify_source_archive(path,lineage,receipt):

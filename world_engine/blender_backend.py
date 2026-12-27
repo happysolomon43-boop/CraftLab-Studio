@@ -23,18 +23,6 @@ DUST = (0.23, 0.19, 0.14, 1.0)
 CLAY = (0.5, 0.5, 0.5, 1.0)
 
 
-def build(S, meta):
-    """Stud sets published before P07 import this name; forward to their renderer."""
-    from .legacy_studs_backend import build as legacy
-    return legacy(S, meta)
-
-
-def material(S, name, finish):
-    """Same forwarding for callers that author a single architectural finish."""
-    from .legacy_studs_backend import material as legacy
-    return legacy(S, name, finish)
-
-
 def _matrix(rows):
     try:
         from mathutils import Matrix

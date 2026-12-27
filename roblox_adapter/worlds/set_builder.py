@@ -1,8 +1,8 @@
 """Build saved Town set definitions from declarative geometry, with no arbitrary input-code execution."""
 from pathlib import Path
 import os, tempfile
-from .common import *
-from .validate import require
+from reference_engine.common import *
+from reference_engine.validate import require
 
 LIB=B/'render'/'setlib'
 def vec(v,n,positive=False): return isinstance(v,list) and len(v)==n and all(finite(x) and (not positive or x>0) for x in v)
@@ -17,7 +17,7 @@ def _create_set(recipe,expected_name):
     from PIL import ImageColor
     r=read(recipe); name=identifier(r['name']); require(name==expected_name,'Set name changed during publication'); meta=r['metadata']; objects=r['objects']
     if 'architecture' in meta:
-        from world_engine.legacy_studs import validate
+        from .studs import validate
         require(meta['architecture']['recipe']['name']==name,'Architectural set identity mismatch')
         validate(meta,objects)
         from bounce.core.setinfo import SETS
@@ -45,7 +45,7 @@ def _create_set(recipe,expected_name):
     source='''# Generated declarative set; edit the companion JSON to adjust geometry.\nimport json\nfrom pathlib import Path
 import os, tempfile\nimport sets as S\nimport proplib\n\ndef build(rng, lk):\n    recipe=json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))\n    for i,o in enumerate(recipe["reference_geometry"]):\n        name=o["prop"] if "native_collection" in recipe else "refset_"+str(i)\n        k=o["kind"]\n        if k=="box":\n            material=S.mat(o.get("material_name",name),o["color"],o.get("roughness",.65))\n            ob=S.box(name,tuple(o["pos"]),tuple(o["size"]),material,o.get("yaw",0),bevel=o.get("bevel",.04))\n            if "cutaway" in o: S.cutaway([ob],tuple(o["cutaway"]["point"]),tuple(o["cutaway"]["normal"]))\n        elif k=="plane":\n            S.plane(name,*o["bounds"],o.get("z",0),S.mat(o.get("material_name",name),o["color"],o.get("roughness",.8)))\n        elif k=="point":\n            S.point(tuple(o["pos"]),o["color"],o.get("energy",300),o.get("radius",.5))\n        else:\n            from physics_engine.assets import resolve\n            S.prop(resolve(o["prop"],name,o["pos"],o.get("yaw",0),o.get("scale",1)))\n'''
     if 'architecture' in meta:
-        source='''# Generated declarative set; authored architectural assembly.\nimport json\nfrom pathlib import Path\nimport sets as S\nfrom world_engine.blender_backend import build as build_architecture\n\ndef build(rng, lk):\n    build_architecture(S,json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf8")))\n'''
+        source='''# Generated declarative set; authored architectural assembly.\nimport json\nfrom pathlib import Path\nimport sets as S\nfrom roblox_adapter.worlds.studs_backend import build as build_architecture\n\ndef build(rng, lk):\n    build_architecture(S,json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf8")))\n'''
     # Publish Python first and JSON last; the set catalog treats JSON as the registration marker.
     with tempfile.TemporaryDirectory(prefix='.set_',dir=LIB) as td:
         tmp=Path(td);(tmp/'set.py').write_text(source,encoding='utf8');compile(source,str(LIB/f'{name}.py'),'exec');write(tmp/'set.json',meta)

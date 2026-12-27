@@ -12,7 +12,7 @@ from rigging_engine import native_armature
 from director_engine.creative import requirements as Q
 from fabrication_engine import content
 from bounce.core import setinfo
-from reference_engine import set_builder
+from roblox_adapter.worlds import set_builder
 
 
 def cube(x=0,y=0,z=0,s=1):

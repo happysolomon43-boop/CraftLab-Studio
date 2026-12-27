@@ -589,7 +589,7 @@ def check_content_declarations(requirements, bindings, plan, clock):
                 need(lo >= hi, "Timed display needs required content coverage throughout each scene: " + p["name"] + "/" + surface)
 
     from physics_engine import assets
-    from reference_engine import set_builder
+    from production_engine import world_library
     from visual_asset_engine.construction.publication import native_metadata
 
     semantic = {}
@@ -650,13 +650,21 @@ def check_content_declarations(requirements, bindings, plan, clock):
         if not name:
             continue
         if name not in sets:
-            p_set = set_builder.LIB / (name + ".json")
-            sets[name] = read(p_set) if p_set.is_file() else {}
+            world = world_library.resolve_world(name)
+            library = world_library.legacy_library()
+            if world is not None:
+                sets[name] = {"mounts": world.manifest.get("mounts", [])}
+            else:
+                sets[name] = library.set_meta(name) if library is not None else {}
         meta = sets[name]
         if "native_collection" in meta:
             seg = clock["segments"][i]
             need(native_coverage(i, "set", name, name, seg["start_frame"], seg["end_frame"]), "Native set collection missing")
             continue
+        for mount in meta.get("mounts", []):
+            if needs_content(mount["asset_id"]):
+                need((i, name + "_" + mount["id"], mount["asset_id"]) in authored,
+                     "Authored architectural graphic needs an exact content assertion in this scene: " + mount["id"])
         for o in meta.get("reference_geometry", []):
             if o.get("kind") != "library" or not needs_content(o.get("prop")):
                 continue

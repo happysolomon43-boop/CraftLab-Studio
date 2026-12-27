@@ -77,8 +77,8 @@ class ModelingTests(unittest.TestCase):
         with self.assertRaises(ValueError):motion.bind(s,{'attachments':[{'actor':'hero','limb':'right_hand','prop':'obj','at':0,'until':.4}]})
 
     def test_world_navigation(self):
-        self.publish();from world_engine.generate import recipe
-        from world_engine.legacy_studs_layout import route
+        self.publish();from roblox_adapter.worlds.recipes import recipe
+        from roblox_adapter.worlds.studs_layout import route
         spec={'name':'model_room','kind':'room','density':0,'assets':[{'prop':'test_model','pos':[0,0,0],'yaw':45}]};r=recipe(spec)
         self.assertEqual(r['objects'][-1]['kind'],'library');self.assertEqual(r['objects'][-1]['prop'],'test_model')
         path=route(r,[-4,0],[4,0]);self.assertGreater(path['distance'],8)

@@ -137,7 +137,7 @@ set_before=set(scene.objects)
 SET = bsets.build(SET_NAME, scene, LOOK)
 set_objects=list(set(scene.objects)-set_before)
 from reference_engine.common import B as STUDIO_B, read as read_set_metadata
-from world_engine.legacy_studs import loaded_receipt
+from roblox_adapter.worlds.studs import loaded_receipt
 arch_path=STUDIO_B/'render/setlib'/(SET_NAME+'.json')
 if arch_path.is_file():
     arch_meta=read_set_metadata(arch_path)

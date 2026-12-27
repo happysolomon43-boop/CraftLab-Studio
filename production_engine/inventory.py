@@ -312,7 +312,11 @@ def catalog(query: str = "", *, root: Path | str | None = None) -> list[dict[str
     rows: list[dict[str, Any]] = []
     rows.extend(_read_registry_rows(base))
     rows.extend(_read_avatar_rows(base))
-    rows.extend(_read_prop_and_set_rows(base))
+    from .world_library import legacy_library, world_rows
+
+    rows.extend(world_rows(base))
+    if legacy_library() is not None:  # stud sets and built-in props belong to the adapter
+        rows.extend(_read_prop_and_set_rows(base))
     rows.extend(_read_premium_and_media_rows(base))
     for provider in list(_PROVIDERS):
         rows.extend(provider(base))

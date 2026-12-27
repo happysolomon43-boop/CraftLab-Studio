@@ -6,8 +6,8 @@ from visual_asset_engine.modeling.sculpt_pipeline import recipe as sculpt
 from physics_engine import assets
 from director_engine.creative import atelier, requirements
 from tests.editorial_audio.test_creative import fixture
-from world_engine.generate import recipe
-from world_engine.legacy_studs_layout import route
+from roblox_adapter.worlds.recipes import recipe
+from roblox_adapter.worlds.studs_layout import route
 from blender_runtime import require_version, source_info
 
 class FeatureBindingTests(unittest.TestCase):

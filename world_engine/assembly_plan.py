@@ -280,7 +280,12 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
             instances.append({**{k: bay[k] for k in ('kit_asset_id', 'socket_a', 'socket_b')},
                               'id': name, 'transform_4x4': _rows(transform)})
 
+    mounts = []
     for record in heroes:
+        if 'asset_id' in record:       # a named mount: required artwork binds to it by hero id
+            mounts.append({'id': identifier(record['id']), 'asset_id': identifier(record['asset_id']),
+                           'pos_m': [round(float(v), 6) for v in record.get('pos_m', (0, 0, 0))],
+                           **({'surface': identifier(record['surface'])} if 'surface' in record else {})})
         transform = matrix(record.get('pos_m', (0, 0, 0)), rotation(record.get('yaw_rad', 0.0)))
         zone = plan.zone_at(record.get('pos_m', plan.centroid(record['mesh'])), record.get('zone_id'))
         name = identifier(record['id'])
@@ -372,7 +377,7 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
                       for key, name in sorted(plan.used.items())},
         'nav': {'vertices': plan.nav_vertices, 'triangles': plan.nav_triangles},
         'sky': _linear_sky((vistas or {}).get('sky')), 'mist': (vistas or {}).get('mist'),
-        'zones': zones, 'kit_instances': instances,
+        'zones': zones, 'kit_instances': instances, 'mounts': mounts,
         'stats': statistics(plan.meshes, plan.objects, plan.carriers),
     }
     check_budgets(result['stats'], bible['residency_budgets'])

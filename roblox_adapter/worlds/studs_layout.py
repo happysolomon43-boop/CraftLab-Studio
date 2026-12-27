@@ -1,6 +1,6 @@
 """Legacy studs districts, floor plans, ground routes and crowd schedules for the Roblox renderer.
 
-Travels with legacy_studs.py to roblox_adapter/ once its readers are rewired. New worlds
+Stud units, used only by the Roblox renderer. New worlds
 use the metric modules: architecture, navmesh, layout and crowd.
 """
 import heapq, math, random

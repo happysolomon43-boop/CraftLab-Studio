@@ -3,7 +3,8 @@ import copy,json,tempfile,unittest
 from pathlib import Path
 import cv2
 import numpy as np
-from world_engine import video_reconstruction as vr, forms, generate
+from world_engine import video_reconstruction as vr, forms
+from world_engine.architecture import compile_shell
 from studio_registry import catalog as tool_selection
 
 
@@ -30,7 +31,7 @@ class VideoReconstructionTests(unittest.TestCase):
         cv2.setNumThreads(1);cls.tmp=tempfile.TemporaryDirectory();cls.root=Path(cls.tmp.name);cls.ims=images();cls.video=cls.root/'views.avi';w,h=cls.ims[0].shape[1::-1]
         writer=cv2.VideoWriter(str(cls.video),cv2.VideoWriter_fourcc(*'MJPG'),24,(w,h));assert writer.isOpened()
         for im in cls.ims:writer.write(im)
-        writer.release();cls.report,decoded=vr.reconstruct_video(cls.video,0,4,1,span_studs=10.,material='wall');cls.evidence=cls.root/'evidence';vr.write_review(cls.report,decoded,cls.evidence)
+        writer.release();cls.report,decoded=vr.reconstruct_video(cls.video,0,4,1,span_m=3.,material='wall');cls.evidence=cls.root/'evidence';vr.write_review(cls.report,decoded,cls.evidence)
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
     def test_automatic_focal_pose_correspondence_and_topology(self):
@@ -38,9 +39,11 @@ class VideoReconstructionTests(unittest.TestCase):
         for f in r['forms']:self.assertGreater(forms.compile_form(f)[1]['volume'],0);self.assertEqual({e['confidence'] for e in f['evidence']},{'inferred','authored'})
     def test_review_evidence_and_fit(self):
         r=self.report;self.assertEqual(r['source_video']['frames'],[0,1,2,3]);self.assertEqual(r['source_video']['sha256'],vr._hash_file(self.video));self.assertTrue((self.evidence/'matches_000003.png').is_file())
-        s={'name':'reconstruction_test','kind':'architecture','use':'Reviewed measured surfaces','bounds':[-16,-16,16,16],'materials':{'floor':{'color':'#eeeeee'},'wall':{'color':'#c0c0c0'}},'floor':{'material':'floor'},'walls':[]}
-        patch=r['forms'][0]['id'];fit=vr.fit(s,self.evidence,[patch],rotation=[0,0,0],translation=[0,0,6],scale=1,review='Synthetic camera axes and closure verified; no claim of observed back face.');self.assertNotIn('forms',s);self.assertEqual(fit['forms'][0]['id'],patch);self.assertTrue(any('report sha256:' in x['source'] for x in fit['forms'][0]['evidence']));self.assertTrue(generate.recipe(fit)['metadata']['architecture']['evidence']['forms'])
+        s={'schema':'world-shell/v2','name':'reconstruction_test','bounds_m':[-5,-5,5,5],'materials':{'floor':{'preset_or_shader_graph':'plaster','tile_size_m':[1,1]},'wall':{'preset_or_shader_graph':'plaster','tile_size_m':[1,1]}},'levels':[{'id':'ground','z_base_m':0,'clear_height_m':3,'slab_thickness_m':.2,'material':'floor'}]}
+        patch=r['forms'][0]['id'];fit=vr.fit(s,self.evidence,[patch],rotation=[0,0,0],translation=[0,0,1.7],scale=1,review='Synthetic camera axes and closure verified; no claim of observed back face.');self.assertNotIn('forms',s);self.assertEqual(fit['forms'][0]['id'],patch);self.assertTrue(any('report sha256:' in x['source'] for x in fit['forms'][0]['evidence']))
+        record=compile_shell(fit);self.assertEqual([f['id'] for f in record['evidence']['forms']],[patch])
         with self.assertRaises(ValueError):vr.fit(s,self.evidence,[patch],rotation=[0,0,0],translation=[0,0,100],scale=1,review='Outside the permitted construction envelope.')
+        with self.assertRaisesRegex(ValueError,'world-shell/v2'):vr.fit({'kind':'architecture'},self.evidence,[patch],rotation=[0,0,0],translation=[0,0,0],scale=1,review='A stud recipe cannot accept metric surfaces.')
     def test_reject_tampered_review(self):
         p=self.evidence/'matches_000000.png';data=p.read_bytes();p.write_bytes(b'changed')
         try:
@@ -53,6 +56,16 @@ class VideoReconstructionTests(unittest.TestCase):
         with self.assertRaises(ValueError):vr.reconstruct_video(self.video,0,2,1)
         self.assertEqual(tool_selection.match('set',['static_source_shot','estimated_scene_span'],exact_tool='world-reconstruct')['selected'],'world-reconstruct')
         self.assertEqual(tool_selection.match('set',['reviewed_reconstruction','architecture_recipe','measured_alignment'],exact_tool='world-fit')['selected'],'world-fit')
+    def test_large_frames_are_tiled_not_downscaled(self):
+        big=[cv2.resize(im,None,fx=4,fy=4,interpolation=cv2.INTER_CUBIC) for im in self.ims]
+        h,w=big[0].shape[:2];tiles=vr._tiles(w,h);self.assertGreater(len(tiles),1)
+        self.assertEqual(sum((x1-x0)*(y1-y0) for (x0,y0,x1,y1),_ in tiles),w*h)     # cores partition the frame
+        report=vr.reconstruct_images(big,focal_px=3600,span_m=3.,material='wall')
+        self.assertEqual(report['image_size'],[w,h]);self.assertEqual(report['detection'],{'tiles':len(tiles),'pixel_tolerance_scale':w/1600})
+        self.assertGreater(len(report['points']),35)
+        xs=[p['pixels']['0'][0] for p in report['points']];self.assertGreater(max(xs),1600)     # source pixels, not resized ones
+        span=np.ptp(np.array([p['local_m'] for p in report['points']]),axis=0).max();self.assertAlmostEqual(float(span),3.,places=5)
+
     def test_nonplanar_relief_generates_topology(self):
         x,z=np.meshgrid(np.linspace(-1.5,1.5,16),np.linspace(-1,1,12));y=6+.25*x*x+.15*z*z;p=np.c_[x.ravel(),y.ravel(),z.ravel()];obs=[]
         for a,b,c in p:

@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.4` MI-2 — full-layer publication proof and gradient-sky fix
-- **Next Active:** `P07.4` MI-3 — rewire the 6 `setlib/` readers, then `place_pipeline.py`; retire `generate.py`, `height_route.py`, `set_builder.py`; verify Path B
-- **Active Sub-Step:** `P07.4` reader rewires
-- **Open Blockers:** `blender_backend.py` has not run in real Blender; the live assembly test skips without `bpy`
+- **Last Completed:** `P07.3` MI-3 — reader rewires, adapter-gated stud sets, metric reconstruction
+- **Next Active:** `P07.4` MI-3 — link published worlds into shots (residency, proxy/hero, `worlds_loaded`), live Blender smoke; then `place_pipeline.py`
+- **Active Sub-Step:** shot linking of published worlds
+- **Open Blockers:** none
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -69,6 +69,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.3` MI-2: metric `dressing.py` (`dressing-kit/v1`): six grammars, <1 mm raycast grounding, oriented-box and triangle anti-clip, nested undo, actor-path and hero-face clearance, footfall marks, hand overrides, W4 to W3 promotion. Studs solver moved to `legacy_studs_dressing.py` | `world_engine/{dressing,legacy_studs_dressing,legacy_studs}.py`, `tests/worlds_look/test_dressing_grammars.py` | `test_dressing_grammars`, `test_content_construction`, `test_layer_dag`: `37/37` PASS | Grammars take measured surfaces from the director; deriving them from the shell is not automatic |
 | 2026-12-27 | `P07` | `P07.4` MI-1: `assembly_plan.py`, headless `blender_backend.py`, atomic immutable `publish_world()`/`load_world()`, shot linking; studs renderer moved to `legacy_studs_backend.py`. Fixed: scatter tints never reached the backend; leaf cards missed the texture budget | `world_engine/{assembly_plan,blender_backend,legacy_studs_backend,kits_and_assembly}.py`, `tests/worlds_look/test_world_assembly.py` | 6 PASS, 1 live-Blender test SKIPPED where authored (backend exercised against a recording `bpy` only) | Run the live test in Blender 5.x |
 | 2026-12-27 | `P07` | `P07.4` MI-2: real terrain, rocks, foliage, kit bays, dressing, hero, decals, vistas, HDRI and IES through `publish_world()`. Fixed: a `stylized_gradient` sky would have crashed the backend | `world_engine/assembly_plan.py`, `tests/worlds_look/test_world_assembly_full.py` | `test_world_assembly_full` 2/2 PASS against a recording `bpy`; real Blender not run | Kit sockets meeting across two bays not covered here |
+| 2026-12-27 | `P07` | `P07.3` MI-3: reader rewires. Stud set system (`set_builder`, `recipes`, studs compiler/backend/dressing/layout) moved to `roblox_adapter/worlds/` behind a `legacy_library` hook; all six `setlib` readers resolve published worlds first via `production_engine/world_library.py`; `world-project/v1` publishes a world from one JSON file; named mounts in `world_assembly.json`; video reconstruction is metric (`--span-m`), tiles frames at source resolution (no 1600 px cap) and `world-fit` targets `world-shell/v2`; `tools/check_imports.py` | `production_engine/{world_library,cache,inventory}.py`, `roblox_adapter/worlds/*`, `director_engine/creative/{requirements,atelier}.py`, `fabrication_engine/content.py`, `visual_asset_engine/construction/publication.py`, `world_engine/{world_project,video_reconstruction,assembly_plan,kits_and_assembly}.py`, `tools/check_imports.py`, `tests/worlds_look/test_world_readers.py` | Adapter-off reader tests 9/9; video reconstruction 8/8; rewired architecture/authoring/content/layer-DAG 70 PASS; fabrication/publication/modeling 64 PASS (1 skip); `check_imports` 0 violations; live `bpy` 5.3.1 assembly tests 9/9 (closes the real-Blender blocker). Baseline suites not run | Stud-only sets/props now need `STUDIO_ADAPTERS=roblox_adapter`; the shot worker does not yet link published worlds or emit `worlds_loaded` |
 
 ---
 

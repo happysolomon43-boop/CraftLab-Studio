@@ -286,6 +286,12 @@ class StoryAdapter:
         return build_script_beats(d, plan_doc, ctx)
 
 
+def _legacy_library() -> Any:
+    from .worlds import library
+
+    return library
+
+
 def register_adapter(registry: Any) -> Any:
     from production_engine.inventory import AdapterHandle
 
@@ -308,6 +314,7 @@ def register_adapter(registry: Any) -> Any:
         story_loader=StoryAdapter(),
         inventory_provider=_inventory_provider,
         hooks={
+            "legacy_library": _legacy_library,
             "paint_atlas": _paint_atlas,
             "build_atlas": _build_atlas,
             "avatars_dir": lambda: AVATARS_DIR,

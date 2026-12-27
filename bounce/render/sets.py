@@ -1022,6 +1022,13 @@ def _driveway_set(rng):
 SCHOOL_SETS = ("school_hall", "cafeteria", "bedroom", "park", "school_front")
 
 
+
+def _bind_published_set_imports():
+    """Sets published before P07 import their architecture renderer from ``world_engine``."""
+    import world_engine.blender_backend as backend
+    from roblox_adapter.worlds.studs_backend import build, material
+    backend.build, backend.material = build, material
+
 def build(name, scene, look=None):
     rng = random.Random(7)
     lk = look or look_for(name)
@@ -1039,6 +1046,7 @@ def build(name, scene, look=None):
     elif os.path.exists(os.path.join(HERE, "setlib", base + ".py")):
         # saved sets: render/setlib/<name>.py with build(rng, lk) (+ <name>.json metadata for core/setinfo.py)
         import importlib.util
+        _bind_published_set_imports()
         spec = importlib.util.spec_from_file_location("setlib_" + base, os.path.join(HERE, "setlib", base + ".py"))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)

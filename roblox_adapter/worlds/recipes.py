@@ -1,19 +1,19 @@
-"""Deterministic modular scene construction in the native declarative set format."""
+"""Stud-scale set recipes for the Roblox renderer. Metric worlds use ``world_engine.world_project``."""
 import random, math, tempfile
 from pathlib import Path
 from reference_engine.common import identifier, write
-from reference_engine.set_builder import create_set
+from .set_builder import create_set
 
 
 def recipe(spec):
     if isinstance(spec,dict) and spec.get('kind')=='architecture':
-        from .legacy_studs import recipe as architecture
+        from .studs import recipe as architecture
         return architecture(spec)
     placements=spec.get('assets',[])
     if not isinstance(placements,list) or len(placements)>256:raise ValueError('Invalid environment asset list')
     spec={k:v for k,v in spec.items() if k!='assets'}
     if spec['kind'] in ('district','floorplan'):
-        from .legacy_studs_layout import layout
+        from .studs_layout import layout
         return add_assets(layout(spec),placements)
     name=identifier(spec['name']);kind=spec['kind'];seed=spec.get('seed',0);w=spec.get('width',40);d=spec.get('depth',40)
     if kind not in ('room','corridor','street','beta_street','forest','courtyard') or type(seed) is not int or not all(type(v) in (int,float) and math.isfinite(v) and 16<=v<=120 for v in (w,d)):raise ValueError('Invalid world specification')

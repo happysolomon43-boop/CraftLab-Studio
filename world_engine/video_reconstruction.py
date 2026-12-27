@@ -3,12 +3,25 @@
 A static, textured scene with translation is required. Camera intrinsics, pose,
 feature associations and supported patch topology can be estimated locally.
 A sparse solution is not dense reconstruction; never fill unobserved space as fact.
+
+Output is in metres. Frames are never downscaled: features are detected per
+overlapping tile at source resolution, and pixel tolerances grow with the frame
+so that they keep the same angular meaning as on a 1600 px frame.
 """
 from pathlib import Path
 import hashlib
 import math
 import numpy as np
 from fabrication_engine.contracts import require
+
+TILE_PX = 1600                  # largest side detected in one pass
+TILE_OVERLAP_PX = 128           # margin so a feature on a seam keeps its support
+TILE_FEATURES = 3500
+MAX_FEATURES = 9000             # bounds brute-force matching cost
+MAX_VIEW_PIXELS = 7680 * 4320
+MAX_TOTAL_PIXELS = 240_000_000
+FIT_MARGIN_M = 0.5             # how far fitted surfaces may reach past the site bounds
+FIT_HEADROOM_M = 10.0          # parapets, gables and signs above the top storey
 
 
 def _hash_file(path):
@@ -18,19 +31,51 @@ def _hash_file(path):
     return h.hexdigest()
 
 
+def _pixel_scale(width, height):
+    """How much wider pixel tolerances are than on a ``TILE_PX`` frame."""
+    return max(1.0, max(width, height) / TILE_PX)
+
+
+def _tiles(width, height):
+    """``(core, window)`` rectangles. Cores partition the frame; windows add overlap."""
+    cols, rows = math.ceil(width / TILE_PX), math.ceil(height / TILE_PX)
+    xs = [round(width * i / cols) for i in range(cols + 1)]
+    ys = [round(height * j / rows) for j in range(rows + 1)]
+    margin = TILE_OVERLAP_PX if cols * rows > 1 else 0
+    return [((x0, y0, x1, y1), (max(0, x0 - margin), max(0, y0 - margin),
+                                min(width, x1 + margin), min(height, y1 + margin)))
+            for y0, y1 in zip(ys, ys[1:]) for x0, x1 in zip(xs, xs[1:])]
+
+
 def _features(images, roi):
     import cv2
-    detector=cv2.SIFT_create(nfeatures=3500,contrastThreshold=.025)
-    out=[]
+    out = []
     for im in images:
-        gray=cv2.cvtColor(im,cv2.COLOR_BGR2GRAY) if im.ndim==3 else im
-        mask=None
+        gray = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) if im.ndim == 3 else im
+        height, width = gray.shape
+        mask = None
         if roi is not None:
-            x,y,w,h=roi;mask=np.zeros(gray.shape,np.uint8);a,b=gray.shape[::-1]
-            mask[round(y*b):round((y+h)*b),round(x*a):round((x+w)*a)]=255
-        kp,des=detector.detectAndCompute(gray,mask)
-        require(des is not None and len(kp)>=60,'Insufficient static visual features in a sampled view')
-        out.append((np.float64([p.pt for p in kp]),des))
+            x, y, w, h = roi
+            mask = np.zeros(gray.shape, np.uint8)
+            mask[round(y * height):round((y + h) * height), round(x * width):round((x + w) * width)] = 255
+        tiles = _tiles(width, height)
+        quota = min(TILE_FEATURES, max(400, MAX_FEATURES // len(tiles)))
+        detector = cv2.SIFT_create(nfeatures=quota, contrastThreshold=.025)
+        points, descriptors = [], []
+        for (cx0, cy0, cx1, cy1), (x0, y0, x1, y1) in tiles:
+            window = None if mask is None else mask[y0:y1, x0:x1]
+            if window is not None and not window.any():
+                continue
+            kp, des = detector.detectAndCompute(gray[y0:y1, x0:x1], window)
+            if des is None:
+                continue
+            found = np.float64([p.pt for p in kp]) + (x0, y0)
+            owned = ((found[:, 0] >= cx0) & (found[:, 0] < cx1) &     # the overlap belongs to one core only
+                     (found[:, 1] >= cy0) & (found[:, 1] < cy1))
+            points.append(found[owned])
+            descriptors.append(des[owned])
+        require(sum(len(p) for p in points) >= 60, 'Insufficient static visual features in a sampled view')
+        out.append((np.vstack(points), np.vstack(descriptors)))
     return out
 
 
@@ -46,14 +91,14 @@ def _project(K,R,t,X):
     q=(R@X.T+t.reshape(3,1)).T;return (K@q.T).T[:,:2]/np.maximum(q[:,2,None],1e-12),q[:,2]
 
 
-def _seed(features,matches,second,K):
+def _seed(features,matches,second,K,unit=1.0):
     import cv2
     pairs=matches[second];ids=np.array(sorted(pairs),dtype=int)
     if len(ids)<60:return None
     a=features[0][0][ids];b=features[second][0][[pairs[i] for i in ids]]
-    _,hm=cv2.findHomography(a,b,cv2.RANSAC,2.0)
+    _,hm=cv2.findHomography(a,b,cv2.RANSAC,2.0*unit)
     if hm is None or float(hm.mean())>.88:return None
-    E,mask=cv2.findEssentialMat(a,b,K,method=cv2.RANSAC,prob=.999,threshold=1.25)
+    E,mask=cv2.findEssentialMat(a,b,K,method=cv2.RANSAC,prob=.999,threshold=1.25*unit)
     if E is None or mask is None:return None
     candidates=[]
     for e in np.asarray(E).reshape(-1,3,3):
@@ -66,13 +111,13 @@ def _seed(features,matches,second,K):
         p,z=_project(K,np.eye(3),np.zeros(3),X);q,z2=_project(K,R,t,X);C=(-R.T@t).ravel()
         v=X/np.maximum(np.linalg.norm(X,axis=1,keepdims=True),1e-12);w=(X-C)/np.maximum(np.linalg.norm(X-C,axis=1,keepdims=True),1e-12)
         angle=np.degrees(np.arccos(np.clip(np.sum(v*w,axis=1),-1,1)))
-        err=np.maximum(np.linalg.norm(p-aa,axis=1),np.linalg.norm(q-bb,axis=1));valid=np.isfinite(X).all(axis=1)&(z>0)&(z2>0)&(angle>=1.5)&(err<=2.0)
+        err=np.maximum(np.linalg.norm(p-aa,axis=1),np.linalg.norm(q-bb,axis=1));valid=np.isfinite(X).all(axis=1)&(z>0)&(z2>0)&(angle>=1.5)&(err<=2.0*unit)
         if valid.sum()<45:continue
         candidates.append((ii[valid],X[valid],R,t,float(np.median(angle[valid])),float(np.mean(hm))))
     return max(candidates,key=lambda c:len(c[0])) if candidates else None
 
 
-def _extend(features,matches,second,K,seed):
+def _extend(features,matches,second,K,seed,unit=1.0):
     """Estimate additional camera poses using disjoint fit and validation matches."""
     import cv2
     ids,X,R,t,angle,planar=seed;index={int(i):j for j,i in enumerate(ids)}
@@ -83,10 +128,10 @@ def _extend(features,matches,second,K,seed):
         if len(shared)<24:continue
         points=np.array([X[index[i]] for i in shared]);pixels=np.array([features[j][0][pairs[i]] for i in shared]);hold=np.arange(len(shared))%4==0
         if hold.sum()<6:continue
-        ok,rv,tv,inliers=cv2.solvePnPRansac(points[~hold],pixels[~hold],K,None,iterationsCount=300,reprojectionError=2.0,confidence=.999,flags=cv2.SOLVEPNP_EPNP)
+        ok,rv,tv,inliers=cv2.solvePnPRansac(points[~hold],pixels[~hold],K,None,iterationsCount=300,reprojectionError=2.0*unit,confidence=.999,flags=cv2.SOLVEPNP_EPNP)
         if not ok or inliers is None or len(inliers)<15:continue
         rr,_=cv2.Rodrigues(rv);pred,z=_project(K,rr,tv,points[hold]);errors=np.linalg.norm(pred-pixels[hold],axis=1)
-        valid=(z>0)&(errors<=3.0)
+        valid=(z>0)&(errors<=3.0*unit)
         if valid.mean()<.75:continue
         poses[j]=(rr,tv);checks.append({'view':j,'held_out':int(hold.sum()),'inlier_fraction':float(valid.mean()),'median_error_px':float(np.median(errors[valid]))})
     if len(poses)<3:return None
@@ -99,7 +144,7 @@ def _extend(features,matches,second,K,seed):
         good={}
         for j,pixel in obs.items():
             pred,z=_project(K,*poses[j],x.reshape(1,3))
-            if z[0]>0 and np.linalg.norm(pred[0]-pixel)<=3.0:good[j]=pixel
+            if z[0]>0 and np.linalg.norm(pred[0]-pixel)<=3.0*unit:good[j]=pixel
         if len(good)<3:continue
         A=[]
         for j,(u,v) in good.items():
@@ -109,14 +154,14 @@ def _extend(features,matches,second,K,seed):
         p=h[:3]/h[3];rays=[];error={}
         for j,pixel in good.items():
             pred,z=_project(K,*poses[j],p.reshape(1,3));err=float(np.linalg.norm(pred[0]-pixel))
-            if z[0]<=0 or err>2.5:break
+            if z[0]<=0 or err>2.5*unit:break
             error[str(j)]=round(err,5);ray=p-centers[j];rays.append(ray/max(np.linalg.norm(ray),1e-12))
         else:
             spread=max(math.degrees(math.acos(float(np.clip(a@b,-1,1)))) for k,a in enumerate(rays) for b in rays[k+1:])
             if spread<1.5:continue
             out.append(p);observations.append({'pixels':{str(j):np.round(v,4).tolist() for j,v in good.items()},'errors_px':error,'parallax_deg':round(spread,5)})
     if len(out)<35:return None
-    score=len(out)+10*len(checks)-3*sum(c['median_error_px'] for c in checks)
+    score=len(out)+10*len(checks)-3*sum(c['median_error_px']/unit for c in checks)
     return score,np.asarray(out),observations,poses,checks,angle,planar
 
 
@@ -129,10 +174,10 @@ def _patches(points,material,thickness,source):
     from scipy.spatial import Delaunay, QhullError, cKDTree
     from .forms import compile_form
     rng=np.random.default_rng(91);forms=[];proof=[]
-    span=float(np.linalg.norm(np.ptp(points,axis=0)));tol=max(.012,span*.006)
+    span=float(np.linalg.norm(np.ptp(points,axis=0)));tol=max(.0034,span*.006)
     # One representative per spatial cell reduces the influence of many SIFT
     # detections on the same small printed motif. Keep the actual point IDs.
-    _,remaining=np.unique(np.floor((points-points.min(axis=0))/max(span/90,.025)).astype(int),axis=0,return_index=True);remaining=np.sort(remaining)
+    _,remaining=np.unique(np.floor((points-points.min(axis=0))/max(span/90,.007)).astype(int),axis=0,return_index=True);remaining=np.sort(remaining)
     for _ in range(10):
         if len(remaining)<12:break
         p=points[remaining];best=None
@@ -176,10 +221,10 @@ def _patches(points,material,thickness,source):
                     else:boundary[a,b]=True
             faces=[list(reversed(t)) for t in f]+[[i+N for i in t] for t in f]
             for a,b in boundary:faces.extend([[a,b,b+N],[a,b+N,a+N]])
-            form={'id':f'view_patch_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'inferred','description':'Plane fit and short-edge triangulation of multi-view points; unsupported gaps omitted.'},{'source':source,'confidence':'authored','description':f'Closure extruded {thickness:g} studs; unseen back and side surfaces are not reconstructed observations.'}]}
+            form={'id':f'view_patch_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'inferred','description':'Plane fit and short-edge triangulation of multi-view points; unsupported gaps omitted.'},{'source':source,'confidence':'authored','description':f'Closure extruded {thickness:g} m; unseen back and side surfaces are not reconstructed observations.'}]}
             try:compile_form(form)
             except ValueError:continue
-            forms.append(form);proof.append({'id':form['id'],'support_points':ids[used].tolist(),'plane_rms_studs':float(np.sqrt(np.mean(((cloud-origin)@n)**2))),'edge_limit_studs':edge_limit,'closure_thickness_studs':thickness})
+            forms.append(form);proof.append({'id':form['id'],'support_points':ids[used].tolist(),'plane_rms_m':float(np.sqrt(np.mean(((cloud-origin)@n)**2))),'edge_limit_m':edge_limit,'closure_thickness_m':thickness})
     return forms,proof
 
 
@@ -237,20 +282,21 @@ def _relief(points,observations,camera_center,image_size,material,thickness,sour
                 else:boundary[a,b]=True
         faces=[list(reversed(t)) for t in f]+[[i+N for i in t] for t in f]
         for a,b in boundary:faces.extend([[a,b,b+N],[a,b+N,a+N]])
-        form={'id':f'view_relief_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'inferred','description':'Short-edge, nonplanar visible surface interpolation; triangle orientation supported by at least three common views, depth discontinuities omitted.'},{'source':source,'confidence':'authored','description':f'Ray-offset closure {thickness:g} studs; unseen back and side surfaces are not reconstructed observations.'}]}
+        form={'id':f'view_relief_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'inferred','description':'Short-edge, nonplanar visible surface interpolation; triangle orientation supported by at least three common views, depth discontinuities omitted.'},{'source':source,'confidence':'authored','description':f'Ray-offset closure {thickness:g} m; unseen back and side surfaces are not reconstructed observations.'}]}
         try:compile_form(form)
         except ValueError:continue
-        forms.append(form);proof.append({'id':form['id'],'method':'multi_view_relief','support_points':chosen[used].tolist(),'supported_front_triangles':len(f),'common_views_min':min(len(supports[k]) for k in group),'edge_limit_px':limit,'edge_limit_studs':world_limit,'closure_thickness_studs':thickness})
+        forms.append(form);proof.append({'id':form['id'],'method':'multi_view_relief','support_points':chosen[used].tolist(),'supported_front_triangles':len(f),'common_views_min':min(len(supports[k]) for k in group),'edge_limit_px':limit,'edge_limit_m':world_limit,'closure_thickness_m':thickness})
     return forms,proof
 
 
-def reconstruct_images(images,*,focal_px=None,span_studs=10.,thickness=.12,material='measured_finish',roi=None,source='local views'):
+def reconstruct_images(images,*,focal_px=None,span_m=3.,thickness=.03,material='measured_finish',roi=None,source='local views'):
     import cv2
     from fabrication_engine.contracts import identifier
     identifier(material);require(3<=len(images)<=12,'Use 3–12 views of one static location with camera translation')
     require(all(im.shape==images[0].shape and im.dtype==np.uint8 for im in images),'Views must have the same dimensions and uint8 pixels')
-    h,w=images[0].shape[:2];require(96<=min(h,w) and max(h,w)<=1600,'View resolution outside bounded reconstruction envelope')
-    require(math.isfinite(span_studs) and .5<=span_studs<=120 and math.isfinite(thickness) and .01<=thickness<=2,'Invalid local scale or closure thickness')
+    h,w=images[0].shape[:2];require(96<=min(h,w) and h*w<=MAX_VIEW_PIXELS and h*w*len(images)<=MAX_TOTAL_PIXELS,'View resolution outside bounded reconstruction envelope')
+    unit=_pixel_scale(w,h)
+    require(math.isfinite(span_m) and .15<=span_m<=250 and math.isfinite(thickness) and .003<=thickness<=1,'Invalid local scale or closure thickness in metres')
     if roi is not None:require(len(roi)==4 and all(math.isfinite(x) for x in roi) and min(roi)>=0 and roi[2]>0 and roi[3]>0 and roi[0]+roi[2]<=1 and roi[1]+roi[3]<=1,'ROI must be normalized x,y,width,height')
     if focal_px is not None:require(math.isfinite(focal_px) and .3*max(w,h)<=focal_px<=5*max(w,h),'Focal length outside supported range')
     cv2.setRNGSeed(91);features=_features(images,roi);matches={j:_matches(features[0],features[j]) for j in range(1,len(images))}
@@ -263,10 +309,10 @@ def reconstruct_images(images,*,focal_px=None,span_studs=10.,thickness=.12,mater
     for f in focals:
         K=np.array([[f,0,(w-1)/2],[0,f,(h-1)/2],[0,0,1.]])
         for second in seconds:
-            if displacement(second)<3:continue
-            seed=_seed(features,matches,second,K)
+            if displacement(second)<3*unit:continue
+            seed=_seed(features,matches,second,K,unit)
             if seed is None:continue
-            solution=_extend(features,matches,second,K,seed)
+            solution=_extend(features,matches,second,K,seed,unit)
             if solution is None:continue
             trials.append({'focal_px':f,'seed_view':second,'support_points':len(solution[1]),'validation_score':round(solution[0],5)})
             if best is None or solution[0]>best[0][0]:best=(solution,K,second)
@@ -274,7 +320,7 @@ def reconstruct_images(images,*,focal_px=None,span_studs=10.,thickness=.12,mater
     (score,X,obs,poses,checks,angle,planar),K,second=best
     # Reject long triangulation tails before fixing a *local*, explicitly estimated scale.
     med=np.median(X,axis=0);r=np.linalg.norm(X-med,axis=1);limit=max(float(np.quantile(r,.95))*1.5,1e-6);keep=r<=limit;X=X[keep];obs=[o for o,k in zip(obs,keep) if k]
-    require(len(X)>=35,'Too few supported points after rejecting depth outliers');center=np.median(X,axis=0);extent=float(np.max(np.ptp(X,axis=0)));require(extent>1e-6,'Degenerate measured span');scale=span_studs/extent
+    require(len(X)>=35,'Too few supported points after rejecting depth outliers');center=np.median(X,axis=0);extent=float(np.max(np.ptp(X,axis=0)));require(extent>1e-6,'Degenerate measured span');scale=span_m/extent
     # Camera-right, camera-forward, camera-up; not a gravity or floor estimate.
     axis=np.array([[1,0,0],[0,0,1],[0,-1,0]],dtype=float);points=(X-center)@axis.T*scale
     # A solution supported only by one small image region is not reliable scene geometry.
@@ -284,29 +330,29 @@ def reconstruct_images(images,*,focal_px=None,span_studs=10.,thickness=.12,mater
     for patch in patches:patch['method']='planar_fit'
     relief,relief_proof=_relief(points,obs,(-center)@axis.T*scale,(w,h),material,thickness,source)
     forms+=relief;patches+=relief_proof
-    cameras={str(j):{'rotation_camera_space':r.tolist(),'translation_camera_space':t.ravel().tolist(),'projection_camera_space':(K@np.c_[r,t]).tolist(),'center_local_studs':(((-r.T@t).ravel()-center)@axis.T*scale).tolist()} for j,(r,t) in sorted(poses.items())}
-    return {'schema':'architectural-video-evidence/v1','source':source,'review_required':True,'status':'surface_candidates' if forms else 'points_only','image_size':[w,h],'intrinsics':{'matrix':K.tolist(),'origin':'supplied_focal' if focal_px is not None else 'bounded_focal_search','principal_point':'image_center_assumed','distortion':'not_estimated','trials':trials},'local_coordinates':{'scale':'authored span, not measured absolute scale','span_studs':span_studs,'scale_per_baseline_unit':scale,'origin_camera_space':center.tolist(),'axis_from_camera_space':axis.tolist(),'alignment':'first-camera axes; align to studio floor and known scale before publication'},'seed_view':second,'anchor_occupied_cells':len(cells),'seed_median_parallax_deg':angle,'seed_homography_fraction':planar,'cameras':cameras,'validation_views':checks,'points':[{**o,'local_studs':np.round(p,8).tolist()} for p,o in zip(points,obs)],'forms':forms,'patches':patches,'limitations':['Sparse static feature geometry; moving objects and repeated patterns can still contaminate matches.','Focal search is provisional, not full lens calibration; fixed focal and centered principal point assumed.','Planar fits and nonplanar relief meshes are alternative estimated surfaces with authored closure; hidden surfaces are not observations.','Review matching overlays, source proportions, alignment, real openings and surfaces before inserting forms into a set.']}
+    cameras={str(j):{'rotation_camera_space':r.tolist(),'translation_camera_space':t.ravel().tolist(),'projection_camera_space':(K@np.c_[r,t]).tolist(),'center_local_m':(((-r.T@t).ravel()-center)@axis.T*scale).tolist()} for j,(r,t) in sorted(poses.items())}
+    return {'schema':'architectural-video-evidence/v1','source':source,'review_required':True,'status':'surface_candidates' if forms else 'points_only','image_size':[w,h],'detection':{'tiles':len(_tiles(w,h)),'pixel_tolerance_scale':round(unit,4)},'intrinsics':{'matrix':K.tolist(),'origin':'supplied_focal' if focal_px is not None else 'bounded_focal_search','principal_point':'image_center_assumed','distortion':'not_estimated','trials':trials},'local_coordinates':{'units':'metres','scale':'authored span, not measured absolute scale','span_m':span_m,'scale_per_baseline_unit':scale,'origin_camera_space':center.tolist(),'axis_from_camera_space':axis.tolist(),'alignment':'first-camera axes; align to world +Z up and a known metric scale before publication'},'seed_view':second,'anchor_occupied_cells':len(cells),'seed_median_parallax_deg':angle,'seed_homography_fraction':planar,'cameras':cameras,'validation_views':checks,'points':[{**o,'local_m':np.round(p,8).tolist()} for p,o in zip(points,obs)],'forms':forms,'patches':patches,'limitations':['Sparse static feature geometry; moving objects and repeated patterns can still contaminate matches.','Focal search is provisional, not full lens calibration; fixed focal and centered principal point assumed.','Planar fits and nonplanar relief meshes are alternative estimated surfaces with authored closure; hidden surfaces are not observations.','Review matching overlays, source proportions, alignment, real openings and surfaces before inserting forms into a set.']}
 
 
-def reconstruct_video(path,start,end,step,*,focal_px=None,span_studs=10.,thickness=.12,material='measured_finish',roi=None):
+def reconstruct_video(path,start,end,step,*,focal_px=None,span_m=3.,thickness=.03,material='measured_finish',roi=None):
     import cv2
     p=Path(path);require(p.is_file() and p.stat().st_size<=2_000_000_000,'Provide a bounded local video file')
     require(all(type(x) is int for x in (start,end,step)) and 0<=start<end and 1<=step and end-start<=3600,'Invalid single-shot frame window')
     ids=list(range(start,end,step));require(3<=len(ids)<=12,'Sample 3–12 frames; adjust step or shot window')
-    source_sha=_hash_file(p);cap=cv2.VideoCapture(str(p));images=[];scale=None
+    source_sha=_hash_file(p);cap=cv2.VideoCapture(str(p));images=[];shape=None;total=0
     try:
         require(cap.isOpened(),'Cannot open source video');require(cap.set(cv2.CAP_PROP_POS_FRAMES,start),'Cannot seek to requested source frame')
         require(abs(cap.get(cv2.CAP_PROP_POS_FRAMES)-start)<.5,'Video decoder did not seek to requested source frame')
-        for index in range(start,ids[-1]+1):
+        for index in range(start,ids[-1]+1):            # decoded one at a time; only sampled frames are kept
             ok,im=cap.read();require(ok,'Incomplete source frame window')
             if index not in ids:continue
-            require(im.ndim==3 and im.shape[0]*im.shape[1]<=20_000_000,'Source frame exceeds pixel budget')
-            s=min(1.,1600/max(im.shape[:2]));scale=s if scale is None else scale;require(s==scale,'Source dimensions changed')
-            if s<1:im=cv2.resize(im,(round(im.shape[1]*s),round(im.shape[0]*s)),interpolation=cv2.INTER_AREA)
+            require(im.ndim==3 and im.shape[0]*im.shape[1]<=MAX_VIEW_PIXELS,'Source frame exceeds pixel budget')
+            shape=shape or im.shape;require(im.shape==shape,'Source dimensions changed')
+            total+=im.shape[0]*im.shape[1];require(total<=MAX_TOTAL_PIXELS,'Sampled frames exceed the pixel budget; use fewer views')
             images.append(im)
     finally:cap.release()
-    sha=_hash_file(p);require(sha==source_sha,'Source video changed during decoding');report=reconstruct_images(images,focal_px=None if focal_px is None else focal_px*scale,span_studs=span_studs,thickness=thickness,material=material,roi=roi,source='video sha256:'+sha)
-    report['source_video']={'path':str(p.resolve()),'sha256':sha,'frames':ids,'pixel_scale':scale,'roi':roi};return report,images
+    sha=_hash_file(p);require(sha==source_sha,'Source video changed during decoding');report=reconstruct_images(images,focal_px=focal_px,span_m=span_m,thickness=thickness,material=material,roi=roi,source='video sha256:'+sha)
+    report['source_video']={'path':str(p.resolve()),'sha256':sha,'frames':ids,'roi':roi};return report,images
 
 
 def write_review(report,images,destination):
@@ -319,8 +365,8 @@ def write_review(report,images,destination):
             frame=report['source_video']['frames'][j];raw=tmp/f'frame_{frame:06d}.png';overlay=im.copy()
             for k,point in enumerate(report['points']):
                 if str(j) not in point['pixels']:continue
-                x,y=map(round,point['pixels'][str(j)]);c=((k*71)%205+50,(k*113)%205+50,(k*37)%205+50);cv2.circle(overlay,(x,y),3,c,1,cv2.LINE_AA)
-                if k%5==0:cv2.putText(overlay,str(k),(x+3,y-3),cv2.FONT_HERSHEY_SIMPLEX,.32,c,1,cv2.LINE_AA)
+                x,y=map(round,point['pixels'][str(j)]);c=((k*71)%205+50,(k*113)%205+50,(k*37)%205+50);u=_pixel_scale(*im.shape[1::-1]);cv2.circle(overlay,(x,y),round(3*u),c,max(1,round(u)),cv2.LINE_AA)
+                if k%5==0:cv2.putText(overlay,str(k),(x+3,y-3),cv2.FONT_HERSHEY_SIMPLEX,.32*u,c,max(1,round(u)),cv2.LINE_AA)
             require(cv2.imwrite(str(raw),im) and cv2.imwrite(str(tmp/f'matches_{frame:06d}.png'),overlay),'Cannot write reconstruction evidence')
         report_path=tmp/'reconstruction.json';report_path.write_text(json.dumps(report,indent=2,ensure_ascii=False,allow_nan=False)+'\n',encoding='utf-8')
         hashes={p.name:_hash_file(p) for p in sorted(tmp.iterdir())};(tmp/'evidence_manifest.json').write_text(json.dumps(hashes,indent=2)+'\n',encoding='utf-8')
@@ -330,33 +376,44 @@ def write_review(report,images,destination):
     return {'output':str(dest/'reconstruction.json'),'points':len(report['points']),'surface_candidates':len(report['forms']),'review_required':True}
 
 
-def fit(recipe,evidence_directory,patch_ids,*,rotation,translation,scale,review,source_path=None):
-    """Align selected reviewed surface candidates to an architectural recipe.
+def fit(shell,evidence_directory,patch_ids,*,rotation,translation,scale,review,source_path=None):
+    """Align selected reviewed surface candidates to a ``world-shell/v2`` recipe.
 
     Keep the report and source hashes in provenance, not executable paths.
     A review note records the author's decision; it is not a rendered approval.
     """
     import copy,json
     from fabrication_engine.contracts import vector,number,text,identifier
-    from .legacy_studs import recipe as compile_world
+    from .architecture import SCHEMA,compile_shell
     d=Path(evidence_directory);manifest=json.loads((d/'evidence_manifest.json').read_text(encoding='utf-8'))
     require(isinstance(manifest,dict) and 7<=len(manifest)<=25 and 'reconstruction.json' in manifest,'Invalid reconstruction evidence manifest')
     for name,sha in manifest.items():
         require(Path(name).name==name and (d/name).is_file() and _hash_file(d/name)==sha,'Reconstruction evidence changed: '+name)
     report=json.loads((d/'reconstruction.json').read_text(encoding='utf-8'));require(report.get('schema')=='architectural-video-evidence/v1' and report.get('status')=='surface_candidates','Evidence has no supported surface candidates')
+    require(report.get('local_coordinates',{}).get('units')=='metres','Evidence predates metric reconstruction; run world-reconstruct again')
     video=report['source_video'];source=Path(source_path or video['path']);require(source.is_file() and _hash_file(source)==video['sha256'],'Source video differs from evidence; supply the original source path')
     require(set(manifest)=={'reconstruction.json'}|{f'{kind}_{f:06d}.png' for f in video['frames'] for kind in ('frame','matches')},'Reconstruction evidence frame inventory differs')
     require(isinstance(patch_ids,list) and 1<=len(patch_ids)<=32 and len(set(patch_ids))==len(patch_ids),'Select distinct reviewed surface candidate IDs')
+    material_ids={f['material'] for f in report['forms'] if f['id'] in patch_ids}
     review=text(review,'review of support, alignment, openings and uncertainty',2048);require(len(review.strip())>=20,'Record the actual candidate review and alignment rationale')
-    rx,ry,rz=np.radians(vector(rotation,3,-360,360,'alignment rotation XYZ'));t=np.asarray(vector(translation,3,-160,160,'alignment translation'));scale=number(scale,.01,100,'alignment scale')
+    rx,ry,rz=np.radians(vector(rotation,3,-360,360,'alignment rotation XYZ'));t=np.asarray(vector(translation,3,-160,160,'alignment translation in metres'));scale=number(scale,.01,100,'alignment scale')
     cx,sx,cy,sy,cz,sz=math.cos(rx),math.sin(rx),math.cos(ry),math.sin(ry),math.cos(rz),math.sin(rz)
     R=np.array([[cz,-sz,0],[sz,cz,0],[0,0,1]])@np.array([[cy,0,sy],[0,1,0],[-sy,0,cy]])@np.array([[1,0,0],[0,cx,-sx],[0,sx,cx]])
-    result=copy.deepcopy(recipe);require(result.get('kind')=='architecture','Fit into an architectural world recipe');selected={f['id']:f for f in report['forms']};existing={f['id'] for f in result.get('forms',[])}
+    require(isinstance(shell,dict) and shell.get('schema')==SCHEMA,f'Fit into a {SCHEMA} recipe');result=copy.deepcopy(shell)
+    require(material_ids<=set(result.get('materials',{})),'Shell has no material named '+', '.join(sorted(material_ids-set(result.get('materials',{})))));selected={f['id']:f for f in report['forms']};existing={f['id'] for f in result.get('forms',[])}
     proof={p['id']:p for p in report['patches']};used=set()
     for name in patch_ids:
         identifier(name);require(name in selected and name not in existing,'Unknown or duplicate candidate: '+name)
         support=set(proof[name]['support_points']);require(not used&support,'Overlapping reconstruction alternatives: select one surface route for shared point support');used.update(support)
         form=copy.deepcopy(selected[name]);form['vertices']=np.round(np.asarray(form['vertices'])@R.T*scale+t,8).tolist();form['evidence'].append({'source':'reconstruction report sha256:'+manifest['reconstruction.json'],'confidence':'inferred','description':'Selected candidate '+name+'; local XYZ rotation '+str(list(rotation))+'; translation '+str(list(translation))+'; scale '+str(scale)+'. '+review});result.setdefault('forms',[]).append(form)
-    # Validate real native geometry, materials, construction envelope, and routes
-    # before returning a recipe. No registry publication or approval here.
-    compile_world(result);return result
+    # Compile the real shell (geometry, materials, budgets) before returning it.
+    # No registry publication or approval here.
+    record=compile_shell(result);x0,y0,x1,y1=record['bounds_m']
+    floor=min(level['z_base_m'] for level in result['levels'])-FIT_MARGIN_M
+    ceiling=max(level['z_base_m']+level['clear_height_m'] for level in result['levels'])+FIT_HEADROOM_M
+    for form in result['forms']:
+        if form['id'] not in patch_ids:continue
+        lo=np.min(form['vertices'],axis=0);hi=np.max(form['vertices'],axis=0)
+        require(lo[0]>=x0-FIT_MARGIN_M and lo[1]>=y0-FIT_MARGIN_M and hi[0]<=x1+FIT_MARGIN_M and hi[1]<=y1+FIT_MARGIN_M and lo[2]>=floor and hi[2]<=ceiling,
+                'Fitted surface lies outside the shell envelope: '+form['id']+'; check translation and scale')
+    return result

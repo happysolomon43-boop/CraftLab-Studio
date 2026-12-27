@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from world_engine import architecture, forms, legacy_studs, solids
+from world_engine import architecture, forms, solids
+from roblox_adapter.worlds import studs as legacy_studs
 
 
 def evidence():

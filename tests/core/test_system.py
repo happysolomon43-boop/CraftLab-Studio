@@ -10,7 +10,7 @@ from roblox_adapter.adapter import story_module as town
 from rigging_engine import solve,detection
 from physics_engine import collisions,runtime as physics
 from visual_asset_engine import reconstruct
-from world_engine import generate
+from roblox_adapter.worlds import recipes as generate
 from audio_tools import performance
 import settings
 
@@ -78,7 +78,7 @@ class SimulationAndWorld(unittest.TestCase):
         for name,x in [('a',-2),('b',0)]:s.props.append(dict(kind='lib',prop='mug',name=name,pos=[x,0,0],size=[1,1,1],yaw=0,scale=1))
         physics.bind(s,{'collisions':[{'gravity':0,'restitution':1,'friction':0,'bodies':[{'prop':'a','radius':.5,'mass':1,'velocity':[4,0,0]},{'prop':'b','radius':.5,'mass':1,'velocity':[0,0,0]}]}]});d=s.bake(30);self.assertGreater(d['props'][1]['path'][-1][1],2);self.assertGreater(d['physics_report']['collisions'][0]['pair_impulses'],0)
     def test_world_recipes_and_publish(self):
-        from reference_engine import set_builder
+        from roblox_adapter.worlds import set_builder
         for kind in ('room','corridor','street','forest','courtyard'):
             spec={'name':'test_world','kind':kind,'seed':2,'density':1};a=generate.recipe(spec);self.assertEqual(a,generate.recipe(spec));self.assertGreater(len(a['objects']),3)
             with tempfile.TemporaryDirectory() as td,patch.object(set_builder,'LIB',Path(td)):

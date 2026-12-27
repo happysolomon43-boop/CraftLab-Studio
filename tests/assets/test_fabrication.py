@@ -78,7 +78,7 @@ class FabricationTests(unittest.TestCase):
         p=town();write(self.root/'plan.json',dict(cast={'hero':'ben'},beats=[dict(text='See the poster.',set='baseplate',place={'hero':[0,0,0]},do=[],life=[0,0],props=[dict(prop=m['asset'],name='event_sign',pos=[3,0,0])],shots=[dict(at=0,on='hero',size='medium',move='hold')])]))
         b=p.build_beat(p.Plan(str(self.root)),0).bake();self.assertEqual(b['props'][0]['asset'],m['asset']);self.assertEqual(b['props'][0]['kind'],'premium')
     def test_native_set_publication_and_revision(self):
-        from reference_engine import set_builder
+        from roblox_adapter.worlds import set_builder
         m=self.publish();p=self.root/'set.json';write(p,{'name':'event_demo','metadata':{'use':'Event graphic wall','look':'day','surface':'concrete','stage':[-5,-5,5,5]},'objects':[{'kind':'library','prop':m['asset'],'pos':[0,0,0]}]})
         with patch.object(set_builder,'LIB',self.root/'setlib'):
             path=set_builder.create_set(p);self.assertEqual(read(path)['reference_geometry'][0]['prop'],m['asset']);self.assertIn('S.prop(resolve',path.with_suffix('.py').read_text())
@@ -93,7 +93,7 @@ class FabricationTests(unittest.TestCase):
         m=self.publish();beat=dict(text='See the sign',set='baseplate',place={},do=[],life=[0,0],shots=[{'at':0,'on':'prop:event_sign','size':'wide','move':'hold','amount':0}],props=[{'prop':m['asset'],'name':'event_sign','pos':[1,0,0]}],start_frame=0,end_frame=30)
         write(self.root/'reference_plan.json',dict(total_frames=30,cast={},characters={},beats=[beat]));fps,_,_,build=load_clip(self.root);b=build(0).bake(fps);self.assertEqual(fps,30);self.assertEqual(b['props'][0]['asset'],m['asset'])
     def test_world_asset_placement(self):
-        from world_engine.generate import add_assets
+        from roblox_adapter.worlds.recipes import add_assets
         m=self.publish();recipe={'objects':[]};out=add_assets(recipe,[{'prop':m['asset'],'pos':[2,0,0],'yaw':90,'scale':1}]);self.assertEqual(out['objects'][0]['kind'],'library');self.assertEqual(out['objects'][0]['prop'],m['asset'])
     def test_clipped_text_rejected(self):
         self.spec['artworks']['poster']['layers'][4]['clip']=[0,0,32,32]

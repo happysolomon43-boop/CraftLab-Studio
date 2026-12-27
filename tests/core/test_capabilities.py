@@ -8,8 +8,8 @@ import soundfile as sf
 from reference_engine.common import write,read,digest
 from roblox_adapter.adapter import story_module as town
 from rigging_engine import monocular,refine,native_armature
-from world_engine import generate
-from world_engine import legacy_studs_layout as layout
+from roblox_adapter.worlds import recipes as generate
+from roblox_adapter.worlds import studs_layout as layout
 from physics_engine import cloth,rotating,runtime as physics
 from visual_asset_engine import surface,neural
 from audio_tools import spatial,performance
@@ -87,7 +87,7 @@ class World(unittest.TestCase):
         for kind in ('district',):
             r={'name':'world','kind':kind,'width':64,'depth':64,'seed':4};a=generate.recipe(r);self.assertEqual(a,generate.recipe(r));self.assertGreater(len(a['objects']),10)
     def test_floorplan_native_publication(self):
-        from reference_engine import set_builder
+        from roblox_adapter.worlds import set_builder
         with tempfile.TemporaryDirectory() as td,patch.object(set_builder,'LIB',Path(td)):
             p=generate.publish(self.floorplan());self.assertEqual(read(p)['reference_geometry'],generate.recipe(self.floorplan())['objects']);compile(p.with_suffix('.py').read_text(),str(p),'exec')
 
