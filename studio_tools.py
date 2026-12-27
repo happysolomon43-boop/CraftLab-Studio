@@ -201,7 +201,6 @@ def main(argv=None):
     p=s.add_parser('skin-weights',help='Compute normalized skin weights from authored joint segments');p.add_argument('recipe');p.add_argument('output');p.add_argument('--influences',type=int,default=4)
     p=s.add_parser('diarize',help='Cluster active audio windows into candidate speaker groups');p.add_argument('audio');p.add_argument('output');p.add_argument('--speakers',type=int,required=True);p.add_argument('--window',type=float,default=1);p.add_argument('--hop',type=float,default=.5)
     p=s.add_parser('build-rig',help='Build Blender skeleton and normalized skin from authored landmark graph');p.add_argument('recipe');p.add_argument('blend');p.add_argument('rig')
-    p=s.add_parser('terrain-route',help='Plan height-aware path on terraced world');p.add_argument('recipe');p.add_argument('output');p.add_argument('--start',nargs=2,type=float,required=True);p.add_argument('--goal',nargs=2,type=float,required=True);p.add_argument('--step',type=float,default=.5);p.add_argument('--max-rise',type=float,default=.35)
     p=s.add_parser('separate-mono',help='Run explicit local ONNX waveform separation model');p.add_argument('audio');p.add_argument('model');p.add_argument('output');p.add_argument('--rate',type=int,default=16000);p.add_argument('--window',type=int,default=32000);p.add_argument('--sources',type=int,default=2)
     p=s.add_parser('semantic-evidence',help='Analyze reference evidence with authorized multimodal provider');p.add_argument('name');p.add_argument('--endpoint',required=True);p.add_argument('--model',required=True);p.add_argument('--key-env');p.add_argument('--allow-external',action='store_true')
     p=s.add_parser('fit-garment',help='Fit static garment mesh to authored anatomical capsule proxies');p.add_argument('recipe');p.add_argument('output');p.add_argument('report');p.add_argument('--clearance',type=float,default=.025);p.add_argument('--maximum',type=float,default=.5)
@@ -403,7 +402,7 @@ def main(argv=None):
             b.setdefault('articulated',{})[x.actor]=spec;b['review']={'visual':False,'notes':''}
             write(p,doc);result={'plan':str(p),'review_required':True}
     elif c=='route':
-        from world_engine.layout import route
+        from world_engine.legacy_studs_layout import route
         r=read(x.recipe)
         if 'objects' not in r:
             from world_engine.generate import recipe
@@ -458,7 +457,7 @@ def main(argv=None):
         from physics_engine.mesh_cache import register
         result=register(x.id,x.directory,x.license,x.author,x.source)
     elif c=='apply-route':
-        from world_engine.layout import motion_tracks,route
+        from world_engine.legacy_studs_layout import motion_tracks,route
         from reference_engine.runtime import require_story_backend
         d=project(x.name)
         if x.beat<0:raise ValueError('Invalid beat')
@@ -467,16 +466,13 @@ def main(argv=None):
             if x.actor not in b.get('place',{}) or x.actor in b.get('articulated',{}) or any(a.get('who')==x.actor for a in b.get('do',[])) or any(t['actor']==x.actor for t in b.get('motion',{}).get('tracks',[])):raise ValueError('Route conflicts with existing actor direction')
             meta=require_story_backend().setinfo.SETS.get(b['set'],{});geometry=meta.get('reference_geometry')
             if not geometry:raise ValueError('Route application requires a registered declarative world')
-            if r.get('schema')=='terrain-route/v1':
-                from world_engine.height_route import route as height_route,tracks as height_tracks
-                rebuilt=height_route({'metadata':meta,'objects':geometry},r['points'][0][:2],r['points'][-1][:2],r['step'],r['max_rise'])
-            else:rebuilt=route({'metadata':meta,'objects':geometry},r['points'][0],r['points'][-1],r['clearance'],r['step'])
+            rebuilt=route({'metadata':meta,'objects':geometry},r['points'][0],r['points'][-1],r['clearance'],r['step'])
             if rebuilt['points']!=r['points']:raise ValueError('Route differs from registered world; regenerate it')
             if math.dist(b['place'][x.actor][:2],r['points'][0][:2])>.001:raise ValueError('Route start must match actor placement')
             if workflow.mode(d)=='reference':dur=(b['end_frame']-b['start_frame'])/_project_fps(d,doc).to_float()
             else:
                 fps,segs=workflow.script_clock(d);seg=segs[x.beat];dur=(seg['end_frame']-seg['start_frame'])/fps
-            tracks=height_tracks(rebuilt,x.actor,dur,x.gait) if r.get('schema')=='terrain-route/v1' else motion_tracks(rebuilt,x.actor,dur,x.gait);b.setdefault('motion',{}).setdefault('tracks',[]).extend(tracks);b['review']={'visual':False,'notes':''};write(p,doc);result={'plan':str(p),'review_required':True,'distance':rebuilt['distance']}
+            tracks=motion_tracks(rebuilt,x.actor,dur,x.gait);b.setdefault('motion',{}).setdefault('tracks',[]).extend(tracks);b['review']={'visual':False,'notes':''};write(p,doc);result={'plan':str(p),'review_required':True,'distance':rebuilt['distance']}
     elif c=='rig-phonemes':
         from rigging_engine.facial import apply
         out=Path(x.output).resolve()
@@ -484,10 +480,10 @@ def main(argv=None):
         doc=apply(read(x.action),read(x.phonemes),x.object,read(x.mapping),x.transition);write(out,doc);result={'output':str(out),'shape_tracks':len(doc['shape_tracks']),'review_required':True}
     elif c=='crowd-route':
         from world_engine.generate import recipe
-        from world_engine.crowd import schedule
+        from world_engine.legacy_studs_layout import schedule_crowd as schedule
         result=schedule(recipe(read(x.world)),read(x.spec),x.duration);write(x.output,result)
     elif c=='apply-crowd':
-        from world_engine.crowd import schedule,tracks
+        from world_engine.legacy_studs_layout import schedule_crowd as schedule,crowd_tracks as tracks
         from reference_engine.runtime import require_story_backend
         d=project(x.name)
         if x.beat<0:raise ValueError('Invalid beat')
@@ -524,10 +520,6 @@ def main(argv=None):
         from blender_runtime import run_managed
         run_managed(ROOT/'rigging_engine/blender_build.py', [Path(x.recipe).resolve(strict=True), out, rig], project_dir=out.parent, job_id='build_rig', executable=settings.blender_exe(), cwd=ROOT);result={'blend':str(out),'rig':str(rig),'review_required':True}
         if not out.is_file() or not rig.is_file():raise ValueError('Blender did not publish rig outputs')
-    elif c=='terrain-route':
-        from world_engine.generate import recipe
-        from world_engine.height_route import route
-        result=route(recipe(read(x.recipe)),x.start,x.goal,x.step,x.max_rise);write(x.output,result)
     elif c=='auto-contact':
         from rigging_engine.automatic import auto_refine
         doc=auto_refine(read(x.landmarks),x.floor,x.height,x.speed,x.minimum,x.maximum);write(x.output,doc);result=doc['contact_refinement']

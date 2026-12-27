@@ -56,7 +56,6 @@ For an identifiable built location, use the measured architecture contract in [E
 ```
 
 ```json
-{"name":"terraces","kind":"terrain","width":64,"depth":64,"seed":4,"cells":16,"amplitude":5}
 ```
 
 Layouts use explicit dimensions and deterministic geometry; floorplan shared doors must match and walls must align. Terrain uses stylized terraces rather than continuous heightfields. The ground-route tool is a bounded horizontal grid search against registered conservative rotated box and managed-prop footprints. Separate height and crowd scheduling tools are described below.
@@ -108,7 +107,7 @@ The Blender builder creates a `Character` collection containing `Armature` and a
 
 A cloth recipe can specify `self_collision_distance` (default zero, bounded to 75% of rest grid spacing). The solver resolves nearby non-neighbor vertex contacts using a spatial index. A sphere can include `keys:[[0,x,y,z],[duration,x,y,z]]`, beginning at its declared center and covering the complete simulation. These colliders are interpolated at physics substeps. The result is native animated cloth, with bounded point-level contact; it is not guaranteed continuous collision against moving triangle surfaces or arbitrary garment self-intersections. Real rendering acceptance remains required.
 
-`tools terrain-route WORLD.json ROUTE.json --start -5 -5 --goal 5 5 --step .5 --max-rise .35` searches registered modular terraced geometry using cell heights and a maximum adjacent step rise. Endpoints must be interior grid points. `tools apply-route` verifies the same registered world and adds native vertical root animation. The gait is stylized; verify actual foot clearance, body fit and transitions. This does not solve arbitrary continuous terrain or stair meshes.
+`tools route` and `tools apply-route` plan flat ground routes over legacy stud sets. Metric worlds (metres, Z up) route through `world_engine.navmesh` and `world_engine.layout`, which handle slopes, stairs, doors and storeys.
 
 `tools crowd-route WORLD.json CROWD.json SCHEDULE.json --duration 8` schedules planar paths for 1–16 explicitly listed actors. The specification includes `actors`, each `{ "actor":"hero", "start":[-5,0], "goal":[5,0], "speed":3, "gait":"walk" }`, and optional `step`, `delay_step`, `clearance`, `separation`. It finds routes against the same ground obstacle grid and tests continuous pairwise minimum center distances along piecewise-linear movement, including stationary waiting and arrival. If necessary it staggers departures; unsatisfiable schedules are refused. `tools apply-crowd PROJECT BEAT SCHEDULE.json` regenerates the schedule from the registered world and native clock, checks all placed actors and rejects conflicting authored tracks before installing root/gait tracks. It is a prioritized scheduler, not online crowd replanning or body-surface collision.
 

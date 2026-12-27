@@ -63,7 +63,7 @@ def solve(compiler,raw):
     options.sort(key=lambda pair:not pair[0]['required']);trials=0;route_work=0
     def routes(c):
         nonlocal route_work
-        from .layout import route
+        from .legacy_studs_layout import route
         for r in c.spec.get('routes',[]):
             step=number(r.get('step',.5),.1,2,'route step');route_work+=(int((c.stage[2]-c.stage[0])/step)+1)*(int((c.stage[3]-c.stage[1])/step)+1)*len(c.objects);require(route_work<=100_000_000,'Dressing route search budget exhausted')
             try:route({'metadata':{'stage':c.stage},'objects':c.objects},r['start'],r['goal'],r['clearance'],step)

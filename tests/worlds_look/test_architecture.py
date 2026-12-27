@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT,read,write,digest
-from world_engine import generate,layout
+from world_engine import generate
+from world_engine import legacy_studs_layout as layout
 from world_engine import legacy_studs as architecture
 from physics_engine import assets
 from fabrication_engine import publication

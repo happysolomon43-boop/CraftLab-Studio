@@ -1,162 +1,92 @@
-"""Bounded modular districts, authored floor plans and obstacle-aware navigation."""
-import heapq, math, random
-import numpy as np
-from reference_engine.common import identifier
+"""Metric routes through a compiled world, and the timed paths actors follow along them.
+
+Metres, right-handed Z up. Search, clearance and storeys belong to `navmesh`; this
+module only times a route and writes the `[t, x, y, yaw, z]` path keys that
+`motion_engine.timeline.path_transform` reads. Yaw is in degrees, zero facing +Y.
+"""
+import math
+
+from fabrication_engine.contracts import number, require
+
+from . import navmesh
+
+TURN_S = 0.2       # time taken to swing round a corner, half before it and half after
+_STILL = 1e-6
 
 
-def layout(spec):
-    name=identifier(spec['name']);kind=spec['kind'];w=float(spec.get('width',64));d=float(spec.get('depth',64));seed=spec.get('seed',0)
-    if kind not in ('district','floorplan','terrain') or not all(math.isfinite(x) and 16<=x<=160 for x in (w,d)) or type(seed) is not int:raise ValueError('Invalid layout bounds')
-    rng=random.Random(seed);objects=[]
-    def box(x,y,z,sx,sy,sz,color):
-        objects.append({'kind':'box','pos':[x,y,z],'size':[sx,sy,sz],'color':color})
-    def plane(x0,y0,x1,y1,z,color):objects.append({'kind':'plane','bounds':[x0,y0,x1,y1],'z':z,'color':color})
-    plane(-w/2,-d/2,w/2,d/2,0,'#777b78' if kind=='district' else '#c8c5b9' if kind=='floorplan' else '#71994d')
-    if kind=='district':
-        road=float(spec.get('road_width',8));block=float(spec.get('block_size',18));density=float(spec.get('density',.85))
-        if not 4<=road<=20 or not 8<=block<=40 or not 0<=density<=1 or road+block>min(w,d):raise ValueError('Invalid district parameters')
-        pitch=block+road
-        for ix in range(-math.ceil(w/pitch),math.ceil(w/pitch)+1):
-            for iy in range(-math.ceil(d/pitch),math.ceil(d/pitch)+1):
-                x=(ix+.5)*pitch;y=(iy+.5)*pitch
-                if abs(x)+block/2>w/2 or abs(y)+block/2>d/2:continue
-                box(x,y,.1,block,block,.2,'#b9b8ad')
-                if rng.random()>density:continue
-                height=rng.choice([8,12,16,20,24]);bw=block-4;bd=block-4
-                box(x,y,height/2+.2,bw,bd,height,rng.choice(['#b3b3c5','#d4c2a5','#b88b75']))
-                for z in range(3,height,4):
-                    for side in (-1,1):
-                        box(x,y+side*(bd/2+.04),z,bw*.7,.08,1.6,'#84b4d0');box(x+side*(bw/2+.04),y,z,.08,bd*.7,1.6,'#84b4d0')
-        for x in range(-int(w/2)+2,int(w/2)-1,3):
-            if abs(x%pitch)<road/2 or abs(x%pitch-pitch)<road/2:continue
-            box(x,0,.015,1.5,.16,.03,'#f2d772')
-    elif kind=='floorplan':
-        rooms=spec['rooms'];height=float(spec.get('height',9));wall=float(spec.get('wall',.3))
-        if not isinstance(rooms,list) or not 1<=len(rooms)<=32 or not 3<=height<=15 or not .1<=wall<=1:raise ValueError('Invalid floorplan')
-        rects=[];walls={}
-        for r in rooms:
-            x0,y0,x1,y1=map(float,r['bounds']);identifier(r['name'])
-            if not -w/2<=x0<x1<=w/2 or not -d/2<=y0<y1<=d/2 or min(x1-x0,y1-y0)<4:raise ValueError('Room outside floorplan')
-            if any(min(x1,b)>max(x0,a) and min(y1,e)>max(y0,c) for a,c,b,e in rects):raise ValueError('Overlapping room interiors')
-            rects.append((x0,y0,x1,y1));plane(x0,y0,x1,y1,.01,r.get('floor','#c0b59d'))
-            sides={'south':(0,y0,x0,x1),'north':(0,y1,x0,x1),'west':(1,x0,y0,y1),'east':(1,x1,y0,y1)}
-            for side,(axis,const,a,b) in sides.items():
-                doors=[]
-                for door in r.get('doors',[]):
-                    if door['side'] not in sides:raise ValueError('Invalid door side')
-                    if door['side']!=side:continue
-                    center=float(door['center']);width=float(door.get('width',3))
-                    if not 1<=width<=6 or not a+.2<=center-width/2<center+width/2<=b-.2:raise ValueError('Door outside wall')
-                    doors.append((center-width/2,center+width/2))
-                key=(axis,const,a,b);doors=sorted(doors)
-                if key in walls and walls[key]!=doors:raise ValueError('Shared wall door mismatch')
-                walls[key]=doors
-            objects.append({'kind':'point','pos':[(x0+x1)/2,(y0+y1)/2,height-.5],'color':'#fff4e0','energy':500,'radius':2})
-        # Reject partial collinear overlapping walls rather than silently produce obstructed doorways.
-        keys=list(walls)
-        for i,(axis,c,a,b) in enumerate(keys):
-            for ax,k,u,v in keys[i+1:]:
-                if axis==ax and abs(c-k)<1e-8 and min(b,v)>max(a,u)+1e-8:raise ValueError('Partial shared wall; split into aligned room bounds')
-        for (axis,c,a,b),doors in walls.items():
-            last=a
-            for u,v in doors+[(b,b)]:
-                if u<last:raise ValueError('Overlapping doors')
-                if u-last>1e-8:
-                    mid=(last+u)/2;length=u-last;box(mid,c,height/2,length,wall,height,'#d9d7cd') if axis==0 else box(c,mid,height/2,wall,length,height,'#d9d7cd')
-                if v>u:
-                    dh=min(6.,height-.5);mid=(u+v)/2;box(mid,c,(dh+height)/2,v-u,wall,height-dh,'#d9d7cd') if axis==0 else box(c,mid,(dh+height)/2,wall,v-u,height-dh,'#d9d7cd')
-                last=v
-    else:
-        cells=spec.get('cells',16);amplitude=float(spec.get('amplitude',5))
-        if type(cells) is not int or not 4<=cells<=32 or not 0<=amplitude<=12:raise ValueError('Invalid terrain parameters')
-        f1=rng.uniform(0,6.28);f2=rng.uniform(0,6.28);sx=w/cells;sy=d/cells
-        for i in range(cells):
-            for j in range(cells):
-                x=-w/2+(i+.5)*sx;y=-d/2+(j+.5)*sy
-                h=round(amplitude*(.5+.25*math.sin(2*math.pi*i/cells+f1)+.25*math.cos(2*math.pi*j/cells+f2)),2)
-                if h>.02:box(x,y,h/2,sx,sy,h,'#73984e' if h<amplitude*.65 else '#8d9f60')
-    return {'name':name,'metadata':{'use':f'Modular {kind} environment','look':spec.get('look','room' if kind=='floorplan' else 'day'),'surface':'tile' if kind=='floorplan' else 'grass' if kind=='terrain' else 'asphalt','stage':[-w/2,-d/2,w/2,d/2],'lanes':[],'spots':[]},'objects':objects}
+def route(graph, start_m, goal_m, speed_mps=1.35, actor_capsule=None):
+    """A `world-route/v2` that also records the speed it was timed at."""
+    result = navmesh.plan_route(graph, start_m, goal_m, speed_mps, actor_capsule)
+    result['speed_mps'] = float(speed_mps)
+    return result
 
 
-def route(recipe,start,goal,clearance=.6,step=.5):
-    """Plan a horizontal ground-level path, accounting for box and managed prop footprints and door clearance."""
-    bounds=recipe['metadata']['stage'];x0,y0,x1,y1=map(float,bounds)
-    if not all(math.isfinite(x) for x in (x0,y0,x1,y1,clearance,step)) or not .1<=step<=2 or not 0<=clearance<=4:raise ValueError('Invalid navigation parameters')
-    nx=int((x1-x0)/step)+1;ny=int((y1-y0)/step)+1
-    if not 2<=nx<=500 or not 2<=ny<=500:raise ValueError('Navigation grid too large')
-    if nx*ny*sum(o['kind'] in ('box','mesh','library') for o in recipe['objects'])>100_000_000:raise ValueError('Navigation obstacle budget exceeded')
-    X=x0+np.arange(nx)*step;Y=y0+np.arange(ny)*step;free=(X[:,None]>=x0+clearance)&(X[:,None]<=x1-clearance)&(Y[None,:]>=y0+clearance)&(Y[None,:]<=y1-clearance)
-    obstacles=[]
-    for o in recipe['objects']:
-        if o['kind'] in ('box','mesh'):
-            x,y,z=o['pos'];sx,sy,sz=o['size']
-        elif o['kind']=='library':
-            from physics_engine.assets import resolve
-            p=resolve(o['prop'],'navigation',o['pos'],o.get('yaw',0),o.get('scale',1));x,y,z=p['pos'];sx,sy,sz=p['size'];z+=sz/2
-        else:continue
-        if z-sz/2>=5.5 or z+sz/2<=.25:continue
-        # Expand the actual oriented rectangle conservatively in local space.
-        yaw=math.radians(o.get('yaw',0));c,s=math.cos(yaw),math.sin(yaw);dx=X[:,None]-x;dy=Y[None,:]-y
-        hx,hy=sx/2+clearance,sy/2+clearance
-        free &= ~((abs(c*dx+s*dy)<=hx)&(abs(-s*dx+c*dy)<=hy))
-        obstacles.append((x,y,c,s,hx,hy))
-    # Test the continuous edge against expanded oriented rectangles, rather
-    # than trusting two free grid nodes separated by a thin wall.
-    edge_ok={}
-    for ix,iy in ((1,0),(0,1),(1,1),(1,-1)):
-        ok=np.ones((nx,ny),dtype=bool)
-        for x,y,c,s,hx,hy in obstacles:
-            dx=X[:,None]-x;dy=Y[None,:]-y;u=c*dx+s*dy;v=-s*dx+c*dy;du=(c*ix+s*iy)*step;dv=(-s*ix+c*iy)*step
-            lo=np.zeros((nx,ny));hi=np.ones((nx,ny));valid=np.ones((nx,ny),dtype=bool)
-            for a,d,h in ((u,du,hx),(v,dv,hy)):
-                if abs(d)<1e-12:valid &= abs(a)<=h
-                else:
-                    t1=(-h-a)/d;t2=(h-a)/d;lo=np.maximum(lo,np.minimum(t1,t2));hi=np.minimum(hi,np.maximum(t1,t2))
-            ok &= ~(valid & (lo<=hi))
-        edge_ok[ix,iy]=ok
-    def cell(p):
-        if len(p)!=2 or not all(math.isfinite(v) for v in p) or not x0<=p[0]<=x1 or not y0<=p[1]<=y1:raise ValueError('Invalid route endpoint')
-        q=(round((p[0]-x0)/step),round((p[1]-y0)/step))
-        if not (0<=q[0]<nx and 0<=q[1]<ny and free[q]):raise ValueError('Route endpoint obstructed')
-        return q
-    a,b=cell(start),cell(goal);cost={a:0.};prev={};heap=[(math.dist(a,b),0.,a)]
-    while heap:
-        _,g,u=heapq.heappop(heap)
-        if g!=cost[u]:continue
-        if u==b:break
-        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
-            v=(u[0]+dx,u[1]+dy)
-            if not (0<=v[0]<nx and 0<=v[1]<ny and free[v]):continue
-            if dx and dy and not (free[u[0]+dx,u[1]] and free[u[0],u[1]+dy]):continue
-            if dx<0 or (dx==0 and dy<0):edge,origin=(-dx,-dy),v
-            else:edge,origin=(dx,dy),u
-            if not edge_ok[edge][origin]:continue
-            ng=g+math.hypot(dx,dy)
-            if ng<cost.get(v,math.inf):cost[v]=ng;prev[v]=u;heapq.heappush(heap,(ng+math.dist(v,b),ng,v))
-    if b not in cost:raise ValueError('No clear route')
-    path=[b]
-    while path[-1]!=a:path.append(prev[path[-1]])
-    path.reverse();points=[[float(X[i]),float(Y[j])] for i,j in path]
-    return {'schema':'ground-route/v1','points':points,'distance':cost[b]*step,'clearance':clearance,'step':step,'requires_review':True,'limits':'Ground-level grid path; no dynamic obstacles, slopes or stairs.'}
+def _heading(a, b):
+    """Yaw facing from a to b, or None for a purely vertical or zero step."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if math.hypot(dx, dy) <= _STILL:
+        return None
+    return math.degrees(math.atan2(-dx, dy))
 
 
-def motion_tracks(route_doc,actor,duration,gait='walk'):
-    """Map a reviewed route to native planar root keys plus gait cycles."""
-    from reference_engine.common import identifier
-    identifier(actor);p=np.asarray(route_doc['points'],float);duration=float(duration)
-    if route_doc.get('schema')!='ground-route/v1' or p.ndim!=2 or p.shape[1]!=2 or not 2<=len(p)<=10000 or not np.isfinite(p).all() or np.max(abs(p))>720 or not math.isfinite(duration) or duration<=0 or gait not in ('walk','run'):raise ValueError('Invalid route track')
-    delta=np.diff(p,axis=0);d=np.linalg.norm(delta,axis=1)
-    if np.any(d<=1e-8):raise ValueError('Duplicate route points')
-    total=float(d.sum());speed=total/duration
-    if speed> (10 if gait=='run' else 6):raise ValueError('Route too long for selected gait and beat duration')
-    # Native forward is +Y at yaw zero. Match its yaw convention and unwrap to avoid 360-degree jumps.
-    headings=np.unwrap(np.arctan2(-delta[:,0],delta[:,1]))*180/math.pi;headings=np.r_[headings,headings[-1]]
-    times=np.r_[0,np.cumsum(d)/total];times[-1]=1.;keys=[{'u':float(u),'pose':{'root.x':float(x),'root.y':float(y),'root.yaw':float(a)}} for u,(x,y),a in zip(times,p,headings)]
-    if np.max(abs(headings))>720:raise ValueError('Route yaw exceeds native motion range')
-    root={'actor':actor,'at':0,'until':duration,'keys':keys,'interpolation':'linear','fade_in':0,'fade_out':0,'priority':20};cycles=max(.01,total/(3.5 if gait=='walk' else 5.5))
-    if cycles>100:raise ValueError('Route gait exceeds clip budget')
-    movement={'actor':actor,'at':0,'until':duration,'clip':gait,'loop':True,'cycles':cycles,'fade_in':0,'fade_out':0,'priority':10}
-    from reference_engine.runtime import require_story_backend
-    require_story_backend();from motion_engine.runtime import prepare_clip
-    for tr in (root,movement):prepare_clip(tr,lambda t:t,duration)
-    return [root,movement]
+def timed_points(route_doc, depart_s=0.0):
+    """`[(time, position)]` at every waypoint, with door waiting spent in front of each door."""
+    require(route_doc.get('schema') == navmesh.ROUTE_SCHEMA, 'Expected a world-route/v2')
+    speed = number(route_doc.get('speed_mps'), 0.05, 15, 'route speed_mps')
+    depart = number(depart_s, 0, 1e6, 'depart_s')
+    waypoints = route_doc['waypoints']
+    require(waypoints, 'Route has no waypoints')
+    positions = [tuple(map(float, w['pos_m'])) for w in waypoints]
+    # A door may span several waypoints; wait once, at the last waypoint before it.
+    stops = [max(i - 1, 0) for i, w in enumerate(waypoints)
+             if w['link_kind'] == 'door' and (i == 0 or waypoints[i - 1].get('door_id') != w.get('door_id'))]
+    waiting = max(0.0, route_doc['duration_s'] - route_doc['total_length_m'] / speed)
+    wait = waiting / len(stops) if stops and waiting > 1e-3 else 0.0
+    out, clock = [], depart
+    for i, point in enumerate(positions):
+        if i:
+            clock += math.dist(positions[i - 1], point) / speed
+        out.append((clock, point))
+        holds = stops.count(i)
+        if holds and wait:
+            clock += wait * holds
+            out.append((clock, point))
+    return out
+
+
+def path_keys(route_doc, depart_s=0.0):
+    """Path keys that follow the route exactly and turn smoothly at its corners."""
+    timed = timed_points(route_doc, depart_s)
+    headings = [_heading(a[1], b[1]) for a, b in zip(timed, timed[1:])]
+    # Standing still or climbing straight up keeps facing the way the actor will walk next.
+    known = next((h for h in headings if h is not None), 0.0)
+    for i, heading in enumerate(headings):
+        if heading is None:
+            heading = next((h for h in headings[i:] if h is not None), known)
+        heading += 360.0 * round((known - heading) / 360.0)      # never spin the long way round
+        headings[i] = known = heading
+    if not headings:
+        headings = [0.0]
+
+    def key(t, p, yaw):
+        return [round(t, 6), round(p[0], 4), round(p[1], 4), round(yaw, 3), round(p[2], 4)]
+
+    def between(a, b, t):
+        u = (t - a[0]) / (b[0] - a[0])
+        return tuple(x + (y - x) * u for x, y in zip(a[1], b[1]))
+
+    keys = [key(timed[0][0], timed[0][1], headings[0])]
+    for i in range(1, len(timed) - 1):
+        before, here, after = timed[i - 1], timed[i], timed[i + 1]
+        old, new = headings[i - 1], headings[i]
+        half = min(TURN_S / 2, (here[0] - before[0]) / 2, (after[0] - here[0]) / 2)
+        if abs(new - old) <= 0.5 or half <= 1e-4:
+            keys.append(key(here[0], here[1], new))
+            continue
+        # The corner itself stays a key, so turning never cuts across it.
+        keys.append(key(here[0] - half, between(before, here, here[0] - half), old))
+        keys.append(key(here[0], here[1], (old + new) / 2))
+        keys.append(key(here[0] + half, between(here, after, here[0] + half), new))
+    if len(timed) > 1:
+        keys.append(key(timed[-1][0], timed[-1][1], headings[-1]))
+    return keys

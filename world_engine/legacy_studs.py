@@ -234,7 +234,7 @@ class Compiler:
             fields(r,('id','start','goal','clearance'),('step',),'route check');rid=identifier(r['id']);require(rid not in seen,'Duplicate route id');seen.add(rid);start=vector(r['start'],2,-160,160,'route start');goal=vector(r['goal'],2,-160,160,'route goal');require(start!=goal,'Route endpoints must differ');clearance=number(r['clearance'],.1,4,'route clearance');step=number(r.get('step',.5),.1,2,'route step')
             route_cost+=(int((self.stage[2]-self.stage[0])/step)+1)*(int((self.stage[3]-self.stage[1])/step)+1)*sum(o['kind'] in ('box','mesh','library') for o in self.objects);require(route_cost<=100_000_000,'Architectural route inspection budget exceeded')
             if check_routes:
-                from .layout import route
+                from .legacy_studs_layout import route
                 p=route(result,start,goal,clearance,step);require(math.dist(p['points'][0],start)<1e-6 and math.dist(p['points'][-1],goal)<1e-6,'Route endpoints must be on the navigation grid');proof.append({'id':rid,**p})
         require(set(self.materials)=={o['finish'] for o in self.objects if 'finish' in o},'Unused architectural material palette entry')
         evidence={'schema':SCHEMA,'geometry_sha256':fingerprint(self.objects),'recipe_sha256':fingerprint(s),'materials':self.materials,'dependencies':self.dependencies,'openings':self.openings,'zones':self.zones,'mounts':self.mounts,'routes':proof,'object_count':len(self.objects),'rendered_review':False}

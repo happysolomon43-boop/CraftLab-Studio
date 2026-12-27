@@ -10,7 +10,8 @@ from visual_asset_engine import semantic
 from director_engine import semantic as direction
 from audio_tools import diarization,neural,acoustics,performance
 from physics_engine import cloth,runtime as physics
-from world_engine import generate,height_route,crowd
+from world_engine import generate
+from world_engine import legacy_studs_layout as studs
 
 
 class AutomaticMotion(unittest.TestCase):
@@ -73,22 +74,13 @@ class WorldPhysics(unittest.TestCase):
     def test_invalid_collider_clock(self):
         spec={'name':'banner','origin':[0,0,5],'size':[2,2],'spheres':[{'center':[0,-1,3.5],'radius':.4,'keys':[[0,0,-1,3.5],[.01,0,.2,3.5]]}]}
         with self.assertRaises(ValueError):cloth.simulate(spec,30,30)
-    def test_terrain_route_native_bake(self):
-        r=generate.recipe({'name':'terraces','kind':'terrain','width':32,'depth':32,'cells':8,'amplitude':2,'seed':2});doc=height_route.route(r,[-5,-5],[5,5],1,.5);p=np.array(doc['points']);self.assertGreater(np.ptp(p[:,2]),0);self.assertLessEqual(np.max(abs(np.diff(p[:,2]))),.500001);s=town().anim.Scene('terrain_walk',duration=6,set_name='baseplate');s.actor('hero','red',x=-5,y=-5)
-        from motion_engine import runtime
-        tracks=height_route.tracks(doc,'hero',6);runtime.bind(s,{'tracks':tracks},lambda t:t);d=s.bake(30);self.assertEqual(len(d['frames']),180);self.assertAlmostEqual(d['frames'][0]['actors']['hero']['loc'][2],p[0,2],delta=.2);self.assertAlmostEqual(d['frames'][-1]['actors']['hero']['loc'][2],p[-1,2],delta=.2);self.assertGreater(np.ptp([f['actors']['hero']['loc'][2] for f in d['frames']]),1)
     def test_crowd_swept_clearance_and_native_bake(self):
-        r=generate.recipe({'kind':'courtyard','name':'open','width':40,'depth':40,'density':0});spec={'actors':[{'actor':'a','start':[-5,0],'goal':[5,0]},{'actor':'b','start':[0,-5],'goal':[0,5]}],'separation':2,'step':.5};d=crowd.schedule(r,spec,8);self.assertGreater(d['actors'][1]['delay'],0);self.assertGreaterEqual(d['min_center_separation'],2);s=town().anim.Scene('crowd',duration=8,set_name='baseplate');s.actor('a','red',x=-5);s.actor('b','red',y=-5)
+        r=generate.recipe({'kind':'courtyard','name':'open','width':40,'depth':40,'density':0});spec={'actors':[{'actor':'a','start':[-5,0],'goal':[5,0]},{'actor':'b','start':[0,-5],'goal':[0,5]}],'separation':2,'step':.5};d=studs.schedule_crowd(r,spec,8);self.assertGreater(d['actors'][1]['delay'],0);self.assertGreaterEqual(d['min_center_separation'],2);s=town().anim.Scene('crowd',duration=8,set_name='baseplate');s.actor('a','red',x=-5);s.actor('b','red',y=-5)
         from motion_engine import runtime
-        runtime.bind(s,{'tracks':crowd.tracks(d)},lambda t:t);frames=s.bake(30)['frames'];dist=[np.linalg.norm(np.array(f['actors']['a']['loc'][:2])-f['actors']['b']['loc'][:2]) for f in frames];self.assertGreaterEqual(min(dist),2-1e-6)
+        runtime.bind(s,{'tracks':studs.crowd_tracks(d)},lambda t:t);frames=s.bake(30)['frames'];dist=[np.linalg.norm(np.array(f['actors']['a']['loc'][:2])-f['actors']['b']['loc'][:2]) for f in frames];self.assertGreaterEqual(min(dist),2-1e-6)
     def test_crowd_unsatisfiable(self):
         r=generate.recipe({'kind':'courtyard','name':'open','width':40,'depth':40,'density':0});spec={'actors':[{'actor':'a','start':[-5,0],'goal':[5,0]},{'actor':'b','start':[-5,.5],'goal':[0,5]}],'separation':2}
-        with self.assertRaises(ValueError):crowd.schedule(r,spec,8)
-    def test_terrain_route_step_limit(self):
-        r={'metadata':{'use':'Modular terrain environment','stage':[-5,-5,5,5]},'objects':[{'kind':'box','pos':[0,0,1],'size':[2,10,2]}]}
-        with self.assertRaises(ValueError):height_route.route(r,[-4,0],[4,0],1,.5)
-
-
+        with self.assertRaises(ValueError):studs.schedule_crowd(r,spec,8)
 class AudioDirection(unittest.TestCase):
     def test_mono_overlap_add_clock(self):
         rng=np.random.default_rng(4);x=rng.normal(0,.1,5000).astype(np.float32);r=neural.separate(x,lambda a:np.concatenate([a*.25,a*.75],axis=1),1024);self.assertEqual(r.shape,(2,5000));np.testing.assert_allclose(r.sum(axis=0),x,atol=1e-6)

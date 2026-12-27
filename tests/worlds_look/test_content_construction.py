@@ -9,7 +9,8 @@ from reference_engine.common import ROOT,read,write,digest
 from physics_engine import assets
 from fabrication_engine import publication,content
 from director_engine.creative import requirements,atelier,render_evidence,review
-from world_engine import generate,forms,layout
+from world_engine import generate,forms
+from world_engine import legacy_studs_layout as layout
 from world_engine import legacy_studs as architecture
 from reference_engine import set_builder
 from bounce.core import setinfo

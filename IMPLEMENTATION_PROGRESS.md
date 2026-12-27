@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.2` MI-2 — terrain, rocks, foliage, weathering, vistas
-- **Next Active:** `P07.2` — `layout`/`crowd` trim and `height_route` retirement, then `P07.3`
-- **Active Sub-Step:** `P07.2` layout/crowd trim
+- **Last Completed:** `P07.2` MI-3 — metric layout and crowd; `height_route` retired
+- **Next Active:** `P07.3` — `kits_and_assembly.py`, metric `dressing.py`, `place_pipeline.py`, six reader rewires
+- **Active Sub-Step:** `P07.3` kits and assembly
 - **Open Blockers:** Standalone Blender absent (checks use the `bpy` 5.3.1 module). The studs compiler now lives in `world_engine/legacy_studs.py`; it moves to `roblox_adapter/` with the reader rewire in `P07.3`
 - **Last Updated (UTC):** 2026-12-27
 
@@ -64,6 +64,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.1`: new metric `world-shell/v2` compiler (stacked openings, per-level walls, one slab per zone, six roof kinds, stairs with headroom cutouts, balconies, zones, kit bays, lights, links, replayable record); epistemic enum is now `observed/stated/inferred/authored`; `forms.py` box/triplanar/seam-sweep UVs; studs compiler moved unchanged to `legacy_studs.py` | `world_engine/{architecture,solids,legacy_studs,forms,reconstruction,video_reconstruction}.py`, `tests/worlds_look/test_world_shell.py` | `bpy` 5.3.1: `test_world_shell` 17/17; with legacy world, content, authoring, video, feature and layer-DAG suites 101 PASS; house render inspected | Old published sets with `estimated` still replay. `inspect()` takes a record path until `world_assembly.json` exists (`P07.3`) |
 | 2026-12-27 | `P07` | `P07.2` MI-1: `navmesh.py` (from the owner's draft) with `world-route/v2`; fixed route legs floating over dips, closed doors being walked through without `door_id`, stair headroom unchecked, exact start/goal; batched ground and capsule queries; `path_transform` moved to `motion_engine/timeline.py` | `world_engine/navmesh.py`, `motion_engine/{timeline,runtime}.py`, `physics_engine/runtime.py`, `tests/worlds_look/test_world_{navmesh,paths}.py` | `test_world_navmesh` `9/9`, `test_world_paths`, `test_world_shell`, `test_layer_dag`: PASS; `80k`-triangle terrain graph `67 s` to `1.9 s` | Stairs stay walkable as geometry and are labelled `stair`; `terrain_env`, layout/crowd trim next |
 | 2026-12-27 | `P07` | `P07.2` MI-2: `terrain_env.py` (from the owner's draft) with heightfields, erosion, talus, road/river carving, scatter; added rock and foliage families, leaf-card textures, W5 decals clipped to real triangles 2 mm proud, W6 ridge/skyline/treeline, sky and mist. Fixed: a road reshaped terrain anywhere on the map (now bounded by `max_cut_reach_m`) | `world_engine/terrain_env.py`, `tests/worlds_look/test_terrain_env.py` | `test_terrain_env` `17/17`; Cycles render inspected (`bpy` 5.3.1) | Blender objects for these records come in `P07.4` |
+| 2026-12-27 | `P07` | `P07.2` MI-3: `layout.py` and `crowd.py` are now metric over `navmesh` (timed `[t,x,y,yaw,z]` keys for `path_transform`, door waits, smooth turns, storey-aware staggering with separation >= 2 capsule radii). Stud district/floor-plan generator, ground router and crowd moved to `legacy_studs_layout.py`; `height_route.py`, cube-grid `terrain` kind, `terrain-route` verb and their tests deleted | `world_engine/{layout,crowd,legacy_studs_layout}.py`, `studio_tools.py`, `tests/worlds_look/test_world_layout.py` | new tests, navmesh, paths, architecture, content, feature bindings, capabilities, layer DAG, docs contracts: PASS | `P07.2` done. Legacy studs files move to `roblox_adapter/` with the `P07.3` reader rewire |
 
 ---
 

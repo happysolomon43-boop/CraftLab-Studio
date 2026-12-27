@@ -301,7 +301,7 @@ _family("architecture", "D07", "Measured architecture, openings and irregular fo
 _family("dressing", "D07", "Story props, zones, dressing and practical detail", ("world architecture dressing", "native set dressing", "registered prop placement"), ("set", "props", "binding", "construction"))
 _family("extras", "D07", "Ambient life and background extras", ("life walkers", "life idle", "authored cast"), ("life", "place"))
 _family("blocking", "D08", "Placement, staging and spatial marks", ("native place", "authored blocking"), ("place", "props", "set", "binding"))
-_family("navigation", "D08", "Routes, terrain-aware motion and grounding", ("tools route", "tools terrain-route", "tools crowd-route", "tools apply-crowd"), ("do", "motion", "place"), "grounding")
+_family("navigation", "D08", "Routes and grounding", ("tools route", "tools crowd-route", "tools apply-crowd"), ("do", "motion", "place"), "grounding")
 _family("crowd", "D08", "Crowd spacing and coordinated routes", ("tools crowd-route", "tools apply-crowd", "life"), ("life", "place", "motion", "do"))
 _family("body_performance", "D09", "Native body action, gesture, pose and alive holds", ("Bounce native actions", "authored motion", "native actor actions"), ("do", "motion", "articulation", "articulated", "place"))
 _family("motion", "D10", "Motion tracks, layered clips, reconstructed and authored action", ("motion clips", "motion tracks", "native internal animation"), ("motion", "do", "articulated", "articulation"), "motion")

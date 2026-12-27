@@ -1,58 +1,100 @@
-"""Prioritized collision-free scheduling of planar routes with continuous swept-distance checks."""
+"""Staggered departures for several actors walking a compiled world.
+
+Each actor takes its own navmesh route; later actors wait at their start until the
+whole timeline, waiting and arrival included, keeps every pair apart. Actors on
+different storeys do not conflict. Scheduling only: no camera or culling data.
+"""
 import math
-import numpy as np
-from reference_engine.common import identifier
-from .layout import route,motion_tracks
+
+from fabrication_engine.contracts import identifier, number, require
+
+from . import layout
+
+SCHEMA = 'crowd-schedule/v2'
+MAX_ACTORS = 32
 
 
-def _path(route_doc,speed,delay,duration):
-    p=np.asarray(route_doc['points'],float);d=np.linalg.norm(np.diff(p,axis=0),axis=1);t=delay+np.r_[0,np.cumsum(d)/speed]
-    if t[-1]>duration+1e-8:return None
-    if delay>0:p=np.vstack((p[0],p));t=np.r_[0,t]
-    if t[-1]<duration-1e-8:p=np.vstack((p,p[-1]));t=np.r_[t,duration]
-    return t,p
+def min_separation(a, b, height_m):
+    """Closest horizontal approach of two timed paths while their bodies overlap vertically.
+
+    Paths are `[(time, (x, y, z))]`, held at their ends. Exact for piecewise-linear
+    motion; infinity when the two are never at the same height.
+    """
+    times = sorted({t for t, _ in a} | {t for t, _ in b})
+
+    def samples(path):
+        out, i = [], 0
+        for t in times:
+            while i + 1 < len(path) and path[i + 1][0] <= t:
+                i += 1
+            t0, p0 = path[i]
+            if t <= path[0][0]:
+                out.append(path[0][1])
+            elif i + 1 >= len(path) or t <= t0:
+                out.append(p0)
+            else:
+                t1, p1 = path[i + 1]
+                u = (t - t0) / (t1 - t0)
+                out.append(tuple(x + (y - x) * u for x, y in zip(p0, p1)))
+        return out
+
+    pa, pb = samples(a), samples(b)
+    d = [tuple(x - y for x, y in zip(p, q)) for p, q in zip(pa, pb)]
+    if len(d) == 1:
+        d = d * 2
+    best = math.inf
+    for start, end in zip(d, d[1:]):
+        v = [e - s for s, e in zip(start, end)]
+        low, high = 0.0, 1.0
+        if abs(v[2]) < 1e-12:
+            if abs(start[2]) >= height_m:
+                continue
+        else:
+            u0, u1 = sorted(((-height_m - start[2]) / v[2], (height_m - start[2]) / v[2]))
+            low, high = max(low, u0), min(high, u1)
+            if low >= high:
+                continue
+        speed = v[0] * v[0] + v[1] * v[1]
+        u = low if speed < 1e-18 else min(high, max(low, -(start[0] * v[0] + start[1] * v[1]) / speed))
+        best = min(best, math.hypot(start[0] + v[0] * u, start[1] + v[1] * u))
+    return best
 
 
-def minimum_distance(a,b):
-    """Exact minimum center separation over piecewise-linear trajectories."""
-    t=np.unique(np.r_[a[0],b[0]])
-    def interp(path):return np.stack([np.interp(t,path[0],path[1][:,k]) for k in range(2)],axis=1)
-    d=interp(a)-interp(b);v=np.diff(d,axis=0);q=np.einsum('ij,ij->i',v,v);u=np.clip(-np.einsum('ij,ij->i',d[:-1],v)/np.maximum(q,1e-12),0,1)
-    return float(np.min(np.linalg.norm(d[:-1]+v*u[:,None],axis=1)))
-
-
-def schedule(geometry,spec,duration):
-    actors=spec['actors'];duration=float(duration);step=float(spec.get('step',.5));delay_step=float(spec.get('delay_step',.1));clearance=float(spec.get('clearance',.6));separation=float(spec.get('separation',2.))
-    if not isinstance(actors,list) or not 1<=len(actors)<=16 or not 0<duration<=120 or not .1<=delay_step<=2 or not .25<=separation<=10 or not 0<=clearance<=4:raise ValueError('Invalid crowd scheduling bounds')
-    paths=[];entries=[];seen=set()
-    for a in actors:
-        name=identifier(a['actor']);speed=float(a.get('speed',3.));gait=a.get('gait','walk')
-        if name in seen or gait not in ('walk','run') or not .1<=speed<=(6 if gait=='walk' else 10):raise ValueError('Duplicate actor or invalid gait speed')
-        seen.add(name);r=route(geometry,a['start'],a['goal'],clearance,step)
-        if len(r['points'])<2 or len(r['points'])>1000 or math.dist(r['points'][0],a['start'])>1e-7 or math.dist(r['points'][-1],a['goal'])>1e-7:raise ValueError('Crowd endpoints must be distinct navigation grid points')
-        # Check stationary starts/goals as part of each trajectory, not just motion segments.
-        available=duration-r['distance']/speed
-        for i in range(max(0,math.floor(available/delay_step+1e-9))+1):
-            delay=i*delay_step;p=_path(r,speed,delay,duration)
-            if p is not None and all(minimum_distance(p,q)>=separation-1e-8 for q in paths):break
-        else:raise ValueError('No safe staggered schedule for '+name)
-        if p is None or any(minimum_distance(p,q)<separation-1e-8 for q in paths):raise ValueError('No safe staggered schedule for '+name)
-        paths.append(p);entries.append({'actor':name,'route':r,'delay':delay,'travel_time':r['distance']/speed,'speed':speed,'gait':gait})
-    minimum=min((minimum_distance(a,b) for i,a in enumerate(paths) for b in paths[i+1:]),default=None)
-    return {'schema':'crowd-schedule/v1','duration':duration,'spec':spec,'actors':entries,'min_center_separation':minimum,'requires_review':True,'limits':'Prioritized static planar paths, continuous center-distance checking, waits at starts/goals; not real-time replanning or mesh/body collisions.'}
-
-
-def tracks(doc):
-    duration=doc['duration'];out=[]
-    for a in doc['actors']:
-        travel=a['travel_time'];delay=a['delay'];end=delay+travel;root,gait=motion_tracks(a['route'],a['actor'],travel,a['gait'])
-        keys=[{'u':(delay+k['u']*travel)/duration,'pose':dict(k['pose'])} for k in root['keys']]
-        if delay>1e-8:keys.insert(0,{'u':0.,'pose':dict(keys[0]['pose'])})
-        else:keys[0]['u']=0.
-        if end<duration-1e-8:keys.append({'u':1.,'pose':dict(keys[-1]['pose'])})
-        else:keys[-1]['u']=1.
-        root.update(at=0,until=duration,keys=keys);gait.update(at=delay,until=min(duration,end));out.extend([root,gait])
-    from reference_engine.runtime import require_story_backend
-    require_story_backend();from motion_engine.runtime import prepare_clip
-    for tr in out:prepare_clip(tr,lambda t:t,duration)
-    return out
+def schedule(graph, actors, duration_s, separation_m=None, delay_step_s=0.25):
+    """Route every actor in the given order, delaying each until it is clear of those before."""
+    duration = number(duration_s, 0.1, 3600, 'duration_s')
+    step = number(delay_step_s, 0.05, 5, 'delay_step_s')
+    # Two capsule radii is the least that keeps bodies from interpenetrating.
+    minimum = 2 * graph.radius
+    separation = minimum if separation_m is None else number(separation_m, minimum, 20, 'separation_m')
+    require(isinstance(actors, list) and 1 <= len(actors) <= MAX_ACTORS, 'Give 1..%d actors' % MAX_ACTORS)
+    placed, rows, seen = [], [], set()
+    for actor in actors:
+        require(isinstance(actor, dict) and {'actor', 'start_m', 'goal_m'} <= set(actor)
+                <= {'actor', 'start_m', 'goal_m', 'speed_mps'}, 'Actors need actor, start_m, goal_m and optionally speed_mps')
+        name = identifier(actor['actor'])
+        require(name not in seen, 'Duplicate actor ' + name)
+        seen.add(name)
+        route = layout.route(graph, actor['start_m'], actor['goal_m'], actor.get('speed_mps', 1.35))
+        base = layout.timed_points(route)
+        travel = base[-1][0]
+        require(travel <= duration + 1e-9, f'{name} needs {travel:.2f}s but the shot lasts {duration:.2f}s')
+        for attempt in range(int((duration - travel) / step + 1e-9) + 1):
+            delay = attempt * step
+            # From time zero: waiting at the start is part of the trajectory.
+            timed = [(0.0, base[0][1])] + [(t + delay, p) for t, p in base] if delay else base
+            if all(min_separation(timed, other, graph.height) >= separation - 1e-6 for other in placed):
+                break
+        else:
+            raise ValueError(f'No safe staggered schedule for {name} within {duration:.2f}s')
+        placed.append(timed)
+        keys = layout.path_keys(route, delay)
+        if delay:
+            keys.insert(0, [0.0, *keys[0][1:]])
+        rows.append({'actor': name, 'delay_s': round(delay, 6), 'arrive_s': round(delay + travel, 6),
+                     'route': route, 'path': keys})
+    closest = min((min_separation(a, b, graph.height) for i, a in enumerate(placed) for b in placed[i + 1:]),
+                  default=math.inf)
+    return {'schema': SCHEMA, 'duration_s': duration, 'separation_m': separation, 'actors': rows,
+            'min_separation_m': None if closest == math.inf else round(closest, 4), 'requires_review': True,
+            'limits': 'Prioritised departures over static routes; not online replanning or body-mesh collision.'}

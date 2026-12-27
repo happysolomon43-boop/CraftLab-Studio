@@ -78,7 +78,7 @@ class ModelingTests(unittest.TestCase):
 
     def test_world_navigation(self):
         self.publish();from world_engine.generate import recipe
-        from world_engine.layout import route
+        from world_engine.legacy_studs_layout import route
         spec={'name':'model_room','kind':'room','density':0,'assets':[{'prop':'test_model','pos':[0,0,0],'yaw':45}]};r=recipe(spec)
         self.assertEqual(r['objects'][-1]['kind'],'library');self.assertEqual(r['objects'][-1]['prop'],'test_model')
         path=route(r,[-4,0],[4,0]);self.assertGreater(path['distance'],8)
