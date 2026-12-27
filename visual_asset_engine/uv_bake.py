@@ -12,6 +12,8 @@ from visual_asset_engine.construction.contracts import require
 SEAM_ANGLE = {'hard_surface': 42.0, 'organic': 65.0}
 MIN_FILL, MAX_OVERLAP, MAX_STRETCH_P95 = 0.65, 0.005, 1.5
 MARGIN_PX = 16          # bake dilation
+MAX_MISS = 0.05         # share of displacement texels whose rays may miss the high surface
+AUDIT_RESOLUTION = 1024  # fill and overlap must not depend on the bake size
 ISLAND_GAP_PX = 2       # packing margin around each island
 MAPS = ('normal', 'ao', 'albedo', 'roughness', 'metallic', 'curvature', 'displacement')
 _UV = 'StudioUV'
@@ -90,6 +92,27 @@ def gate(metrics, tier='HERO'):
     if metrics['area_stretch_p95'] > MAX_STRETCH_P95:
         failures.append(f"area stretch p95 {metrics['area_stretch_p95']:.2f} > {MAX_STRETCH_P95}")
     return {**metrics, 'tier': tier, 'failures': failures, 'passed': not failures or tier == 'BACKGROUND'}
+
+
+def dilate(values, known, steps=MARGIN_PX):
+    """Grow known texels outward so filtering at island borders never reads background."""
+    values, known = np.array(values, np.float32), np.array(known, bool)
+    height, width = values.shape
+    for _ in range(steps):
+        if known.all():
+            break
+        total = np.zeros_like(values)
+        count = np.zeros_like(values)
+        padded_v = np.pad(np.where(known, values, 0), 1)
+        padded_k = np.pad(known.astype(np.float32), 1)
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2):
+                total += padded_v[dy:dy + height, dx:dx + width]
+                count += padded_k[dy:dy + height, dx:dx + width]
+        grow = ~known & (count > 0)
+        values[grow] = total[grow] / count[grow]
+        known |= grow
+    return values
 
 
 # --- Blender ---------------------------------------------------------------
@@ -173,7 +196,7 @@ def pack_atlas(obj, *, surface='hard_surface', resolution=1024, udim=False, tier
                 data[i].uv.x += index % 10
                 data[i].uv.y += index // 10
     uvs, positions = triangles(obj, _UV)
-    return gate(audit_uv(uvs, positions, min(resolution, 2048)), tier)
+    return gate(audit_uv(uvs, positions, AUDIT_RESOLUTION), tier)
 
 
 def _save(bpy, image, path, *, exr=False, color=False):
@@ -193,17 +216,28 @@ def _save(bpy, image, path, *, exr=False, color=False):
          view.exposure, view.gamma) = old
 
 
+def _principled(tree, output, material):
+    """The Principled shader that feeds the output; node names are not trusted."""
+    links = output.inputs['Surface'].links
+    if links and links[0].from_node.type == 'BSDF_PRINCIPLED':
+        return links[0].from_node
+    found = [n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED']
+    require(len(found) == 1, 'This bake needs exactly one Principled material: ' + material.name)
+    return found[0]
+
+
 def _emit_override(material, kind):
     """Temporarily drive the material output with an emission of one data channel."""
     tree = material.node_tree
     output = tree.get_output_node('CYCLES')
-    shader = tree.nodes.get('Principled BSDF')
+    require(output is not None, 'Material has no output: ' + material.name)
+    # Resolve before touching the tree, so a refusal leaves no stray nodes behind.
+    shader = _principled(tree, output, material) if kind in ('albedo', 'metallic') else None
     # Albedo is the authored base colour: the DIFFUSE pass would darken metals to black.
     previous = output.inputs['Surface'].links[0].from_socket if output.inputs['Surface'].links else None
     emission = tree.nodes.new('ShaderNodeEmission')
     added = [emission]
     if kind in ('albedo', 'metallic'):
-        require(shader is not None, f'{kind} bake needs a Principled material: ' + material.name)
         source = shader.inputs['Base Color' if kind == 'albedo' else 'Metallic']
         if source.links:
             tree.links.new(source.links[0].from_socket, emission.inputs['Color'])
@@ -224,8 +258,11 @@ def _emit_override(material, kind):
     return restore
 
 
-def _displacement(bpy, low, high, resolution, reach, offset):
-    """Signed distance from the low surface to the high surface along low normals."""
+def _displacement(bpy, low, high, resolution, reach):
+    """Signed distance from the low surface to the high surface along low normals.
+
+    Only triangles of the tile currently slid into the unit square contribute.
+    """
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     depsgraph = bpy.context.evaluated_depsgraph_get()
@@ -243,9 +280,12 @@ def _displacement(bpy, low, high, resolution, reach, offset):
     normals = lm.corner_normals
     matrix, rotate = low.matrix_world, low.matrix_world.to_3x3().inverted_safe().transposed()
     out = np.zeros((resolution, resolution), np.float32)
+    known = np.zeros((resolution, resolution), bool)
+    covered = missed = 0
     for tri in lm.loop_triangles:
         coords = np.array([list(uv[i].uv) for i in tri.loops])
-        coords -= np.floor(coords.mean(0)) - offset          # keep only this tile in 0..1
+        if np.floor(coords.mean(0)).any():
+            continue          # another UDIM tile
         hit = _raster(coords, resolution)
         if hit is None:
             continue
@@ -258,15 +298,23 @@ def _displacement(bpy, low, high, resolution, reach, offset):
                 location = tree.ray_cast(p - n * sign * 1e-5, n * sign, reach)[0]
                 if location is not None:
                     found.append((location - p).dot(n))
+            covered += 1
             if found:
                 out[y, x] = min(found, key=abs)
-    return out
+                known[y, x] = True
+            else:
+                missed += 1
+    require(missed <= covered * MAX_MISS,
+            f'Displacement rays missed the high surface on {missed}/{covered} texels; raise cage_extrusion')
+    return dilate(out, known)
 
 
-def bake(obj, out_dir, *, maps=MAPS[:4], resolution=1024, high=None, cage_extrusion=0.02, samples=16):
+def bake(obj, out_dir, *, maps=MAPS[:4], resolution=1024, high=None, cage_extrusion=0.02, samples=16,
+         tier='HERO'):
     """Bake the listed maps of `obj` (optionally from `high`), one file per UDIM tile.
 
-    Colour and data maps are 16-bit PNG; displacement is 32-bit float EXR and
+    The atlas is re-audited first: a failing layout is refused unless `tier` is
+    BACKGROUND, so hand-edited or overlapping UVs cannot reach the baker. Colour and data maps are 16-bit PNG; displacement is 32-bit float EXR and
     needs `high`. Scene and material state is restored afterwards.
     """
     import bpy
@@ -275,6 +323,8 @@ def bake(obj, out_dir, *, maps=MAPS[:4], resolution=1024, high=None, cage_extrus
     require('displacement' not in maps or high is not None, 'Displacement needs a high-resolution source')
     materials = [s.material for s in obj.material_slots]
     require(materials and all(m is not None and m.use_nodes for m in materials), 'Baking needs node materials')
+    verdict = gate(audit_uv(*triangles(obj, _UV), AUDIT_RESOLUTION), tier)
+    require(verdict['passed'], 'UV audit gate failed: ' + '; '.join(verdict['failures']))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     data = obj.data.uv_layers[_UV].data
@@ -290,6 +340,7 @@ def bake(obj, out_dir, *, maps=MAPS[:4], resolution=1024, high=None, cage_extrus
     cycles = scene.cycles
     old_cycles = (cycles.samples, cycles.use_denoising, cycles.device)
     cycles.samples, cycles.use_denoising, cycles.device = samples, False, 'CPU'
+    previous_uv = obj.data.uv_layers.active.name
     obj.data.uv_layers.active = obj.data.uv_layers[_UV]
     written = {}
     try:
@@ -307,8 +358,7 @@ def bake(obj, out_dir, *, maps=MAPS[:4], resolution=1024, high=None, cage_extrus
                 nodes, restores = [], []
                 try:
                     if kind == 'displacement':
-                        values = _displacement(bpy, obj, high, resolution, max(cage_extrusion * 4, 1e-3),
-                                               np.zeros(2))
+                        values = _displacement(bpy, obj, high, resolution, max(cage_extrusion * 4, 1e-3))
                         rgba = np.ones((resolution, resolution, 4), np.float32)
                         rgba[..., :3] = values[..., None]
                         image.pixels.foreach_set(rgba.ravel())
@@ -342,6 +392,7 @@ def bake(obj, out_dir, *, maps=MAPS[:4], resolution=1024, high=None, cage_extrus
                 written.setdefault(kind, []).append(path.name)
     finally:
         data.foreach_set('uv', original)
+        obj.data.uv_layers.active = obj.data.uv_layers[previous_uv]
         obj.data.update()
         cycles.samples, cycles.use_denoising, cycles.device = old_cycles
         scene.render.engine = engine

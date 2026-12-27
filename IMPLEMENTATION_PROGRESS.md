@@ -4,8 +4,8 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-20 — manuals now cite commands that exist
-- **Next Active:** `P05` — replace the box/ellipsoid outfits and hair in `character_engine/geometry.py`, then phase exit verification
+- **Last Completed:** `P05` MI-21 — UV bake hardening
+- **Next Active:** `P05` — donor repair on real donor files, scalable topology transfer, outfit/hair retirement
 - **Active Sub-Step:** `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
 - **Open Blockers:** `character_engine/geometry.py` procedural parts not yet replaced; manuals still cite eight commands with no current CLI (`apply-grade`, `blender-app`, `blender-source`, `evidence`, `init`, `propose-grade`, `source`, `template`), listed in `test_cited_commands.py`
 - **Last Updated (UTC):** 2026-12-27
@@ -79,6 +79,8 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-18: proved a provider object-space normal map on the high mesh rebakes to tangent space through `uv_bake.bake` | `tests/assets/test_uv_bake.py` | `test_uv_bake` 8/8; 15 P05 modules run together before this: 107 tests PASS (`bpy` 5.3.1). Full baseline suites and the phase `discover` command NOT run (owner instruction) | No production code change needed |
 | 2026-12-27 | `P05` | MI-19 (`P05.4`): story creatures are now data (`Creature` joints and parts, no Blender import) built by one `creature_rig.assemble`; deleted `bounce/render/creatures.py`. Art and joint names unchanged. The render cache now hashes `roblox_adapter/`, which it did not before | `roblox_adapter/creatures.py`, `roblox_adapter/blender/creature_rig.py`, `bounce/render/sets.py`, `production_engine/cache.py`, `tests/rig_motion_fx/{test_creature_rig,creature_snapshot}.py`, `creature_parity.json` | `bpy` 5.3.1: 15 variants match the old builder's geometry, materials, joints and pivots; 49 tests (creature, motion, cache, layer DAG, facial) PASS; dog, queen and giant animated through `sets.prop` | Rig is still empties plus rigid parts, not a skinned armature (P09). Dog smoke tests now run without `creatures.py`, meeting the plan's Forma-retirement gate. Removed the mock-Blender dog rig test, replaced by the new rig tests |
 | 2026-12-27 | `P05` | MI-20: rewrote stale `production_studio.py` commands in the manuals (`visual`, `tools`, `construction`, `interop`, `prepare`, `doctor` and others) to their working forms and added a test that checks every cited command | 23 manuals/strings, `tests/docs_contracts/test_cited_commands.py` | `test_cited_commands` + `test_documentation` 10/10 | Owner request. The old progressive-review workflow described in some manuals has no code; needs a manual rewrite decision |
+| 2026-12-27 | `P05` | MI-21 (`P05.4` hardening): fixed UDIM displacement mixing every tile into each map; 16px displacement dilation; bake now refuses atlases failing the audit gate (except `BACKGROUND`); ray-miss limit; Principled found by type | `visual_asset_engine/uv_bake.py`, `tests/assets/test_uv_bake.py` | `test_uv_bake` `12/12` (live `bpy` 5.3.1), bug reproduced before the fix | `bake()` gained `tier=` (default `HERO`) |
+
 ---
 
 ## Optional `M1` Proof Film Refreshes

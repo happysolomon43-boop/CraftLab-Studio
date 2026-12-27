@@ -48,6 +48,16 @@ def png_depth(path):
     return struct.unpack('>B', Path(path).read_bytes()[24:25])[0]
 
 
+class DilateTest(unittest.TestCase):
+    def test_grows_from_known_texels_only(self):
+        values = np.zeros((5, 5), np.float32)
+        known = np.zeros((5, 5), bool)
+        values[2, 2], known[2, 2] = -.5, True
+        once = U.dilate(values, known, steps=1)
+        self.assertEqual(int((once != 0).sum()), 9)
+        np.testing.assert_allclose(U.dilate(values, known, steps=8), -.5)
+
+
 @unittest.skipUnless(bpy, 'needs the bpy module or a Blender Python')
 class BakeTest(unittest.TestCase):
     def setUp(self):
@@ -96,7 +106,7 @@ class BakeTest(unittest.TestCase):
         report = U.pack_atlas(o, resolution=1024, udim=True, tier='BACKGROUND')
         self.assertEqual(report['tiles'], [1001, 1002])
         before = U.triangles(o)[0]
-        U.bake(o, self.out, maps=('albedo',), resolution=64, samples=1)
+        U.bake(o, self.out, maps=('albedo',), resolution=64, samples=1, tier='BACKGROUND')
         self.assertTrue(np.allclose(before, U.triangles(o)[0]))
         red, blue = self.pixels('albedo_1001.png'), self.pixels('albedo_1002.png')
         self.assertGreater(red[..., 0].max(), .9)
@@ -134,12 +144,45 @@ class BakeTest(unittest.TestCase):
         tree.links.new(texture.outputs['Color'], convert.inputs['Color'])
         tree.links.new(convert.outputs['Normal'], tree.nodes['Principled BSDF'].inputs['Normal'])
         U.pack_atlas(low, resolution=256, tier='BACKGROUND')
-        U.bake(low, self.out, maps=('normal',), high=high, resolution=64, samples=1)
+        U.bake(low, self.out, maps=('normal',), high=high, resolution=64, samples=1, tier='BACKGROUND')
         inside = self.pixels('normal_1001.png')[24:40, 24:40, :3] * 2 - 1
         normal = np.median(inside.reshape(-1, 3), axis=0)
         # Tangent space follows the low-poly UVs, so compare tilt, not the tangent's heading.
         self.assertAlmostEqual(float(normal[2]), np.sqrt(3) / 2, delta=.02)
         self.assertAlmostEqual(float(np.hypot(*normal[:2])), .5, delta=.02)
+
+    def test_udim_displacement_stays_in_its_own_tile(self):
+        def cube(name, height):
+            o = self.cube(name, colors=((1, 0, 0), (0, 0, 1)))
+            for p in o.data.polygons:
+                p.material_index = int(abs(p.normal.z) > .5)      # tile 1002 is top and bottom
+            for v in o.data.vertices:
+                v.co.z *= height
+            return o
+
+        low, high = cube('low', 1.0), cube('high', 1.01)
+        U.pack_atlas(low, resolution=1024, udim=True, tier='BACKGROUND')
+        U.bake(low, self.out, maps=('displacement',), resolution=64, high=high, tier='BACKGROUND')
+        sides = self.pixels('displacement_1001.exr')[..., 0]
+        caps = self.pixels('displacement_1002.exr')[..., 0]
+        self.assertLess(float(np.abs(sides).max()), 1e-5)
+        self.assertAlmostEqual(float(np.median(caps[caps != 0])), .01, delta=.002)
+
+    def test_bake_refuses_a_layout_that_fails_the_gate(self):
+        o = self.cube()
+        U.pack_atlas(o, resolution=1024)
+        for item in o.data.uv_layers['StudioUV'].data:
+            item.uv *= .25                                        # hand-shrunk after packing
+        with self.assertRaisesRegex(ValueError, 'UV audit gate failed'):
+            U.bake(o, self.out, maps=('albedo',), resolution=64, samples=1)
+        self.assertFalse(list(self.out.iterdir()))
+
+    def test_principled_shader_is_found_by_type_not_name(self):
+        o = self.cube()
+        o.data.materials[0].node_tree.nodes['Principled BSDF'].name = 'Skin'
+        U.pack_atlas(o, resolution=1024)
+        U.bake(o, self.out, maps=('metallic',), resolution=64, samples=1)
+        self.assertLess(abs(np.median(self.pixels('metallic_1001.png')[..., 0]) - .25), .02)
 
     def test_displacement_without_high_fails(self):
         o = self.cube()
