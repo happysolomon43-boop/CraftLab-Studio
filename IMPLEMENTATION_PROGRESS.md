@@ -4,8 +4,8 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.4` MI-1 — metric world assembler and `publish_world()`
-- **Next Active:** `P07.4` MI-2 — reader rewires to the published world, then `place_pipeline.py`
+- **Last Completed:** `P07.4` MI-2 — full-layer publication proof and gradient-sky fix
+- **Next Active:** `P07.4` MI-3 — rewire the 6 `setlib/` readers, then `place_pipeline.py`; retire `generate.py`, `height_route.py`, `set_builder.py`; verify Path B
 - **Active Sub-Step:** `P07.4` reader rewires
 - **Open Blockers:** `blender_backend.py` has not run in real Blender; the live assembly test skips without `bpy`
 - **Last Updated (UTC):** 2026-12-27
@@ -68,6 +68,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.3` MI-1: `kits_and_assembly.py` with `world-bible/v1`, `kit-asset/v1` (texel-density gate, socket graph), `zone-residency/v1` solver and canonical `state-delta/v1` with a rational-time story track | `world_engine/kits_and_assembly.py`, `tests/worlds_look/test_world_contracts.py` | `test_world_contracts`, `test_world_shell`, `test_layer_dag`: `35/35` PASS | `publish_world()` follows the Blender assembler |
 | 2026-12-27 | `P07` | `P07.3` MI-2: metric `dressing.py` (`dressing-kit/v1`): six grammars, <1 mm raycast grounding, oriented-box and triangle anti-clip, nested undo, actor-path and hero-face clearance, footfall marks, hand overrides, W4 to W3 promotion. Studs solver moved to `legacy_studs_dressing.py` | `world_engine/{dressing,legacy_studs_dressing,legacy_studs}.py`, `tests/worlds_look/test_dressing_grammars.py` | `test_dressing_grammars`, `test_content_construction`, `test_layer_dag`: `37/37` PASS | Grammars take measured surfaces from the director; deriving them from the shell is not automatic |
 | 2026-12-27 | `P07` | `P07.4` MI-1: `assembly_plan.py`, headless `blender_backend.py`, atomic immutable `publish_world()`/`load_world()`, shot linking; studs renderer moved to `legacy_studs_backend.py`. Fixed: scatter tints never reached the backend; leaf cards missed the texture budget | `world_engine/{assembly_plan,blender_backend,legacy_studs_backend,kits_and_assembly}.py`, `tests/worlds_look/test_world_assembly.py` | 6 PASS, 1 live-Blender test SKIPPED where authored (backend exercised against a recording `bpy` only) | Run the live test in Blender 5.x |
+| 2026-12-27 | `P07` | `P07.4` MI-2: real terrain, rocks, foliage, kit bays, dressing, hero, decals, vistas, HDRI and IES through `publish_world()`. Fixed: a `stylized_gradient` sky would have crashed the backend | `world_engine/assembly_plan.py`, `tests/worlds_look/test_world_assembly_full.py` | `test_world_assembly_full` 2/2 PASS against a recording `bpy`; real Blender not run | Kit sockets meeting across two bays not covered here |
 
 ---
 

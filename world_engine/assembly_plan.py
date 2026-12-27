@@ -371,12 +371,19 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         'materials': {key: _bridge(palette[name], masks if key != name else None, bible['seed'])
                       for key, name in sorted(plan.used.items())},
         'nav': {'vertices': plan.nav_vertices, 'triangles': plan.nav_triangles},
-        'sky': (vistas or {}).get('sky'), 'mist': (vistas or {}).get('mist'),
+        'sky': _linear_sky((vistas or {}).get('sky')), 'mist': (vistas or {}).get('mist'),
         'zones': zones, 'kit_instances': instances,
         'stats': statistics(plan.meshes, plan.objects, plan.carriers),
     }
     check_budgets(result['stats'], bible['residency_budgets'])
     return result
+
+
+def _linear_sky(sky):
+    """Gradient skies are authored as hex colours; the backend works in scene-linear RGBA."""
+    if not sky or sky['kind'] != 'stylized_gradient':
+        return sky
+    return {**sky, 'horizon_linear': hex_to_linear(sky['horizon']), 'zenith_linear': hex_to_linear(sky['zenith'])}
 
 
 def _bridge(ref, masks, seed):
