@@ -27,6 +27,7 @@ MIN_BACKED = 8
 MIN_WALL_HEIGHT = 0.6
 MIN_WALL_LENGTH = 0.6
 RUN_GAP = 1.0                  # a longer hole along a line means two different walls
+SAME_WALL_COS = math.cos(math.radians(8))   # planes closer in heading than this may be one noisy wall
 CORNER_REACH = 0.75            # walls ending this close to their intersection share a corner
 WALL_THICKNESS = 0.2
 CEILING_FROM = 1.9
@@ -106,10 +107,69 @@ def find_walls(points, tol, seed):
             break
         found.append(best)
         remaining = np.setdiff1d(remaining, best[2])
+    return _merge_coplanar(xy, found, tol)
+
+
+def _interval(xy, members, normal):
+    s = xy[members] @ np.array([normal[1], -normal[0]])
+    return float(s.min()), float(s.max())
+
+
+def _merge_coplanar(xy, found, tol):
+    """Rejoin fragments of one wall.
+
+    Solve noise over several metres exceeds the planarity tolerance of a single
+    RANSAC pass, which then reports the same wall two or three times.
+    """
+    found = sorted(found, key=lambda w: -len(w[2]))
+    merged = True
+    while merged:
+        merged = False
+        for i, (normal, offset, members) in enumerate(found):
+            for j in range(i + 1, len(found)):
+                other_normal, _, others = found[j]
+                if abs(normal @ other_normal) < SAME_WALL_COS:
+                    continue
+                if np.median(np.abs(xy[others] @ normal - offset)) > 3 * tol:
+                    continue
+                a, b = _interval(xy, members, normal), _interval(xy, others, normal)
+                if max(a[0], b[0]) - min(a[1], b[1]) > RUN_GAP:
+                    continue                             # two walls on one line, far apart
+                union = np.union1d(members, others)
+                fitted, fitted_offset = _fit_line(xy[union])
+                if fitted @ normal < 0:
+                    fitted, fitted_offset = -fitted, -fitted_offset
+                found[i] = (fitted, fitted_offset, union)
+                del found[j]
+                merged = True
+                break
+            if merged:
+                break
     return found
 
 
-def _wall_records(points, solved, tol, seed):
+def _buildable(walls, xy, thickness, notes):
+    """Keep the best-supported wall wherever two parallel planes would occupy the same solid."""
+    kept = []
+    for wall in sorted(walls, key=lambda w: -len(w['members'])):
+        clash = None
+        for other in kept:
+            if abs(wall['normal'] @ other['normal']) < SAME_WALL_COS:
+                continue
+            gap = float(abs(np.mean(xy[wall['members']] @ other['normal']) - other['offset']))
+            a, b = _interval(xy, wall['members'], other['normal']), _interval(xy, other['members'], other['normal'])
+            if gap < thickness and min(a[1], b[1]) - max(a[0], b[0]) > 0:
+                clash = gap
+                break
+        if clash is None:
+            kept.append(wall)
+        else:
+            notes.append(f"A {len(wall['members'])}-point plane {clash:.2f} m from a stronger parallel wall was not "
+                         'built; if it is a real step or panel, author it separately.')
+    return kept
+
+
+def _wall_records(points, solved, tol, seed, thickness, notes):
     centres = np.array([c.centre[:2] for c in solved.cameras.values()])
     walls = []
     for normal, offset, members in find_walls(points, tol, seed):
@@ -119,9 +179,12 @@ def _wall_records(points, solved, tol, seed):
         s = points[members, :2] @ along
         walls.append({'normal': normal, 'u': along, 'offset': float(offset), 's': [float(s.min()), float(s.max())],
                       'top': float(points[members, 2].max()), 'members': members, 'corner': [False, False]})
+    planes = list(walls)
+    walls = _buildable(walls, points[:, :2], thickness, notes)
     # Stable ids: by the direction each wall faces, then by where it stands.
     walls.sort(key=lambda w: (round(math.atan2(w['normal'][1], w['normal'][0]), 2), round(w['offset'], 2)))
-    return walls
+    used = {id(w) for w in walls}
+    return walls, [w['members'] for w in planes if id(w) not in used]
 
 
 def join_corners(walls, thickness, tol):
@@ -384,8 +447,8 @@ def inventory(job, views, solved, frame, coverage):
     tol = tolerance(points)
     up = np.array([0.0, 0.0, 1.0])
     seed = _seed(job['place_id'])
-    walls = _wall_records(points, solved, tol, seed)
     thickness = float(number(job.get('wall_thickness_m', WALL_THICKNESS), 0.02, 2.0, 'wall_thickness_m'))
+    walls, unbuilt = _wall_records(points, solved, tol, seed, thickness, notes)
     join_corners(walls, thickness, tol)
 
     floor_index = np.nonzero(np.abs(points[:, 2]) <= 2 * tol)[0]
@@ -394,7 +457,7 @@ def inventory(job, views, solved, frame, coverage):
     if not frame['ground_observed']:
         base['floor']['tag'] = 'inferred'
 
-    used = [floor_index]
+    used = [floor_index, *unbuilt]     # an unbuilt wall plane is not a table top either
     for k, wall in enumerate(walls):
         normal, u, offset = np.array([*wall['normal'], 0.0]), wall['u'], wall['offset']
         flat = np.array([*u, 0.0])

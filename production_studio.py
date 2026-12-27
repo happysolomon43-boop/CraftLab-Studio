@@ -305,7 +305,7 @@ def _build_parser() -> argparse.ArgumentParser:
     # 5. world
     vw = sub.add_parser("world", help="World build, dressing, inspection, and export via studio_tools.")
     wsub = vw.add_subparsers(dest="action", required=True)
-    for act in ("build", "dress", "inspect", "export"):
+    for act in ("build", "dress", "inspect", "export", "reconstruct"):
         p = wsub.add_parser(act, help=f"World {act} operation.")
         p.add_argument("args", nargs=argparse.REMAINDER)
 
@@ -655,6 +655,8 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
 
     if verb == "world":
         rest = args.args[1:] if args.args[:1] == ["--"] else args.args
+        if act == "reconstruct":
+            return True, _delegate_py("studio_tools.py", ["place-reconstruct", *rest]), warnings
         return True, _delegate_py("studio_tools.py", rest or [act]), warnings
 
     if verb == "character":

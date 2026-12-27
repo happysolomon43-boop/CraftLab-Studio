@@ -178,6 +178,8 @@ def light_hints(job, solved):
             direction = np.array(vector(raw['direction_world'], 3, -100, 100, name), float)
         else:
             frame = integer(raw.get('frame_idx'), 0, 10_000_000, f'{name}.frame_idx')
+            if solved is not None and not solved.cameras:
+                continue                    # nothing was solved, so the hint has no world direction
             camera = None if solved is None else solved.cameras.get(frame)
             require(camera is not None, f'{name}: frame {frame} has no solved camera')
             direction = camera.R.T @ np.array(vector(raw['direction_camera'], 3, -100, 100, name), float)

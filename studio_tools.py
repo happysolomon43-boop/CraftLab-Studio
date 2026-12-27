@@ -174,6 +174,7 @@ def main(argv=None):
     p=s.add_parser('world',help='Publish authored native world');p.add_argument('recipe');p.add_argument('--output')
     p=s.add_parser('world-inspect',help='Compile or inspect an architectural set without rendering');g=p.add_mutually_exclusive_group(required=True);g.add_argument('--recipe');g.add_argument('--set');p.add_argument('--output')
     p=s.add_parser('world-reconstruct',help='Estimate architectural geometry from a static source shot and write review evidence');p.add_argument('video');p.add_argument('output');p.add_argument('--start',type=int,required=True);p.add_argument('--end',type=int,required=True);p.add_argument('--step',type=int,required=True);p.add_argument('--focal-px',type=float);p.add_argument('--span-m',type=float,required=True,help='Authored metric size of the reconstructed region');p.add_argument('--thickness',type=float,default=.03,help='Closure thickness in metres');p.add_argument('--material',default='measured_finish');p.add_argument('--roi',type=float,nargs=4)
+    p=s.add_parser('place-reconstruct',help='Path B: rebuild a metric place from an ObservationSet and verify it');p.add_argument('job');p.add_argument('observations');p.add_argument('--project',required=True,help='Folder holding the ObservationSet files');p.add_argument('--output')
     p=s.add_parser('world-fit',help='Fit reviewed reconstruction surfaces into a world-shell/v2 recipe');p.add_argument('recipe');p.add_argument('evidence');p.add_argument('output');p.add_argument('--patch',action='append',required=True);p.add_argument('--rotation',type=float,nargs=3,required=True);p.add_argument('--translation',type=float,nargs=3,required=True);p.add_argument('--scale',type=float,required=True);p.add_argument('--review',required=True);p.add_argument('--source')
     p=s.add_parser('pose',help='Extract 2D landmarks using explicitly supplied ONNX model');p.add_argument('video');p.add_argument('model');p.add_argument('output');p.add_argument('--size',type=int,default=192);p.add_argument('--stride',type=int,default=1);p.add_argument('--max-frames',type=int,default=1800);p.add_argument('--layout',choices=('nchw','nhwc'),default='nchw');p.add_argument('--normalization',choices=('unit','raw'),default='unit')
     p=s.add_parser('triangulate');p.add_argument('recipe');p.add_argument('output')
@@ -300,6 +301,14 @@ def main(argv=None):
             result=publish_project(x.recipe,x.output)
         else:
             result={'set':str(_stud_sets().recipes.publish(spec,x.output))}
+    elif c=='place-reconstruct':
+        from reference_engine.observations import validate_observation_set
+        from world_engine.place_pipeline import reconstruct
+        report=reconstruct(read(x.job),read(x.observations),x.project,x.output,validator=validate_observation_set)
+        result={k:report[k] for k in ('place_id','passed','mode','counts','verification','notes','warnings')}
+        if not report['passed']:
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            raise ValueError('Place verification failed: observed vertices lack calibrated support')
     elif c=='world-reconstruct':
         from world_engine.video_reconstruction import reconstruct_video,write_review
         report,images=reconstruct_video(x.video,x.start,x.end,x.step,focal_px=x.focal_px,span_m=x.span_m,thickness=x.thickness,material=x.material,roi=x.roi);result=write_review(report,images,x.output)

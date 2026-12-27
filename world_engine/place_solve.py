@@ -343,14 +343,145 @@ def solve_local_sfm(job, views):
     pixels = [{views[int(j)].frame_idx: tuple(xy) for j, xy in p['pixels'].items()} for p in report['points']]
     notes = [] if method == 'supplied_focal' else \
         ['Focal length was searched, not measured: no geometry from this solve is stamped observed.']
-    return Solve('local_sfm', cameras, points, pixels, notes=notes)
+    return bundle_adjust(Solve('local_sfm', cameras, points, pixels, notes=notes))
+
+
+def bundle_adjust(solved, *, max_evaluations=60):
+    """Refine all poses and points together against the observed pixels.
+
+    The local solver chains two-view geometry and resections, so small pose errors
+    survive even when each point reprojects well; over a room they grow into
+    decimetres of depth. The first camera stays fixed (the gauge), intrinsics are
+    never touched, and the result is kept only if it actually fits better. Surveyed
+    cameras (the tracks solver) are never moved.
+    """
+    from scipy.optimize import least_squares
+    from scipy.sparse import coo_matrix
+    from scipy.spatial.transform import Rotation
+
+    frames = sorted(solved.cameras)
+    if len(frames) < 2 or len(solved.points) < 8:
+        return solved
+    order = {frame: i for i, frame in enumerate(frames)}
+    rows = [(order[f], j, uv) for j, seen in enumerate(solved.pixels) for f, uv in sorted(seen.items()) if f in order]
+    view = np.array([r[0] for r in rows])
+    point = np.array([r[1] for r in rows])
+    observed = np.array([r[2] for r in rows], float)
+    K = np.array([solved.cameras[f].K for f in frames])
+    start = np.array([[*Rotation.from_matrix(solved.cameras[f].R).as_rotvec(), *solved.cameras[f].t] for f in frames])
+    poses, count = len(frames) - 1, len(solved.points)
+
+    def unpack(x):
+        moved = np.vstack([start[:1], x[:6 * poses].reshape(poses, 6)])
+        return moved, x[6 * poses:].reshape(count, 3)
+
+    def residual(x):
+        moved, points = unpack(x)
+        rotations = Rotation.from_rotvec(moved[:, :3]).as_matrix()
+        local = np.einsum('nij,nj->ni', rotations[view], points[point]) + moved[view, 3:]
+        depth = np.maximum(local[:, 2], 1e-6)
+        intrinsics = K[view]
+        projected = np.c_[intrinsics[:, 0, 0] * local[:, 0] / depth + intrinsics[:, 0, 2],
+                          intrinsics[:, 1, 1] * local[:, 1] / depth + intrinsics[:, 1, 2]]
+        return (projected - observed).ravel()
+
+    # Each observation depends on one pose (unless fixed) and one point.
+    n = np.arange(len(rows))
+    free = n[view > 0]
+    columns = ((6 * (view[free] - 1))[:, None] + np.arange(6)).ravel()
+    pose_rows = np.repeat(free, 6)
+    point_columns = (6 * poses + 3 * point[:, None] + np.arange(3)).ravel()
+    point_rows = np.repeat(n, 3)
+    r = np.concatenate([pose_rows, point_rows])
+    c = np.concatenate([columns, point_columns])
+    sparsity = coo_matrix((np.ones(2 * len(r)), (np.concatenate([2 * r, 2 * r + 1]), np.tile(c, 2))),
+                          shape=(2 * len(rows), 6 * poses + 3 * count))
+
+    x0 = np.concatenate([start[1:].ravel(), solved.points.ravel()])
+    before = residual(x0)
+    result = least_squares(residual, x0, jac_sparsity=sparsity, method='trf', loss='soft_l1', f_scale=1.0,
+                           x_scale='jac', max_nfev=max_evaluations)
+    if np.median(np.abs(result.fun)) >= np.median(np.abs(before)):
+        return solved
+    moved, points = unpack(result.x)
+    cameras = {f: replace(solved.cameras[f], R=Rotation.from_rotvec(moved[i, :3]).as_matrix(), t=moved[i, 3:].copy())
+               for i, f in enumerate(frames)}
+    refined = replace(solved, cameras=cameras, points=points.copy())
+    keep = [i for i, errors in enumerate(refined.errors()) if errors and max(errors.values()) <= TRIANGULATE_GATE_PX]
+    return replace(refined, points=refined.points[keep], pixels=[solved.pixels[i] for i in keep],
+                   rejected={**solved.rejected, 'bundle_outliers': count - len(keep)})
+
+
+def _try_pycolmap(job, views):
+    """Run optional PyCOLMAP sparse SfM if installed; return (Solve|None, note|None)."""
+    try:
+        import pycolmap  # type: ignore
+    except ImportError:
+        return None, 'pycolmap is not installed on this host; used the local solvers instead.'
+    import tempfile
+    from pathlib import Path as _Path
+    try:
+        with tempfile.TemporaryDirectory(prefix='rrs_colmap_') as tmp:
+            root = _Path(tmp)
+            img_dir = root / 'images'
+            img_dir.mkdir()
+            db_path = root / 'database.db'
+            import cv2
+            name_to_idx = {}
+            for view in views:
+                fname = f'frame_{view.frame_idx:06d}.png'
+                cv2.imwrite(str(img_dir / fname), view.image)
+                name_to_idx[fname] = view.frame_idx
+            pycolmap.extract_features(str(db_path), str(img_dir))
+            pycolmap.match_exhaustive(str(db_path))
+            maps = pycolmap.incremental_mapping(str(db_path), str(img_dir), str(root / 'sparse'))
+            if not maps:
+                return None, 'pycolmap produced no reconstruction; used the local solvers instead.'
+            best = max(maps.values(), key=lambda r: r.num_reg_images())
+            cameras = {}
+            for img in best.images.values():
+                fidx = name_to_idx.get(img.name)
+                if fidx is None:
+                    continue
+                cam = best.cameras[img.camera_id]
+                fx = float(cam.focal_length_x if hasattr(cam, 'focal_length_x') else cam.params[0])
+                fy = float(cam.focal_length_y if hasattr(cam, 'focal_length_y') else cam.params[0])
+                cx = float(cam.principal_point_x)
+                cy = float(cam.principal_point_y)
+                K = np.array([[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]], float)
+                pose = img.cam_from_world()
+                R = np.asarray(pose.rotation.matrix(), float)
+                t = np.asarray(pose.translation, float)
+                cameras[fidx] = Camera(K, R, t, (int(cam.width), int(cam.height)), method='colmap', calibrated=True)
+            pts, pixels = [], []
+            for pt in best.points3D.values():
+                seen = {}
+                for el in pt.track.elements:
+                    im = best.images[el.image_id]
+                    fidx = name_to_idx.get(im.name)
+                    if fidx is not None:
+                        xy = im.points2D[el.point2D_idx].xy
+                        seen[fidx] = (float(xy[0]), float(xy[1]))
+                if len(seen) >= 2:
+                    pts.append(np.asarray(pt.xyz, float))
+                    pixels.append(seen)
+            if len(cameras) < 2 or not pts:
+                return None, 'pycolmap reconstruction had insufficient cameras/points; used local solvers instead.'
+            return bundle_adjust(Solve('colmap', cameras, np.asarray(pts, float), pixels,
+                                       notes=['Solved with pycolmap incremental mapping.'])), None
+    except Exception as exc:
+        return None, f'pycolmap execution failed ({exc}); used the local solvers instead.'
 
 
 def solve(job, views, observations):
-    """Step 3. ``colmap`` is optional and falls back to the local solver with a note."""
+    """Step 3. ``colmap`` invokes optional pycolmap and falls back to the local solvers with a note."""
     wanted, notes = job.get('solver', 'auto'), []
     if wanted == 'colmap':
-        notes.append('COLMAP execution is not wired into this studio; used the local solvers instead.')
+        colmap_result, note = _try_pycolmap(job, views)
+        if colmap_result is not None:
+            return colmap_result
+        if note:
+            notes.append(note)
         wanted = 'auto'
     if wanted == 'auto':
         cameras = _observed_cameras(views, observations)
@@ -540,7 +671,7 @@ def align(job, views, solved):
         R = camera.R @ rotation.T
         cameras[frame] = replace(camera, R=R, t=scale * camera.t - R @ offset)
     aligned = replace(solved, cameras=cameras, points=points + offset)
-    frame = {'up_method': method, 'up_tag': gravity_tag, 'scale_tag': scale_tag, 'ground_observed': ground_found,
+    frame = {'up_method': method, 'up_tag': gravity_tag, 'scale_tag': scale_tag, 'ground_observed': bool(ground_found),
              'metres_per_solve_unit': round(float(scale), 9), 'units': 'metres', 'up': 'Z'}
     return aligned, frame
 

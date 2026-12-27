@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07` Path B step 7 (delight handoff)
-- **Next Active:** `P07` `place_pipeline.py` orchestrator, CLI wiring, local-SfM path
-- **Active Sub-Step:** orchestrator
-- **Open Blockers:** none. Note: photographs render the published world only (`masters=[]` since P02, cast not linked). Baseline suites not run (owner instruction).
+- **Last Completed:** `P07` Path B orchestrator, CLI (`world reconstruct`) and local structure-from-motion path
+- **Next Active:** `P07` live-Blender verification of the world assembler (`blender_world_smoke.py`), `check_imports`, exit gate
+- **Active Sub-Step:** live Blender smoke
+- **Open Blockers:** World assembler and backend have only run against a recording `bpy`; verifying with the `bpy` 5.3.1 module next
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -75,6 +75,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | `P07.3` MI-4b-1: `place_scene.py` (Path B steps 5-6): deterministic wall/floor/surface/ceiling segmentation, corner butt joints, openings and props from job marks only, `world-shell/v2` rebuild with W2 kit bays, blockout for sparse input, `observed` vertex stamps | `world_engine/place_scene.py`, `tests/worlds_look/test_place_scene.py` | `test_place_scene` 8/8 PASS | An estimated scale tags everything `inferred`; openings are not guessed from point gaps |
 | 2026-12-27 | `P07` | Path B step 8: independent `observed` audit (hard gate), line-of-sight stamping, software z-buffer, matched + held-out oblique overlays, silhouette IoU, opening reprojection, evidence distance | `world_engine/{place_visibility,place_overlay,place_scene}.py`, `tests/worlds_look/test_place_overlay.py` | `python3 -m unittest tests.worlds_look.test_place_overlay tests.worlds_look.test_place_scene tests.worlds_look.test_place_solve` → PASS (`35/35`); contact sheet inspected | Patch 13 |
 | 2026-12-27 | `P07` | Path B step 7: `delight-handoff/v1` with per-view rectified crops, median composite, transparent unseen texels, stated + window-inferred light probes; shared undistorted render frame moved into `place_visibility.py` | `world_engine/{place_delight,place_overlay,place_visibility}.py`, `tests/worlds_look/test_place_delight.py` | `test_place_delight` + `test_place_overlay` + `test_place_scene` → PASS (`31/31`); rectified textures inspected | Patch 14; `look_engine.materials.delight()` itself is P08 |
+| 2026-12-27 | `P07` | `place_pipeline.py`: the eight Path B steps with atomic output, hashed artifacts, publishable `world_project.json` only after a passed audit; `studio_tools.py place-reconstruct` / `production_studio.py world reconstruct`; bundle adjustment for local SfM; noisy wall fragments merge. Fixed: two NumPy booleans broke every run; an unsolved place crashed on light hints | `world_engine/{place_pipeline,place_scene,place_solve,place_delight}.py`, `studio_tools.py`, `production_studio.py`, `tests/worlds_look/{test_place_pipeline,place_render}.py` | 5 `test_place_*` modules + layer DAG PASS (`bpy` 5.3.1 venv); self-solved cameras within 3 cm and walls within 3% of truth | Baseline suites not run (owner instruction) |
 
 ---
 
