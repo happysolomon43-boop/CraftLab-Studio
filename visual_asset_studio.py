@@ -40,6 +40,7 @@ def main(argv=None):
         q=s.add_parser(cmd);q.add_argument('recipe');q.add_argument('output')
     q=s.add_parser('sculpt-assembly');q.add_argument('recipe')
     q=s.add_parser('sculpt-rig');q.add_argument('recipe');q.add_argument('--validate-only',action='store_true')
+    q=s.add_parser('donor-repair',help='repair a donor mesh from a reviewed recipe into a new .blend');q.add_argument('asset');q.add_argument('recipe');q.add_argument('output')
     q=s.add_parser('native-sculpt');q.add_argument('blend');q.add_argument('recipe')
     q=s.add_parser('sculpt');q.add_argument('recipe');q.add_argument('--editable-blend',action='store_true')
     q=s.add_parser('smoke');q.add_argument('--out',default='verification/visual_assets_render');q.add_argument('--cpu',action='store_true')
@@ -125,6 +126,9 @@ def main(argv=None):
         else:
             from visual_asset_engine.modeling.native_host import author_rig
             r=author_rig(a.recipe)
+    elif c=='donor-repair':
+        from visual_asset_engine.modeling.donor_repair_host import repair_donor
+        r=repair_donor(a.asset,a.recipe,a.output)
     elif c=='native-sculpt':
         from visual_asset_engine.modeling.native_host import author
         r=author(a.blend,a.recipe)

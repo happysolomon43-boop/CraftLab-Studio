@@ -99,8 +99,8 @@ def zone_weights(topology, seeds, core_radius, feather_width):
 
 
 def taubin_smooth(vertices, faces, seeds, core_radius, feather_width, iterations=10,
-                  lam=0.5, mu=-0.53):
-    """Smooth inside the zone only; open-boundary vertices are pinned."""
+                  lam=0.5, mu=-0.53, pinned=()):
+    """Smooth inside the zone only; open-boundary and `pinned` (seam) vertices stay put."""
     if not 1 <= iterations <= 100 or not 0 < lam < 1 or not mu < -lam:
         raise ValueError('invalid Taubin parameters')
     topology = IndexedTopologyMap.build(vertices, faces)
@@ -114,6 +114,10 @@ def taubin_smooth(vertices, faces, seeds, core_radius, feather_width, iterations
     for (a, b), n in use.items():
         if n == 1:
             alpha[a] = alpha[b] = 0.0
+    for index in pinned:
+        if not 0 <= index < len(topology.weld_of):
+            raise ValueError('pinned vertex outside mesh')
+        alpha[topology.weld_of[index]] = 0.0
     before = topology.positions
     current = before.copy()
     a, b = topology.edges[:, 0], topology.edges[:, 1]
@@ -141,12 +145,13 @@ def _vertex_normals(points, faces):
     return np.divide(normals, length, out=np.zeros_like(normals), where=length > 0)
 
 
-def rotate_normals(before, after, faces, corner_normals):
+def rotate_normals(before, after, faces, corner_normals, locked=None):
     """Carry authored split normals through a deformation.
 
     Each welded vertex gets the shortest rotation between its old and new surface
     normal, applied to every corner there, so hard and soft edges survive.
-    Corners whose surface normal did not change are returned bit-exact.
+    Corners whose surface normal did not change, and corners of `locked` (bool per
+    vertex) vertices, are returned bit-exact.
     """
     topology = IndexedTopologyMap.build(before, faces)
     welded = [[int(topology.weld_of[i]) for i in face] for face in faces]
@@ -161,18 +166,60 @@ def rotate_normals(before, after, faces, corner_normals):
     a, b = old[corners], new[corners]
     axis = np.cross(a, b)
     cos = np.clip(np.sum(a * b, axis=1), -1, 1)
-    changed = (np.abs(axis).max(1) > 1e-12) & (cos > -0.999999)
+    free = np.ones(len(corners), bool)
+    if locked is not None:
+        locked = np.asarray(locked, bool)
+        if locked.shape != (len(topology.weld_of),):
+            raise ValueError('one locked flag per vertex is required')
+        free = ~locked[np.array([v for face in faces for v in face])]
+    changed = free & (np.abs(axis).max(1) > 1e-12) & (cos > -0.999999)
     n, k, c = out[changed], axis[changed], cos[changed][:, None]
     # Rodrigues with an unnormalised axis of length sin(angle).
     out[changed] = n * c + np.cross(k, n) + k * np.sum(k * n, axis=1, keepdims=True) / (1 + c)
+    # A surface folded right over has no unique shortest arc: half-turn about any perpendicular.
+    flipped = free & (cos <= -0.999999)
+    if flipped.any():
+        helper = np.where(np.abs(a[flipped, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]])
+        u = np.cross(a[flipped], helper)
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
+        n = out[flipped]
+        out[flipped] = 2 * u * np.sum(u * n, axis=1, keepdims=True) - n
     return out
 
 
-def arap_deform(vertices, faces, handles, core_radius, feather_width, iterations=3, solver_steps=200):
+def cotangent_weights(topology, faces):
+    """Per-edge cotangent weights (matching `topology.edges`), clamped positive.
+
+    Cotangent weights make the fit independent of how densely an area happens to be
+    triangulated; negative (obtuse) sums are clamped so the system stays definite.
+    """
+    triangles = np.array([[int(topology.weld_of[i]) for i in (face[0], face[k], face[k + 1])]
+                          for face in faces for k in range(1, len(face) - 1)], dtype=int)
+    weights = np.zeros(len(topology.edges))
+    if not len(triangles):
+        return weights + 1.0
+    n = len(topology.positions)
+    keys = topology.edges[:, 0] * n + topology.edges[:, 1]     # sorted by construction
+    p = topology.positions
+    for corner in range(3):
+        a, b, c = (triangles[:, (corner + k) % 3] for k in (1, 2, 0))
+        u, v = p[a] - p[c], p[b] - p[c]
+        sine = np.linalg.norm(np.cross(u, v), axis=1)
+        cot = np.clip(np.divide(np.sum(u * v, axis=1), sine, out=np.zeros(len(u)), where=sine > 0), -1e3, 1e3)
+        key = np.minimum(a, b) * n + np.maximum(a, b)
+        index = np.minimum(np.searchsorted(keys, key), len(keys) - 1)
+        found = keys[index] == key          # fan diagonals of quads are not mesh edges
+        np.add.at(weights, index[found], 0.5 * cot[found])
+    return np.maximum(weights, 1e-3)
+
+
+def arap_deform(vertices, faces, handles, core_radius, feather_width, iterations=3,
+                solver_steps=4000, pinned=()):
     """As-rigid-as-possible fit of the zone around `handles` ({vertex: target}).
 
-    Local step: best rotation per vertex neighbourhood. Global step: conjugate
-    gradient on the graph Laplacian. Vertices outside the zone stay bit-exact.
+    Cotangent weights, initialised from a Laplacian edit, then local rotation and
+    global solve (Jacobi-preconditioned conjugate gradient) per iteration.
+    Vertices outside the zone, and `pinned` ones, stay bit-exact.
     """
     if not handles or not 1 <= iterations <= 50:
         raise ValueError('arap needs handles and 1..50 iterations')
@@ -180,6 +227,10 @@ def arap_deform(vertices, faces, handles, core_radius, feather_width, iterations
     alpha = zone_weights(topology, list(handles), core_radius, feather_width)
     rest = topology.positions
     fixed = alpha == 0
+    for index in pinned:
+        if not 0 <= index < len(topology.weld_of):
+            raise ValueError('pinned vertex outside mesh')
+        fixed[topology.weld_of[index]] = True
     current = rest.copy()
     for index, target in handles.items():
         node = int(topology.weld_of[index])
@@ -187,40 +238,58 @@ def arap_deform(vertices, faces, handles, core_radius, feather_width, iterations
         fixed[node] = True
     if not np.isfinite(current).all():
         raise ValueError('handle targets must be finite')
-    free = ~fixed
+    edge_weight = cotangent_weights(topology, faces)
     i = np.concatenate([topology.edges[:, 0], topology.edges[:, 1]])
     j = np.concatenate([topology.edges[:, 1], topology.edges[:, 0]])
-    degree = np.bincount(i, minlength=len(rest)).astype(float)
+    w = np.concatenate([edge_weight, edge_weight])[:, None]
+    diagonal = np.zeros((len(rest), 1))
+    np.add.at(diagonal, i, w)
+    free = (~fixed) & (diagonal[:, 0] > 0)
+    inverse = np.divide(1.0, diagonal, out=np.zeros_like(diagonal), where=diagonal > 0)
+    scale = float(np.linalg.norm(rest.max(0) - rest.min(0))) or 1.0
+    tolerance = (1e-10 * scale) ** 2
 
     def laplacian(x):
-        out = degree[:, None] * x
-        np.subtract.at(out, i, x[j])
+        out = diagonal * x
+        np.subtract.at(out, i, w * x[j])
         return out
 
+    def solve(rhs, x):
+        x = x.copy()
+        r = np.where(free[:, None], rhs - laplacian(x), 0)
+        z = inverse * r
+        d = z.copy()
+        rz = np.sum(r * z, axis=0)
+        for _ in range(solver_steps):
+            if np.sum(z * z, axis=0).max() <= tolerance:
+                return x
+            ad = np.where(free[:, None], laplacian(d), 0)
+            step = rz / np.maximum(np.sum(d * ad, axis=0), 1e-300)
+            x += step * d
+            r -= step * ad
+            z = inverse * r
+            new_rz = np.sum(r * z, axis=0)
+            d = z + (new_rz / np.maximum(rz, 1e-300)) * d
+            rz = new_rz
+        raise ValueError('ARAP solve did not converge; reduce the edit zone')
+
+    edges = w * (rest[i] - rest[j])
+
+    def right_hand_side(rotation):
+        rhs = np.zeros_like(rest)
+        np.add.at(rhs, i, 0.5 * np.einsum('nij,nj->ni', rotation[i] + rotation[j], edges))
+        return rhs
+
+    identity = np.broadcast_to(np.eye(3), (len(rest), 3, 3))
+    current = solve(right_hand_side(identity), current)
     for _ in range(iterations):
         covariance = np.zeros((len(rest), 3, 3))
-        np.add.at(covariance, i, (rest[i] - rest[j])[:, :, None] * (current[i] - current[j])[:, None, :])
+        np.add.at(covariance, i, edges[:, :, None] * (current[i] - current[j])[:, None, :])
         u, _, vt = np.linalg.svd(covariance)
         rotation = np.matmul(vt.transpose(0, 2, 1), u.transpose(0, 2, 1))
         flip = np.linalg.det(rotation) < 0
         u[flip, :, -1] *= -1
         rotation[flip] = np.matmul(vt[flip].transpose(0, 2, 1), u[flip].transpose(0, 2, 1))
-        rhs = np.zeros_like(rest)
-        np.add.at(rhs, i, 0.5 * np.einsum('nij,nj->ni', rotation[i] + rotation[j], rest[i] - rest[j]))
-        x = current.copy()
-        r = np.where(free[:, None], rhs - laplacian(x), 0)
-        d = r.copy()
-        rr = np.sum(r * r, axis=0)
-        for _ in range(solver_steps):
-            if rr.max() < 1e-20:
-                break
-            ad = np.where(free[:, None], laplacian(d), 0)
-            step = rr / np.maximum(np.sum(d * ad, axis=0), 1e-300)
-            x += step * d
-            r -= step * ad
-            new_rr = np.sum(r * r, axis=0)
-            d = r + (new_rr / np.maximum(rr, 1e-300)) * d
-            rr = new_rr
-        current = x
-    mask = ((alpha > 0) | (np.linalg.norm(current - rest, axis=1) > 0)).astype(float)
+        current = solve(right_hand_side(rotation), current)
+    mask = (np.linalg.norm(current - rest, axis=1) > 1e-9 * scale).astype(float)
     return topology.expand(vertices, rest, current, mask)

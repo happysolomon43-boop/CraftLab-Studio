@@ -189,6 +189,23 @@ python visual_asset_studio.py donor-intake chair.glb chair_v1 --license CC0-1.0 
 python visual_asset_studio.py donor-verify chair_v1
 ```
 
+Repair a frozen donor with a reviewed recipe. The donor is never written; the result is a new `.blend` candidate plus a `.receipt.json`.
+
+```bash
+python visual_asset_studio.py donor-repair chair_v1 repair.json out/chair_repaired.blend
+```
+
+```json
+{"schema": "studio-donor-repair/v1", "donor_sha256": "HASH_OF_REVIEWED_FILE", "object": "Seat",
+ "operations": [
+   {"op": "taubin", "seeds": [{"point": [0.0, 0.0, 0.45]}], "core_radius": 0.05, "feather_width": 0.05},
+   {"op": "arap", "handles": [{"vertex": 812, "target": [0.0, 0.02, 0.5]}], "core_radius": 0.1, "feather_width": 0.1}
+ ]}
+```
+
+Points, targets and radii are in the object's local space (Z up, also for imported GLB). `taubin` smooths and keeps UV seams and open borders fixed; `arap` pulls handles to targets while keeping local shape. Everything outside the zones keeps its coordinates and UVs exactly. Custom normals are stored exactly on unskinned meshes (`free_float`); skinned meshes use Blender's deforming encoding (`fan_space`), which is accurate to about 0.001. Meshes with shape keys and `.blend` donors with unpacked textures are refused.
+
+
 ## Authored graphic surfaces
 
 Use [Native visual fabrication](VISUAL_FABRICATION.md) to compose exact licensed text, fonts, artwork and local or registered cast imagery, map it to named rigid surfaces and publish an immutable textured prop. `visual photograph` renders a registered cast still; `visual photograph-inspect` verifies its source revisions. `visual fabricate-art` produces artwork and evidence; `visual fabricate-prop` publishes the physical asset, including optional independent display states and measured attachment anchors; `visual fabrication-inspect --replay` verifies retained content and mapping. Place static surfaces in sets or beats, and place individually timed displays as named beat props with canonical `display_tracks`.
