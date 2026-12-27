@@ -4,7 +4,7 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-24 — lofted hair, garments and footwear replace box/ellipsoid wearables
+- **Last Completed:** `P05` MI-25 — sandbox and frame-rate fixes from live Blender
 - **Next Active:** `P05` — P05.3 base-mesh fitting, then audit P05.3→P05.1 against the plan and the seven exit assertions
 - **Active Sub-Step:** `P05.3` base-mesh fitting
 - **Open Blockers:** `P05.3` needs an approved CC0 base mesh supplied by the owner to fit; manuals still cite eight commands with no current CLI (listed in `test_cited_commands.py`)
@@ -83,6 +83,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-22 (`P05.4`): donor repair on real donors (`donor-repair` command: managed Blender, atomic `.blend` + receipt); cotangent ARAP with Laplacian initialisation and preconditioned solve; UV-seam pinning; locked normals no longer rotate beside an edit | `modeling/{donor_repair,donor_repair_blender,donor_repair_host}.py`, `blender/studio_donor_repair_worker.py`, `visual_asset_studio.py`, `VISUAL_ASSET_README.md`, `tests/assets/test_donor_repair_live.py` | `test_donor_repair_live`+`test_donor_repair`+`test_donor_fit_and_transfer` `22/22`, `test_cited_commands`+`test_documentation`, `test_layer_dag`: PASS (live `bpy` 5.3.1; CLI through a host-only `blender` shim, not a standalone install) | Skinned donors keep normals to `2e-3` (Blender float normals do not follow armatures); unskinned are bit-exact |
 | 2026-12-27 | `P05` | MI-23 (`P05.4`): topology transfer uses a NumPy bounding-volume index instead of `O(V*T)` search; the `8M` pair cap is gone, part tags and normal cone unchanged | `rigging_engine/surface_index.py`, `modeling/topology_transfer.py`, `tests/assets/test_surface_index.py` | `test_surface_index`+donor transfer+`test_p05_fixes`+`test_rigged_foundation` `32/32`; agrees with the exhaustive search; `500k` triangles x `100k` points in `21 s` | Pure NumPy rather than `mathutils.BVHTree` because transfer runs outside Blender |
 | 2026-12-27 | `P05` | MI-24 (`P05.4`): retired the box/ellipsoid hair, garments and footwear. New `character_engine/wearables.py` sweeps continuous solids: scalp shells per style, woven braids, swept ponytail, double-walled garments, lasted shoes. Same `procedural()` API; rigid accessories unchanged | `character_engine/{wearables,geometry}.py`, `tests/assets/test_{wearables,characters}.py` | `test_wearables`+characters+head_sculpt+visual_assets+modeling, atelier, foundation_edit PASS; Workbench renders inspected (`bpy` 5.3.1) | Already-built avatars keep their baked meshes; rebuild a new version to pick up the new shapes. Updated the sleeve test: a sleeve may now close over the top of the arm |
+| 2026-12-27 | `P05` | MI-25 (`P05.1` fixes found in live Blender): builders using `bpy.ops`, `bmesh.ops`/`utils` or `mathutils.bvhtree` were refused; a script could read a module proxy's `_module`; native build crashed on rational fps. `bpy.ops` is now a namespace allowlist | `construction/{sandbox,native}.py`, `tests/assets/test_sandbox.py` | `test_sandbox` PASS; live `bpy` 5.3.1: all cases run, proxy leak and `bpy.ops.text` refused | Full suites not run (owner instruction) |
 
 ---
 

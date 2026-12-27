@@ -11,6 +11,7 @@ import sys
 import sysconfig
 import threading
 import types
+import weakref
 from pathlib import Path, PurePath
 
 MAX_BYTES = 1_048_576
@@ -25,8 +26,16 @@ ALLOWED_IMPORTS = frozenset({
 ALLOWED_SUBMODULES = frozenset({
     'numpy.linalg', 'numpy.random', 'numpy.fft', 'bpy.types', 'bpy.props',
     'collections.abc', 'mathutils.bvhtree', 'mathutils.kdtree', 'mathutils.noise',
-    'mathutils.geometry',
+    'mathutils.geometry', 'bmesh.ops', 'bmesh.types', 'bmesh.utils',
 })
+# An allowlist: namespaces such as text, console, image or extensions can run code,
+# write files or reach the network.
+ALLOWED_OPS = frozenset({
+    'action', 'anim', 'armature', 'collection', 'constraint', 'curve', 'curves', 'geometry',
+    'material', 'mesh', 'nla', 'node', 'object', 'pose', 'rigidbody', 'sculpt', 'surface',
+    'transform', 'uv',
+})
+FORBIDDEN_OPERATOR_WORDS = ('bake', 'save', 'open', 'export', 'import')
 DENIED_NAMES = frozenset({
     'os', 'sys', 'subprocess', 'socket', 'urllib', 'http', 'requests', 'shutil',
     'pathlib', 'ctypes', 'importlib', 'runpy', 'pickle', 'marshal', 'tempfile',
@@ -36,7 +45,7 @@ DENIED_NAMES = frozenset({
 DENIED_ATTRS = frozenset({
     # module traversal
     'os', 'sys', 'subprocess', 'socket', 'shutil', 'ctypes', 'ctypeslib', 'importlib',
-    'runpy', 'pickle', 'marshal', 'tempfile', 'builtins', 'modules', 'f2py',
+    'runpy', 'pickle', 'marshal', 'tempfile', 'builtins', 'modules', 'f2py', 'window_managers',
     # Blender surfaces that run code, persist handlers or touch arbitrary paths
     'app', 'utils', 'texts', 'as_module', 'libraries', 'msgbus', 'driver_add',
     'expression', 'window_manager', 'filepath_raw', 'save', 'save_render', 'render_final',
@@ -49,8 +58,6 @@ DENIED_ATTRS = frozenset({
     'make_dataclass', 'format_map',
 })
 ALLOWED_DUNDERS = frozenset({'__init__', '__name__', '__doc__'})
-FORBIDDEN_OPS = ('wm', 'script', 'preferences', 'render', 'file')
-FORBIDDEN_OPS_PREFIX = ('export_', 'import_')
 
 
 class SandboxViolation(ValueError):
@@ -66,6 +73,10 @@ def _check_attr(node, name):
         _fail(node, f'dunder attribute {name!r} is blocked')
     if name in DENIED_ATTRS:
         _fail(node, f'attribute {name!r} is blocked')
+
+
+def _operator_blocked(name):
+    return name.startswith('_') or any(word in name for word in FORBIDDEN_OPERATOR_WORDS)
 
 
 def validate_script_ast(source, max_nodes=MAX_NODES, max_bytes=MAX_BYTES):
@@ -92,10 +103,14 @@ def validate_script_ast(source, max_nodes=MAX_NODES, max_bytes=MAX_BYTES):
         for child in ast.iter_child_nodes(node):
             parents[child] = node
 
+    # `bmesh.ops` and `bmesh.utils` are geometry modules, unlike their bpy namesakes.
+    bmesh_names = {alias.asname or 'bmesh' for node in ast.walk(tree) if isinstance(node, ast.Import)
+                   for alias in node.names if alias.name == 'bmesh'}
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name not in ALLOWED_IMPORTS:
+                if alias.name not in ALLOWED_IMPORTS | ALLOWED_SUBMODULES:
                     _fail(node, f'import {alias.name!r} is not allowed')
         elif isinstance(node, ast.ImportFrom):
             if node.level:
@@ -105,8 +120,9 @@ def validate_script_ast(source, max_nodes=MAX_NODES, max_bytes=MAX_BYTES):
                 full = f'{module}.{alias.name}'
                 if alias.name == '*':
                     _fail(node, 'star imports are not allowed')
-                _check_attr(node, alias.name)
-                if module not in ALLOWED_IMPORTS and full not in ALLOWED_IMPORTS:
+                if full not in ALLOWED_SUBMODULES:
+                    _check_attr(node, alias.name)
+                if module not in ALLOWED_IMPORTS | ALLOWED_SUBMODULES and full not in ALLOWED_IMPORTS:
                     _fail(node, f'import from {module!r} is not allowed')
                 if module == 'bpy' and alias.name == 'ops':
                     _fail(node, 'access bpy.ops as bpy.ops.<namespace>.<operator>')
@@ -116,7 +132,9 @@ def validate_script_ast(source, max_nodes=MAX_NODES, max_bytes=MAX_BYTES):
             if node.id.startswith('__') and node.id not in ALLOWED_DUNDERS:
                 _fail(node, f'dunder name {node.id!r} is blocked')
         elif isinstance(node, ast.Attribute):
-            _check_attr(node, node.attr)
+            on_bmesh = isinstance(node.value, ast.Name) and node.value.id in bmesh_names
+            if not (on_bmesh and node.attr in ('ops', 'utils')):
+                _check_attr(node, node.attr)
             if node.attr.startswith('_') and not node.attr.startswith('__'):
                 if not (isinstance(node.value, ast.Name) and node.value.id == 'self'):
                     _fail(node, f'private attribute {node.attr!r} is blocked')
@@ -125,16 +143,15 @@ def validate_script_ast(source, max_nodes=MAX_NODES, max_bytes=MAX_BYTES):
                 and '._' not in node.value.value and '__' not in node.value.value
             ):
                 _fail(node, 'str.format is only allowed on a constant template')
-            if node.attr == 'ops':
+            if node.attr == 'ops' and not on_bmesh:
                 namespace = parents.get(node)
                 operator = parents.get(namespace)
                 if not (isinstance(namespace, ast.Attribute) and isinstance(operator, ast.Attribute)):
                     _fail(node, 'bpy.ops cannot be aliased; call bpy.ops.<namespace>.<operator>')
-                name = namespace.attr
-                if name in FORBIDDEN_OPS or name.startswith(FORBIDDEN_OPS_PREFIX):
-                    _fail(node, f'bpy.ops.{name} is blocked')
-                if operator.attr.startswith(FORBIDDEN_OPS_PREFIX):
-                    _fail(node, f'bpy.ops.{name}.{operator.attr} is blocked')
+                if namespace.attr not in ALLOWED_OPS:
+                    _fail(node, f'bpy.ops.{namespace.attr} is blocked')
+                if _operator_blocked(operator.attr):
+                    _fail(node, f'bpy.ops.{namespace.attr}.{operator.attr} is blocked')
         elif isinstance(node, ast.MatchClass):
             for name in node.kwd_attrs:
                 _check_attr(node, name)
@@ -158,26 +175,54 @@ def _check_runtime_name(name):
 
 # ---------------------------------------------------------------- runtime
 
+# Held outside the proxies so a script cannot reach the wrapped objects through them.
+_PROXIED = weakref.WeakKeyDictionary()
+
+
 class _ModuleProxy:
     """Expose a module without letting a script walk into other modules."""
+    __slots__ = ('__weakref__',)
 
     def __init__(self, module, name):
-        object.__setattr__(self, '_module', module)
-        object.__setattr__(self, '_name', name)
+        _PROXIED[self] = (module, name)
 
-    def __getattr__(self, attr):
-        if attr in DENIED_ATTRS or (attr.startswith('__') and attr not in ALLOWED_DUNDERS):
-            raise SandboxViolation(f'{self._name}.{attr} is blocked')
-        value = getattr(self._module, attr)
+    def __getattribute__(self, attr):
+        if attr == '__class__':
+            return type(self)
+        module, name = _PROXIED[self]
+        full = f'{name}.{attr}'
+        if (attr.startswith('_') and attr not in ALLOWED_DUNDERS) or (
+            attr in DENIED_ATTRS and full not in ALLOWED_SUBMODULES
+        ):
+            raise SandboxViolation(f'{full} is blocked')
+        if full == 'bpy.ops':
+            return _OpsProxy(module.ops, full)
+        value = getattr(module, attr)
         if isinstance(value, types.ModuleType):
-            full = f'{self._name}.{attr}'
             if full not in ALLOWED_SUBMODULES and full not in ALLOWED_IMPORTS:
                 raise SandboxViolation(f'module {full} is not allowed')
             return _ModuleProxy(value, full)
         return value
 
     def __setattr__(self, attr, value):
-        raise SandboxViolation(f'{self._name} is read-only')
+        raise SandboxViolation(f'{_PROXIED[self][1]} is read-only')
+
+
+class _OpsProxy(_ModuleProxy):
+    """`bpy.ops` and its namespaces, restricted to scene-editing operators."""
+    __slots__ = ()
+
+    def __getattribute__(self, attr):
+        if attr == '__class__':
+            return type(self)
+        target, name = _PROXIED[self]
+        if name == 'bpy.ops':
+            if attr not in ALLOWED_OPS:
+                raise SandboxViolation(f'bpy.ops.{attr} is blocked')
+            return _OpsProxy(getattr(target, attr), f'{name}.{attr}')
+        if _operator_blocked(attr):
+            raise SandboxViolation(f'{name}.{attr} is blocked')
+        return getattr(target, attr)
 
 
 def _load_allowed(name):
@@ -355,3 +400,4 @@ def execute_sandboxed(source, studio_ctx, extra_globals=None, filename='<studio-
         _STATE.ctx = previous
         sys.dont_write_bytecode = bytecode
     return env
+

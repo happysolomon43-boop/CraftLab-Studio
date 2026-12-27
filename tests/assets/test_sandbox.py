@@ -126,5 +126,44 @@ class RuntimeTest(unittest.TestCase):
             run_custom_builder(self.inputs, 'bad.py')
 
 
+class LiveBlenderRegressionTests(unittest.TestCase):
+    """Cases that only showed up against real Blender; reproduced here with stand-in modules."""
+
+    def test_geometry_modules_are_not_mistaken_for_bpy(self):
+        validate_script_ast('import bmesh\nbmesh.ops.create_cube(None)\nbmesh.utils.face_flip(None)\n')
+        validate_script_ast('from mathutils.bvhtree import BVHTree\nimport numpy.linalg\n')
+
+    def test_operator_proxy_allows_scene_editing_only(self):
+        ops = types.SimpleNamespace(mesh=types.SimpleNamespace(primitive_cube_add='cube'),
+                                    object=types.SimpleNamespace(bake='bake'),
+                                    text=types.SimpleNamespace(run_script='run'))
+        bpy = sandbox._ModuleProxy(types.SimpleNamespace(ops=ops), 'bpy')
+        self.assertEqual(bpy.ops.mesh.primitive_cube_add, 'cube')
+        with self.assertRaises(SandboxViolation):
+            bpy.ops.text
+        with self.assertRaises(SandboxViolation):
+            bpy.ops.object.bake
+
+    def test_alias_through_a_bmesh_name_is_stopped_at_runtime(self):
+        bpy = sandbox._ModuleProxy(types.SimpleNamespace(ops=types.SimpleNamespace()), 'bpy')
+        with self.assertRaises(SandboxViolation):
+            bpy.ops.wm
+
+    def test_module_proxy_does_not_hand_out_its_module(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = 'import json\ndef f(self):\n    return self._module\nf(json)\n'
+            with self.assertRaisesRegex(SandboxViolation, '_module'):
+                execute_sandboxed(source, {'inputs_dir': temp, 'scratch_dir': temp})
+
+
+class RationalRateTests(unittest.TestCase):
+    def test_blender_rate(self):
+        from visual_asset_engine.construction.native import blender_rate
+        for rate, expected in (('24000/1001', 23.976024), ('30000/1001', 29.97003), (48, 48.0), (60, 60.0)):
+            fps, base = blender_rate(rate)
+            self.assertIsInstance(fps, int)
+            self.assertAlmostEqual(fps / base, expected, places=4)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -37,12 +37,20 @@ def set_uvs(mesh,corner_values,name='FoundationUV'):
     mesh.uv_layers.active=layer;layer.active_render=True
 
 
+def blender_rate(fps):
+    """Blender stores a rate as integer fps / fps_base (23.976 is 24 / 1.001)."""
+    from studio_core.types import parse_fps
+    rate=parse_fps(fps).as_fraction()
+    if rate.denominator==1:return rate.numerator,1.0
+    whole=math.ceil(rate);return whole,float(whole/rate)
+
+
 def build(root,compiled,stage,host=None):
     import bpy, visual_asset_engine.modeling.construction_modelkit as mk
     from mathutils import Vector,Euler
     if host:bpy.ops.wm.open_mainfile(filepath=str(file(root,host)),load_ui=False,use_scripts=False)
     else:mk.reset_scene()
-    scene=bpy.context.scene;tl=compiled['timeline'];scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1;scene.render.fps=tl['fps'] if isinstance(tl['fps'],int) else tl.fps.num;scene.render.fps_base=1 if isinstance(tl['fps'],int) else tl.fps.den;scene.frame_start=tl['start'];scene.frame_end=tl['end']-1;scene.frame_set(tl['start']);source=compiled['source']
+    scene=bpy.context.scene;tl=compiled['timeline'];scene.unit_settings.system='METRIC';scene.unit_settings.scale_length=1;scene.render.fps,scene.render.fps_base=blender_rate(tl['fps']);scene.frame_start=tl['start'];scene.frame_end=tl['end']-1;scene.frame_set(tl['start']);source=compiled['source']
     require(bpy.data.collections.get('Craft') is None,'Host already contains Craft collection; use a clean immutable host revision');coll=mk.collection('Craft');lighting=mk.collection('_Craft_Lighting');materials={};images={};objects={};groups={};display={};rigs={};text_specs={};donor_records={};span_records={};stage_index=STAGES.index(stage)
     existing={o.name:o.as_pointer() for o in bpy.data.objects};host_sig={}
     if host:
