@@ -314,7 +314,7 @@ def validate_objects(objects,kind=None):
             source=o.instance_collection
             K.need(world and o.type=='EMPTY' and o.instance_type=='COLLECTION' and source is not None and not source.library,'Instancing is only published from a world master, as collection instances')
             K.need(all(p in members and p.instance_type=='NONE' for p in source.all_objects),'Instanced prototypes must travel with the world and cannot nest instancers')
-        K.need(not o.particle_systems and not o.constraints and not o.hide_render,'Unsupported particle system, constraint or hidden object')
+        K.need(not o.particle_systems and not o.constraints and (not o.hide_render or (world and bool(o.get('studio_nav_collider')))),'Unsupported particle system, constraint or hidden object')
         if o.type=='ARMATURE':K.need(not any(b.constraints for b in o.pose.bones),'Source bone constraints require a specialized adapter')
         if o.type in GEOMETRY:
             I.require_local_modifiers(o,members)

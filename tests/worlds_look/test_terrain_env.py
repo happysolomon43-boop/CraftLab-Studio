@@ -241,6 +241,21 @@ class Vistas(unittest.TestCase):
             self.assertEqual(len(obj['uvs']), len(obj['triangles']))
         self.assertEqual(vista['mist']['falloff'], 'quadratic')
 
+    def test_a_ground_apron_meets_the_terrain_edge_and_faces_up(self):
+        field = T.build_heightmap(spec(width=33, height=25, z_scale_m=3), 2)
+        vista = T.build_vista_layer({**self.SPEC, 'playable_bounds_m': [0, 0, 32, 24]}, 1, field)
+        apron = next(o for o in vista['objects'] if o['vista_kind'] == 'apron')
+        self.assertEqual((apron['material'], apron['collide']), ('terrain', False))
+        vertices = np.array(apron['vertices'])
+        edge = vertices[:len(vertices) // 3]
+        np.testing.assert_allclose(edge[:, 2], field.sample(edge[:, :2]), atol=1e-5)
+        self.assertEqual(len(edge), 2 * (33 + 25) - 4)
+        for face in apron['triangles']:
+            a, b, c = vertices[face]
+            self.assertGreater(np.cross(b - a, c - a)[2], 0)
+        self.assertGreater(np.linalg.norm(vertices[:, :2] - (16, 12), axis=1).max(), vista['far_radius_m'])
+        self.assertNotIn('apron', {o['vista_kind'] for o in T.build_vista_layer(self.SPEC, 1)['objects']})
+
     def test_removed_and_unsafe_skies_are_refused(self):
         for sky in ({'kind': 'nishita'}, {'kind': 'hdri', 'path': '/abs.exr', 'sha256': '0' * 64},
                     {'kind': 'hdri', 'path': 'sky.exr'}):

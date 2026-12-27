@@ -123,6 +123,34 @@ def _weathering(tree, masks, color, roughness):
     return color, roughness
 
 
+def _decal_alpha(tree, uv, decal):
+    """Soft, broken-up coverage so a card reads as a stain rather than a painted rectangle.
+
+    UVs run 0..1 across the card. Wall-base cards stay solid where they meet the
+    floor and fade upward; every other edge is feathered.
+    """
+    split = _node(tree, 'ShaderNodeSeparateXYZ')
+    tree.links.new(uv, split.inputs[0])
+    u, v = split.outputs['X'], split.outputs['Y']
+    side = _map_range(tree, _math(tree, 'MINIMUM', u, _math(tree, 'SUBTRACT', 1.0, u)), 0.0, 0.3)
+    top = _math(tree, 'SUBTRACT', 1.0, v)
+    if decal['floor_contact']:
+        upright = _map_range(tree, top, 0.0, 0.85)
+    else:
+        upright = _map_range(tree, _math(tree, 'MINIMUM', v, top), 0.0, 0.3)
+    position = _node(tree, 'ShaderNodeNewGeometry').outputs['Position']
+    offset = _node(tree, 'ShaderNodeVectorMath', operation='ADD')
+    tree.links.new(position, offset.inputs[0])
+    offset.inputs[1].default_value = (decal['seed'] * 0.137, decal['seed'] * 0.291, 0.0)
+    noise = _node(tree, 'ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 7.0
+    noise.inputs['Detail'].default_value = 5.0
+    tree.links.new(offset.outputs['Vector'], noise.inputs['Vector'])
+    patch = _map_range(tree, noise.outputs['Fac'], 0.38, 0.66)
+    return _math(tree, 'MULTIPLY', _math(tree, 'MULTIPLY', side, upright),
+                 _math(tree, 'MULTIPLY', patch, 0.82), clamp=True)
+
+
 def _world_look_bridge(bpy, key, record, base, cache):
     material = bpy.data.materials.new(key)
     material.use_nodes = True
@@ -178,6 +206,13 @@ def _world_look_bridge(bpy, key, record, base, cache):
         color, roughness = _weathering(tree, record['weathering'], color, roughness)
     _wire(tree, color, shader.inputs['Base Color'])
     _wire(tree, roughness, shader.inputs['Roughness'])
+    if record.get('decal'):
+        alpha = _decal_alpha(tree, uv, record['decal'])
+        cut = shader.inputs['Alpha']
+        if cut.is_linked:                       # a cut-out texture still applies inside the soft edge
+            alpha = _math(tree, 'MULTIPLY', cut.links[0].from_socket, alpha)
+        tree.links.new(alpha, cut)
+        material.surface_render_method = 'DITHERED'
     return material
 
 
@@ -302,7 +337,7 @@ def _light(bpy, row, base):
     return light
 
 
-def _sky(bpy, scene, plan, base):
+def _sky(bpy, scene, plan, base, warnings):
     world = bpy.data.worlds.new(f"SKY.{plan['world_id']}")
     scene.world = world
     world.use_nodes = True
@@ -345,7 +380,50 @@ def _sky(bpy, scene, plan, base):
         world['studio_mist_extinction'] = mist['extinction']
         for view_layer in scene.view_layers:
             view_layer.use_pass_mist = True
+        problem = _wire_mist_compositor(bpy, scene, mist, sky)
+        if problem:
+            warnings.append(problem)
+            print('WARNING: ' + problem, file=sys.stderr)
     return world
+
+
+def _wire_mist_compositor(bpy, scene, mist, sky):
+    """Blend the Mist pass into the beauty image so distance haze appears in renders."""
+    try:
+        if not hasattr(bpy.data, 'node_groups'):
+            return 'Distance haze is off: this Blender has no compositor node groups'
+        if hasattr(scene, 'render') and hasattr(scene.render, 'use_compositing'):
+            scene.render.use_compositing = True
+        group = bpy.data.node_groups.new('StudioMistComp', 'CompositorNodeTree')
+        if hasattr(scene, 'compositing_node_group'):
+            scene.compositing_node_group = group
+        else:
+            scene.use_nodes = True
+            group = scene.node_tree
+        group.nodes.clear()
+        group.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+        rl = group.nodes.new('CompositorNodeRLayers')
+        mix = group.nodes.new('ShaderNodeMix')
+        mix.data_type = 'RGBA'
+        out = group.nodes.new('NodeGroupOutput')
+        mist_color = tuple(sky['horizon_linear'][:3]) + (1.0,) if (sky and 'horizon_linear' in sky) else (0.78, 0.84, 0.90, 1.0)
+        strength = min(max(float(mist.get('extinction', 0.5)), 0.0), 1.0)
+        scale = group.nodes.new('ShaderNodeMath')
+        scale.operation = 'MULTIPLY'
+        scale.use_clamp = True
+        scale.inputs[1].default_value = strength
+        if 'Mist' in rl.outputs:
+            group.links.new(rl.outputs['Mist'], scale.inputs[0])
+            group.links.new(scale.outputs['Value'], mix.inputs[0])
+            group.links.new(rl.outputs['Image'], mix.inputs[6])
+            mix.inputs[7].default_value = mist_color
+            group.links.new(mix.outputs[2], out.inputs['Image'])
+        else:
+            group.links.new(rl.outputs['Image'], out.inputs['Image'])
+            return 'Distance haze is off: the render has no Mist pass output'
+    except Exception as exc:
+        return f'Distance haze setup failed: {type(exc).__name__}: {exc}'
+    return None
 
 
 def assemble(bpy, plan, base):
@@ -365,6 +443,13 @@ def assemble(bpy, plan, base):
         ob.visible_shadow = row['visible_shadow']
         for key, value in row['properties'].items():
             ob[key] = value
+        bevel_m = float(row['properties'].get('studio_bevel_m', 0.0) or 0.0)
+        if bevel_m > 0.0 and hasattr(ob, 'modifiers'):
+            ob.data = ob.data.copy()
+            bev = ob.modifiers.new('StudioPromoteBevel', 'BEVEL')
+            bev.width = bevel_m
+            bev.segments = 2
+            bev.limit_method = 'ANGLE'
         targets[row['collection']].objects.link(ob)
     for row in plan['carriers']:
         targets[row['collection']].objects.link(_carrier(bpy, row, meshes))
@@ -386,11 +471,12 @@ def assemble(bpy, plan, base):
         item.hide_viewport = True
     nav['studio_nav_collider'] = True
 
-    _sky(bpy, scene, plan, base)
+    warnings = []
+    _sky(bpy, scene, plan, base, warnings)
     used = {row['mesh'] for row in plan['objects']} | {k for row in plan['carriers'] for k in row['prototypes']}
     return {'world_id': plan['world_id'], 'objects': len(plan['objects']), 'carriers': len(plan['carriers']),
             'lights': len(plan['lights']), 'unique_meshes': len(used), 'mesh_datablocks': len(meshes),
-            'collections': sorted(targets), 'nav_hidden': bool(nav.hide_render and hidden.hide_render),
+            'collections': sorted(targets), 'warnings': warnings, 'nav_hidden': bool(nav.hide_render and hidden.hide_render),
             'blender': list(bpy.app.version)}
 
 

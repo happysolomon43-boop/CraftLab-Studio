@@ -1153,7 +1153,7 @@ def build_weathering_spec(spec, field_=None, shell=None, kit_instances=(), seed=
                 continue
             decals.append({'id': f'{name}_{placed:03d}', 'kind': 'mesh', 'layer': 'W5', 'role': 'decal',
                            'material': material, 'walkable': False, 'collide': False, 'visible_shadow': False,
-                           'offset_m': DECAL_OFFSET_M, 'vertices': vertices, 'triangles': faces, 'uvs': uvs})
+                           'offset_m': DECAL_OFFSET_M, 'decal_kind': rule['kind'], 'vertices': vertices, 'triangles': faces, 'uvs': uvs})
             centres.append(centre)
             placed += 1
             if placed == rule['count']:
@@ -1217,9 +1217,40 @@ def _silhouette(kind, centre, radius, segments, heights, depth, base):
     return _round(vertices), faces
 
 
-def build_vista_layer(spec, seed=0):
-    """W6: horizon silhouettes outside the playable bounds, a sky descriptor and bounded mist."""
-    fields(spec, ('playable_bounds_m', 'rings', 'sky'), ('mist', 'base_z_m'), 'vista spec')
+def _apron(field_, centre, first, far, base, material):
+    """Ground from the exact terrain edge out to the horizon rings, so no void shows below them."""
+    rows, cols = field_.shape
+    x, y = field_.nodes_xy()
+    # The terrain's boundary nodes, counter-clockwise from the south-west corner.
+    edge = ([(0, i) for i in range(cols - 1)] + [(j, cols - 1) for j in range(rows - 1)]
+            + [(rows - 1, i) for i in range(cols - 1, 0, -1)] + [(j, 0) for j in range(rows - 1, 0, -1)])
+    inner = np.array([[x[j, i], y[j, i], field_.heights[j, i]] for j, i in edge], float)
+    away = inner[:, :2] - centre[:2]
+    reach = np.linalg.norm(away, axis=1)
+    require(reach.min() > 1e-6, 'The playable centre must lie inside the terrain')
+    away /= reach[:, None]
+    first = max(first, float(reach.max()) + 2.0)
+    loops = [inner]
+    for radius, drop in ((first, 0.0), (max(far, first) + 2.0, 0.05)):
+        loops.append(np.column_stack([centre[:2] + away * radius, np.full(len(inner), base - drop)]))
+    vertices = _round(np.concatenate(loops))
+    n, faces = len(inner), []
+    for ring in range(len(loops) - 1):
+        for i in range(n):
+            a, b = ring * n + i, ring * n + (i + 1) % n
+            faces += [[a, a + n, b + n], [a, b + n, b]]
+    return {'id': 'ground_apron', 'kind': 'mesh', 'layer': 'W6', 'role': 'vista', 'vista_kind': 'apron',
+            'material': material, 'walkable': False, 'collide': False, 'vertices': vertices, 'triangles': faces,
+            'uvs': [[[round(vertices[k][0] / 4, 6), round(vertices[k][1] / 4, 6)] for k in t] for t in faces]}
+
+
+def build_vista_layer(spec, seed=0, terrain=None):
+    """W6: horizon silhouettes outside the playable bounds, a sky descriptor and bounded mist.
+
+    With a terrain field, a ground apron joins its edge to the silhouettes
+    (``ground_material`` chooses its material; the terrain's by default).
+    """
+    fields(spec, ('playable_bounds_m', 'rings', 'sky'), ('mist', 'base_z_m', 'ground_material'), 'vista spec')
     x0, y0, x1, y1 = vector(spec['playable_bounds_m'], 4, -1e6, 1e6, 'playable_bounds_m')
     require(x1 > x0 and y1 > y0, 'playable_bounds_m is reversed')
     centre = np.array([(x0 + x1) / 2, (y0 + y1) / 2, 0.0])
@@ -1280,5 +1311,9 @@ def build_vista_layer(spec, seed=0):
                 'height_m': float(number(m.get('height_m', 0), 0, 5000, 'mist height_m'))}
         require(mist['falloff'] in ('linear', 'quadratic', 'inverse_quadratic'), 'Unknown mist falloff')
     far = max([0.0] + [max(math.hypot(v[0] - centre[0], v[1] - centre[1]) for v in o['vertices']) for o in objects])
+    if terrain is not None and spec['rings']:
+        first = inner + min(float(r['distance_m']) for r in spec['rings'])
+        objects.append(_apron(terrain, centre, first, far, base,
+                              identifier(spec.get('ground_material', 'terrain'))))
     return {'schema': 'vista/v1', 'objects': objects, 'sky': _sky(spec['sky']), 'mist': mist,
             'inner_radius_m': round(inner, 4), 'far_radius_m': round(far, 4)}

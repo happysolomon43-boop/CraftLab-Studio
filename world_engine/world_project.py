@@ -84,19 +84,20 @@ def build_inputs(path):
     dressing, item_meshes = None, None
     if 'dressing' in data:
         block = fields(load(data['dressing']), ('kit', 'rules', 'item_meshes'),
-                       ('camera', 'hero_faces', 'actor_paths', 'hand_overrides', 'story_overrides'), 'dressing block')
+                       ('camera', 'hero_faces', 'actor_paths', 'hand_overrides', 'story_overrides', 'framing'), 'dressing block')
         item_meshes = {name: [load(m) for m in family] for name, family in block['item_meshes'].items()}
         world = NavBVH.from_world(terrain=terrain, shell=shell, kits=_placed_kits(shell, kits, kit_meshes),
                                   hero_props=[_placed(h) for h in heroes])
         options = {k: block[k] for k in ('camera', 'hero_faces', 'actor_paths', 'hand_overrides',
-                                         'story_overrides') if k in block}
-        dressing = dressing_engine.dress(block['kit'], block['rules'], world, seed=seed, terrain=terrain, **options)
+                                         'story_overrides', 'framing') if k in block}
+        dressing = dressing_engine.dress(block['kit'], block['rules'], world, seed=seed, terrain=terrain, shell=shell,
+                                       **options)
 
     weathering = None
     if 'weathering' in data:
         instances = _placed_kits(shell, kits, kit_meshes)
         weathering = terrain_env.build_weathering_spec(data['weathering'], terrain, shell, instances, seed)
-    vistas = terrain_env.build_vista_layer(data['vistas'], seed) if 'vistas' in data else None
+    vistas = terrain_env.build_vista_layer(data['vistas'], seed, terrain) if 'vistas' in data else None
 
     return bible, project.root, {
         'terrain': terrain, 'shell': shell, 'kits': kits, 'kit_meshes': kit_meshes, 'dressing': dressing,

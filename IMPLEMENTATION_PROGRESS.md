@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07` scatter keep-out fix
-- **Next Active:** `P07` full-world live Blender smoke test (`blender_world_smoke.py`), then exit gate
-- **Active Sub-Step:** live Blender smoke
-- **Open Blockers:** World assembler and backend have only run against a recording `bpy`; verifying with the `bpy` 5.3.1 module next
+- **Last Completed:** `P07` live Blender smoke test (`19/19`) and the two render defects it found
+- **Next Active:** `P07` — run the exit-gate commands and record pass/fail
+- **Active Sub-Step:** `P07` exit gate
+- **Open Blockers:** None for the live Blender gate; baseline suites not run (owner instruction)
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -77,6 +77,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P07` | Path B step 7: `delight-handoff/v1` with per-view rectified crops, median composite, transparent unseen texels, stated + window-inferred light probes; shared undistorted render frame moved into `place_visibility.py` | `world_engine/{place_delight,place_overlay,place_visibility}.py`, `tests/worlds_look/test_place_delight.py` | `test_place_delight` + `test_place_overlay` + `test_place_scene` → PASS (`31/31`); rectified textures inspected | Patch 14; `look_engine.materials.delight()` itself is P08 |
 | 2026-12-27 | `P07` | `place_pipeline.py`: the eight Path B steps with atomic output, hashed artifacts, publishable `world_project.json` only after a passed audit; `studio_tools.py place-reconstruct` / `production_studio.py world reconstruct`; bundle adjustment for local SfM; noisy wall fragments merge. Fixed: two NumPy booleans broke every run; an unsolved place crashed on light hints | `world_engine/{place_pipeline,place_scene,place_solve,place_delight}.py`, `studio_tools.py`, `production_studio.py`, `tests/worlds_look/{test_place_pipeline,place_render}.py` | 5 `test_place_*` modules + layer DAG PASS (`bpy` 5.3.1 venv); self-solved cameras within 3 cm and walls within 3% of truth | Baseline suites not run (owner instruction) |
 | 2026-12-27 | `P07` | Fixed: rocks and foliage scattered through floors and walls (24 of 400 inside a test house). Buildings and kit pieces are now keep-out footprints widened by each family's reach; basements reserve nothing | `world_engine/{terrain_env,world_project,architecture}.py`, `tests/worlds_look/test_terrain_env.py` | `test_terrain_env`, `test_world_shell`, `test_world_readers`, `test_place_scene`: `53/53` PASS | Shell `levels` now carry `outline_m` |
+| 2026-12-27 | `P07` | Live gate `blender_world_smoke.py` (real `bpy` 5.3.1 through `publish_project`). It exposed two render defects, both fixed: W5 decals were opaque black rectangles (now soft-edged `+decal`/`+decal_base` material variants, never weathered), and a void lay between the terrain edge and the horizon (W6 now adds a ground apron) | `tests/worlds_look/{blender_world_smoke,test_world_assembly,test_terrain_env}.py`, `world_engine/{assembly_plan,blender_backend,terrain_env,world_project}.py` | Smoke `19/19`; `test_world_assembly*`, `test_terrain_env`, `test_world_readers` `38` PASS, `1` skip; exterior, hero and proxy renders inspected | Run with `STUDIO_HOST_PYTHON` if `python3` is not the studio interpreter |
 
 ---
 

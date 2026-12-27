@@ -23,6 +23,7 @@ LAYERS = ('W0_TERRAIN', 'W1_SHELL', 'W2_KITS', 'W3_HERO', 'W4_DRESSING', 'W5_WEA
 ZONED = ('W1_SHELL', 'W2_KITS', 'W3_HERO', 'W4_DRESSING', 'W5_WEATHERING', 'LIGHTS')
 WEATHERED_LAYERS = ('W0_TERRAIN', 'W1_SHELL')
 WEATHERED_SUFFIX = '+weathered'
+DECAL_SUFFIX, DECAL_BASE_SUFFIX = '+decal', '+decal_base'
 NAV_DRESSING_MIN_HEIGHT_M = 0.2
 TINT_STRENGTH = 0.35
 NAME_LIMIT = 63
@@ -124,10 +125,13 @@ class _Plan:
         self.names.add(name)
         return name
 
-    def material(self, name, layer):
+    def material(self, name, layer, decal_kind=None):
         identifier(name)
         require(name in self.materials, f'No MaterialRef for material {name}')
-        key = name + WEATHERED_SUFFIX if self.masks and layer in WEATHERED_LAYERS else name
+        if layer == 'W5_WEATHERING':       # decals share a palette entry but need a soft-edged variant
+            key = name + (DECAL_BASE_SUFFIX if decal_kind == 'wall_base' else DECAL_SUFFIX)
+        else:
+            key = name + WEATHERED_SUFFIX if self.masks and layer in WEATHERED_LAYERS else name
         self.used[key] = name
         return key
 
@@ -147,7 +151,7 @@ class _Plan:
         require(len(slots) == len(triangles) and all(0 <= v < len(names) for v in slots),
                 f'{label}: material_index must name a slot for every triangle')
         mesh = {'vertices': (np.round(vertices, 6) + 0.0).tolist(), 'triangles': triangles.tolist(),
-                'materials': [self.material(n, layer) for n in names], 'material_index': slots}
+                'materials': [self.material(n, layer, record.get('decal_kind')) for n in names], 'material_index': slots}
         if record.get('uvs') is not None:
             uvs = np.asarray(record['uvs'], float)
             require(uvs.shape == (len(triangles), 3, 2) and np.isfinite(uvs).all(),
@@ -311,8 +315,56 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
             continue
         layer = 'W3_HERO' if p['layer'] == 'W3' else 'W4_DRESSING'
         unique = p['id'] if p['tier'] == 'HERO' else None
+        extra_props = {}
+        if p['layer'] == 'W3':
+            extra_props['studio_dedicated_uv'] = bool(p.get('dedicated_uv', True))
+            extra_props['studio_bevel_m'] = float(p.get('bevel_m', 0.006 if p['tier'] == 'HERO' else 0.004))
         plan.add(f"{p['layer']}.{p['id']}", layer, zone, plan.mesh(family[variant], layer, unique), transform,
-                 tint=plan.tint(p['tint_id']), source=p['id'], studio_tier=p['tier'])
+                 tint=plan.tint(p['tint_id']), source=p['id'], studio_tier=p['tier'], **extra_props)
+
+    # Emit grounded contact-shadow / base-dirt / footprint cards into W5_WEATHERING (+2 mm, no shadow).
+    def _quad_decal(name, pos, yaw, half_w, half_l, mat_name, zone, source):
+        if mat_name not in plan.materials:
+            return
+        c, s = math.cos(yaw), math.sin(yaw)
+        z = float(pos[2]) + 0.002
+        corners = [(-half_w, -half_l), (half_w, -half_l), (half_w, half_l), (-half_w, half_l)]
+        verts = [[round(float(pos[0]) + c * x - s * y, 6), round(float(pos[1]) + s * x + c * y, 6), round(z, 6)]
+                 for x, y in corners]
+        tris = [[0, 1, 2], [0, 2, 3]]
+        uvs = [[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]], [[0.0, 0.0], [1.0, 1.0], [0.0, 1.0]]]
+        plan.add(name, 'W5_WEATHERING', zone,
+                 plan.mesh({'vertices': verts, 'triangles': tris, 'uvs': uvs, 'material': mat_name},
+                           'W5_WEATHERING'),
+                 shadow=False, source=source, studio_offset_m=0.002)
+
+    decal_mat = next((k for k in ('grime', 'dirt', 'decal_grime') if k in plan.materials), None)
+    if decal_mat is not None:
+        for p in (dressing or {}).get('placements', ()):
+            if p.get('instanced') and p['layer'] == 'W4':
+                continue
+            sup_layer = str((p.get('support') or {}).get('layer', ''))
+            # Flat horizontal contact-shadow quads match flat W1 slabs to exact 0.002 m.
+            if sup_layer not in ('W1', 'W1_SHELL'):
+                continue
+            g = p.get('grounding') or {}
+            rad = float(g.get('contact_shadow_radius_m', 0.0))
+            if rad > 0.005:
+                size = p.get('size_m') or [rad * 2, rad * 2, 0.1]
+                hw = max(0.01, min(rad, float(size[0]) * 0.45))
+                hl = max(0.01, min(rad, float(size[1]) * 0.45))
+                zone = plan.zone_at(p['pos_m'], p.get('zone_id'))
+                _quad_decal(f"W5.cs.{p['id']}", p['pos_m'], p['yaw_rad'], hw, hl, decal_mat, zone, p['id'])
+        for idx, mark in enumerate((dressing or {}).get('contact_marks', ())):
+            pos = mark['pos_m']
+            # Only emit flat footprint decals when strictly inside a zone slab (not on terrain/door threshold).
+            zone = plan.zone_at(pos)
+            if zone == SHARED or abs(float(pos[2])) > 0.01 and not any(
+                abs(float(pos[2]) - float(z.get('z_min_m', 0.0))) < 0.01 for z in plan.zones if z['id'] == zone
+            ):
+                continue
+            _quad_decal(f"W5.fp.{idx:04d}", pos, mark['yaw_rad'], 0.05, 0.10, decal_mat, zone,
+                        f"footprint_{idx:04d}")
 
     def carrier(name, layer, zone, family, points, collides):
         prototypes = [plan.mesh(m, layer) for m in family]
@@ -373,7 +425,8 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         'collections': [{'layer': a, 'zone': b, 'name': c}
                         for a, b, c in sorted(plan.collections, key=lambda e: (LAYERS.index(e[0]), e[1]))],
         'meshes': plan.meshes, 'objects': plan.objects, 'carriers': plan.carriers, 'lights': plan.lights,
-        'materials': {key: _bridge(palette[name], masks if key != name else None, bible['seed'])
+        'materials': {key: _bridge(palette[name], masks if key.endswith(WEATHERED_SUFFIX) else None, bible['seed'],
+                                   _decal(key, bible['seed']))
                       for key, name in sorted(plan.used.items())},
         'nav': {'vertices': plan.nav_vertices, 'triangles': plan.nav_triangles},
         'sky': _linear_sky((vistas or {}).get('sky')), 'mist': (vistas or {}).get('mist'),
@@ -391,7 +444,13 @@ def _linear_sky(sky):
     return {**sky, 'horizon_linear': hex_to_linear(sky['horizon']), 'zenith_linear': hex_to_linear(sky['zenith'])}
 
 
-def _bridge(ref, masks, seed):
+def _decal(key, seed):
+    if key.endswith(DECAL_BASE_SUFFIX):
+        return {'floor_contact': True, 'seed': seed % 1000}
+    return {'floor_contact': False, 'seed': seed % 1000} if key.endswith(DECAL_SUFFIX) else None
+
+
+def _bridge(ref, masks, seed, decal=None):
     """The P07 MaterialRef as the thin look bridge needs it (P08 replaces the bridge, not this record)."""
     preset = ref.get('preset_or_shader_graph', '')
     record = {'preset': preset, 'tile_size_m': [float(v) for v in ref.get('tile_size_m', [1.0, 1.0])],
@@ -412,6 +471,8 @@ def _bridge(ref, masks, seed):
                              'joint_color': hex_to_linear(pattern.get('joint_color', '#8a8680'))}
     if masks:
         record['weathering'] = {k: float(v) for k, v in sorted(masks.items())}
+    if decal:
+        record['decal'] = decal
     return record
 
 

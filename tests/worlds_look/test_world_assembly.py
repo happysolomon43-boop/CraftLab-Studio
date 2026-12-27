@@ -67,6 +67,17 @@ def fake_blender(staging):
 
 
 class Planning(unittest.TestCase):
+    def test_decals_get_soft_variants_that_are_never_weathered(self):
+        card = {**box('g0', -1, -1, 0.0, 1, 1, 0.01), 'material': 'stone', 'role': 'decal'}
+        weathering = {'masks': {'height_damp_m': 0.3},
+                      'decals': [{**card, 'decal_kind': 'wall_base'}, {**card, 'id': 'g1', 'decal_kind': 'floor_stain'}]}
+        plan = A.build_plan(bible(), weathering=weathering, **inputs())
+        soft = {k: v for k, v in plan['materials'].items() if 'decal' in v}
+        self.assertEqual({k: v['decal']['floor_contact'] for k, v in soft.items()},
+                         {'stone+decal_base': True, 'stone+decal': False})
+        self.assertFalse(any('weathering' in v for v in soft.values()))
+        self.assertIn('weathering', plan['materials']['stone+weathered'])
+
     def test_plan_is_deterministic_zoned_and_colored(self):
         first, second = A.build_plan(bible(), **inputs()), A.build_plan(bible(), **inputs())
         self.assertEqual(A.canonical(first), A.canonical(second))
