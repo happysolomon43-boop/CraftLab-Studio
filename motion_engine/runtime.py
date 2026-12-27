@@ -2,6 +2,7 @@
 import math,copy
 import numpy as np
 from . import clips,kinematics as kin,dog,dialogue
+from .timeline import path_transform,path_position
 
 
 def check(ok,msg):
@@ -71,19 +72,6 @@ def target_ok(v,actors,props,at=lambda t:t,dur=0.):
         check(isinstance(result['anchor'],str),'invalid asset anchor')
         result['local_offset']=anchor(props[result['prop']],result.pop('anchor'))
     return result
-
-def path_transform(prop,t):
-    ks=prop.get('path') or []
-    if not ks:return np.asarray(prop['pos'],dtype=float),prop.get('yaw',0.),prop.get('scale',1.),0.
-    def point(k):return np.array([k[1],k[2],k[4] if len(k)>4 else prop['pos'][2],k[3],k[6] if len(k)>6 else prop.get('scale',1.),k[5] if len(k)>5 else 0.])
-    if t<=ks[0][0]:q=point(ks[0])
-    elif t>=ks[-1][0]:q=point(ks[-1])
-    else:
-        for a,b in zip(ks,ks[1:]):
-            if t<=b[0]:q=point(a)+(point(b)-point(a))*(t-a[0])/max(1e-9,b[0]-a[0]);break
-    return q[:3],q[3],q[4],q[5]
-
-def path_position(prop,t):return path_transform(prop,t)[0]
 
 def target_pos(v,t,actors,props):
     if vec(v):return np.array(v,dtype=float)

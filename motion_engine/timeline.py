@@ -13,6 +13,8 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import Any, Literal
 
+import numpy as np
+
 from studio_core.io import SchemaError
 from studio_core.types import RationalFPS, finite, need, parse_fps
 
@@ -372,12 +374,44 @@ class QuatTrack:
         return cls([(_parse_fraction_time(k[0]), tuple(k[1]), k[2]) for k in raw_keys])
 
 
+def path_transform(prop: dict[str, Any], t: float):
+    """(position, yaw, scale, pitch) of a prop on its authored path at ``t`` seconds.
+
+    Path keys are ``[t, x, y, yaw, z?, pitch?, scale?]``; values hold before the
+    first key and after the last. Without a path the prop's own placement is used.
+    """
+    keys = prop.get("path") or []
+    if not keys:
+        return np.asarray(prop["pos"], dtype=float), prop.get("yaw", 0.0), prop.get("scale", 1.0), 0.0
+
+    def point(k):
+        return np.array([k[1], k[2], k[4] if len(k) > 4 else prop["pos"][2], k[3],
+                         k[6] if len(k) > 6 else prop.get("scale", 1.0), k[5] if len(k) > 5 else 0.0])
+
+    if t <= keys[0][0]:
+        q = point(keys[0])
+    elif t >= keys[-1][0]:
+        q = point(keys[-1])
+    else:
+        for a, b in zip(keys, keys[1:]):
+            if t <= b[0]:
+                q = point(a) + (point(b) - point(a)) * (t - a[0]) / max(1e-9, b[0] - a[0])
+                break
+    return q[:3], q[3], q[4], q[5]
+
+
+def path_position(prop: dict[str, Any], t: float):
+    return path_transform(prop, t)[0]
+
+
 __all__ = [
     "CADENCE_STEPS",
     "InterpMode",
     "QuatTrack",
     "ScalarTrack",
     "Vec3Track",
+    "path_position",
+    "path_transform",
     "quat_angle_rad",
     "quat_dot",
     "quat_normalize",
