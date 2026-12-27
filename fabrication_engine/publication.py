@@ -73,8 +73,8 @@ def _unpack(path,expected):
 
 
 def _mesh_normalized(path):
-    from character_engine.import_obj import convert
-    mesh=convert(path);v=mesh['verts'];lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)];origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2]
+    from studio_core.obj_import import load_obj_mesh
+    mesh=load_obj_mesh(path);v=mesh['verts'];lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)];origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2]
     mesh['verts']=[[p[i]-origin[i] for i in range(3)] for p in v];return mesh
 
 

@@ -85,10 +85,16 @@ def verify_bake_contract(bake,*,first=None):
         for event in (e.get('interaction_contract') or {}).get('events',[]):
             f=event['frame']-start
             if not 0<=f<length:continue
-            craft=bake.get('contact_craft',{})
-            role=craft.get('actors',{}).get(event['actor'],{})
+            if 'contact_anchors' in bake:
+                matches=[a for a in bake['contact_anchors'] if isinstance(a,dict) and a.get('anchor_id')==event['contact'] and a.get('frame')==f]
+                require(len(matches)==1,'Carrier event lacks a world-space contact_anchors sample')
+                continue
+            from .interaction import _adapter_contact_key
+            adapter_key=_adapter_contact_key()
+            payload=bake.get(adapter_key,{}) if adapter_key else {}
+            role=payload.get('actors',{}).get(event['actor'],{})
             matches=[c for c in role.get('contacts',[]) if c['id']==event['contact']]
-            require(len(matches)==1,'Carrier event lacks its authored Contact Craft track')
+            require(len(matches)==1,'Carrier event lacks its authored contact track')
             samples=[v for v in matches[0]['samples'] if v['frame']==f and abs(v['weight']-1)<1e-6]
             require(len(samples)==1,'Carrier event lacks a full-weight canonical contact sample')
 
@@ -124,5 +130,8 @@ def replay(root,s,doc,plan,reports):
         length=len(bake['frames'])
         require(report.get('still_frames') is None and report.get('rendered_frame_range')==[0,length],'Carrier production proof requires complete native frame range')
         verify_bake_contract(bake,first=seg['start_frame']);verify_bake(bake,report)
-        result.append({'start_frame':seg['start_frame'],'end_frame':seg['end_frame'],'receipt_sha256':token({k:report.get(k) for k in ('fabricated_display_states','fabricated_interactions','fabricated_mechanisms','contact_craft')})})
+        from .interaction import _adapter_contact_key
+        adapter_key=_adapter_contact_key()
+        keys=('fabricated_display_states','fabricated_interactions','fabricated_mechanisms','contact_anchors') + ((adapter_key,) if adapter_key else ())
+        result.append({'start_frame':seg['start_frame'],'end_frame':seg['end_frame'],'receipt_sha256':token({k:report.get(k) for k in keys if k in report or k!='contact_anchors'})})
     return token(result)

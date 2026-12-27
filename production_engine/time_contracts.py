@@ -31,6 +31,14 @@ MAX_CLOCK_FRAME = 1_000_000
 MAX_CUTS = 1024
 
 
+def validate_rational_fps(source: Any) -> RationalFPS:
+    """Validate a rational FPS value or mapping containing an ``'fps'`` key."""
+    raw = source["fps"] if isinstance(source, dict) and "fps" in source else source
+    if isinstance(raw, bool):
+        raise SchemaError(f"Boolean is not a valid FPS: {raw!r}")
+    return parse_fps(raw)
+
+
 @dataclasses.dataclass
 class FrameClock:
     """Canonical 0-indexed half-open [start, end) timeline clock."""

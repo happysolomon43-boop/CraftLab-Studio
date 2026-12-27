@@ -455,6 +455,93 @@ def bevel_weighted_normals(obj, width, segments=3, angle_deg=30):
     return finish(obj, bevel=width, segments=segments, angle=angle_deg, weighted_normals=True)
 
 
+def apply_hardsurface_stack(
+    obj,
+    *,
+    mirror_axis=None,
+    mirror_object=None,
+    mirror_merge_threshold=1e-4,
+    boolean_cutters=(),
+    boolean_solver="EXACT",
+    solidify_thickness=None,
+    bevel_width=0.002,
+    bevel_segments=2,
+    bevel_limit="ANGLE",
+    bevel_angle_deg=30.0,
+    weighted_normal=True,
+):
+    """Enforce the canonical P06.1 hard-surface modifier order:
+
+    1. MIRROR (optional symmetry clip, merge_threshold=1e-4)
+    2. BOOLEAN (EXACT or MANIFOLD solver)
+    3. SOLIDIFY (NON_MANIFOLD, uniform thickness >= 0.002 m)
+    4. BEVEL (WEIGHT or ANGLE, segments 2..3, width >= 0.001 m, harden_normals=False)
+    5. WEIGHTED_NORMAL (FACE_AREA, keep_sharp=True, use_face_influence=True)
+    """
+    if bevel_limit not in ("WEIGHT", "ANGLE"):
+        raise ValueError("bevel_limit must be 'WEIGHT' or 'ANGLE'")
+    if bevel_segments not in (2, 3):
+        raise ValueError("bevel_segments must be 2 or 3")
+    if bevel_width is not None and bevel_width < 0.001:
+        raise ValueError("bevel_width must be >= 0.001 m")
+    if solidify_thickness is not None and solidify_thickness < 0.002:
+        raise ValueError("solidify_thickness must be >= 0.002 m")
+    if boolean_solver not in ("EXACT", "MANIFOLD"):
+        raise ValueError("boolean_solver must be 'EXACT' or 'MANIFOLD'")
+
+    applied = []
+    if mirror_axis is not None:
+        m = obj.modifiers.new("HS_Mirror", "MIRROR")
+        m.use_axis = tuple(bool(a) for a in mirror_axis)
+        m.use_clip = True
+        m.merge_threshold = float(mirror_merge_threshold)
+        if mirror_object is not None:
+            m.mirror_object = mirror_object
+        applied.append("MIRROR")
+
+    for idx, cutter_spec in enumerate(boolean_cutters):
+        if isinstance(cutter_spec, tuple):
+            cutter, op = cutter_spec
+        else:
+            cutter, op = cutter_spec, "DIFFERENCE"
+        b = obj.modifiers.new(f"HS_Boolean_{idx}", "BOOLEAN")
+        b.operation = op
+        b.object = cutter
+        try:
+            b.solver = boolean_solver
+        except TypeError:
+            b.solver = "EXACT"
+        applied.append("BOOLEAN")
+
+    if solidify_thickness is not None:
+        s = obj.modifiers.new("HS_Solidify", "SOLIDIFY")
+        s.solidify_mode = "NON_MANIFOLD"
+        s.thickness = float(solidify_thickness)
+        s.use_even_offset = True
+        applied.append("SOLIDIFY")
+
+    if bevel_width is not None:
+        bv = obj.modifiers.new("HS_Bevel", "BEVEL")
+        bv.limit_method = bevel_limit
+        bv.segments = int(bevel_segments)
+        bv.width = float(bevel_width)
+        bv.harden_normals = False
+        bv.use_clamp_overlap = True
+        if bevel_limit == "ANGLE":
+            bv.angle_limit = math.radians(bevel_angle_deg)
+        applied.append("BEVEL")
+
+    if weighted_normal:
+        wn = obj.modifiers.new("HS_WeightedNormal", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.keep_sharp = True
+        wn.use_face_influence = True
+        applied.append("WEIGHTED_NORMAL")
+
+    shade_smooth(obj)
+    return applied
+
+
 # ---------------------------------------------------------------- finishing
 
 def finish(obj, bevel=0.003, segments=3, angle=30, weighted_normals=True):

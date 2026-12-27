@@ -25,8 +25,12 @@ def _patch(p,initial):
 def validate(program):
     fields(program,('frames','fps','initial','states','initial_state','events','transitions','tracks'),('delivery',),label='functional program')
     require(program.get('delivery','atlas') in ('atlas','stream'),'Unknown functional delivery')
+    from production_engine.time_contracts import validate_rational_fps
     count=integer(program['frames'],1,MAX_FRAMES,'program frame count')
-    require(program['fps'] in (24,30) and type(program['fps']) is int,'Functional clock must be 24 or 30 fps')
+    try:
+        validate_rational_fps(program)
+    except Exception as exc:
+        raise ValueError(f'Invalid functional clock fps: {exc}') from exc
     initial=_mapping(program['initial']);states=program['states']
     require(isinstance(states,dict) and 1<=len(states)<=64,'Invalid functional states')
     for name,patch in states.items():identifier(name);_patch(patch,initial)

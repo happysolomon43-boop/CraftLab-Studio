@@ -55,7 +55,7 @@ class CoordinateTests(unittest.TestCase):
         from physics_engine.assets import get
         d,m=get('core_sculpt_hinge_v1');self.assertEqual(c.static_glb(d/'model.glb')['leaf_mesh_names'],['body','lid']);self.assertEqual(co.matrix(co.managed_glb(m['model'])),I)
     def test_roblox_axis(self):
-        from character_engine.import_obj import convert
+        from studio_core.obj_import import load_obj_mesh as convert
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'tri.obj';p.write_text('v 1 2 3\nv 2 2 3\nv 1 3 3\nf 1 2 3\n');self.assertEqual(convert(p)['verts'][0],co.direction({**co.CANONICAL,'rotation':co.BLENDER_TO_ROBLOX},[1,2,3]))
     def test_frame_exact(self):self.assertEqual(co.frame_map(31,[30,1],[24,1]),[25,1])

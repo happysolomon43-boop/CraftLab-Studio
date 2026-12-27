@@ -19,9 +19,9 @@ def main():
         elif a.cmd=='face-preview':print(hd.preview(a.id,a.output,a.resolution))
         else:print(json.dumps(hd.audit(dynamic=a.dynamic),indent=2))
     elif a.cmd=='mesh':
-        from character_engine.import_obj import convert
+        from studio_core.obj_import import load_obj_mesh
         from reference_engine.common import write
-        write(a.output,convert(a.obj,a.axes));print('Attachment mesh saved; inspect fit in Blender before production.')
+        write(a.output,load_obj_mesh(a.obj,axis_map=a.axes));print('Attachment mesh saved; inspect fit in Blender before production.')
     elif a.cmd=='visemes':
         from character_engine.faces import estimate_visemes
         from reference_engine.common import read,write

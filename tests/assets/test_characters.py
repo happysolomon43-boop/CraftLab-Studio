@@ -27,7 +27,7 @@ class Geometry(unittest.TestCase):
                     if y<.9:self.assertGreater(x*nx+z*nz,0)
                     elif y>1.03:self.assertGreater(ny,0)
     def test_obj_import_axis_uv_and_normals(self):
-        from character_engine.import_obj import convert
+        from roblox_adapter.import_obj import convert
         with tempfile.TemporaryDirectory() as td:
             f=Path(td)/'x.obj';f.write_text('v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n');mesh=convert(f);self.assertEqual(mesh['verts'][2],[0,0,-1]);self.assertEqual(mesh['uvs'][0],[0,1]);self.assertEqual(mesh['normals'][0],[0,1,0]);f.write_text(f.read_text()+'f 1 2 3 1\n')
             with self.assertRaisesRegex(ValueError,'triangulate'):convert(f)

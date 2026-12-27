@@ -12,13 +12,21 @@ def surface_specs(spec,artworks):
     require(isinstance(spec,dict) and 1<=len(spec)<=128,'Invalid named surface count')
     result={}
     for name,s in sorted(spec.items()):
-        identifier(name);fields(s,(),('artwork','color','roughness','metallic','emission','ior','transmission','coat','coat_roughness','anisotropy'),'surface')
+        identifier(name);fields(s,(),('artwork','color','roughness','metallic','emission','ior','transmission','coat','coat_roughness','anisotropy','alpha_mode','alpha_cutoff','normal_map','smooth_shading'),'surface')
         require(('artwork' in s)!=('color' in s),'Each surface needs artwork or a solid color')
+        alpha_mode=s.get('alpha_mode','OPAQUE')
+        require(alpha_mode in ('OPAQUE','MASK','BLEND'),"alpha_mode must be 'OPAQUE', 'MASK', or 'BLEND'")
+        alpha_cutoff=number(s.get('alpha_cutoff',0.5),0,1,'alpha_cutoff')
         if 'artwork' in s:require(s['artwork'] in artworks,'Unknown surface artwork')
-        else:require(color(s['color'])[3]==255,'Physical solid surfaces must be opaque')
+        elif alpha_mode=='OPAQUE':require(color(s['color'])[3]==255,'Opaque physical solid surfaces must have alpha=255')
+        if 'normal_map' in s:require(s['normal_map'] in artworks or isinstance(s['normal_map'],str),'Invalid normal_map reference')
+        if 'smooth_shading' in s:require(type(s['smooth_shading']) is bool,'smooth_shading must be boolean')
         for key,lo,hi in [('ior',1,3),('transmission',0,1),('coat',0,1),('coat_roughness',0,1),('anisotropy',0,1)]:
             if key in s:number(s[key],lo,hi,key)
-        result[name]={**s,'roughness':number(s.get('roughness',.65),0,1,'roughness'),'metallic':number(s.get('metallic',0),0,1,'metallic'),'emission':number(s.get('emission',0),0,5,'emission')}
+        entry={**s,'roughness':number(s.get('roughness',.65),0,1,'roughness'),'metallic':number(s.get('metallic',0),0,1,'metallic'),'emission':number(s.get('emission',0),0,5,'emission')}
+        if 'alpha_mode' in s:entry['alpha_mode']=alpha_mode
+        if 'alpha_cutoff' in s:entry['alpha_cutoff']=alpha_cutoff
+        result[name]=entry
     return result
 
 
@@ -26,11 +34,15 @@ def atlas(surfaces,artworks):
     from PIL import Image
     # Pack deterministically, using replicated edge pixels so linear filtering
     # cannot sample an adjacent design at a UV boundary.
+    has_alpha=any(s.get('alpha_mode','OPAQUE')!='OPAQUE' for s in surfaces.values())
+    mode='RGBA' if has_alpha else 'RGB'
     pad=8;tiles={}
     for name,s in surfaces.items():
+        alpha_mode=s.get('alpha_mode','OPAQUE')
         im=artworks[s['artwork']] if 'artwork' in s else Image.new('RGBA',(16,16),color(s['color']))
-        require(im.getchannel('A').getextrema()==(255,255),'Physical artwork must be opaque; composite on a designed background')
-        tiles[name]=im.convert('RGB')
+        if alpha_mode=='OPAQUE':
+            require(im.getchannel('A').getextrema()==(255,255),'Opaque physical artwork must have alpha=255; set alpha_mode="MASK" or "BLEND" for transparency')
+        tiles[name]=im.convert(mode)
     require(sum((i.width+2*pad)*(i.height+2*pad) for i in tiles.values())<=MAX_PIXELS,'Texture atlas exceeds pixel budget')
     order=sorted(tiles,key=lambda k:(-tiles[k].height,-tiles[k].width,k))
     layout=None
@@ -45,7 +57,7 @@ def atlas(surfaces,artworks):
         if valid and height<=8192 and width*height<=MAX_PIXELS:
             if layout is None or width*height<layout[0]*layout[1]:layout=(width,height,positions)
     require(layout is not None,'Artwork does not fit bounded atlas; reduce artwork resolution or divide assets')
-    w,h,positions=layout;out=Image.new('RGB',(w,h))
+    w,h,positions=layout;out=Image.new(mode,(w,h))
     for name,(x,y,a,b) in positions.items():
         im=tiles[name];out.paste(im,(x,y))
         out.paste(im.crop((0,0,1,b)).resize((pad,b)),(x-pad,y));out.paste(im.crop((a-1,0,a,b)).resize((pad,b)),(x+a,y))
@@ -68,22 +80,30 @@ def _box(c):
             yield mapping[side],side,[v[i] for i in idx], [((0,1),(1,1),(1,0),(0,0))[i] for i in idx]
 
 
-def _mesh(c):
-    fields(c,('id','kind','vertices','uvs','triangles','surfaces'),label='mesh component')
+def _tri_budget(tier='HERO_INTERACTIVE'):
+    from .prop_tiers import TIERS
+    if tier in TIERS:
+        return TIERS[tier].max_tris
+    return TIERS['HERO_INTERACTIVE'].max_tris
+
+
+def _mesh(c, *, max_tris=None):
+    fields(c,('id','kind','vertices','uvs','triangles','surfaces'),('tier','smooth_flags','custom_normals'),'mesh component')
+    cap=_tri_budget(c.get('tier','HERO_INTERACTIVE')) if max_tris is None else max_tris
     v=c['vertices'];uv=c['uvs'];faces=c['triangles'];names=c['surfaces']
-    require(isinstance(v,list) and 3<=len(v)<=60000 and isinstance(uv,list) and len(uv)==len(v),'Invalid mesh vertex/UV count')
+    require(isinstance(v,list) and 3<=len(v)<=max(cap,cap*3) and isinstance(uv,list) and len(uv)==len(v),'Invalid mesh vertex/UV count')
     v=[vector(p,3,-100,100,'mesh vertex') for p in v];uv=[vector(p,2,0,1,'mesh top-left UV') for p in uv]
-    require(isinstance(faces,list) and 1<=len(faces)<=60000 and isinstance(names,list) and len(names)==len(faces),'Mesh requires one surface per triangle')
+    require(isinstance(faces,list) and 1<=len(faces)<=cap and isinstance(names,list) and len(names)==len(faces),'Mesh requires one surface per triangle')
     for i,(f,s) in enumerate(zip(faces,names)):
         require(isinstance(f,list) and len(f)==3 and all(type(j) is int and 0<=j<len(v) for j in f) and len(set(f))==3,'Invalid mesh triangle')
         yield s,'triangle_'+str(i),[v[j] for j in f],[uv[j] for j in f]
 
 
-def triangles(c):
+def triangles(c, *, max_tris=None):
     require(isinstance(c,dict),'Component must be object')
     kind=c.get('kind')
     if kind=='box':yield from _box(c)
-    elif kind=='mesh':yield from _mesh(c)
+    elif kind=='mesh':yield from _mesh(c,max_tris=max_tris)
     elif kind=='rounded_panel':
         fields(c,('id','kind','center','size','radius','surfaces'),('segments','yaw'),'rounded panel')
         center=vector(c['center'],3,-90,90,'panel center');dims=vector(c['size'],3,.001,100,'panel dimensions')
@@ -94,7 +114,8 @@ def triangles(c):
         for side,v,uv in rounded_panel_triangles(center,dims,radius,n,yaw):
             yield mapping[side],side,v,uv
     elif kind=='native_surface':
-        fields(c,('id','kind','portable','surface','studs_per_unit','offset'),('yaw',),'native surface')
+        fields(c,('id','kind','portable','surface','studs_per_unit','offset'),('yaw','tier'),'native surface')
+        cap=_tri_budget(c.get('tier','HERO_INTERACTIVE')) if max_tris is None else max_tris
         from studio_core.types import token
         import re
         snap=fields(c['portable'],('geometry','attributes','source_vertex_lineage','evidence'),label='portable native geometry')
@@ -104,8 +125,8 @@ def triangles(c):
         require(token(snap['geometry'])==e.get('geometry_sha256') and token(snap['attributes'])==e.get('attributes_sha256'),'Portable geometry fingerprint differs')
         g=fields(snap['geometry'],('vertices','faces','uvs'),label='portable mesh')
         vs=g['vertices'];uv=g['uvs'];fs=g['faces'];lineage=snap['source_vertex_lineage']
-        require(isinstance(vs,list) and 3<=len(vs)<=60000 and isinstance(uv,list) and len(uv)==len(vs) and isinstance(lineage,list) and len(lineage)==len(vs) and all(type(i) is int and i>=0 for i in lineage),'Invalid portable vertex, UV or lineage count')
-        require(isinstance(fs,list) and 1<=len(fs)<=60000,'Portable triangle budget exceeded')
+        require(isinstance(vs,list) and 3<=len(vs)<=max(cap,cap*3) and isinstance(uv,list) and len(uv)==len(vs) and isinstance(lineage,list) and len(lineage)==len(vs) and all(type(i) is int and i>=0 for i in lineage),'Invalid portable vertex, UV or lineage count')
+        require(isinstance(fs,list) and 1<=len(fs)<=cap,'Portable triangle budget exceeded')
         scale=number(c['studs_per_unit'],.00001,1000,'native scale');off=vector(c['offset'],3,-100,100,'native offset');a=math.radians(number(c.get('yaw',0),-3600,3600,'native yaw'))
         ca,sa=math.cos(a),math.sin(a);vertices=[]
         for v in vs:
@@ -113,19 +134,20 @@ def triangles(c):
             vertices.append([off[0]+scale*(ca*x-sa*y),off[1]+scale*(sa*x+ca*y),off[2]+scale*z])
         # Blender corner UV origin is bottom-left; fabrication local UV is top-left.
         coords=[[u,1-v] for u,v in [vector(q,2,0,1,'native UV') for q in uv]]
-        yield from _mesh({'id':c['id'],'kind':'mesh','vertices':vertices,'uvs':coords,'triangles':fs,'surfaces':[c['surface']]*len(fs)})
+        yield from _mesh({'id':c['id'],'kind':'mesh','vertices':vertices,'uvs':coords,'triangles':fs,'surfaces':[c['surface']]*len(fs)},max_tris=cap)
     else:raise ValueError('Unknown physical component kind: '+str(kind))
 
 
-def geometry(components,surfaces,positions,atlas_size):
+def geometry(components,surfaces,positions,atlas_size,*,tier='HERO_INTERACTIVE'):
+    cap=_tri_budget(tier)
     require(isinstance(components,list) and 1<=len(components)<=256,'Invalid physical component count');w,h=atlas_size
     lines=[];faces=[];maps={};seen=set();used=set();index=0
     for c in components:
         require(isinstance(c,dict),'Component must be object');name=identifier(c.get('id'));require(name not in seen,'Duplicate component id');seen.add(name)
         kind=c.get('kind')
-        for s,side,v,uv in triangles(c):
+        for s,side,v,uv in triangles(c,max_tris=cap):
             identifier(s);require(s in surfaces,'Unknown component surface '+s);used.add(s)
-            require(len(faces)<60000,'Geometry triangle budget exceeded')
+            require(len(faces)<cap,f'Geometry triangle budget exceeded ({cap} for tier {tier})')
             a,b=[tuple(v[j][i]-v[0][i] for i in range(3)) for j in (1,2)];cross=(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]);length=math.sqrt(sum(t*t for t in cross));require(length>1e-8,'Degenerate physical triangle')
             det=(uv[1][0]-uv[0][0])*(uv[2][1]-uv[0][1])-(uv[2][0]-uv[0][0])*(uv[1][1]-uv[0][1]);require('artwork' not in surfaces[s] or abs(det)>1e-9,'Degenerate artwork UV triangle')
             x,y,tw,th=positions[s];mapped=[((x+.5+u*(tw-1))/w,1-(y+.5+t*(th-1))/h) for u,t in uv]

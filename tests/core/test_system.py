@@ -90,7 +90,7 @@ class VisualAndAudio(unittest.TestCase):
             d=Path(td);im=Image.new('RGB',(100,100),'white');ImageDraw.Draw(im).rectangle((25,25,74,74),fill='red');im.save(d/'in.png');r=reconstruct.foreground(d/'in.png',d/'out.png');self.assertAlmostEqual(r['foreground_fraction'],.25,delta=.03)
             with Image.open(d/'out.png') as out:self.assertEqual(out.getpixel((0,0))[3],0);self.assertEqual(out.getpixel((50,50))[3],255)
     def test_visual_hull_obj_import(self):
-        from character_engine.import_obj import convert
+        from studio_core.obj_import import load_obj_mesh as convert
         with tempfile.TemporaryDirectory() as td:
             d=Path(td);im=Image.new('L',(64,64));ImageDraw.Draw(im).rectangle((16,16,48,48),fill=255);im.save(d/'mask.png');P1=[[16,0,0,32],[0,16,0,32],[0,0,0,1]];P2=[[0,0,16,32],[0,16,0,32],[0,0,0,1]];r=reconstruct.hull({'min':[-2,-2,-2],'max':[2,2,2],'resolution':16,'views':[{'mask':'mask.png','projection':P1},{'mask':'mask.png','projection':P2}]},d,d/'hull.obj');self.assertGreater(r['occupied_voxels'],0);self.assertLess(r['occupied_voxels'],16**3);mesh=convert(d/'hull.obj');self.assertEqual(len(mesh['faces']),r['triangles'])
     def test_dialogue_stereo_clock_and_visemes(self):

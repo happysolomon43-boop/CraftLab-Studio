@@ -98,9 +98,29 @@ def build(root,row,coll,stage):
             uvnode=nt.nodes.new('ShaderNodeUVMap');uvnode.uv_map=layer.name;nt.links.new(uvnode.outputs['UV'],tex.inputs['Vector']);nt.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
             bs.inputs['Emission Strength'].default_value=s['emission']
             if s['emission']>0:nt.links.new(tex.outputs['Color'],bs.inputs['Emission Color'])
+            alpha_mode=s.get('alpha_mode','OPAQUE')
+            if alpha_mode!='OPAQUE' and 'Alpha' in bs.inputs:
+                if alpha_mode=='MASK':
+                    thresh=nt.nodes.new('ShaderNodeMath');thresh.operation='GREATER_THAN'
+                    thresh.inputs[1].default_value=float(s.get('alpha_cutoff',0.5))
+                    nt.links.new(tex.outputs['Alpha'],thresh.inputs[0]);nt.links.new(thresh.outputs['Value'],bs.inputs['Alpha'])
+                else:
+                    nt.links.new(tex.outputs['Alpha'],bs.inputs['Alpha'])
             for key,socket in [('ior','IOR'),('transmission','Transmission Weight'),('coat','Coat Weight'),('coat_roughness','Coat Roughness'),('anisotropy','Anisotropic')]:
                 if key in s:bs.inputs[socket].default_value=s[key]
-        for poly,name in zip(me.polygons,e['face_surfaces']):poly.material_index=names.index(name);poly.use_smooth=False
+        smooth_flags=e.get('smooth_flags')
+        for idx,(poly,name) in enumerate(zip(me.polygons,e['face_surfaces'])):
+            poly.material_index=names.index(name)
+            if smooth_flags is not None and idx<len(smooth_flags):
+                poly.use_smooth=bool(smooth_flags[idx])
+            else:
+                poly.use_smooth=bool(e['surfaces'][name].get('smooth_shading',False))
+        custom_normals=e.get('custom_normals') or mesh.get('custom_normals')
+        if custom_normals is not None and hasattr(me,'normals_split_custom_set'):
+            if len(custom_normals)==len(me.loops):
+                me.normals_split_custom_set(custom_normals)
+            elif len(custom_normals)==len(me.vertices) and hasattr(me,'normals_split_custom_set_from_vertices'):
+                me.normals_split_custom_set_from_vertices(custom_normals)
         ob['studio_constructed_fabrication']=True
         return ob
 

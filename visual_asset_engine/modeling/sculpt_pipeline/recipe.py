@@ -103,8 +103,8 @@ def obj_text(geometry, weld=None):
 def validate_publication(directory,manifest):
     spec=read(directory/'sculpt_recipe.json');geometry,evidence=evaluate(spec)
     if spec['asset']!=manifest['asset'] or read(directory/'sculpt_geometry.json')!=geometry or read(directory/'sculpt_evidence.json')!=evidence or (directory/'sculpt_source.obj').read_text()!=obj_text(geometry):raise ValueError('Sculpt evidence does not match evaluated recipe')
-    from character_engine.import_obj import convert
-    mesh=convert(directory/'sculpt_source.obj');v=mesh['verts'];lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)];origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2];scale=spec['studs_per_unit'];mesh['verts']=[[(p[i]-origin[i])*scale for i in range(3)] for p in v]
+    from studio_core.obj_import import load_obj_mesh
+    mesh=load_obj_mesh(directory/'sculpt_source.obj');v=mesh['verts'];lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)];origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2];scale=spec['studs_per_unit'];mesh['verts']=[[(p[i]-origin[i])*scale for i in range(3)] for p in v]
     if mesh!=read(directory/'mesh.json'):raise ValueError('Published runtime mesh does not match sculpted geometry')
     return evidence
 

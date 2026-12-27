@@ -66,8 +66,8 @@ def validate_publication(d,m):
     if spec['asset']!=m['asset'] or read(d/'sculpt_assembly_evidence.json')!=e or (d/'sculpt_source.obj').read_text()!=combined_obj(parts) or (d/'model.glb').read_bytes()!=glb(parts):raise ValueError('Sculpt assembly evidence or mesh changed')
     from physics_engine.assets import validate_behavior
     if m['behavior']!=validate_behavior(spec['behavior'],m['size']):raise ValueError('Assembly joint behavior changed')
-    from character_engine.import_obj import convert
-    mesh=convert(d/'sculpt_source.obj');v=mesh['verts'];lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)];origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2];mesh['verts']=[[(p[i]-origin[i])*spec['studs_per_unit'] for i in range(3)] for p in v]
+    from studio_core.obj_import import load_obj_mesh
+    mesh=load_obj_mesh(d/'sculpt_source.obj');v=mesh['verts'];lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)];origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2];mesh['verts']=[[(p[i]-origin[i])*spec['studs_per_unit'] for i in range(3)] for p in v]
     if mesh!=read(d/'mesh.json'):raise ValueError('Assembly runtime mesh mismatch')
     return e
 

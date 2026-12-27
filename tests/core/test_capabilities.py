@@ -93,7 +93,7 @@ class World(unittest.TestCase):
 
 class Visual(unittest.TestCase):
     def test_uv_projection_and_native_mesh_import(self):
-        from character_engine.import_obj import convert
+        from studio_core.obj_import import load_obj_mesh as convert
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);mesh=root/'triangle.obj';mesh.write_text('v -1 -1 5\nv 0 1 5\nv 1 -1 5\nf 1 2 3\n');Image.new('RGBA',(80,80),(26,170,84,255)).save(root/'view.png');P=[[100,0,40,0],[0,100,40,0],[0,0,1,0]];out=root/'atlas';r=surface.atlas(mesh,[{'image':'view.png','projection':P,'center':[0,0,0]}],root,out,128);self.assertGreater(r['coverage'],.7);self.assertTrue((out/'texture.png').is_file());m=convert(out/'mesh.obj');self.assertEqual(len(m['faces']),1);self.assertNotEqual(m['uvs'][0],m['uvs'][1])
     def test_unseen_surface_not_fabricated(self):
@@ -102,7 +102,7 @@ class Visual(unittest.TestCase):
             with self.assertRaises(ValueError):surface.atlas(mesh,[{'image':'view.png','projection':P,'center':[0,0,0]}],root,root/'atlas',128)
     def test_neural_occupancy_decoding_mesh(self):
         from visual_asset_engine.reconstruct import write_occupancy
-        from character_engine.import_obj import convert
+        from studio_core.obj_import import load_obj_mesh as convert
         a=np.full((1,1,8,8,8),-5.);a[:,:,2:6,2:6,2:6]=5;occ=neural.decode(a,logits=True);self.assertEqual(int(occ.sum()),64)
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/'mesh.obj';_,v,f=write_occupancy(occ,[0,0,0],[1,1,1],p);self.assertEqual(len(f),192);self.assertEqual(len(convert(p)['faces']),192)

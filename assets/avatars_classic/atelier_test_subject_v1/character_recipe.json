@@ -1,0 +1,87 @@
+{
+  "kind": "identity",
+  "identity": "atelier_test_subject",
+  "base": "ben",
+  "description": "Synthetic test assembly",
+  "skin": "#dbaf8c",
+  "hair": [
+    {
+      "kind": "short",
+      "color": "#322222"
+    }
+  ],
+  "identity_accessories": [
+    {
+      "kind": "glasses"
+    }
+  ],
+  "outfit": {
+    "top": {
+      "style": "tee",
+      "color": "#336699"
+    },
+    "bottom": {
+      "style": "slacks",
+      "color": "#332244"
+    }
+  },
+  "atelier": {
+    "body_style": "auto",
+    "preferred_styles": [
+      "boy",
+      "blocky"
+    ],
+    "portrait": {
+      "reviewed": true,
+      "notes": "Synthetic image fixture only",
+      "resolution": 384,
+      "expressions": {
+        "neutral": "face_neutral_648489f07a7f",
+        "happy": "face_happy_5193bfe9814b",
+        "sad": "face_sad_9041fa79bd3d"
+      },
+      "eyes": [
+        0.1,
+        0.1,
+        0.9,
+        0.45
+      ],
+      "mouth": [
+        0.2,
+        0.45,
+        0.8,
+        0.85
+      ],
+      "eye_motion": {
+        "neutral": [
+          [
+            0.25,
+            0.12,
+            0.44,
+            0.37
+          ],
+          [
+            0.56,
+            0.12,
+            0.75,
+            0.37
+          ]
+        ],
+        "happy": [
+          [
+            0.25,
+            0.12,
+            0.44,
+            0.37
+          ],
+          [
+            0.56,
+            0.12,
+            0.75,
+            0.37
+          ]
+        ]
+      }
+    }
+  }
+}

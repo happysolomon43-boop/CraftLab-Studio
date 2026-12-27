@@ -3,8 +3,33 @@ core/propinfo.py. Every builder makes its parts around a root empty: base at z =
 
     root = build("cookie_jar")            # -> empty with the parts parented to it
 """
+import inspect as _inspect
 import math
 import random
+
+
+def _enforce_proplib_adapter_fence():
+    frame = _inspect.currentframe()
+    try:
+        caller = frame.f_back
+        while caller is not None:
+            filename = caller.f_code.co_filename.replace("\\", "/")
+            if filename.endswith("/bounce/render/proplib.py") or "/importlib/" in filename or filename.startswith("<frozen importlib"):
+                caller = caller.f_back
+                continue
+            if "/roblox_adapter/" in filename:
+                return
+            if __name__ != "bounce.render.proplib" and "/bounce/render/" in filename:
+                return
+            raise ImportError(
+                "bounce.render.proplib is restricted to roblox_adapter/ "
+                "(use native studio asset builders instead)"
+            )
+    finally:
+        del frame
+
+
+_enforce_proplib_adapter_fence()
 
 import bmesh
 import bpy

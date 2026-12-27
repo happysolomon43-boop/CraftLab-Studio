@@ -115,25 +115,76 @@ def validate_report(raw,deps,data,report):
     render_report(data,report)
 
 
+def compile_photo_revision(raw, work):
+    """Compile a 1-frame scene revision via scene_compiler.py (no raw bake.json bypass)."""
+    from production_engine.runtime import scene_compiler
+    w, h = raw['resolution']
+    res_str = f'{w}x{h}'
+    fmt_spec = {'resolution': res_str, 'aspect': f'{w}:{h}'} if (w, h) not in ((1280, 720), (1920, 1080), (3840, 2160), (7680, 4320)) else {'resolution': res_str, 'aspect': '16:9'}
+    cam_id = f'CAM_PHOTO_{raw["asset"]}'
+    revision = scene_compiler.compile_scene_revision(
+        work,
+        f'photo_{raw["asset"]}',
+        tier='final',
+        fps='24/1',
+        format_spec=fmt_spec,
+        frame_range=[0, 1],
+        masters=[],
+        world={'world_id': raw['set']} if raw.get('set') else None,
+        cameras=[{'id': cam_id, 'kind': 'production', 'track_ref': None, 'active': True}],
+        render_settings={
+            'engine': 'CYCLES',
+            'samples': 64,
+            'denoiser': 'NONE',
+            'chunk_frames': 1,
+            'allow_cpu_fallback': False,
+        },
+        out_path=work / 'scene_revision.json',
+    )
+    return revision
+
+
 def publish(path):
     import settings
     from PIL import Image
+    from production_engine.runtime import native_scene_blender
     from production_engine.workspace import reservation
     raw=spec(read(path));data,deps=build(raw);exe=settings.blender_exe(required=True)
     LIB.mkdir(parents=True,exist_ok=True);dest=LIB/raw['asset'];require(not dest.exists(),'Photograph already exists; choose a new immutable revision')
     with tempfile.TemporaryDirectory(prefix='.photograph-',dir=LIB) as tmp:
         work=Path(tmp);stage=work/'publication';stage.mkdir();frames=work/'frames';frames.mkdir()
-        from character_engine.atelier import prepare_portraits
-        from studio_core.io import write_json_atomic
-        bake=work/'bake.json';prepare_portraits(data,bake);write_json_atomic(bake,data)
-        env=dict(os.environ);env.pop('PAINTED',None);res='x'.join(map(str,raw['resolution']))
-        with (work/'render.log').open('wb') as log:
-            run_native([str(exe),'-b','--disable-autoexec','--python-exit-code','1','--python',str(B/'render'/'blender_render.py'),'--',str(bake),str(frames),'--res',res,'--samples','64','--quality','final','--blur','0','--still-frames','0'],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
-        report=read(work/'cinematic_render_report.json');validate_report(raw,deps,data,report)
+        revision=compile_photo_revision(raw,work)
+        build_receipt=native_scene_blender.build_scene(work,revision,executable=exe)
+        render_result=native_scene_blender.render_scene(
+            work,
+            revision,
+            build_receipt['blend_path'],
+            out_dir=frames,
+            frame_range=[0,1],
+            executable=exe,
+        )
+        receipt=render_result['receipt']
+        written=list(receipt.get('frames_written') or [])
+        require(len(written)==1,'Expected one native photograph frame')
+        image=Path(written[0])
+        if not image.is_absolute():image=frames/image.name
+        require(image.is_file() and list(frames.iterdir())==[image],'Expected one native photograph frame')
+        from blender_runtime import probe_blender
+        bl_info=probe_blender(exe)
+        report={
+            **receipt,
+            'scene_revision_sha256':revision.to_dict().get('revision_sha256'),
+            'photograph_dependencies':deps,
+            'resolution':raw['resolution'],
+            'still_frames':[0],
+            'image_dependencies':receipt.get('image_dependencies',{'missing':[]}),
+            'blender_runtime':receipt.get('blender_runtime') or {'version':list(bl_info['version']),'executable':str(bl_info['executable'])},
+        }
+        validate_report(raw,deps,data,report)
         require(source_dependencies(raw)==deps,'Photograph dependencies changed during rendering')
-        image=frames/'0001.png';require(list(frames.iterdir())==[image],'Expected one native photograph frame')
         with Image.open(image) as im:require(list(im.size)==raw['resolution'] and im.format=='PNG','Photograph image differs from recipe');im.verify()
-        shutil.copyfile(image,stage/'image.png');write(stage/'recipe.json',raw);write(stage/'render_report.json',report);write_json_atomic(stage/'bake.json',data)
+        from studio_core.io import write_json_atomic
+        shutil.copyfile(image,stage/'image.png');write(stage/'recipe.json',raw);write_json_atomic(stage/'bake.json',data);write(stage/'render_report.json',report)
         manifest={'schema':SCHEMA,'asset':raw['asset'],'license':raw['license'],'author':raw['author'],'source':raw['source'],'dependencies':deps,'resolution':raw['resolution'],'files':{n:digest(stage/n) for n in sorted(FILES)},'origin':'native_rendered_illustration','visual_review':'pending'}
         write(stage/'manifest.json',manifest);_check(stage,raw['asset'])
         with reservation(LIB/('.'+raw['asset']+'.photo_lock')):

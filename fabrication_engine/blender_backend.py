@@ -22,9 +22,43 @@ def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
             base=bs.inputs['Base Color'];links=list(base.links)
             if len(links)!=1:raise ValueError('Fabricated emissive surface lost its atlas link')
             mat.node_tree.links.new(links[0].from_socket,bs.inputs['Emission Color'])
-        mat['studio_fabricated_surface']=True;mat['studio_fabricated_artwork']='artwork' in s;mat['studio_surface_id']=name
+        alpha_mode=s.get('alpha_mode','OPAQUE')
+        if alpha_mode!='OPAQUE':
+            base_links=list(bs.inputs['Base Color'].links)
+            if base_links and 'Alpha' in bs.inputs:
+                tex_node=base_links[0].from_node
+                if alpha_mode=='MASK':
+                    thresh=mat.node_tree.nodes.new('ShaderNodeMath')
+                    thresh.operation='GREATER_THAN'
+                    thresh.inputs[1].default_value=float(s.get('alpha_cutoff',0.5))
+                    mat.node_tree.links.new(tex_node.outputs['Alpha'],thresh.inputs[0])
+                    mat.node_tree.links.new(thresh.outputs['Value'],bs.inputs['Alpha'])
+                else:
+                    mat.node_tree.links.new(tex_node.outputs['Alpha'],bs.inputs['Alpha'])
+        if 'normal_map' in s and 'Normal' in bs.inputs:
+            nmap_path=d/str(s['normal_map'])
+            if nmap_path.is_file():
+                ntex=mat.node_tree.nodes.new('ShaderNodeTexImage')
+                ntex.image=bpy.data.images.load(str(nmap_path),check_existing=True)
+                ntex.image.colorspace_settings.name='Non-Color'
+                nnode=mat.node_tree.nodes.new('ShaderNodeNormalMap')
+                mat.node_tree.links.new(ntex.outputs['Color'],nnode.inputs['Color'])
+                mat.node_tree.links.new(nnode.outputs['Normal'],bs.inputs['Normal'])
+        mat['studio_fabricated_surface']=True;mat['studio_fabricated_artwork']='artwork' in s;mat['studio_surface_id']=name;mat['studio_alpha_mode']=alpha_mode
         indices[name]=len(ob.data.materials);ob.data.materials.append(mat)
-    for poly,s in zip(ob.data.polygons,e['face_surfaces']):poly.material_index=indices[s];poly.use_smooth=False
+    smooth_flags=e.get('smooth_flags')
+    for idx,(poly,s) in enumerate(zip(ob.data.polygons,e['face_surfaces'])):
+        poly.material_index=indices[s]
+        if smooth_flags is not None and idx<len(smooth_flags):
+            poly.use_smooth=bool(smooth_flags[idx])
+        else:
+            poly.use_smooth=bool(e['surfaces'][s].get('smooth_shading',False))
+    custom_normals=e.get('custom_normals') or mesh.get('custom_normals')
+    if custom_normals is not None and hasattr(ob.data,'normals_split_custom_set'):
+        if len(custom_normals)==len(ob.data.loops):
+            ob.data.normals_split_custom_set(custom_normals)
+        elif len(custom_normals)==len(ob.data.vertices) and hasattr(ob.data,'normals_split_custom_set_from_vertices'):
+            ob.data.normals_split_custom_set_from_vertices(custom_normals)
     if e.get('streams'):
         original=ob.data.uv_layers.active
         local=ob.data.uv_layers.new(name='FabricationSurfaceUV',do_init=False)

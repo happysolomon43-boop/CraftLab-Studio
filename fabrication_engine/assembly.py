@@ -44,8 +44,13 @@ def validate_contract(spec):
             ids=row['source_ids'];require(isinstance(ids,list) and ids and all(isinstance(x,str) and x in src for x in ids) and len(set(ids))==len(ids),'Protected wording needs explicit information sources')
         result['information_sha256']=token(info)
     if 'assembly' in spec:
-        assembly=fields(spec['assembly'],('unit','parts','relations'),label='assembly')
-        require(assembly['unit']=='stud','Assembly coordinates must use studs')
+        assembly=fields(spec['assembly'],('unit','parts','relations'),('metres_per_unit',),label='assembly')
+        unit=assembly['unit']
+        require(unit in ('m','stud'),"Assembly unit must be 'm' or 'stud'")
+        default_mpu=1.0 if unit=='m' else 0.28
+        mpu=number(assembly.get('metres_per_unit',default_mpu),1e-6,1000,'metres_per_unit')
+        if unit=='m':require(abs(mpu-1.0)<=1e-9,"Metric assembly metres_per_unit must be 1.0")
+        result['unit']=unit;result['metres_per_unit']=mpu
         components=spec['components'];require(isinstance(components,list) and 1<=len(components)<=256,'Invalid physical components')
         ids={identifier(c.get('id')) for c in components};require(len(ids)==len(components),'Duplicate physical component')
         parts=assembly['parts'];require(isinstance(parts,dict) and set(parts)==ids,'Assembly must name every physical component')

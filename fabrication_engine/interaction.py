@@ -84,55 +84,161 @@ def rows(bake,requested):
                 result.append((p,event,raw['controls'][event['control']],e,mesh,local,digest(d/'manifest.json')))
     return result
 
-def sample_contact(report,event,frame):
-    contacts=report.get(event['actor'],{}).get('contacts',[])
-    matches=[x for x in contacts if x['id']==event['contact']]
-    require(len(matches)==1,'Missing measured actor contact for surface control')
-    samples=[x for x in matches[0]['samples'] if x['frame']==frame]
-    require(len(samples)==1 and abs(samples[0]['weight']-1)<1e-6,'Surface control requires a full-weight evaluated contact at its canonical frame')
+from typing import Any, Protocol, runtime_checkable
+
+
+@runtime_checkable
+class ContactProvider(Protocol):
+    """Generic world-space contact sampler protocol (decoupled from any rig backend)."""
+
+    def sample_world_contact(self, event: dict[str, Any], local_frame: int) -> list[float]: ...
+
+
+class AnchorContactProvider:
+    """Resolve contact positions from world-space contact_anchors entries."""
+
+    def __init__(self, anchors: list[dict[str, Any]]):
+        self._anchors = list(anchors or ())
+
+    def sample_world_contact(self, event: dict[str, Any], local_frame: int) -> list[float]:
+        target_id = event.get('contact')
+        matches = [
+            a for a in self._anchors
+            if isinstance(a, dict)
+            and a.get('anchor_id') == target_id
+            and a.get('frame') == local_frame
+        ]
+        require(len(matches) == 1, 'Missing or ambiguous world-space contact anchor')
+        mat = matches[0].get('matrix_4x4')
+        require(
+            isinstance(mat, list) and len(mat) == 4 and all(isinstance(r, list) and len(r) == 4 for r in mat),
+            'Contact anchor requires a 4x4 matrix_4x4',
+        )
+        return [number(mat[0][3], -1e6, 1e6, 'anchor x'), number(mat[1][3], -1e6, 1e6, 'anchor y'), number(mat[2][3], -1e6, 1e6, 'anchor z')]
+
+
+class ReportContactProvider:
+    """Resolve contact positions from a generic actor->contacts report dictionary."""
+
+    def __init__(self, report: dict[str, Any]):
+        self._report = report if isinstance(report, dict) else {}
+
+    def sample_world_contact(self, event: dict[str, Any], local_frame: int) -> list[float]:
+        return sample_contact(self._report, event, local_frame)
+
+
+def _adapter_contact_key() -> str | None:
+    try:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        return ADAPTER_REGISTRY.get_hook('contact_payload_key')
+    except Exception:
+        return None
+
+
+def _adapter_contact_validator():
+    try:
+        from production_engine.inventory import ADAPTER_REGISTRY
+        return ADAPTER_REGISTRY.get_hook('validate_contact_report')
+    except Exception:
+        return None
+
+
+def validate_contact_anchors(anchors: Any) -> list[dict[str, Any]]:
+    require(isinstance(anchors, list), 'contact_anchors must be a list')
+    validated = []
+    for row in anchors:
+        fields(row, ('anchor_id', 'matrix_4x4', 'frame', 'provider'), label='contact anchor')
+        identifier(row['anchor_id'])
+        text(row['provider'], 'contact anchor provider', 128)
+        integer(row['frame'], 0, 1_000_000, 'contact anchor frame')
+        mat = row['matrix_4x4']
+        require(
+            isinstance(mat, list) and len(mat) == 4 and all(isinstance(r, list) and len(r) == 4 for r in mat),
+            'Contact anchor matrix_4x4 must be 4x4',
+        )
+        for r in mat:
+            for v in r:
+                number(v, -1e6, 1e6, 'matrix_4x4 entry')
+        validated.append(row)
+    return validated
+
+
+def sample_contact(report, event, frame):
+    if isinstance(report, ContactProvider):
+        return report.sample_world_contact(event, frame)
+    if isinstance(report, list):
+        return AnchorContactProvider(report).sample_world_contact(event, frame)
+    if isinstance(report, dict) and 'contact_anchors' in report:
+        return AnchorContactProvider(report['contact_anchors']).sample_world_contact(event, frame)
+    contacts = report.get(event['actor'], {}).get('contacts', [])
+    matches = [x for x in contacts if x['id'] == event['contact']]
+    require(len(matches) == 1, 'Missing measured actor contact for surface control')
+    samples = [x for x in matches[0]['samples'] if x['frame'] == frame]
+    require(len(samples) == 1 and abs(samples[0]['weight'] - 1) < 1e-6, 'Surface control requires a full-weight evaluated contact at its canonical frame')
     return samples[0]['position']
 
-def renderer(bpy,scene,bake,loaded,contact_report,requested):
+
+def renderer(bpy, scene, bake, loaded, contact_report, requested, *, contact_provider=None):
     """Read actual evaluated world geometry after the native contact solver."""
-    result=[]
-    for p,event,control,e,mesh,local,revision in rows(bake,requested):
-        require(p['name'] in loaded,'Interactive carrier not loaded')
-        root=loaded[p['name']][1]
-        obs=[o for o in [root,*root.children_recursive] if o.type=='MESH' and o.get('studio_fabrication_content_sha256')==e['content_sha256']]
-        require(len(obs)==1,'Interactive carrier mesh missing or ambiguous')
-        scene.frame_set(local+1);bpy.context.view_layer.update()
-        point=sample_contact(contact_report,event,local);ob=obs[0]
-        require(not ob.hide_render and not root.hide_render,'Interactive carrier hidden at contact')
-        dg=bpy.context.evaluated_depsgraph_get();ev=ob.evaluated_get(dg);me=ev.to_mesh()
+    provider = contact_provider if contact_provider is not None else contact_report
+    result = []
+    for p, event, control, e, mesh, local, revision in rows(bake, requested):
+        require(p['name'] in loaded, 'Interactive carrier not loaded')
+        root = loaded[p['name']][1]
+        obs = [o for o in [root, *root.children_recursive] if o.type == 'MESH' and o.get('studio_fabrication_content_sha256') == e['content_sha256']]
+        require(len(obs) == 1, 'Interactive carrier mesh missing or ambiguous')
+        scene.frame_set(local + 1); bpy.context.view_layer.update()
+        point = sample_contact(provider, event, local); ob = obs[0]
+        require(not ob.hide_render and not root.hide_render, 'Interactive carrier hidden at contact')
+        dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); me = ev.to_mesh()
         try:
-            mapping=e['mappings'][control['mapping']];faces=mapping['triangles'];surface=mapping['surface']
-            require(len(me.polygons)==len(mesh['faces']),'Interactive evaluated topology differs')
-            hits=[]
+            mapping = e['mappings'][control['mapping']]; faces = mapping['triangles']; surface = mapping['surface']
+            require(len(me.polygons) == len(mesh['faces']), 'Interactive evaluated topology differs')
+            hits = []
             for face in faces:
-                poly=me.polygons[face];require(list(poly.vertices)==mesh['faces'][face],'Interactive triangle identity changed')
-                tri=[list(ev.matrix_world@me.vertices[i].co) for i in poly.vertices]
-                uv=local_uv(e,mesh,face,surface);hit=project(point,tri,uv)
-                hits.append((hit['distance'],face,tri,uv))
-            _,face,tri,uv=min(hits,key=lambda r:(r[0],r[1]))
-            hit=check_hit(control,point,tri,uv)
-            result.append({'instance':p['name'],'revision':revision,'event':event['id'],'frame':event['frame'],'local_frame':local,'face':face,'triangle':tri,'contact':point,'hit':hit,'response_frame':event['frame']+event['delay'],'response_event':event['response_event']})
-        finally:ev.to_mesh_clear()
+                poly = me.polygons[face]; require(list(poly.vertices) == mesh['faces'][face], 'Interactive triangle identity changed')
+                tri = [list(ev.matrix_world @ me.vertices[i].co) for i in poly.vertices]
+                uv = local_uv(e, mesh, face, surface); hit = project(point, tri, uv)
+                hits.append((hit['distance'], face, tri, uv))
+            _, face, tri, uv = min(hits, key=lambda r: (r[0], r[1]))
+            hit = check_hit(control, point, tri, uv)
+            result.append({'instance': p['name'], 'revision': revision, 'event': event['id'], 'frame': event['frame'], 'local_frame': local, 'face': face, 'triangle': tri, 'contact': point, 'hit': hit, 'response_frame': event['frame'] + event['delay'], 'response_event': event['response_event']})
+        finally:
+            ev.to_mesh_clear()
     return result
 
-def verify_render(bake,report):
-    length=len(bake['frames']);requested=report.get('still_frames')
-    if requested is None:requested=range(*report.get('rendered_frame_range',[0,length]))
-    expected=rows(bake,set(requested));actual=report.get('fabricated_interactions',[])
-    require(len(expected)==len(actual),'Missing or unexpected native surface interaction evidence')
+
+def verify_render(bake, report, *, contact_provider=None, contact_verifier=None):
+    length = len(bake['frames']); requested = report.get('still_frames')
+    if requested is None:
+        requested = range(*report.get('rendered_frame_range', [0, length]))
+    expected = rows(bake, set(requested)); actual = report.get('fabricated_interactions', [])
+    require(len(expected) == len(actual), 'Missing or unexpected native surface interaction evidence')
+    provider = contact_provider
     if expected:
-        require(bool(bake.get('contact_craft')),'Interactive carrier requires authored native Contact Craft')
-        from rigging_engine.contact_craft import validate_report
-        validate_report(bake,report)
-    for args,r in zip(expected,actual):
-        p,event,control,e,mesh,local,revision=args
-        require(all(r.get(k)==v for k,v in {'instance':p['name'],'revision':revision,'event':event['id'],'frame':event['frame'],'local_frame':local,'response_frame':event['frame']+event['delay'],'response_event':event['response_event']}.items()),'Surface interaction identity or timing changed')
-        point=sample_contact(report.get('contact_craft',{}),event,local);require(r['contact']==point,'Contact receipt differs from evaluated actor anchor')
-        mapping=e['mappings'][control['mapping']];face=r['face']
-        require(type(face) is int and face in mapping['triangles'],'Contact not on declared component')
-        hit=check_hit(control,point,r['triangle'],local_uv(e,mesh,face,mapping['surface']))
-        require(r['hit']==hit,'Contact geometry receipt differs')
+        if provider is None:
+            if 'contact_anchors' in report:
+                anchors = validate_contact_anchors(report['contact_anchors'])
+                provider = AnchorContactProvider(anchors)
+            elif 'contact_anchors' in bake:
+                anchors = validate_contact_anchors(bake['contact_anchors'])
+                provider = AnchorContactProvider(anchors)
+            elif 'contact_samples' in report:
+                provider = ReportContactProvider(report['contact_samples'])
+            else:
+                adapter_key = _adapter_contact_key()
+                require(bool(adapter_key and bake.get(adapter_key)), 'Interactive carrier requires world-space contact_anchors or an injected ContactProvider')
+                verifier = contact_verifier or _adapter_contact_validator()
+                if callable(verifier):
+                    verifier(bake, report)
+                provider = ReportContactProvider(report.get(adapter_key, {}))
+        elif callable(contact_verifier):
+            contact_verifier(bake, report)
+    for args, r in zip(expected, actual):
+        p, event, control, e, mesh, local, revision = args
+        require(all(r.get(k) == v for k, v in {'instance': p['name'], 'revision': revision, 'event': event['id'], 'frame': event['frame'], 'local_frame': local, 'response_frame': event['frame'] + event['delay'], 'response_event': event['response_event']}.items()), 'Surface interaction identity or timing changed')
+        point = sample_contact(provider, event, local); require(r['contact'] == point, 'Contact receipt differs from evaluated actor anchor')
+        mapping = e['mappings'][control['mapping']]; face = r['face']
+        require(type(face) is int and face in mapping['triangles'], 'Contact not on declared component')
+        hit = check_hit(control, point, r['triangle'], local_uv(e, mesh, face, mapping['surface']))
+        require(r['hit'] == hit, 'Contact geometry receipt differs')

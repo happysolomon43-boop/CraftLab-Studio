@@ -6,7 +6,7 @@ from PIL import Image,ImageColor
 import cv2
 from reference_engine.common import read,write,digest,identifier
 from character_engine import library as lib
-from character_engine.import_obj import convert
+from studio_core.obj_import import load_obj_mesh as convert
 from . import images
 need=images.need
 
@@ -20,7 +20,7 @@ def build(recipe,output):
     with tempfile.TemporaryDirectory(dir=out.parent) as t:
         d=Path(t)/'work';d.mkdir();patch.save(d/'reference_patch.png');item.setdefault('name','visual_component');identifier(item['name'])
         if 'mesh'in item:
-            need(item.get('part') in lib.G.PARTS,'Custom mesh needs valid part');fp=images.local(p.parent,item['mesh']);g=convert(fp,item.pop('axes','blender'));write(d/'mesh.json',g);item['mesh']='mesh.json'
+            need(item.get('part') in lib.G.PARTS,'Custom mesh needs valid part');fp=images.local(p.parent,item['mesh']);g=convert(fp,axis_map=item.pop('axes','blender'));write(d/'mesh.json',g);item['mesh']='mesh.json'
         else:need('axes' not in item,'Axes only apply to OBJ mesh')
         if 'geometry_asset' in item:
             from physics_engine.assets import get as get_geometry
