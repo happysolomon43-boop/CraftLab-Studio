@@ -444,8 +444,22 @@ def assemble(bpy, plan, base):
         for key, value in row['properties'].items():
             ob[key] = value
         bevel_m = float(row['properties'].get('studio_bevel_m', 0.0) or 0.0)
-        if bevel_m > 0.0 and hasattr(ob, 'modifiers'):
+        dedicated_uv = bool(row['properties'].get('studio_dedicated_uv', False))
+        if (bevel_m > 0.0 or dedicated_uv) and hasattr(ob, 'data') and ob.data is not None:
             ob.data = ob.data.copy()
+        if dedicated_uv and hasattr(ob.data, 'uv_layers') and not ob.data.uv_layers:
+            uv_layer = ob.data.uv_layers.new(name='UVMap')
+            for poly in ob.data.polygons:
+                nx, ny, nz = (abs(v) for v in poly.normal)
+                for li in poly.loop_indices:
+                    co = ob.data.vertices[ob.data.loops[li].vertex_index].co
+                    if nz >= nx and nz >= ny:
+                        uv_layer.data[li].uv = (co.x, co.y)
+                    elif nx >= ny:
+                        uv_layer.data[li].uv = (co.y, co.z)
+                    else:
+                        uv_layer.data[li].uv = (co.x, co.z)
+        if bevel_m > 0.0 and hasattr(ob, 'modifiers'):
             bev = ob.modifiers.new('StudioPromoteBevel', 'BEVEL')
             bev.width = bevel_m
             bev.segments = 2

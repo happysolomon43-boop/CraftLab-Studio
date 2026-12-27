@@ -343,9 +343,15 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         for p in (dressing or {}).get('placements', ()):
             if p.get('instanced') and p['layer'] == 'W4':
                 continue
-            sup_layer = str((p.get('support') or {}).get('layer', ''))
-            # Flat horizontal contact-shadow quads match flat W1 slabs to exact 0.002 m.
+            if str(p.get('grammar', '')) in ('beam_hang', 'wall_grid'):
+                continue
+            sup = p.get('support') or {}
+            sup_layer = str(sup.get('layer', ''))
+            # Flat horizontal contact-shadow quads match upward-facing flat W1 slabs to exact 0.002 m.
             if sup_layer not in ('W1', 'W1_SHELL'):
+                continue
+            sup_normal = sup.get('normal')
+            if sup_normal is not None and float(sup_normal[2]) < 0.9:
                 continue
             g = p.get('grounding') or {}
             rad = float(g.get('contact_shadow_radius_m', 0.0))
@@ -354,6 +360,12 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
                 hw = max(0.01, min(rad, float(size[0]) * 0.45))
                 hl = max(0.01, min(rad, float(size[1]) * 0.45))
                 zone = plan.zone_at(p['pos_m'], p.get('zone_id'))
+                pos_z = float(p['pos_m'][2])
+                zone_match = [z for z in plan.zones if z['id'] == zone]
+                if zone_match and not any(abs(pos_z - float(z.get('z_min_m', 0.0))) < 0.01 for z in zone_match):
+                    continue
+                if not zone_match and abs(pos_z) > 0.01:
+                    continue
                 _quad_decal(f"W5.cs.{p['id']}", p['pos_m'], p['yaw_rad'], hw, hl, decal_mat, zone, p['id'])
         for idx, mark in enumerate((dressing or {}).get('contact_marks', ())):
             pos = mark['pos_m']

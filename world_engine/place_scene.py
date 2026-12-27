@@ -433,6 +433,145 @@ def _props(job, solved, frame, notes):
     return out
 
 
+def segment_openings_and_props(points, walls, used_indices, tol=0.05, *,
+                               cell_m=0.15, prop_cell_m=0.25, min_wall_points=40, min_prop_points=10):
+    """Detect candidate openings (doors/windows) in dense walls and foreground prop clusters.
+
+    All returned items are strictly tagged ``'inferred'`` with ``source='auto_segment'``.
+    They never earn ``'observed'`` without calibrated manual/multi-view verification.
+    """
+    from collections import deque
+
+    openings, props = [], []
+    pts = np.asarray(points, float)
+    if len(pts) == 0:
+        return openings, props
+
+    # 1. Detect rectangular voids inside dense wall planes.
+    for k, wall in enumerate(walls):
+        members = np.asarray(wall['members'], int)
+        if len(members) < min_wall_points:
+            continue
+        u = np.asarray(wall['u'], float)
+        wpts = pts[members]
+        s_vals = wpts[:, :2] @ u
+        z_vals = wpts[:, 2]
+        s0, s1 = float(wall['s'][0]), float(wall['s'][1])
+        z0, z1 = 0.0, float(wall['top'])
+        ns = int(math.floor((s1 - s0) / cell_m))
+        nz = int(math.floor((z1 - z0) / cell_m))
+        if ns < 6 or nz < 6:
+            continue
+        occ = np.zeros((nz, ns), dtype=bool)
+        si = np.clip(((s_vals - s0) / cell_m).astype(int), 0, ns - 1)
+        zi = np.clip(((z_vals - z0) / cell_m).astype(int), 0, nz - 1)
+        occ[zi, si] = True
+        empty = ~occ
+        visited = np.zeros_like(empty)
+        oid = 0
+        for rz in range(nz):
+            for rs in range(ns):
+                if not empty[rz, rs] or visited[rz, rs]:
+                    continue
+                q = deque([(rz, rs)])
+                visited[rz, rs] = True
+                comp = []
+                while q:
+                    cz, cs = q.popleft()
+                    comp.append((cz, cs))
+                    for dz, ds in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nz_i, ns_i = cz + dz, cs + ds
+                        if 0 <= nz_i < nz and 0 <= ns_i < ns and empty[nz_i, ns_i] and not visited[nz_i, ns_i]:
+                            visited[nz_i, ns_i] = True
+                            q.append((nz_i, ns_i))
+                zs = [c[0] for c in comp]
+                ss = [c[1] for c in comp]
+                z_lo, z_hi = min(zs), max(zs)
+                s_lo, s_hi = min(ss), max(ss)
+                # Require solid wall framing on left, right, and top.
+                if s_lo == 0 or s_hi == ns - 1 or z_hi == nz - 1:
+                    continue
+                width = (s_hi - s_lo + 1) * cell_m
+                height = (z_hi - z_lo + 1) * cell_m
+                bottom = z0 + z_lo * cell_m
+                center = s0 + (s_lo + s_hi + 1) * 0.5 * cell_m - s0
+                fill_ratio = len(comp) / float((z_hi - z_lo + 1) * (s_hi - s_lo + 1))
+                if fill_ratio < 0.7:
+                    continue
+                if bottom <= 0.15 + 1e-6 and 0.6 <= width <= 2.4 and 1.7 <= height <= 2.6:
+                    kind = 'door'
+                    bottom = 0.0
+                elif bottom >= 0.45 and 0.4 <= width <= 3.5 and 0.4 <= height <= 2.4:
+                    kind = 'window'
+                else:
+                    continue
+                openings.append({
+                    'id': f'auto_wall_{k}_{kind}_{oid}',
+                    'wall': f'wall_{k}',
+                    'kind': kind,
+                    'tag': 'inferred',
+                    'source': 'auto_segment',
+                    'center_m': round(float(center), 4),
+                    'width_m': round(float(width), 4),
+                    'bottom_m': round(float(bottom), 4),
+                    'height_m': round(float(height), 4),
+                    'confidence': round(float(fill_ratio), 3),
+                })
+                oid += 1
+
+    # 2. Cluster remaining off-plane points into candidate prop boxes.
+    mask = np.ones(len(pts), dtype=bool)
+    if len(used_indices):
+        mask[np.asarray(used_indices, int)] = False
+    rem = pts[mask]
+    rem = rem[rem[:, 2] > max(2.0 * tol, 0.05)]
+    if len(rem) >= min_prop_points:
+        keys = np.floor(rem / prop_cell_m).astype(int)
+        buckets = {}
+        for idx, k in enumerate(map(tuple, keys)):
+            buckets.setdefault(k, []).append(idx)
+        seen = set()
+        pid = 0
+        for key in sorted(buckets):
+            if key in seen:
+                continue
+            q = deque([key])
+            seen.add(key)
+            members = []
+            while q:
+                cur = q.popleft()
+                members.extend(buckets[cur])
+                cx, cy, cz = cur
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        for dz in (-1, 0, 1):
+                            nk = (cx + dx, cy + dy, cz + dz)
+                            if nk in buckets and nk not in seen:
+                                seen.add(nk)
+                                q.append(nk)
+            if len(members) < min_prop_points:
+                continue
+            cpts = rem[members]
+            lo, hi = cpts.min(axis=0), cpts.max(axis=0)
+            span = hi - lo
+            if float(max(span[0], span[1])) < 0.1 or float(span[2]) < 0.1:
+                continue
+            center = np.array([(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5, lo[2]])
+            props.append({
+                'id': f'auto_prop_{pid}',
+                'label': f'auto_prop_{pid}',
+                'hero': False,
+                'tag': 'inferred',
+                'source': 'auto_segment',
+                'pos_m': _round(center),
+                'width_m': round(float(max(span[0], span[1])), 3),
+                'height_m': round(float(span[2]), 3),
+                'point_count': len(members),
+            })
+            pid += 1
+    return openings, props
+
+
 # ---- step 5 ---------------------------------------------------------------------
 def inventory(job, views, solved, frame, coverage):
     """Segment an aligned solve into floor, walls, surfaces, ceiling, openings and props."""
@@ -484,6 +623,16 @@ def inventory(job, views, solved, frame, coverage):
 
     base['openings'] = _openings(job, solved, walls, frame, notes)
     base['props'] = _props(job, solved, frame, notes)
+    if job.get('auto_segment', False):
+        used_idx = np.concatenate(used)
+        auto_open, auto_props = segment_openings_and_props(points, walls, used_idx, tol)
+        manual_walls = {(o['wall'], round(o['center_m'], 1)) for o in base['openings']}
+        for o in auto_open:
+            if (o['wall'], round(o['center_m'], 1)) not in manual_walls:
+                base['openings'].append(o)
+        if auto_open or auto_props:
+            notes.append(f'Auto-segmented {len(auto_open)} candidate opening(s) and {len(auto_props)} prop cluster(s) as inferred.')
+        base['props'].extend(auto_props)
     base['mode'] = 'measured'
     base['support_radius_m'] = round(support_radius(points), 4)
     if not base['walls']:

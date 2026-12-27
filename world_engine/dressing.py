@@ -258,7 +258,8 @@ class _Context:
                 if corner is None or abs(corner[0] - height) > GROUND_TOLERANCE_M:
                     return None
         tag = self.bvh.tags[index]
-        return height, {'layer': tag['layer'], 'object': tag.get('object')}, tag.get('zone_id'), self.bvh.normal[index]
+        n = self.bvh.normal[index]
+        return height, {'layer': tag['layer'], 'object': tag.get('object'), 'normal': [round(float(v), 4) for v in n]}, tag.get('zone_id'), n
 
     def blocked(self, placement, state, on_path=False, bedded=False):
         """The reason a placement is unusable, or None."""
@@ -566,7 +567,9 @@ def _wall_grid(rule, context, state):
             index = context.bvh.hits(face + normal * 0.05, -normal, 0.1)[0][1]
             tag = context.bvh.tags[index]
             position = face - normal * gaps[0] + normal * (size[1] / 2) - np.array([0, 0, size[2] / 2])
-            record = rule.record(item, scale, size, position, yaw, {'layer': tag['layer'], 'object': tag.get('object')},
+            record = rule.record(item, scale, size, position, yaw,
+                                 {'layer': tag['layer'], 'object': tag.get('object'),
+                                  'normal': [round(float(v), 4) for v in normal]},
                                  tag.get('zone_id'))
         rule.place(record, context, state)
 
@@ -592,7 +595,8 @@ def _beam_hang(rule, context, state):
             if bottom - floor >= clearance - 1e-9:
                 tag = context.bvh.tags[above[0][1]]
                 record = rule.record(item, scale, size, (x, y, bottom), rule.rng.uniform(-math.pi, math.pi),
-                                     {'layer': tag['layer'], 'object': tag.get('object')}, tag.get('zone_id'))
+                                     {'layer': tag['layer'], 'object': tag.get('object'), 'normal': [0.0, 0.0, -1.0]},
+                                     tag.get('zone_id'))
                 record.update(anchor_m=[x, y, round(ceiling, 6)], drop_m=round(length, 6))
         rule.place(record, context, state)
 
