@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-15 — Forma parity suite and Forma retirement
-- **Next Active:** `P05` — retire `bounce/render/creatures.py` and box/ellipsoid outfits (needs native replacements), then phase exit verification
+- **Last Completed:** `P05` MI-16 — live verification of native publication, construction, foundation runtime and UV-seam capture
+- **Next Active:** `P05` — donor-intake CLI verb, then retire `bounce/render/creatures.py` and box/ellipsoid outfits (needs native replacements) and run phase exit verification
 - **Active Sub-Step:** `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
-- **Open Blockers:** `creatures.py` is still the only bug-creature builder (`bounce/render/sets.py`); `character_engine/geometry.py` procedural parts still have callers
+- **Open Blockers:** `creatures.py` is still the only bug-creature builder (`bounce/render/sets.py`); `character_engine/geometry.py` procedural parts still have callers; real-Starter rig test needs the private resource
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -74,6 +74,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-13 (`P05.3` consolidation): eight legacy sculpt modules moved into `modeling/sculpt_pipeline/` (`recipe`, `foundation`, `assembly`, `native_edit`, `recipe_scene`, `rig_contract`, `rig_scene`, `body`, `rungs`); `sculpt_blender.py` name collision resolved; all importers rewritten | `modeling/sculpt_pipeline/`, importers | patch 14 gate: compile, no stale reference, imports, targeted tests with no new failure | Departure from plan: a package instead of one file, so code moves unchanged. CC0 base-mesh fitting still needs approved base assets |
 | 2026-12-27 | `P05` | MI-14 (`P05.4` part): UV-seam vertices are split on capture and normals welded across them; `surface.atlas` packs interlocked true-shape charts (no stretch, 1px bleed) instead of the fixed grid | `modeling/uv_seams.py`, `uv_pack.py`, `surface.py`, `modeling/native_blender.py`, `sculpt_pipeline/{native_edit,recipe,foundation}.py`, `tests/assets/test_{uv_pack,uv_seams,surface_atlas}.py` | patch 15 gate (skipped if run with --skip-tests): new tests must pass, related tests no new failure; live Blender capture unverified | Departure from plan: packer is a separate pure module because `uv_bake.py` needs Blender. Foundation editing refuses seamed records |
 | 2026-12-27 | `P05` | MI-15 (`P05.4`): froze 7 Forma reference meshes and proved `construction_modelkit` parity (volume and surface distance within 0.5%, watertight), then deleted `vendor/forma/`, `modeling/{authoring,backend,publication,worker,smoke}.py` and the `visual model*` verbs. Jointed GLB props are still published by `visual sculpt-assembly` | `tests/assets/test_forma_parity.py`, `tests/assets/fixtures/forma_parity.json`, `tests/assets/test_modeling.py`, `visual_asset_studio.py`, `production_studio.py`, `production_engine/{editions,cache}.py`, `studio_registry/catalog.py`, docs | `bpy` 5.3.1: `test_forma_parity` 9/9 (includes a negative control and a sandboxed build); with modeling, CLI, cache, layer-DAG, capability and performance tests: 89 ran, 2 skip, PASS. Also fixed the MI-14 `test_surface_atlas` input shape | Removed kernel-only tests and the director-recipe test with their modules |
+| 2026-12-27 | `P05` | MI-16: ran the native modules that had not been run against MI-8, and verified UV-seam capture/publication on a real seamed cube | `tests/assets/test_uv_seams_live.py` | `bpy` 5.3.1 behind a host-only `blender` command with anti-aliasing off (not a standalone Blender install): `test_native_publication` 3/3, `test_direct_construction` 5/5, `test_native_foundation_runtime` 8 ran, 1 skip (private Starter), `test_uv_seams_live` 2/2 | No production code changes needed |
 ---
 
 ## Optional `M1` Proof Film Refreshes
