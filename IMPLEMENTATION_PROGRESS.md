@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07.2` MI-1 — navmesh and path_transform
-- **Next Active:** `P07.2` — `terrain_env.py`, then `layout`/`crowd` trim and `height_route` retirement
-- **Active Sub-Step:** `P07` in progress; `P07.1` done
+- **Last Completed:** `P07.2` MI-2 — terrain, rocks, foliage, weathering, vistas
+- **Next Active:** `P07.2` — `layout`/`crowd` trim and `height_route` retirement, then `P07.3`
+- **Active Sub-Step:** `P07.2` layout/crowd trim
 - **Open Blockers:** Standalone Blender absent (checks use the `bpy` 5.3.1 module). The studs compiler now lives in `world_engine/legacy_studs.py`; it moves to `roblox_adapter/` with the reader rewire in `P07.3`
 - **Last Updated (UTC):** 2026-12-27
 
@@ -63,6 +63,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P06` | MI-2 completion & cleanup: added `emission_track` + `metallic_map`/`roughness_map` PBR wiring in `surfaces.py`/`blender_backend.py`, optional `check_geometry`/`uv_bake` post-export hooks in `cad_adapter.py`, dart/pleat/grain shaping + post-drape seam weld (`1e-4 m`) + `verify_zero_penetration` in `native_garment.py`, deleted obsolete `character_engine/import_obj.py`, removed stray `assets/avatars_classic/tmpql38p7e4` from git, + 3 P06 hardening tests | `fabrication_engine/{surfaces,blender_backend,cad_adapter}.py`, `rigging_engine/native_garment.py`, `character_engine/import_obj.py` (deleted), `tests/assets/test_p06_hardsurface_props_garments_stylized.py`, `IMPLEMENTATION_PROGRESS.md` | 8 suites green (`core` 305/3s, `docs_contracts` 10, `editorial_audio` 117, `rig_motion_fx` 78/2s, `worlds_look` 145/2s, `tests_contact_craft` 41, `tests_starter` 26, `tests/assets` 582/73s); `test_p06` `17/17`; `test_layer_dag` `8/8`; `rg` `contact_craft`/`import_obj`/`use_smooth=False` `0` hits; `scan-leaks rrs` `0` hits / `2,945` files; immutable diff `0` B | Live Blender `5.x+` `bpy` gates pending host w/ Blender; ready for `P07` |
 | 2026-12-27 | `P07` | `P07.1`: new metric `world-shell/v2` compiler (stacked openings, per-level walls, one slab per zone, six roof kinds, stairs with headroom cutouts, balconies, zones, kit bays, lights, links, replayable record); epistemic enum is now `observed/stated/inferred/authored`; `forms.py` box/triplanar/seam-sweep UVs; studs compiler moved unchanged to `legacy_studs.py` | `world_engine/{architecture,solids,legacy_studs,forms,reconstruction,video_reconstruction}.py`, `tests/worlds_look/test_world_shell.py` | `bpy` 5.3.1: `test_world_shell` 17/17; with legacy world, content, authoring, video, feature and layer-DAG suites 101 PASS; house render inspected | Old published sets with `estimated` still replay. `inspect()` takes a record path until `world_assembly.json` exists (`P07.3`) |
 | 2026-12-27 | `P07` | `P07.2` MI-1: `navmesh.py` (from the owner's draft) with `world-route/v2`; fixed route legs floating over dips, closed doors being walked through without `door_id`, stair headroom unchecked, exact start/goal; batched ground and capsule queries; `path_transform` moved to `motion_engine/timeline.py` | `world_engine/navmesh.py`, `motion_engine/{timeline,runtime}.py`, `physics_engine/runtime.py`, `tests/worlds_look/test_world_{navmesh,paths}.py` | `test_world_navmesh` `9/9`, `test_world_paths`, `test_world_shell`, `test_layer_dag`: PASS; `80k`-triangle terrain graph `67 s` to `1.9 s` | Stairs stay walkable as geometry and are labelled `stair`; `terrain_env`, layout/crowd trim next |
+| 2026-12-27 | `P07` | `P07.2` MI-2: `terrain_env.py` (from the owner's draft) with heightfields, erosion, talus, road/river carving, scatter; added rock and foliage families, leaf-card textures, W5 decals clipped to real triangles 2 mm proud, W6 ridge/skyline/treeline, sky and mist. Fixed: a road reshaped terrain anywhere on the map (now bounded by `max_cut_reach_m`) | `world_engine/terrain_env.py`, `tests/worlds_look/test_terrain_env.py` | `test_terrain_env` `17/17`; Cycles render inspected (`bpy` 5.3.1) | Blender objects for these records come in `P07.4` |
 
 ---
 
