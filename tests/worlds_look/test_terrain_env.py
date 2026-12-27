@@ -248,5 +248,43 @@ class Vistas(unittest.TestCase):
                 T.build_vista_layer({**self.SPEC, 'sky': sky})
 
 
+class BuildingKeepOutTest(unittest.TestCase):
+    """Scattered rocks and plants must never grow through anything built."""
+
+    def setUp(self):
+        self.field = T.build_heightmap(
+            {'schema': T.TERRAIN_SCHEMA, 'width': 64, 'height': 64, 'cell_size_m': 0.5, 'z_scale_m': 0.1,
+             'base_z_m': -0.12, 'origin_xy_m': [-11, -12], 'source': {'kind': 'procedural', 'feature_m': 8}}, 3)
+
+    def placed(self, field, **extra):
+        points = T.scatter_points(field, {'count': 600, 'min_spacing_m': 0.6, **extra}, 5)
+        return np.array([p['pos_m'][:2] for p in points])
+
+    def gap(self, xy, x0, y0, x1, y1):
+        dx = np.maximum(np.maximum(x0 - xy[:, 0], xy[:, 0] - x1), 0)
+        dy = np.maximum(np.maximum(y0 - xy[:, 1], xy[:, 1] - y1), 0)
+        return float(np.hypot(dx, dy).min())
+
+    def test_building_and_kit_pieces_are_kept_clear(self):
+        shell = architecture.compile_shell(house())
+        fence = {'vertices': [[12, -5, 0], [14, -5, 0], [14, -4.8, 1], [12, -4.8, 1]]}
+        self.assertEqual(self.gap(self.placed(self.field), -0.1, -0.1, 9.1, 7.1), 0.0)
+        reserved = self.field.reserve(T.building_footprints(shell, [fence]))
+        xy = self.placed(reserved)
+        self.assertGreater(len(xy), 100)
+        self.assertGreater(self.gap(xy, -0.1, -0.1, 9.1, 7.1), 0.3)
+        self.assertGreater(self.gap(xy, 12, -5, 14, -4.8), 0.3)
+        wide = self.placed(reserved, body_radius_m=1.0, scale_range=[1.0, 1.5])
+        self.assertGreater(self.gap(wide, -0.1, -0.1, 9.1, 7.1), 1.8)
+        self.assertEqual(self.field.keep_out, [], 'the original field is left alone')
+        self.assertEqual(reserved.heights.tobytes(), self.field.heights.tobytes())
+
+    def test_a_basement_reserves_nothing_above_it(self):
+        cellar = {'levels': [{'id': 'cellar', 'z_base_m': -4.0, 'clear_height_m': 2.5,
+                              'outline_m': [[5, -10], [15, -10], [15, -5], [5, -5]]}]}
+        self.assertEqual(T.building_footprints(cellar, ground=self.field), [])
+        self.assertEqual(len(T.building_footprints(cellar)), 1)
+
+
 if __name__ == '__main__':
     unittest.main()

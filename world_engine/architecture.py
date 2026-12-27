@@ -754,7 +754,8 @@ class _Shell:
             evidence['forms'] = self.forms
         return {'schema': SCHEMA, 'name': self.name, 'units': 'metres', 'up': 'Z', 'bounds_m': list(self.bounds),
                 'levels': [{'id': v['id'], 'z_base_m': v['z'], 'clear_height_m': v['clear'],
-                            'slab_thickness_m': v['slab']} for v in self.levels.values()],
+                            'slab_thickness_m': v['slab'], 'outline_m': [list(p) for p in v['outline']]}
+                           for v in self.levels.values()],
                 'materials': self.materials, 'objects': self.objects, 'openings': self.openings,
                 'links': self.links, 'zones': zones, 'kit_bays': bays, 'lights': lights, 'evidence': evidence}
 
@@ -777,10 +778,29 @@ def record(spec, kits=None):
     return {'recipe': copy.deepcopy(spec), 'evidence': compile_shell(spec, kits)['evidence']}
 
 
-def inspect(path, kits=None):
-    """Replay-check a shell record on disk."""
-    path = Path(path)
-    stored = json.loads(path.read_text(encoding='utf-8'))
+def inspect(path, kits=None, *, assembly_path=None):
+    """Replay-check a shell record, a ``world_assembly.json``, or a registered world name."""
+    if assembly_path is not None:
+        target = Path(assembly_path)
+    else:
+        target = Path(path)
+        if not target.exists():
+            from production_engine import world_library
+            resolved = world_library.resolve_world(str(path))
+            require(resolved is not None, f'Unknown world or missing shell record: {path}')
+            return {'name': resolved.manifest.get('world_id', str(path)),
+                    'world_id': resolved.manifest.get('world_id'),
+                    'schema': resolved.manifest.get('schema'),
+                    'manifest_sha256': hashlib.sha256(resolved.manifest_path.read_bytes()).hexdigest(),
+                    'paths': {k: str(v) for k, v in sorted(resolved.paths.items())},
+                    'zones': list(resolved.manifest.get('zones', []))}
+    stored = json.loads(target.read_text(encoding='utf-8'))
+    if stored.get('schema') == 'world-assembly/v1' or ('world_id' in stored and 'layers' in stored and 'recipe' not in stored):
+        return {'name': stored.get('world_id', target.stem),
+                'world_id': stored.get('world_id'),
+                'schema': stored.get('schema'),
+                'manifest_sha256': hashlib.sha256(target.read_bytes()).hexdigest(),
+                'zones': list(stored.get('zones', []))}
     shell = validate(stored, kits)
     return {'name': shell['name'], 'evidence': shell['evidence'],
-            'record_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+            'record_sha256': hashlib.sha256(target.read_bytes()).hexdigest()}

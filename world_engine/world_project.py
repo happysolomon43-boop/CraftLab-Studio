@@ -62,14 +62,19 @@ def build_inputs(path):
     kit_meshes = {name: load(mesh) for name, mesh in data.get('kit_meshes', {}).items()}
     shell = compile_shell(load(data['shell']), kits) if 'shell' in data else None
 
+    if terrain is not None:           # nothing may be scattered through a floor, wall or kit piece
+        terrain = terrain.reserve(terrain_env.building_footprints(
+            shell, _placed_kits(shell, kits, kit_meshes), ground=terrain))
+
     scatters = []
     for kind, build in (('rocks', terrain_env.build_rock_family), ('foliage', terrain_env.build_foliage_family)):
         for index, raw in enumerate(data.get(kind, [])):
             row = fields(raw, ('id', 'family', 'scatter'), label=f'{kind} entry')
             require(terrain is not None, f'{kind} are scattered on terrain; add a terrain block')
-            points = terrain_env.scatter_points(terrain, row['scatter'], seed + 1 + index)
-            scatters.append({'id': identifier(row['id']), 'family': build(row['family'], seed + 101 + index),
-                             'points': points})
+            family = build(row['family'], seed + 101 + index)
+            points = terrain_env.scatter_points(
+                terrain, {'body_radius_m': terrain_env.family_radius(family), **row['scatter']}, seed + 1 + index)
+            scatters.append({'id': identifier(row['id']), 'family': family, 'points': points})
 
     heroes = []
     for raw in data.get('heroes', []):

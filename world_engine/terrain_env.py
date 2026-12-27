@@ -94,15 +94,29 @@ class TerrainField:
         n = np.stack([-dx, -dy, np.ones(len(xy))], axis=1)
         return n / np.linalg.norm(n, axis=1, keepdims=True)
 
-    def excluded(self, xy, margin=0.0):
-        """Whether each point lies in a road, path or water corridor."""
+    def excluded(self, xy, margin=0.0, body=0.0):
+        """Whether each point lies in a corridor (road, path, water) or a reserved footprint.
+
+        ``body`` is the reach of whatever is being placed. It widens footprints
+        only, so a crown may overhang a road but never enters a wall.
+        """
         xy = np.asarray(xy, float).reshape(-1, 2)
         out = np.zeros(len(xy), bool)
         for volume in self.keep_out:
-            line = np.asarray(volume['polyline_m'], float)
+            if 'polygon_m' in volume:
+                ring = np.asarray(volume['polygon_m'], float)
+                out |= _in_polygon(xy, ring)
+                line, extra = np.vstack([ring, ring[:1]]), margin + body
+            else:
+                line, extra = np.asarray(volume['polyline_m'], float), margin
             distance, _ = _to_polyline(xy, line)
-            out |= distance <= volume['radius_m'] + margin
+            out |= distance <= volume['radius_m'] + extra
         return out
+
+    def reserve(self, volumes):
+        """A copy of the terrain with extra keep-out volumes; heights are shared, not reshaped."""
+        return TerrainField(self.heights, self.cell, self.origin, list(self.keep_out) + list(volumes), self.water,
+                            list(self.splines), self.spec_sha256, self.seed, dict(self.masks))
 
     def water_depth(self):
         return np.where(np.isnan(self.water), 0.0, np.maximum(self.water - self.heights, 0.0))
@@ -561,10 +575,45 @@ def carve_splines(field_, splines):
 
 
 # ---- placement -------------------------------------------------------------
+def _in_polygon(points, ring):
+    x, y = points[:, 0], points[:, 1]
+    inside = np.zeros(len(points), bool)
+    for (ax, ay), (bx, by) in zip(ring, np.roll(ring, -1, axis=0)):
+        if ay != by:
+            inside ^= ((ay > y) != (by > y)) & (x < ax + (y - ay) * (bx - ax) / (by - ay))
+    return inside
+
+
+def building_footprints(shell=None, kit_instances=(), margin_m=0.3, ground=None):
+    """Keep-out volumes for everything built, so nothing is scattered through floors or walls.
+
+    With ``ground`` (the terrain), levels wholly underground reserve nothing above them.
+    """
+    margin = float(number(margin_m, 0.0, 20.0, 'margin_m'))
+    volumes = []
+    for level in (shell or {}).get('levels', ()):
+        if ground is not None and \
+                level['z_base_m'] + level['clear_height_m'] <= float(ground.sample(level['outline_m']).min()):
+            continue
+        volumes.append({'id': f"building.{level['id']}", 'kind': 'building',
+                        'polygon_m': [[float(v) for v in p] for p in level['outline_m']], 'radius_m': margin})
+    for index, mesh in enumerate(kit_instances):
+        v = np.asarray(mesh['vertices'], float)
+        (x0, y0), (x1, y1) = v[:, :2].min(0).tolist(), v[:, :2].max(0).tolist()
+        volumes.append({'id': f'kit.{index:04d}', 'kind': 'building',
+                        'polygon_m': [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'radius_m': margin})
+    return volumes
+def family_radius(family):
+    """How far the widest variant of a mesh family reaches from its origin, in metres."""
+    return round(max(float(np.linalg.norm(np.asarray(m['vertices'], float)[:, :2], axis=1).max())
+                     for m in family), 4)
+
+
 def scatter_points(field_, spec, seed):
     """Deterministic Poisson-disk placement on the terrain that never enters a corridor."""
     fields(spec, ('count', 'min_spacing_m'),
-           ('variants', 'scale_range', 'max_slope_deg', 'height_range_m', 'moisture_range', 'clearance_m', 'tints'),
+           ('variants', 'scale_range', 'max_slope_deg', 'height_range_m', 'moisture_range', 'clearance_m', 'tints',
+            'body_radius_m'),
            'scatter')
     count = integer(spec['count'], 1, 200_000, 'count')
     spacing = float(number(spec['min_spacing_m'], 0.02, 1000, 'min_spacing_m'))
@@ -574,6 +623,7 @@ def scatter_points(field_, spec, seed):
     require(scale[0] <= scale[1], 'scale_range is reversed')
     slope = float(number(spec.get('max_slope_deg', 35), 0, 90, 'max_slope_deg'))
     clearance = float(number(spec.get('clearance_m', 0.0), 0, 100, 'clearance_m'))
+    body = float(number(spec.get('body_radius_m', 0.0), 0, 100, 'body_radius_m')) * scale[1]
     height = vector(spec.get('height_range_m', [-1e6, 1e6]), 2, -1e6, 1e6, 'height_range_m')
     moisture = vector(spec.get('moisture_range', [0.0, 1.0]), 2, 0, 1, 'moisture_range')
     rng = np.random.default_rng(_seed(seed))
@@ -587,7 +637,7 @@ def scatter_points(field_, spec, seed):
         xy = np.column_stack([x0 + rng.random(batch) * (x1 - x0), y0 + rng.random(batch) * (y1 - y0)])
         draws = rng.random((batch, 4))
         z = field_.sample(xy)
-        ok = (z >= height[0]) & (z <= height[1]) & ~field_.excluded(xy, clearance)
+        ok = (z >= height[0]) & (z <= height[1]) & ~field_.excluded(xy, clearance, body)
         ok &= np.degrees(np.arccos(np.clip(field_.normals(xy)[:, 2], -1, 1))) <= slope
         damp = field_.sample(xy, field_.masks['moisture'])
         ok &= (damp >= moisture[0]) & (damp <= moisture[1]) & (field_.sample(xy, wet) <= 0.0)
