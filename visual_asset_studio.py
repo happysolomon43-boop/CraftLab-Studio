@@ -41,6 +41,9 @@ def main(argv=None):
     q=s.add_parser('sculpt-assembly');q.add_argument('recipe')
     q=s.add_parser('sculpt-rig');q.add_argument('recipe');q.add_argument('--validate-only',action='store_true')
     q=s.add_parser('donor-repair',help='repair a donor mesh from a reviewed recipe into a new .blend');q.add_argument('asset');q.add_argument('recipe');q.add_argument('output')
+    q=s.add_parser('asset-scaffold',help='copy a .blend into the canonical MASTER_<id> collections');q.add_argument('blend');q.add_argument('asset_id');q.add_argument('output')
+    q=s.add_parser('sculpt-brush',help='apply grab/inflate/crease/smooth strokes into a new .blend');q.add_argument('blend');q.add_argument('strokes');q.add_argument('output')
+    q=s.add_parser('asset-rung',help='produce and record S0-S5 gate evidence');q.add_argument('directory');q.add_argument('asset_id');q.add_argument('rung');q.add_argument('--subject-graph',required=True);q.add_argument('--blend');q.add_argument('--poses');q.add_argument('--detail',action='append',default=[]);q.add_argument('--resolution',type=int,default=768);q.add_argument('--samples',type=int,default=32,help='shaded render samples')
     q=s.add_parser('native-sculpt');q.add_argument('blend');q.add_argument('recipe')
     q=s.add_parser('sculpt');q.add_argument('recipe');q.add_argument('--editable-blend',action='store_true')
     q=s.add_parser('smoke');q.add_argument('--out',default='verification/visual_assets_render');q.add_argument('--cpu',action='store_true')
@@ -129,6 +132,11 @@ def main(argv=None):
     elif c=='donor-repair':
         from visual_asset_engine.modeling.donor_repair_host import repair_donor
         r=repair_donor(a.asset,a.recipe,a.output)
+    elif c in ('asset-scaffold','sculpt-brush','asset-rung'):
+        from visual_asset_engine.modeling.sculpt_pipeline import rung_host
+        if c=='asset-scaffold':r=rung_host.scaffold(a.blend,a.asset_id,a.output)
+        elif c=='sculpt-brush':r=rung_host.sculpt_brush(a.blend,a.strokes,a.output)
+        else:r=rung_host.submit(a.directory,a.asset_id,a.rung,subject_graph=a.subject_graph,blend=a.blend,poses=a.poses,detail=a.detail,resolution=a.resolution,samples=a.samples)
     elif c=='native-sculpt':
         from visual_asset_engine.modeling.native_host import author
         r=author(a.blend,a.recipe)
@@ -155,7 +163,8 @@ def main(argv=None):
     else:
         from visual_asset_engine.turnaround import render
         r=render(a.asset,a.output,a.cpu)
-    print(json.dumps(r if isinstance(r,dict) else {'path':str(r)},indent=2));return 0
+    print(json.dumps(r if isinstance(r,dict) else {'path':str(r)},indent=2))
+    return 3 if c=='asset-rung' and not r['passed'] else 0
 if __name__=='__main__':
     print('DEPRECATED: Use `python3 production_studio.py asset ...` (legacy shim retained until P12).',file=sys.stderr)
     try:sys.exit(main())

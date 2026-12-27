@@ -217,3 +217,20 @@ Use [Native mesh and articulated asset authoring](NATIVE_AUTHORING.md) for signe
 ### Content-bearing resources and environmental reconstruction
 
 Use external geometry as a possible foundation, not as the source of arbitrary story-specific lettering or imagery. Compose original surface artwork, actual cast-consistent photographs and display states through `VISUAL_FABRICATION.md`; compare donor geometry against the intended surface, material slots, UVs, interaction and camera. For static translating reference footage, `ENVIRONMENT_ATELIER.md` documents local feature/camera estimation, planar and nonplanar surface candidates, verified fitting and constrained dressing. Source metadata and reconstruction candidates are not installed assets. Publish compatible local geometry and its content before binding the exact revision, instance/mount and interval; inspect the actual picture.
+
+## Asset rungs S0–S5
+
+Each rung is recorded in `<asset_dir>/rung_manifest.json`, one step at a time. The command produces the evidence itself from the `.blend` (geometry check, clay views, UV audit, Identity Bible sheet, pose clearance); it does not accept report files. Failed gates exit with code 3 and do not advance.
+
+```
+python3 visual_asset_studio.py asset-scaffold model.blend hero hero_filed.blend
+python3 visual_asset_studio.py sculpt-brush hero_filed.blend strokes.json hero_v2.blend
+python3 visual_asset_studio.py asset-rung assets/hero hero S0 --subject-graph graph.json
+python3 visual_asset_studio.py asset-rung assets/hero hero S1 --subject-graph graph.json --blend hero_v2.blend
+```
+
+- `asset-scaffold` files loose objects under `MASTER_<id>` (`REF`, `BODY`, `WARDROBE`, `HAIR`, `RIG`, `EXPORT`).
+- `strokes.json`: `{"schema":"studio-sculpt-strokes/v1","strokes":[{"object":"torso","kind":"inflate","center":[0,0,1],"radius":0.2,"strength":0.01}]}`. Kinds: `grab` (needs `delta`), `inflate`, `crease`, `smooth`. Coordinates are object-local.
+- SubjectGraph `part_id` names matching object names set each object's geometry role for the check.
+- S4 adds `--detail <object>` (repeatable) for the close-up; without it the top quarter is framed.
+- S5 needs `--poses poses.json`: `{"schema":"studio-rung-poses/v1","poses":[{"name":"bend","bones":{"chest":[30,0,0]}}]}` (degrees). A pose fails if it does not deform the mesh or makes separate parts newly intersect; self-intersection inside one mesh is not tested.
