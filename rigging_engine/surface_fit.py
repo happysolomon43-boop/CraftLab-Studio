@@ -5,8 +5,8 @@ midpoints and face centres against consistently oriented surface normals.
 This is not a watertight inside/outside classifier or a cloth simulator.
 """
 import numpy as np
-from visual_asset_engine.modeling.native_edit import geometry
-from visual_asset_engine.modeling.foundation import number, need, fields, quantize
+from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import number, need, fields, quantize
 from studio_core.types import token
 
 MAX_PAIRS = 8_000_000

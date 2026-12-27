@@ -61,13 +61,13 @@ def compile_recipe(root,d):
                 require(not set(c)&{'vertices','faces','bevel','modifiers'},'Edited geometry owns its topology; no inline mesh, bevel or modifiers')
                 edit_path=edit_paths[0];inputs.add(c[edit_path]);recipe=read(file(root,c[edit_path]))
                 if edit_path=='foundation':
-                    from visual_asset_engine.modeling.foundation import evaluate,validate_source
+                    from visual_asset_engine.modeling.sculpt_pipeline.foundation import evaluate, validate_source
                     result=evaluate(recipe)
                     if 'foundation_source' in c:
                         inputs.add(c['foundation_source']);validate_source(recipe,read(file(root,c['foundation_source'])),c.get('foundation_part'),c.get('foundation_metres_per_stud'))
                 else:
                     from rigging_engine.surface_fit import fit
-                    from visual_asset_engine.modeling.native_edit import geometry
+                    from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
                     body=next((a for a in out if a['id']==c['surface_body']),None);require(body is not None and body['kind']=='mesh','Surface fitting requires a preceding explicit mesh body');require(not body.get('bevel',0) and not body.get('modifiers'),'Surface fitting requires evaluated body geometry without pending bevel or modifiers')
                     require(STAGES.index(body.get('stage','structure'))<=STAGES.index(c.get('stage','structure')),'Body must be built by garment stage')
                     require(not body.get('parent') and not c.get('parent') and all(v==0 for a in (body,c) for v in a.get('position',[0,0,0])+a.get('rotation',[0,0,0])),'Surface fit inputs must share an untransformed coordinate space')

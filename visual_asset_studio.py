@@ -80,7 +80,7 @@ def main(argv=None):
     elif c=='foundation-extract':
         from pathlib import Path
         from reference_engine.common import read,write,digest
-        from visual_asset_engine.modeling.foundation import avatar_geometry
+        from visual_asset_engine.modeling.sculpt_pipeline.foundation import avatar_geometry
         out=Path(a.output);source=Path(a.source);before=digest(source);g=avatar_geometry(read(source),a.part,a.metres_per_stud)
         if before!=digest(source):raise ValueError('Foundation source changed while reading')
         if out.exists() or out.is_symlink():raise ValueError('Choose a new output file')
@@ -103,7 +103,7 @@ def main(argv=None):
         from pathlib import Path
         from reference_engine.common import read,write
         if c=='foundation-edit':
-            from visual_asset_engine.modeling.foundation import evaluate as operation
+            from visual_asset_engine.modeling.sculpt_pipeline.foundation import evaluate as operation
         elif c=='foundation-transfer':
             from visual_asset_engine.modeling.topology_transfer import transfer as operation
         elif c=='surface-fit-poses':
@@ -114,11 +114,11 @@ def main(argv=None):
         if out.exists() or out.is_symlink():raise ValueError('Choose a new output file')
         write(out,result);r={'status':'evaluated_geometry_only','output':str(out),'evidence':result['evidence'],'native_verified':False}
     elif c=='sculpt-assembly':
-        from visual_asset_engine.modeling.sculpt_assembly import publish
+        from visual_asset_engine.modeling.sculpt_pipeline.assembly import publish
         r=publish(a.recipe)
     elif c=='sculpt-rig':
         if a.validate_only:
-            from rigging_engine.sculpt_authoring import evaluate_recipe,validate_base
+            from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import evaluate_recipe, validate_base
             from reference_engine.common import read
             spec=read(a.recipe);_,evidence=evaluate_recipe(spec);validate_base(spec)
             r={'status':'recipe_validated_only','evidence':evidence,'blender_executed':False,'published':False}
@@ -129,7 +129,7 @@ def main(argv=None):
         from visual_asset_engine.modeling.native_host import author
         r=author(a.blend,a.recipe)
     elif c=='sculpt':
-        from visual_asset_engine.modeling.sculpt import publish
+        from visual_asset_engine.modeling.sculpt_pipeline.recipe import publish
         r=publish(a.recipe,a.editable_blend)
     elif c=='model':
         from visual_asset_engine.modeling import publish

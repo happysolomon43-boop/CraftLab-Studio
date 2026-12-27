@@ -69,13 +69,13 @@ def _validate_directory(d,name):
         info=inspect_glb(d/'model.glb')
         validate_model(m,info)
     if 'sculpt_evidence.json' in actual:
-        from visual_asset_engine.modeling.sculpt import validate_publication
+        from visual_asset_engine.modeling.sculpt_pipeline.recipe import validate_publication
         validate_publication(d,m)
     if 'sculpt_assembly_evidence.json' in actual:
-        from visual_asset_engine.modeling.sculpt_assembly import validate_publication
+        from visual_asset_engine.modeling.sculpt_pipeline.assembly import validate_publication
         validate_publication(d,m)
     if 'native_evidence.json' in actual:
-        from visual_asset_engine.modeling.native_edit import validate_publication
+        from visual_asset_engine.modeling.sculpt_pipeline.native_edit import validate_publication
         validate_publication(d,m)
     from fabrication_engine.publication import ATTACHMENTS
     if set(ATTACHMENTS)&set(actual) or any(n.startswith('fabrication_display_') for n in actual):

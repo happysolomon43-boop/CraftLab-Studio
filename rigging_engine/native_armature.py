@@ -86,7 +86,7 @@ def register(name,blend,action,collection,armature,license,author,source,*,sculp
             shutil.copyfile(blend,stage/'model.blend');shutil.copyfile(action,stage/'action.json');validate_action(read(stage/'action.json'))
             names=['model.blend','action.json']
             if sculpt_receipt is not None:
-                from .sculpt_authoring import validate_receipt
+                from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import validate_receipt
                 shutil.copyfile(sculpt_receipt,stage/'sculpt_rig.json');validate_receipt(read(stage/'sculpt_rig.json'),name,read(stage/'action.json'));names.append('sculpt_rig.json')
             if rebind_receipt is not None:
                 shutil.copyfile(rebind_receipt,stage/'rebind_receipt.json');verify_rebind_receipt(read(stage/'rebind_receipt.json'),stage/'model.blend',read(stage/'action.json'),collection,armature);names.append('rebind_receipt.json')
@@ -107,7 +107,7 @@ def get(name):
         if (d/n).is_symlink() or digest(d/n)!=h:raise ValueError('Rig file changed')
     action=validate_action(read(d/'action.json'))
     if 'sculpt_rig.json' in m['files']:
-        from .sculpt_authoring import validate_receipt
+        from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import validate_receipt
         validate_receipt(read(d/'sculpt_rig.json'),name,action)
     if 'rebind_receipt.json' in m['files']:verify_rebind_receipt(read(d/'rebind_receipt.json'),d/'model.blend',action,m['collection'],m['armature'])
     return d,m,action
@@ -193,7 +193,7 @@ def install(bpy,scene,rigs,data,report=None):
         arm=arm[0]
         cache=None
         if 'sculpt_rig.json' in m['files']:
-            from .sculpt_authoring import verify_loaded
+            from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import verify_loaded
             measured=verify_loaded(bpy,objects,arm,read(d/'sculpt_rig.json'))
         elif 'rebind_receipt.json' in m['files']:
             from .foundation_native import capture

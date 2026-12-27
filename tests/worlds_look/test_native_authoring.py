@@ -3,8 +3,8 @@ import copy, tempfile, unittest, math
 from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT,read,write,digest
-from visual_asset_engine.modeling import native_edit,sculpt,sculpt_assembly
-from rigging_engine import sculpt_authoring
+from visual_asset_engine.modeling.sculpt_pipeline import native_edit; from visual_asset_engine.modeling.sculpt_pipeline import recipe as sculpt; from visual_asset_engine.modeling.sculpt_pipeline import assembly as sculpt_assembly
+from visual_asset_engine.modeling.sculpt_pipeline import rig_contract as sculpt_authoring
 from physics_engine import assets
 from director_engine.creative import atelier, requirements, render_evidence
 from production_engine import cache

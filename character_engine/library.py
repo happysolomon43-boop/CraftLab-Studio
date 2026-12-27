@@ -89,7 +89,7 @@ def components(items,category,data,stage,root,s,head_fit=None):
             a=head_fit.mesh(a) if head_fit and part=='Head' else a
             if 'fit_surface' in item:
                 from rigging_engine.surface_fit import fit
-                from visual_asset_engine.modeling.foundation import fields,normals
+                from visual_asset_engine.modeling.sculpt_pipeline.foundation import fields, normals
                 cfg=item['fit_surface'];fields(cfg,('clearance','maximum'),('iterations',));body=data['parts'][part]
                 def geom(mesh):return {'vertices':mesh['verts'],'faces':mesh['faces'],'uvs':mesh['uvs']}
                 fitted=fit({'schema':'studio-surface-fit/v1','body':geom(body),'garment':geom(a),**cfg});g=fitted['geometry'];a.update(verts=g['vertices'],uvs=g['uvs'],normals=normals(np.asarray(g['vertices'],float),g['faces']).tolist(),surface_fit_evidence=fitted['evidence'])
@@ -157,7 +157,7 @@ def build(recipe_path):
             base=asset(r['base']);raw=read(base/'avatar.json');need('root_height' not in raw,'Identity base must be unscaled native R6');s=G.shape(r.get('proportions',{}));shutil.copytree(base,stage);data=G.reshape(raw,s);data['base_avatar']=base.name;data['proportions']=s
             need(isinstance(r.get('keep_base_accessories',False),bool),'keep_base_accessories must be boolean');data['accessories']=data['accessories'] if r.get('keep_base_accessories',False) else []
             if 'body_sculpt' in r:
-                from .body_sculpt import apply as sculpt_body
+                from visual_asset_engine.modeling.sculpt_pipeline.body import apply as sculpt_body
                 need(isinstance(r['body_sculpt'],dict),'Body sculpt recipe must be an object')
                 need(r['body_sculpt'].get('base_sha256')==digest(base/'avatar.json'),'Body sculpt base revision differs from selected source')
                 need('atelier' not in r or r['atelier'].get('body_style')=='custom','Native body sculpt cannot be replaced by a calibrated Starter foundation')

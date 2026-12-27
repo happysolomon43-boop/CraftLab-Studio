@@ -121,6 +121,6 @@ def publish(recipe_path,editable_blend=False):
             from reference_engine.common import ROOT
             executable=settings.blender_exe()
             from blender_runtime import run_native
-            run_native([executable,'-b','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',str(ROOT/'visual_asset_engine/modeling/sculpt_blender.py'),'--',str(d/'sculpt_geometry.json'),str(d/'sculpt_source.blend')],check=True,timeout=180)
+            run_native([executable,'-b','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',str(ROOT/'visual_asset_engine/modeling/sculpt_pipeline/recipe_scene.py'),'--',str(d/'sculpt_geometry.json'),str(d/'sculpt_source.blend')],check=True,timeout=180)
             extras.append(d/'sculpt_source.blend')
         return assets.register(obj,spec['asset'],spec['license'],spec['source'],spec['author'],'sculpt',spec['studs_per_unit'],extras=extras)

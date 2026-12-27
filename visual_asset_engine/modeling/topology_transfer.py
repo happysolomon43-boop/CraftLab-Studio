@@ -3,8 +3,8 @@ Barycentric correspondence is verified against source surfaces and a distance bo
 This does not create the target topology, certify a UV unwrap, or transfer controls.
 """
 import numpy as np
-from .foundation import fields, need, number, validate_attributes, quantize
-from .native_edit import geometry
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import fields, need, number, validate_attributes, quantize
+from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
 from studio_core.types import token
 from rigging_engine.surface_fit import closest, MAX_PAIRS
 

@@ -8,8 +8,8 @@ import copy
 import math
 import numpy as np
 from studio_core.types import token
-from .native_edit import geometry
-from .sculpt import vector, topology
+from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
+from visual_asset_engine.modeling.sculpt_pipeline.recipe import vector, topology
 
 MAX_VERTICES = 200_000
 MAX_TRIANGLES = 400_000
@@ -224,10 +224,10 @@ def validate_source(recipe, source, part=None, metres_per_stud=None):
     elif isinstance(source,dict) and set(source)=={'vertices','faces','uvs'}:
         base=geometry(source);attrs={}
     elif isinstance(source,dict) and set(source)=={'recipe','evidence','samples'}:
-        from rigging_engine.sculpt_authoring import evaluate_recipe
+        from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import evaluate_recipe
         base,e=evaluate_recipe(source['recipe']);need(e==source['evidence'],'Sculpt rig source evidence mismatch');attrs={k:source['recipe'][k] for k in ('weights','shapes')}
     elif isinstance(source,dict) and 'after' in source:
-        from .native_edit import validate
+        from visual_asset_engine.modeling.sculpt_pipeline.native_edit import validate
         base,_=validate(source);attrs={}
     else:raise ValueError('Unsupported portable foundation source; extract a reviewed geometry record')
     need(base==geometry(recipe['base']),'Foundation recipe does not consume exact source geometry')

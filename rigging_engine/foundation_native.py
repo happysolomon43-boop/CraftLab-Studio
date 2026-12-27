@@ -4,7 +4,7 @@ All edits are in object-local coordinates. A sculpt is not a new rig calibration
 import math
 import re
 from studio_core.types import token
-from visual_asset_engine.modeling.foundation import evaluate, fields, need, TOOLS
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import evaluate, fields, need, TOOLS
 
 
 def validate_edits(spec):
@@ -78,7 +78,7 @@ def apply(obj,row):
     obj.data.update();actual=capture(obj)
     for key in ('corner_uvs','corner_vertices','polygon_loops','shape_reference','weights','relative_shapes','materials','polygon_materials','armatures','parent','parent_bone','parent_type','modifiers'):
         need(before[key]==actual[key],'Native foundation edit altered protected attribute: '+key)
-    from visual_asset_engine.modeling.native_edit import geometry
+    from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
     # Blender may re-tessellate quads/ngons after a geometric edit. Native polygon
     # loops (not generated render triangles) define the preserved topology.
     import numpy as np
@@ -124,7 +124,7 @@ def verify_receipts(spec, receipts):
 
 
 def validate_garment_fit(cfg):
-    from visual_asset_engine.modeling.foundation import number
+    from visual_asset_engine.modeling.sculpt_pipeline.foundation import number
     fields(cfg,('body_meshes','clearance','maximum'),('iterations',))
     names=cfg['body_meshes'];need(isinstance(names,list) and 1<=len(names)<=16 and all(isinstance(n,str) and n for n in names) and len(set(names))==len(names),'Select explicit native garment body surfaces')
     number(cfg['clearance'],0,1);number(cfg['maximum'],1e-6,10);n=cfg.get('iterations',4);need(type(n)is int and 1<=n<=16,'Invalid garment fitting budget')
@@ -133,7 +133,7 @@ def validate_garment_fit(cfg):
 
 def evaluated_surface(bpy,objects,coordinate_matrix):
     """Triangulated evaluated surface in the caller's chosen local coordinate frame."""
-    from visual_asset_engine.modeling.native_edit import geometry
+    from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
     dg=bpy.context.evaluated_depsgraph_get();vertices=[];faces=[]
     for obj in objects:
         e=obj.evaluated_get(dg);mesh=e.to_mesh()
@@ -152,7 +152,7 @@ def fit_native_garment(bpy,garment,bodies,cfg):
     bpy.context.view_layer.update();basis=garment.evaluated_get(bpy.context.evaluated_depsgraph_get()).matrix_world.inverted();body=evaluated_surface(bpy,bodies,basis);g=capture(garment)['geometry'];r=fit({'schema':'studio-surface-fit/v1','body':body,'garment':g,**{k:v for k,v in cfg.items() if k!='body_meshes'}})
     for v,co in zip(garment.data.vertices,r['geometry']['vertices']):v.co=co
     garment.data.update()
-    from visual_asset_engine.modeling.foundation import normals
+    from visual_asset_engine.modeling.sculpt_pipeline.foundation import normals
     import numpy as np
     garment.data.normals_split_custom_set_from_vertices(normals(np.asarray(r['geometry']['vertices'],float),r['geometry']['faces']).tolist())
     bpy.context.view_layer.update();actual=capture(garment)['geometry'];need(actual['faces']==r['geometry']['faces'] and all(math.dist(a,b)<=1e-5*max(1.,math.sqrt(sum(x*x for x in b))) for a,b in zip(actual['vertices'],r['geometry']['vertices'])),'Native garment surface write differs from computed fit')
@@ -172,8 +172,8 @@ def portable(snapshot, uv_layer):
     Rig controls, non-deform groups, material graphs and corner attributes remain
     in the native inspection/source; this is not a full native rig migration.
     """
-    from visual_asset_engine.modeling.native_edit import geometry
-    from visual_asset_engine.modeling.foundation import validate_attributes
+    from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
+    from visual_asset_engine.modeling.sculpt_pipeline.foundation import validate_attributes
     g=geometry(snapshot['geometry']);need(token(g)==snapshot['geometry_sha256'],'Native inspection geometry fingerprint differs')
     layers=snapshot['corner_uvs'];need((uv_layer is None and not layers) or uv_layer in layers,'Select an actual source UV layer')
     uvs=layers.get(uv_layer);corners=snapshot['corner_vertices'];triangles=snapshot['triangle_loops'];need(len(triangles)==len(g['faces']) and (uvs is None or len(uvs)==len(corners)),'Invalid native corner correspondence')

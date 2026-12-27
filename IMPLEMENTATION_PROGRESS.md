@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-12 — retopology limits and feature-line transfer, `provenance.exr`
-- **Next Active:** `P05` — `P05.4` Forma parity suite, seam-UV publication; `P05.3` legacy sculpt merge
-- **Active Sub-Step:** none
+- **Last Completed:** `P05` MI-13 — legacy sculpt modules folded into `sculpt_pipeline/`
+- **Next Active:** `P05` — `P05.4` seam-UV publication, Forma parity suite
+- **Active Sub-Step:** none. `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
 - **Open Blockers:** `test_native_publication` and `test_direct_construction` need a standalone Blender executable and have not been run against MI-8 (`bpy` 5.3.1 from PyPI covers in-process live tests)
 - **Last Updated (UTC):** 2026-12-27
 
@@ -71,6 +71,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-10 (`P05.4` part): `uv_bake.py` with angle/material seams, per-material UDIM, fill/overlap/stretch gate, Cycles cage bakes (16-bit PNG) and ray-cast 32-bit EXR displacement | `visual_asset_engine/uv_bake.py`, `tests/assets/test_uv_bake.py` | `test_uv_bake` `7/7` (`bpy` 5.3.1) | Albedo bakes Base Color via emission (DIFFUSE pass blackens metals). `xatlas` backend not added; `surface.py` still uses its OBJ grid packer (runs without Blender) |
 | 2026-12-27 | `P05` | MI-11 (`P05.4` part): split-normal rotation, 3-iteration ARAP, immutable `.glb`/`.blend` donor intake with provenance, transfer restricted by part:layer tags and a 60 degree normal cone | `modeling/{donor_repair,topology_transfer}.py`, `external_library.py`, `rigging_engine/surface_fit.py`, `tests/assets/test_donor_fit_and_transfer.py` | donor, transfer, rigged_foundation and external_library tests: PASS | Kept NumPy rather than BVHTree (transfer runs outside Blender). Donor intake has no CLI verb yet |
 | 2026-12-27 | `P05` | MI-12 (`P05.4` part): retopology to 250k faces (capture budget 300k verts), symmetry switch, reprojection, sharp/crease re-marking; projection writes 4-channel float `provenance.exr` | `rigging_engine/{native_reconstruction,foundation_native}.py`, `modeling/native_edit.py`, `projection.py`, `NATIVE_AUTHORING.md`, `tests/assets/test_retopo_and_provenance.py` | new tests + rigged_foundation, native_authoring, foundation_edit `52` ran, `1` skip, PASS (`bpy` 5.3.1) | `use_mesh_symmetry` now defaults to true per plan; `test_native_foundation_runtime` (needs Blender executable, QuadriFlow on a rig) NOT run. Loop-guide curves not available in Blender QuadriFlow |
+| 2026-12-27 | `P05` | MI-13 (`P05.3` consolidation): eight legacy sculpt modules moved into `modeling/sculpt_pipeline/` (`recipe`, `foundation`, `assembly`, `native_edit`, `recipe_scene`, `rig_contract`, `rig_scene`, `body`, `rungs`); `sculpt_blender.py` name collision resolved; all importers rewritten | `modeling/sculpt_pipeline/`, importers | patch 14 gate: compile, no stale reference, imports, targeted tests with no new failure | Departure from plan: a package instead of one file, so code moves unchanged. CC0 base-mesh fitting still needs approved base assets |
 ---
 
 ## Optional `M1` Proof Film Refreshes

@@ -2,13 +2,13 @@
 import tempfile
 from pathlib import Path
 from reference_engine.common import read, write
-from .sculpt_authoring import evaluate_recipe, validate_receipt, verify_loaded, validate_base
+from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import evaluate_recipe, validate_receipt, verify_loaded, validate_base
 
 
 def author(bpy,recipe):
     from blender_runtime import require_version
     from mathutils import Quaternion
-    from .native_armature import register
+    from rigging_engine.native_armature import register
     require_version(bpy.app.version);spec=read(recipe);g,e=evaluate_recipe(spec);validate_base(spec)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene;coll=bpy.data.collections.new('StudioSculptRig');scene.collection.children.link(coll)

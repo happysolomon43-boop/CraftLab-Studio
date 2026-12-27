@@ -3,8 +3,8 @@ Shared by command-line authoring and the interactive authoring panel.
 """
 import json, math, tempfile
 from pathlib import Path
-from .native_edit import geometry, publish, validate
-from .sculpt import brush
+from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry, publish, validate
+from visual_asset_engine.modeling.sculpt_pipeline.recipe import brush
 from reference_engine.common import read, write, digest
 
 

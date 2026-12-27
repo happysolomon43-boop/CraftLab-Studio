@@ -3,9 +3,9 @@ import copy, tempfile, shutil, unittest, subprocess, sys
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
-from visual_asset_engine.modeling import foundation as F
+from visual_asset_engine.modeling.sculpt_pipeline import foundation as F
 from rigging_engine import surface_fit as S
-from character_engine import body_sculpt, geometry as G, library as L
+from character_engine import geometry as G, library as L; from visual_asset_engine.modeling.sculpt_pipeline import body as body_sculpt
 from visual_asset_engine.construction.recipe import compile_recipe
 from visual_asset_engine.construction import specification
 from reference_engine.common import ROOT, read, write, digest
@@ -44,7 +44,7 @@ class FoundationTests(unittest.TestCase):
         r=recipe();self.assertTrue(F.validate_source(r,r['base']));bad=copy.deepcopy(r['base']);bad['vertices'][3][2]=2
         with self.assertRaisesRegex(ValueError,'exact source'):F.validate_source(r,bad)
     def test_skin_receipt_required_when_source_rig(self):
-        from rigging_engine.sculpt_authoring import evaluate_recipe
+        from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import evaluate_recipe
         raw=read(ROOT/'examples/authoring/sculpt_creature.json');g,e=evaluate_recipe(raw);doc={'recipe':raw,'evidence':e,'samples':[]};r=recipe();r['base']=g;r['attributes']={'weights':raw['weights'],'shapes':raw['shapes']};self.assertTrue(F.validate_source(r,doc));r['attributes'].pop('shapes')
         with self.assertRaisesRegex(ValueError,'discarded'):F.validate_source(r,doc)
     def test_nearest_triangle_surface_fit(self):

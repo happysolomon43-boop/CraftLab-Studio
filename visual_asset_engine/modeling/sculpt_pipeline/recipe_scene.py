@@ -2,7 +2,7 @@
 import json,sys
 from pathlib import Path
 import bpy
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from blender_runtime import require_version
 require_version(bpy.app.version)
 source,output=sys.argv[sys.argv.index('--')+1:]

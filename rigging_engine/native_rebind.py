@@ -6,8 +6,8 @@ is removed or guessed. Native evaluated pose evidence is required.
 """
 import math
 from studio_core.types import token
-from visual_asset_engine.modeling.foundation import fields,need,number
-from visual_asset_engine.modeling.sculpt import vector
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import fields, need, number
+from visual_asset_engine.modeling.sculpt_pipeline.recipe import vector
 from rigging_engine.foundation_native import capture
 from rigging_engine.native_reconstruction import evaluated
 
@@ -47,7 +47,7 @@ def bind(bpy,obj,spec):
     for row in rows[1:]:
         part=bpy.context.scene.objects.get(row['mesh']);need(part is not None and part.type=='MESH','Assembly mesh absent: '+row['mesh']);selected[part.name]=part
     before={}
-    from visual_asset_engine.modeling.native_edit import geometry
+    from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
     for row in rows:
         part=selected[row['mesh']];snap=capture(part);before[part.name]=snap
         need(snap['geometry_sha256']==row['geometry_sha256'],'Native rest mesh changed: '+part.name)

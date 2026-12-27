@@ -10,7 +10,7 @@ of arbitrary topology-dependent modifiers. Unsupported channels fail closed.
 import math
 from collections import Counter
 from studio_core.types import token
-from visual_asset_engine.modeling.foundation import fields, need, number
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import fields, need, number
 from rigging_engine.foundation_native import capture
 
 
@@ -95,7 +95,7 @@ def build_topology(bpy,obj,spec):
             need(bpy.ops.object.quadriflow_remesh.poll(),'Native QuadriFlow unavailable')
             need('FINISHED' in bpy.ops.object.quadriflow_remesh(target_faces=spec['target_faces'],seed=spec.get('seed',0),use_mesh_symmetry=spec.get('use_mesh_symmetry',True),use_preserve_sharp=True,use_preserve_boundary=True),'Native QuadriFlow failed')
         m=draft.data;m.calc_loop_triangles();need(3<=len(m.vertices)<=300000 and 1<=len(m.loop_triangles)<=600000,'Native generated topology outside budget')
-        from visual_asset_engine.modeling.native_edit import geometry
+        from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
         if spec.get('reproject'):
             # Pull the generated vertices back onto the source surface.
             vs=[v.co.copy() for v in obj.data.vertices];obj.data.calc_loop_triangles()

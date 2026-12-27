@@ -5,7 +5,7 @@ import math, tempfile
 from pathlib import Path
 from reference_engine.common import read, write, identifier, digest
 from studio_core.types import token
-from .sculpt import vector, topology, obj_text
+from visual_asset_engine.modeling.sculpt_pipeline.recipe import vector, topology, obj_text
 
 
 def geometry(raw, *, legacy_degenerate=()):

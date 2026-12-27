@@ -318,7 +318,7 @@ def transform_static(bpy,raw):
 
 def refine(bpy,target,strokes,normal_policy="preserve"):
     from mathutils import Vector
-    from visual_asset_engine.modeling.sculpt import brush
+    from visual_asset_engine.modeling.sculpt_pipeline.recipe import brush
     objects=by_id(bpy);require(target in objects,'Unknown refinement component');o=objects[target]
     require(o.type=='MESH' and o.data.users==1 and not o.modifiers and not o.constraints and not o.animation_data and not o.vertex_groups and not o.data.shape_keys and not o.children,'Brush supports only a local single-user rigid leaf without dependent native controls')
     parent=o.parent

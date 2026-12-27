@@ -7,7 +7,7 @@ geometry, collision parameters and sampling limitations remain reviewable.
 """
 import math
 from studio_core.types import token
-from visual_asset_engine.modeling.foundation import fields,need,number
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import fields, need, number
 
 
 def validate(spec):

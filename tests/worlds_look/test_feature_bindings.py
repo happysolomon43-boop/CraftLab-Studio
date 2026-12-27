@@ -2,7 +2,7 @@ import copy, math, tempfile, unittest, concurrent.futures
 from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT, read, write, digest
-from visual_asset_engine.modeling import sculpt
+from visual_asset_engine.modeling.sculpt_pipeline import recipe as sculpt
 from physics_engine import assets
 from director_engine.creative import atelier, requirements
 from tests.editorial_audio.test_creative import fixture

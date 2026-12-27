@@ -28,7 +28,7 @@ def author(blend,recipe):
 
 
 def author_rig(recipe):
-    from rigging_engine.sculpt_authoring import evaluate_recipe
+    from visual_asset_engine.modeling.sculpt_pipeline.rig_contract import evaluate_recipe
     p=Path(recipe).resolve(strict=True);evaluate_recipe(read(p))
     with tempfile.TemporaryDirectory(prefix='studio-rig-receipt-') as t:
         out=Path(t)/'receipt.json';args=command();args.insert(1,'--background')

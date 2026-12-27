@@ -5,8 +5,8 @@ claim Blender deformation acceptance.
 import math
 from studio_core.types import token
 from reference_engine.common import identifier, read, digest
-from visual_asset_engine.modeling.native_edit import geometry
-from visual_asset_engine.modeling.sculpt import evaluate, vector, topology
+from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
+from visual_asset_engine.modeling.sculpt_pipeline.recipe import evaluate, vector, topology
 
 
 def evaluate_recipe(spec):
@@ -60,7 +60,7 @@ def evaluate_recipe(spec):
 
 def validate_base(spec):
     if 'base_rig' not in spec:return
-    from .native_armature import get
+    from rigging_engine.native_armature import get
     d,m,_=get(spec['base_rig'])
     if 'sculpt_rig.json' not in m['files'] or digest(d/'manifest.json')!=spec['base_revision']:raise ValueError('Rig migration must name the exact authored base revision')
     previous=read(d/'sculpt_rig.json')['recipe'];old,old_e=evaluate_recipe(previous);new,new_e=evaluate_recipe(spec)

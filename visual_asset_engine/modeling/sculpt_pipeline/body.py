@@ -6,9 +6,9 @@ Coordinates are native part-local X right, Y up, Z depth (not Blender Z up).
 """
 import copy
 import numpy as np
-from visual_asset_engine.modeling.foundation import evaluate, normals, need, fields, subdivide
+from visual_asset_engine.modeling.sculpt_pipeline.foundation import evaluate, normals, need, fields, subdivide
 from studio_core.types import token
-from .geometry import PARTS
+from character_engine.geometry import PARTS
 
 
 def apply(data, spec):

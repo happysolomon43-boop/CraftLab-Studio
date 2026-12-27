@@ -3,8 +3,8 @@ import json, struct, tempfile
 from pathlib import Path
 from reference_engine.common import read,write,identifier
 from studio_core.types import token
-from .native_edit import geometry
-from .sculpt import evaluate,obj_text
+from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry
+from visual_asset_engine.modeling.sculpt_pipeline.recipe import evaluate, obj_text
 
 
 def compile_recipe(spec):
