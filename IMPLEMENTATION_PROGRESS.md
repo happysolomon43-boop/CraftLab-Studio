@@ -5,9 +5,9 @@
 ## Resume Pointer
 
 - **Last Completed:** `P05` MI-26 — rung, brush and Identity Bible commands
-- **Next Active:** `P05` — P05.3 base-mesh fitting, then audit P05.3→P05.1 against the plan and the seven exit assertions
-- **Active Sub-Step:** `P05.3` base-mesh fitting
-- **Open Blockers:** `P05.3` needs an approved CC0 base mesh supplied by the owner to fit; manuals still cite eight commands with no current CLI (listed in `test_cited_commands.py`)
+- **Next Active:** `P05` — P05.3 base-fit Blender worker and `base-fit` command, then live run on the approved base
+- **Active Sub-Step:** `P05.3` base-mesh fitting (core done)
+- **Open Blockers:** None for code. Female base approved by owner 2026-12-27; live fit not yet run; manuals still cite eight commands with no current CLI
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -86,6 +86,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-25 (`P05.1` fixes found in live Blender): builders using `bpy.ops`, `bmesh.ops`/`utils` or `mathutils.bvhtree` were refused; a script could read a module proxy's `_module`; native build crashed on rational fps. `bpy.ops` is now a namespace allowlist | `construction/{sandbox,native}.py`, `tests/assets/test_sandbox.py` | `test_sandbox` PASS; live `bpy` 5.3.1: all cases run, proxy leak and `bpy.ops.text` refused | Full suites not run (owner instruction) |
 | 2026-12-27 | `P05` | MI-26 (`P05.3`): rung gates, brushes and Identity Bible now have commands (`asset-scaffold`, `sculpt-brush`, `asset-rung`); gate evidence is produced from the `.blend` in managed Blender, including a pose-clearance check for S5 | `sculpt_pipeline/{rung_blender,rung_host}.py`, `blender/studio_asset_rung_worker.py`, `visual_asset_studio.py`, `VISUAL_ASSET_README.md`, `tests/assets/test_rung_commands.py` | Live `bpy` 5.3.1 (host-only `blender` shim): scaffold, brush, S0-S5 all pass; Bible sheet inspected | Pose clearance tests new intersections between parts only. Shaded renders are slow on software GPUs (`--samples`) |
 | 2026-12-27 | `P05` | MI-27 rung gates closed: S0 brief + metric height, graph-part coverage, topology audit, wardrobe fit, PBR bakes, expression strip, self-fold pose test | `sculpt_pipeline/{rungs,rung_checks,rung_blender,rung_host}.py` | targeted: rung, sculpt-review and rung-check tests passed before the last two neutral-expression edits; live S0-S4 demo passed after them; suites not run (owner) | P05.3 base-mesh fitting still open |
+| 2026-12-27 | `P05` | MI-28 (`P05.3`): base-fit core for the owner-approved female base (hash-pinned): per-chain fold-free maps, measurement solver, seam/fold/ground verification | `sculpt_pipeline/base_fit.py`, `tests/assets/test_base_fit.py` | `test_base_fit` 10/10 PASS on a synthetic 12-part body (pure NumPy); not run on the real `.blend` | Blender worker and command next |
 
 ---
 
