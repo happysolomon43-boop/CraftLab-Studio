@@ -66,4 +66,3 @@ Published revisions are **immutable**. When repairing an asset:
 3. Explicitly re-bind consuming shots and renew affected rehearsal/preview evidence.
 4. Keep `native_master`, `production_native`, and disposable `export/LOD` derivatives cleanly separated.
 
-*(Note: `vendor/forma/` is quarantined optional GPL-3.0 code excluded from `RRS` editions.)*

@@ -27,8 +27,6 @@ def main(argv=None):
     q=s.add_parser('fabrication-tracks',help='Read exact published functional display schedules');q.add_argument('asset')
     q=s.add_parser('fabrication-migrate',help='Derive a new streamed carrier revision with exact frame equivalence');q.add_argument('asset');q.add_argument('revision',type=int)
     q=s.add_parser('retarget-action',help='Transfer a skeletal action through explicit rest-aware bone and shape correspondence');q.add_argument('source');q.add_argument('target');q.add_argument('mapping');q.add_argument('output')
-    s.add_parser('model-build')
-    q=s.add_parser('model');q.add_argument('recipe')
     q=s.add_parser('foundation-extract');q.add_argument('source');q.add_argument('part');q.add_argument('output');q.add_argument('--metres-per-stud',type=float,required=True)
     s.add_parser('foundation-catalog')
     q=s.add_parser('native-foundation-portable');q.add_argument('inspection');q.add_argument('mesh');q.add_argument('output');q.add_argument('--uv-layer')
@@ -42,7 +40,6 @@ def main(argv=None):
     q=s.add_parser('sculpt-rig');q.add_argument('recipe');q.add_argument('--validate-only',action='store_true')
     q=s.add_parser('native-sculpt');q.add_argument('blend');q.add_argument('recipe')
     q=s.add_parser('sculpt');q.add_argument('recipe');q.add_argument('--editable-blend',action='store_true')
-    q=s.add_parser('model-smoke');q.add_argument('--out',default='verification/modeling_render');q.add_argument('--cpu',action='store_true')
     q=s.add_parser('smoke');q.add_argument('--out',default='verification/visual_assets_render');q.add_argument('--cpu',action='store_true')
     a=p.parse_args(argv);c=a.cmd
     if c.startswith('external-'):
@@ -74,9 +71,6 @@ def main(argv=None):
     elif c=='fabrication-tracks':
         from fabrication_engine.publication import inspect
         e=inspect(a.asset)['evidence'];r={'asset':a.asset,'programs':e.get('functional_tracks',{}),'display_tracks':{k:v['keys'] for k,v in e.get('functional_tracks',{}).items()}}
-    elif c=='model-build':
-        from visual_asset_engine.modeling import build_native
-        r=build_native()
     elif c=='foundation-extract':
         from pathlib import Path
         from reference_engine.common import read,write,digest
@@ -131,12 +125,6 @@ def main(argv=None):
     elif c=='sculpt':
         from visual_asset_engine.modeling.sculpt_pipeline.recipe import publish
         r=publish(a.recipe,a.editable_blend)
-    elif c=='model':
-        from visual_asset_engine.modeling import publish
-        r=publish(a.recipe)
-    elif c=='model-smoke':
-        from visual_asset_engine.modeling.smoke import render
-        r=render(a.out,a.cpu)
     elif c=='register-images':r=images.register(a.recipe)
     elif c=='image-sheet':r=images.sheet(a.name,a.output)
     elif c=='capture':r=images.capture(a.video,a.frame,a.output)

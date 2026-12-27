@@ -24,7 +24,6 @@ Pair this technical guide with [SHOWRUNNER.md](SHOWRUNNER.md) for creative craft
 | `docs/` | 12 specialist craft & engineering manuals routed from `SHOWRUNNER.md`. |
 | `tests/` | 6 consolidated unittest suites (`core`, `assets`, `worlds_look`, `rig_motion_fx`, `editorial_audio`, `docs_contracts`) + `regression_runner.py`. (`tests_contact_craft/` and `tests_starter/` remain at root until P09 `roblox_adapter/` relocation.) |
 | `LICENSES/` | Immutable third-party license/attribution notices (`SculptGL-MIT.txt`, `creative.md`, `Beta-Blox-MIT.md`). |
-| `vendor/forma/` | Quarantined optional GPL-3.0 geometry kernel (excluded from `RRS`, `doctor` required checks, and `cache.py` walks). |
 
 ## 2. Unified 12-Verb CLI (`production_studio.py`)
 

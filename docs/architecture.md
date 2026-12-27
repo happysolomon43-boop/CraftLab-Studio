@@ -73,7 +73,7 @@ Hosts with `<= 8 GiB` enforce `max_workers = 1`. Soft ceiling is `75%`, hard kil
 
 `production_engine/editions.py` classifies files into:
 - **`rrs`** — redistributable core, tests, lockfile, `LICENSES/SculptGL-MIT.txt`, `LICENSES/creative.md`, CC0 Kenney SFX WAVs.
-- **`latest`** — everything in `rrs` plus quarantined optional `vendor/forma/` (GPL-3.0) and BigSoundBank raw WAVs (royalty-free for local commercial use, excluded from raw redistribution).
+- **`latest`** — everything in `rrs` plus BigSoundBank raw WAVs (royalty-free for local commercial use, excluded from raw redistribution).
 - **`private_excluded`** — `.git/`, `wheelhouse/`, `.quarantine/`, `keys.env`, `settings.json`, `assets/cache/`, `private_starter`, `vendor/blender_source/`, `vendor/blender_runtime/`, `__pycache__/`, planning/tracker docs, and demo preview video.
 
 The leak scanner aborts packaging with exit code `3` on any hit.

@@ -163,34 +163,12 @@ The authoring controller supports uniform-background foreground extraction and b
 
 ## Procedural geometry
 
-The Visual Asset Engine uses the bundled Forma Rust geometry kernel for native solid modeling. It shares production identity, placement, animation, material, world and review contracts with other registered geometry. There is no separate modeling application or required MCP server. The package includes a Linux x86-64 library for glibc 2.35 or later. For other hosts or to rebuild it, install Rust 1.82 or later with Cargo and a compatible system linker. The locked Rust dependency sources and their notices are included, so the native build can run offline:
+Procedural solids are built in Blender. There is no separate geometry kernel to compile.
 
-```sh
-python production_studio.py visual model-build
-python production_studio.py doctor
-```
+- [Native construction](STUDIO_CONSTRUCTION.md): declarative component recipes and sandboxed `bpy` builders (boolean, lathe, profile extrusion and swept tubes through `construction_modelkit`), published as native assets.
+- `visual sculpt-assembly`: named components with explicit mesh geometry and declared joints, published as an immutable GLB prop in the ordinary registry.
 
-Use a versioned asset name and retain the original modeling recipe. Example `cabinet_body.json`:
-
-```json
-{
-  "asset": "cabinet_body_v1",
-  "script": "body = box(3,1.5,4) | mat(\"wood\",color=(0.38,0.21,0.12))",
-  "dialect": "pipe",
-  "license": "CC0-1.0",
-  "source": "Original procedural geometry",
-  "author": "Production artist",
-  "studs_per_unit": 1,
-  "category": "furniture"
-}
-```
-
-```sh
-python production_studio.py visual model cabinet_body.json
-python production_studio.py inventory --query cabinet_body_v1
-```
-
-The recipe is evaluated with strict manifold checks in a bounded worker using the native Rust-to-Python interface, with filesystem imports disabled. Inspect the bundled language documentation in `vendor/forma` for supported modeling operations. Publication is transactional and immutable. The registry retains the original recipe, GLB assembly, normalized native mesh, preview, geometry observations, kernel revision and hash. Use a new asset ID for revisions. Imported materials and separate components are retained on the GLB rendering path; R6 accessory reuse consumes the normalized mesh with explicitly authored color and fit. Supply reviewed asset rights/source/author metadata; the geometry kernel's own license is GPL-3.0-or-later (`vendor/forma/LICENSE`). A combined distribution requires appropriate licensing and corresponding-source arrangements.
+Retain the original recipe and use a new asset ID for each revision. Supply reviewed rights, source and author metadata. Inspect the published geometry and any articulation before relying on it.
 
 ### Placement, interaction and articulation
 
@@ -201,18 +179,6 @@ The optional recipe `behavior` contains `capabilities`, `anchors` and `joints`. 
 For independently articulated components, each joint names one unique GLB leaf mesh node and records `pivot` (local studs), unit `axis` and `limits` (degrees, including zero). In a beat prop, `components: {"hinge": [[0,0],[0.8,85]]}` animates a declared `hinge` in beat-local seconds and degrees. Declare and validate joints on the registered asset; a fused mesh is not an articulated assembly. Inspect actual fit and contact, and never treat authoring permission or successful geometry validation as interaction approval.
 
 Character component recipes can use `geometry_asset` in place of a supplied mesh, with an explicit R6 body part, color and fitting parameters. They preserve source geometry provenance and follow the existing identity and wardrobe review process. This is rigid component reuse, not automatic full-body rigging or deformable clothing reconstruction.
-
-Automatic reference direction can propose bounded original static primitive compositions when the native library is available. The proposal is tied to current shot evidence, with an explicit approximation and review requirement; it cannot submit executable modeling code or invent physical permissions. Reuse generated IDs across shots. Review geometry and appearance before approving the production.
-
-### Acceptance
-
-```sh
-cargo test --locked --manifest-path vendor/forma/Cargo.toml -p studio-geometry
-python -m unittest discover -s tests_visual -v
-python production_studio.py visual model-smoke --cpu
-```
-
-The native-modeling acceptance command builds and publishes a synthetic articulated assembly using the compiled kernel, renders four genuine Blender frames, and retains the source asset, bake, render log and frame hashes in an unused output directory. It removes its temporary registration and leaves visual review pending. Missing native code or Blender is an explicit failure, not simulated success. Inspect the rendered articulation, normalization and materials before relying on the new geometry path in a production.
 
 ## Authored graphic surfaces
 

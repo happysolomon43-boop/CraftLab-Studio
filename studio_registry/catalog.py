@@ -87,7 +87,6 @@ WORKFLOWS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
         ("visual sculpt-assembly", ("rights", "component_meshes", "joint_mapping", "sculpt_recipe")),
         ("visual native-sculpt", ("rights", "native_mesh", "native_edit_recipe", "blender")),
         ("reuse-prop", ("matching_registered_prop",)),
-        ("visual model", ("shape_recipe",)),
         ("hull", ("calibrated_silhouettes", "rights")),
     ),
     "fabrication": (

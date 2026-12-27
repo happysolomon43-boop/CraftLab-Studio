@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-14 — split-UV-seam publication and atlas packer
-- **Next Active:** `P05` — `P05.4` Forma parity suite, then Forma retirement
-- **Active Sub-Step:** none. `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
-- **Open Blockers:** `test_native_publication` and `test_direct_construction` need a standalone Blender executable and have not been run against MI-8 (`bpy` 5.3.1 from PyPI covers in-process live tests)
+- **Last Completed:** `P05` MI-15 — Forma parity suite and Forma retirement
+- **Next Active:** `P05` — retire `bounce/render/creatures.py` and box/ellipsoid outfits (needs native replacements), then phase exit verification
+- **Active Sub-Step:** `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
+- **Open Blockers:** `creatures.py` is still the only bug-creature builder (`bounce/render/sets.py`); `character_engine/geometry.py` procedural parts still have callers
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -73,6 +73,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-12 (`P05.4` part): retopology to 250k faces (capture budget 300k verts), symmetry switch, reprojection, sharp/crease re-marking; projection writes 4-channel float `provenance.exr` | `rigging_engine/{native_reconstruction,foundation_native}.py`, `modeling/native_edit.py`, `projection.py`, `NATIVE_AUTHORING.md`, `tests/assets/test_retopo_and_provenance.py` | new tests + rigged_foundation, native_authoring, foundation_edit `52` ran, `1` skip, PASS (`bpy` 5.3.1) | `use_mesh_symmetry` now defaults to true per plan; `test_native_foundation_runtime` (needs Blender executable, QuadriFlow on a rig) NOT run. Loop-guide curves not available in Blender QuadriFlow |
 | 2026-12-27 | `P05` | MI-13 (`P05.3` consolidation): eight legacy sculpt modules moved into `modeling/sculpt_pipeline/` (`recipe`, `foundation`, `assembly`, `native_edit`, `recipe_scene`, `rig_contract`, `rig_scene`, `body`, `rungs`); `sculpt_blender.py` name collision resolved; all importers rewritten | `modeling/sculpt_pipeline/`, importers | patch 14 gate: compile, no stale reference, imports, targeted tests with no new failure | Departure from plan: a package instead of one file, so code moves unchanged. CC0 base-mesh fitting still needs approved base assets |
 | 2026-12-27 | `P05` | MI-14 (`P05.4` part): UV-seam vertices are split on capture and normals welded across them; `surface.atlas` packs interlocked true-shape charts (no stretch, 1px bleed) instead of the fixed grid | `modeling/uv_seams.py`, `uv_pack.py`, `surface.py`, `modeling/native_blender.py`, `sculpt_pipeline/{native_edit,recipe,foundation}.py`, `tests/assets/test_{uv_pack,uv_seams,surface_atlas}.py` | patch 15 gate (skipped if run with --skip-tests): new tests must pass, related tests no new failure; live Blender capture unverified | Departure from plan: packer is a separate pure module because `uv_bake.py` needs Blender. Foundation editing refuses seamed records |
+| 2026-12-27 | `P05` | MI-15 (`P05.4`): froze 7 Forma reference meshes and proved `construction_modelkit` parity (volume and surface distance within 0.5%, watertight), then deleted `vendor/forma/`, `modeling/{authoring,backend,publication,worker,smoke}.py` and the `visual model*` verbs. Jointed GLB props are still published by `visual sculpt-assembly` | `tests/assets/test_forma_parity.py`, `tests/assets/fixtures/forma_parity.json`, `tests/assets/test_modeling.py`, `visual_asset_studio.py`, `production_studio.py`, `production_engine/{editions,cache}.py`, `studio_registry/catalog.py`, docs | `bpy` 5.3.1: `test_forma_parity` 9/9 (includes a negative control and a sandboxed build); with modeling, CLI, cache, layer-DAG, capability and performance tests: 89 ran, 2 skip, PASS. Also fixed the MI-14 `test_surface_atlas` input shape | Removed kernel-only tests and the director-recipe test with their modules |
 ---
 
 ## Optional `M1` Proof Film Refreshes

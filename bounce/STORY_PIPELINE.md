@@ -100,7 +100,7 @@ Choose an installed or manufactured prop by actual geometry, function and conten
 - Have: controller, mug, knife, soda, toothbrush, remote, cookie, pizza_slice, tray (hand);
   lamp, lamp_broken, mud, cookie_jar, plates_broken, plate_stack, pizza_box, nest, night_light,
   console (TV + game), skateboard, bike, swing_set, bleachers, stairs (placed).
-- Author the prop: choose Forma, native sculpt/Blender, compatible managed geometry or `visual fabricate-prop`; publish and inspect dimensions, surfaces, anchors and actual consumer. Use measured attachments for held fabricated objects, not a new hardcoded prop builder.
+- Author the prop: choose native construction, sculpt/Blender, compatible managed geometry or `visual fabricate-prop`; publish and inspect dimensions, surfaces, anchors and actual consumer. Use measured attachments for held fabricated objects, not a new hardcoded prop builder.
 - Keep props off walls by ~0.8 studs (the wall is thick) and above rugs (z 0.1).
 
 ### Using the set: actions

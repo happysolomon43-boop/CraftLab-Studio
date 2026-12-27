@@ -43,7 +43,6 @@ _ALWAYS_EXCLUDED_REL_EXACT = frozenset(
         "examples/demo/demo_preview.mp4",
     }
 )
-_RRS_EXCLUDED_PREFIXES = ("vendor/forma/",)
 _BIGSOUNDBANK_SFX_PREFIXES = (
     "bodyfall_",
     "whoosh_",
@@ -94,8 +93,6 @@ def classify_path(rel_posix: str) -> str:
         return "private_excluded"
     if any(norm.startswith(prefix) or norm == prefix.rstrip("/") for prefix in _ALWAYS_EXCLUDED_REL_PREFIXES):
         return "private_excluded"
-    if any(norm.startswith(prefix) or norm == prefix.rstrip("/") for prefix in _RRS_EXCLUDED_PREFIXES):
-        return "latest"
     if norm.startswith("assets/sfx/") and norm.endswith(".wav"):
         base = parts[-1]
         if any(base.startswith(pfx) for pfx in _BIGSOUNDBANK_SFX_PREFIXES):
@@ -161,8 +158,6 @@ def scan_leaks(
         if "private_starter" in parts or norm.startswith("assets/cache/") or parts[-1] == "keys.env":
             hits.append({"path": norm, "kind": "forbidden_path", "rule": "private_asset_boundary"})
         if bucket == "rrs":
-            if norm.startswith("vendor/forma/"):
-                hits.append({"path": norm, "kind": "forbidden_path", "rule": "gpl_vendor_in_rrs"})
             if norm.startswith("assets/sfx/") and norm.endswith(".wav"):
                 if any(parts[-1].startswith(pfx) for pfx in _BIGSOUNDBANK_SFX_PREFIXES):
                     hits.append({"path": norm, "kind": "forbidden_path", "rule": "bigsoundbank_raw_wav_in_rrs"})

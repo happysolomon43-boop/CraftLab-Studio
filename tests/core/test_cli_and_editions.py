@@ -71,7 +71,6 @@ class CliAndEditionsTests(unittest.TestCase):
 
     def test_edition_classifier_and_leak_scanner_negative_control(self) -> None:
         self.assertEqual(editions.classify_path("LICENSES/creative.md"), "rrs")
-        self.assertEqual(editions.classify_path("vendor/forma/foo.py"), "latest")
         self.assertEqual(editions.classify_path("assets/sfx/bodyfall_0.wav"), "latest")
         self.assertEqual(editions.classify_path("assets/sfx/step_wood.wav"), "rrs")
         self.assertEqual(editions.classify_path("keys.env"), "private_excluded")

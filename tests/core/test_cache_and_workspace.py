@@ -29,10 +29,9 @@ class CacheAndWorkspaceTests(unittest.TestCase):
             with self.assertRaises(PathSafetyError):
                 cache.fingerprint([a, missing], root=root, strict_missing=True)
 
-    def test_warm_cache_check_under_50ms_and_excludes_forma(self):
+    def test_warm_cache_check_under_50ms_and_excludes_assets(self):
         cache.clear_caches()
         inputs = cache.shared_inputs()
-        self.assertFalse(any("vendor/forma" in p.as_posix() for p in inputs))
         self.assertFalse(any(p.is_relative_to(studio_root() / "assets") for p in inputs))
         # Warm cache
         first = cache.shared_signature()

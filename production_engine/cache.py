@@ -161,7 +161,7 @@ def _core_code_files() -> list[Path]:
 
 
 def shared_inputs(plan: dict[str, Any] | None = None) -> list[Path]:
-    """Return scoped code & declared asset inputs without broad assets/ or vendor/forma/ walks."""
+    """Return scoped code & declared asset inputs without broad assets/ or vendor/ walks."""
     files = list(_core_code_files())
     if plan is not None:
         files.extend(managed_inputs(plan))

@@ -1,4 +1,4 @@
-"""Native production modeling contracts and available execution acceptance."""
+"""Managed jointed-GLB prop registry contracts."""
 import json
 import struct
 import tempfile
@@ -9,9 +9,7 @@ from reference_engine.common import ROOT, read, write
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town
 from physics_engine import assets, runtime as physics
-from visual_asset_engine.modeling import publication,backend
-from visual_asset_engine.modeling.geometry import inspect_glb
-from visual_asset_engine.modeling.authoring import recipe as author_recipe
+from visual_asset_engine.modeling.geometry import inspect_glb,tag_components
 from motion_engine import runtime as motion,kinematics as kin
 
 
@@ -27,39 +25,31 @@ def fixture_glb():
     return struct.pack('<4sII',b'glTF',2,28+len(raw)+len(data))+struct.pack('<I4s',len(raw),b'JSON')+raw+struct.pack('<I4s',len(data),b'BIN\0')+data
 
 
-def fixture_result():
-    from PIL import Image
-    import io
-    out=io.BytesIO();Image.new('RGB',(4,4)).save(out,format='PNG')
-    return dict(obj='v 0 0 0\nv 1 0 0\nv 0 1 1\nf 1 2 3\n',glb=list(fixture_glb()),preview=list(out.getvalue()),meters_per_unit=1,observation={})
-
-
 class ModelingTests(unittest.TestCase):
+    """Registry contract for jointed GLB props: joints, contact, navigation and replay."""
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
-        self.lib=self.root/'library';self.kernel=self.root/'kernel';self.kernel.write_bytes(b'fixture')
-        for context in (patch.object(assets,'LIB',self.lib),patch.object(publication,'LIBRARY',self.kernel),patch.object(publication,'construct',return_value=fixture_result())):
-            context.start();self.addCleanup(context.stop)
+        self.lib=self.root/'library'
+        context=patch.object(assets,'LIB',self.lib);context.start();self.addCleanup(context.stop)
         self.p=town()
 
-    def publish(self,behavior=None,**changes):
-        r=dict(asset='test_model',script='test',license='CC0',source='test',author='test',studs_per_unit=2)
-        if behavior is not None:r['behavior']=behavior
-        r.update(changes);path=self.root/'recipe.json';write(path,r);return publication.publish(path)
-
-    def test_empty_recipe(self):
-        with self.assertRaises(ValueError):backend.construct({'script':''})
+    def publish(self,behavior=None,glb=None):
+        source=self.root/'source';source.mkdir(exist_ok=True)
+        obj=source/'model.obj';obj.write_text('v 0 0 0\nv 1 0 0\nv 0 1 1\nf 1 2 3\n')
+        model=source/'model.glb';model.write_bytes(fixture_glb() if glb is None else glb)
+        if glb is None:tag_components(model)
+        return assets.register(obj,'test_model','CC0','test','test','prop',2,extras=[model],behavior=behavior or {},model={'meters_per_unit':1})
 
     def test_publication(self):
         m=self.publish();self.assertEqual(m['size'],[2,2,2]);self.assertEqual(m['schema'],2);self.assertIn('model.glb',m['files']);self.assertEqual(assets.get('test_model')[1],m)
         self.assertEqual(inspect_glb(self.lib/'test_model'/'model.glb')['leaf_mesh_names'],['door'])
         with self.assertRaises(ValueError):self.publish()
-        (self.lib/'test_model'/'recipe.json').write_text('modified')
+        (self.lib/'test_model'/'model.glb').write_bytes(b'modified')
         with self.assertRaises(ValueError):assets.get('test_model')
 
     def test_bad_geometry_not_published(self):
-        with patch.object(publication,'construct',return_value={**fixture_result(),'glb':[1,2]}):
-            with self.assertRaises(ValueError):self.publish()
+        with self.assertRaises(ValueError):self.publish(glb=b'\x01\x02')
         self.assertFalse((self.lib/'test_model').exists())
         with self.assertRaises(ValueError):self.publish({'anchors':{'seat':[0,0,50]}})
         self.assertFalse((self.lib/'test_model').exists())
@@ -101,49 +91,6 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(r[0]['geometry_source']['asset'],'test_model');self.assertEqual(r[0]['part'],'Head')
         from production_engine.inventory import catalog
         rows=[r for r in catalog('test_model') if r['id']=='test_model'];self.assertEqual(len(rows),1);self.assertEqual(rows[0]['kind'],'prop')
-
-    def test_bounded_director_recipe(self):
-        spec={'name':'auto_model_test','approximation':'Visible cube','parts':[{'name':'body','shape':'box','size':[1,2,3],'position':[0,0,1],'color':[.2,.3,.4]}]}
-        r=author_recipe(spec,'Evidence');self.assertEqual(r['script'],'part_body = box(1,2,3) | move(0,0,1) | mat("material_body",color=(0.2,0.3,0.4))')
-        spec['parts'][0]['name']='a);load("file")';self.assertRaises(ValueError,author_recipe,spec,'Evidence')
-
-
-class NativeExecution(unittest.TestCase):
-    @unittest.skipUnless(backend.LIBRARY.is_file(),'Rust geometry library must be built before native acceptance')
-    def test_native_box(self):
-        result=backend.construct({'script':'body = box(2,3,4)','dialect':'pipe'});self.assertTrue(result['ok'])
-        with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/'box.glb';p.write_bytes(bytes(result['glb']));self.assertGreater(inspect_glb(p)['meshes'],0)
-
-    @unittest.skipUnless(backend.LIBRARY.is_file(), 'Rust geometry library must be built before native acceptance')
-    def test_native_director_asset_through_registry_and_scene(self):
-        spec = {'name': 'native_assembly', 'approximation': 'Synthetic cabinet', 'parts': [
-            {'name': 'body', 'shape': 'box', 'size': [2, 2, 2], 'position': [0, 0, 0], 'color': [.2, .4, .7]},
-            {'name': 'door', 'shape': 'box', 'size': [1.8, .15, 1.8], 'position': [0, 1.1, 0], 'color': [.8, .4, .1]},
-        ]}
-        recipe = author_recipe(spec, 'Synthetic test geometry')
-        recipe['behavior'] = {'joints': {'hinge': {
-            'node': 'part_door', 'pivot': [-.9, 1.0125, .1], 'axis': [0, 0, 1], 'limits': [-90, 90],
-        }}}
-        with tempfile.TemporaryDirectory() as tmp, patch.object(assets, 'LIB', Path(tmp) / 'library'):
-            path = Path(tmp) / 'recipe.json'
-            write(path, recipe)
-            manifest = publication.publish(path)
-            asset_dir, _ = assets.get(recipe['asset'])
-            self.assertEqual(manifest['schema'], 2)
-            info = inspect_glb(asset_dir / 'model.glb')
-            self.assertEqual(info['leaf_mesh_names'], ['part_body', 'part_door'])
-            self.assertGreaterEqual(info['materials'], 2)
-            scene = town().anim.Scene('native_assembly', duration=1, set_name='baseplate')
-            prop = assets.resolve(recipe['asset'], 'cabinet', [0, 0, 0])
-            prop['components'] = assets.joint_tracks(prop, {'hinge': [[0, 0], [.9, 90]]}, float, 1)
-            scene.props.append(prop)
-            self.assertEqual(scene.bake(30)['props'][0]['components']['hinge'][-1], [.9, 90])
-
-    @unittest.skipUnless(backend.LIBRARY.is_file(), 'Rust geometry library must be built before native acceptance')
-    def test_invalid_native_recipe_fails_in_worker(self):
-        with self.assertRaisesRegex(RuntimeError, 'nonexistent'):
-            backend.construct({'script': 'body = nonexistent(1)'})
 
 
 _ADAPTER_SNAP = None

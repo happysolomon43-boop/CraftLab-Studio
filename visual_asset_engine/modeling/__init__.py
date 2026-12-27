@@ -1,3 +1,1 @@
-"""Procedural production geometry."""
-from .backend import construct, build_native
-from .publication import publish
+"""Procedural production geometry: construction kits, sculpt pipeline and donor repair."""
