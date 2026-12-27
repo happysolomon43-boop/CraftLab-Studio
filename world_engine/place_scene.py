@@ -1,0 +1,654 @@
+"""Path B steps 5 and 6: the scene inventory and the metric W1/W2 rebuild.
+
+Every element records what backs it. ``observed`` needs calibrated views that
+reproject within :data:`~world_engine.place_solve.REPROJ_GATE_PX` *and* a
+metric scale that was stated rather than guessed. Everything else is
+``inferred`` or ``authored``. Openings and props come only from marks in the job:
+a hole in a sparse point cloud is not evidence of a door.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+
+import numpy as np
+
+from fabrication_engine.contracts import fields, identifier, number, require, vector
+
+from . import place_solve as P
+from .architecture import CLEARANCE, compile_shell
+from .kits_and_assembly import validate_kit_asset
+
+INVENTORY_SCHEMA = 'scene-inventory/v1'
+MAX_WALLS = 16
+MIN_WALL_POINTS = 12
+MIN_BACKED = 8
+MIN_WALL_HEIGHT = 0.6
+MIN_WALL_LENGTH = 0.6
+RUN_GAP = 1.0                  # a longer hole along a line means two different walls
+CORNER_REACH = 0.75            # walls ending this close to their intersection share a corner
+WALL_THICKNESS = 0.2
+CEILING_FROM = 1.9
+KIT_REVEAL = 0.005             # keeps sockets of adjacent bays from meeting at right angles
+
+
+def _seed(text):
+    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], 'big')
+
+
+def tolerance(points):
+    """Planarity tolerance in metres, matched to :func:`place_solve.align`."""
+    span = float(np.ptp(np.quantile(points, [0.01, 0.99], axis=0), axis=0).max())
+    return max(0.03, 0.006 * span)
+
+
+def support_radius(points):
+    return max(0.25, 5 * tolerance(points))
+
+
+def _round(values, digits=4):
+    return [round(float(v), digits) + 0.0 for v in values]
+
+
+# ---- plane finding ------------------------------------------------------------
+def _largest_run(index, along):
+    order = np.argsort(along, kind='stable')
+    cuts = np.nonzero(np.diff(along[order]) > RUN_GAP)[0] + 1
+    return index[max(np.split(order, cuts), key=len)]
+
+
+def _members(xy, z, candidates, normal, offset, tol):
+    hit = candidates[np.abs(xy[candidates] @ normal - offset) <= tol]
+    if len(hit) < MIN_WALL_POINTS:
+        return None
+    along = np.array([normal[1], -normal[0]])
+    hit = _largest_run(hit, xy[hit] @ along)
+    if len(hit) < MIN_WALL_POINTS or np.ptp(z[hit]) < MIN_WALL_HEIGHT or np.ptp(xy[hit] @ along) < MIN_WALL_LENGTH:
+        return None
+    return hit
+
+
+def _fit_line(xy):
+    mean = xy.mean(0)
+    normal = np.linalg.svd(xy - mean, full_matrices=False)[2][1]
+    return normal, float(normal @ mean)
+
+
+def find_walls(points, tol, seed):
+    """Deterministic RANSAC for vertical planes. Returns ``[(normal_xy, offset, indices)]``."""
+    xy, z = points[:, :2], points[:, 2]
+    rng = np.random.default_rng(seed)
+    remaining = np.nonzero(z > 2 * tol)[0]
+    found = []
+    while len(remaining) >= MIN_WALL_POINTS and len(found) < MAX_WALLS:
+        i, j = rng.integers(0, len(remaining), (2, 1500))
+        delta = xy[remaining[j]] - xy[remaining[i]]
+        length = np.linalg.norm(delta, axis=1)
+        keep = length > MIN_WALL_LENGTH / 2
+        if not keep.any():
+            break
+        normals = np.c_[-delta[keep, 1], delta[keep, 0]] / length[keep, None]
+        offsets = np.sum(normals * xy[remaining[i[keep]]], axis=1)
+        counts = np.concatenate([(np.abs(xy[remaining] @ normals[s:s + 200].T - offsets[s:s + 200]) <= tol).sum(0)
+                                 for s in range(0, len(normals), 200)])
+        best = None
+        for c in np.argsort(-counts, kind='stable')[:60]:
+            members = _members(xy, z, remaining, normals[c], offsets[c], tol)
+            if members is None:
+                continue
+            normal, offset = _fit_line(xy[members])
+            refit = _members(xy, z, remaining, normal, offset, tol)
+            best = (normal, offset, refit) if refit is not None else (normals[c], float(offsets[c]), members)
+            break
+        if best is None:
+            break
+        found.append(best)
+        remaining = np.setdiff1d(remaining, best[2])
+    return found
+
+
+def _wall_records(points, solved, tol, seed):
+    centres = np.array([c.centre[:2] for c in solved.cameras.values()])
+    walls = []
+    for normal, offset, members in find_walls(points, tol, seed):
+        if np.median(centres @ normal - offset) < 0:      # the normal points at the cameras
+            normal, offset = -normal, -offset
+        along = np.array([normal[1], -normal[0]])
+        s = points[members, :2] @ along
+        walls.append({'normal': normal, 'u': along, 'offset': float(offset), 's': [float(s.min()), float(s.max())],
+                      'top': float(points[members, 2].max()), 'members': members, 'corner': [False, False]})
+    # Stable ids: by the direction each wall faces, then by where it stands.
+    walls.sort(key=lambda w: (round(math.atan2(w['normal'][1], w['normal'][0]), 2), round(w['offset'], 2)))
+    return walls
+
+
+def join_corners(walls, thickness, tol):
+    """Snap near-meeting walls to their intersection and record a butt joint.
+
+    ``s`` stays the visible face; ``trim`` is how far the built solid runs past
+    (or stops short of) each end so corners close without coplanar faces.
+    """
+    trims = [[0.0, 0.0] for _ in walls]
+    for i, a in enumerate(walls):
+        for j in range(i + 1, len(walls)):
+            b = walls[j]
+            matrix = np.array([a['normal'], b['normal']])
+            if abs(np.linalg.det(matrix)) < 0.3:
+                continue
+            point = np.linalg.solve(matrix, [a['offset'], b['offset']])
+            ends = []
+            for wall in (a, b):
+                s = float(point @ wall['u'])
+                end = int(abs(s - wall['s'][1]) < abs(s - wall['s'][0]))
+                near = abs(s - wall['s'][end]) <= CORNER_REACH
+                through = wall['s'][0] - tol <= s <= wall['s'][1] + tol
+                ends.append((s, end, near, through))
+            (sa, ea, na, ta), (sb, eb, nb, tb) = ends
+            if not ((na or ta) and (nb or tb) and (na or nb)):
+                continue
+            for wall, s, end, near in ((a, sa, ea, na), (b, sb, eb, nb)):
+                if near:
+                    wall['s'][end] = s
+                    wall['corner'][end] = True
+            if na and nb:
+                into_a = a['u'] * (1 if ea == 0 else -1)
+                if b['normal'] @ into_a > 0:      # room corner: A fills the outer square
+                    trims[i][ea] = thickness
+                else:                             # building corner: B stops behind A
+                    trims[j][eb] = -thickness
+    for wall, (start, end) in zip(walls, trims):
+        wall['trim'] = [start, end]
+    return walls
+
+
+def _horizontal(points, used, solved, tol):
+    """Table tops, ledges and the ceiling: well-populated height bands off the walls."""
+    rest = np.setdiff1d(np.nonzero(points[:, 2] > max(0.2, 3 * tol))[0], used)
+    order = rest[np.argsort(points[rest, 2], kind='stable')]
+    z = points[order, 2]
+    camera_top = max(c.centre[2] for c in solved.cameras.values())
+    surfaces, ceiling, start = [], None, 0
+    while start < len(order):
+        stop = int(np.searchsorted(z, z[start] + 2 * tol, side='right'))
+        if stop - start >= MIN_WALL_POINTS:
+            band = order[start:stop]
+            height = float(np.median(points[band, 2]))
+            if _area(points[band, :2]) >= 0.1:
+                if height >= CEILING_FROM and height > camera_top + 0.1:
+                    ceiling = (height, band)
+                else:
+                    surfaces.append((height, band))
+            start = stop
+        else:
+            start += 1
+    return surfaces, ceiling
+
+
+# ---- element records -----------------------------------------------------------
+def _area(xy):
+    from shapely.geometry import MultiPoint
+    return float(MultiPoint(np.asarray(xy, float)).convex_hull.area)
+
+
+def _region(points2d, lift):
+    """Hull of the backed points on a plane: the part that was really seen."""
+    from shapely.geometry import MultiPoint, Polygon
+    if len(points2d) < 3:
+        return [], 0.0
+    hull = MultiPoint(np.asarray(points2d, float)).convex_hull
+    if not isinstance(hull, Polygon):
+        return [], 0.0
+    return [_round(lift(x, y)) for x, y in list(hull.exterior.coords)[:-1]], round(float(hull.area), 4)
+
+
+def _colour(views, solved, index):
+    """Median captured colour (still lit, not delit) of the pixels behind these points."""
+    by_frame = {v.frame_idx: v for v in views}
+    samples = []
+    for i in index:
+        for frame, pixel in solved.pixels[i].items():
+            view = by_frame.get(frame)
+            if view is None or view.image is None or not view.allows(pixel):
+                continue
+            x, y = int(round(pixel[0])), int(round(pixel[1]))
+            if 0 <= y < view.image.shape[0] and 0 <= x < view.image.shape[1]:
+                samples.append(view.image[y, x])
+    if not samples:
+        return None
+    b, g, r = np.median(np.asarray(samples, float), axis=0)
+    return '#%02x%02x%02x' % (round(r), round(g), round(b))
+
+
+def _element(kind, name, index, backed, frame, views, solved, extra):
+    index = [int(i) for i in index]
+    count = int(backed[index].sum()) if index else 0
+    observed = count >= MIN_BACKED and count >= 0.5 * len(index) and frame['scale_tag'] != 'inferred'
+    return {'id': name, 'kind': kind, 'tag': 'observed' if observed else 'inferred', 'support': len(index),
+            'backed': count, 'point_index': index, 'colour': _colour(views, solved, index), **extra}
+
+
+def _plane_extra(points, index, backed, normal, offset, to2d, lift):
+    index = np.asarray(index, int)
+    seen = index[backed[index]] if len(index) else index
+    region, area = _region(to2d(points[seen]), lift) if len(seen) else ([], 0.0)
+    rms = float(np.sqrt(np.mean((points[index] @ normal - offset) ** 2))) if len(index) else 0.0
+    return {'plane': {'normal': _round(normal, 6), 'offset_m': round(float(offset), 5)},
+            'rms_m': round(rms, 5), 'observed_region': region, 'observed_area_m2': area}
+
+
+# ---- marks from the job --------------------------------------------------------
+def annotations(job):
+    row = job.get('annotations', {})
+    fields(row, (), ('openings', 'props', 'silhouettes'), 'annotations')
+    return row
+
+
+def _marks(value, count, label):
+    require(isinstance(value, dict) and value, f'{label}: mark it in at least one view')
+    out = {}
+    for key, rows in value.items():
+        require(str(key).isdigit(), f'{label}: views are keyed by frame index')
+        require(isinstance(rows, list) and len(rows) == count, f'{label}: needs {count} pixel points per view')
+        out[int(key)] = [vector(p, 2, -100, 1_000_000, label) for p in rows]
+    return out
+
+
+def _triangulated(cameras, marks):
+    """Points seen by two or more views, and whether every ray passes the observed gate."""
+    frames = [f for f in marks if f in cameras]
+    if len(frames) < 2:
+        return None, False
+    points, strict = [], True
+    for k in range(len(marks[frames[0]])):
+        hit = P.triangulate(cameras, {f: tuple(marks[f][k]) for f in frames})
+        if hit is None:
+            return None, False
+        point, kept = hit
+        points.append(point)
+        for f, pixel in kept.items():
+            error = np.linalg.norm(cameras[f].project(point)[0][0] - pixel)
+            strict &= bool(error <= P.REPROJ_GATE_PX and cameras[f].calibrated)
+    return np.array(points), strict
+
+
+def _ray_plane(camera, pixels, normal, offset):
+    rays = camera.rays(pixels)
+    denom = rays @ normal
+    if np.any(np.abs(denom) < 1e-6):
+        return None
+    t = (offset - camera.centre @ normal) / denom
+    return None if np.any(t <= 0) else camera.centre + rays * t[:, None]
+
+
+def _wall_of(walls, points, reach=0.35):
+    """The wall these 3D points lie on, or ``None``."""
+    best, best_error = None, reach
+    for k, wall in enumerate(walls):
+        normal = np.array([*wall['normal'], 0.0])
+        error = float(np.abs(points @ normal - wall['offset']).max())
+        s = points[:, :2] @ wall['u']
+        if error < best_error and s.min() >= wall['s'][0] - 0.3 and s.max() <= wall['s'][1] + 0.3:
+            best, best_error = k, error
+    return best
+
+
+def _lift_opening(solved, marks, walls):
+    points, strict = _triangulated(solved.cameras, marks)
+    if points is not None:
+        return points, strict, _wall_of(walls, points)
+    for frame, pixels in marks.items():                 # one view: cast onto the nearest wall in front
+        camera = solved.cameras.get(frame)
+        if camera is None:
+            continue
+        hits = []
+        for k, wall in enumerate(walls):
+            cast = _ray_plane(camera, pixels, np.array([*wall['normal'], 0.0]), wall['offset'])
+            if cast is not None and _wall_of([wall], cast, 0.01) == 0:
+                hits.append((float(np.linalg.norm(cast - camera.centre, axis=1).mean()), k, cast))
+        if hits:
+            _, k, cast = min(hits, key=lambda h: h[0])
+            return cast, False, k
+    return None, False, None
+
+
+def _openings(job, solved, walls, frame, notes):
+    out, seen = [], set()
+    for row in annotations(job).get('openings', []):
+        fields(row, ('id', 'kind', 'views'), label='opening mark')
+        name = identifier(row['id'])
+        require(name not in seen, 'Duplicate opening mark ' + name)
+        seen.add(name)
+        require(row['kind'] in ('door', 'window', 'passage'), 'Opening kind is door, window or passage')
+        points, strict, k = _lift_opening(solved, _marks(row['views'], 4, name), walls)
+        if k is None:
+            notes.append(f'Opening {name}: the marks do not land on a reconstructed wall; not cut.')
+            continue
+        wall = walls[k]
+        s = points[:, :2] @ wall['u'] - (wall['s'][0] - wall['trim'][0])      # from the built wall's start
+        tag = 'observed' if strict and frame['scale_tag'] != 'inferred' else 'inferred'
+        out.append({'id': name, 'kind': row['kind'], 'wall': f'wall_{k}', 'tag': tag,
+                    'center_m': float((s.min() + s.max()) / 2), 'width_m': float(s.max() - s.min()),
+                    'bottom_m': float(points[:, 2].min()), 'height_m': float(np.ptp(points[:, 2]))})
+    return out
+
+
+def _props(job, solved, frame, notes):
+    """Hero and set props: position and size only. Their meshes are a later asset job."""
+    out, seen = [], set()
+    for row in annotations(job).get('props', []):
+        fields(row, ('id', 'views'), ('label', 'hero'), 'prop mark')
+        name = identifier(row['id'])
+        require(name not in seen, 'Duplicate prop mark ' + name)
+        seen.add(name)
+        boxes = _marks(row['views'], 2, name)          # two corners of the image bounding box
+        ends = {f: [[(a[0] + b[0]) / 2, max(a[1], b[1])], [(a[0] + b[0]) / 2, min(a[1], b[1])]]
+                for f, (a, b) in boxes.items()}
+        points, strict = _triangulated(solved.cameras, ends)
+        source = next((f for f in ends if f in solved.cameras), None)
+        if source is None:
+            notes.append(f'Prop {name}: no marked view was solved.')
+            continue
+        camera = solved.cameras[source]
+        if points is None:                             # one view: stand it on the floor
+            base = _ray_plane(camera, ends[source][:1], np.array([0.0, 0.0, 1.0]), 0.0)
+            if base is None:
+                notes.append(f'Prop {name}: its base does not meet the floor.')
+                continue
+            depth = float((camera.R @ base[0] + camera.t)[2])
+            height = abs(ends[source][0][1] - ends[source][1][1]) * depth / camera.K[1, 1]
+            position = base[0]
+        else:
+            position, height = points[0], abs(float(points[1][2] - points[0][2]))
+            depth = float((camera.R @ position + camera.t)[2])
+        width = abs(boxes[source][0][0] - boxes[source][1][0]) * depth / camera.K[0, 0]
+        tag = 'observed' if points is not None and strict and frame['scale_tag'] != 'inferred' else 'inferred'
+        out.append({'id': name, 'label': str(row.get('label', name))[:120], 'hero': bool(row.get('hero', False)),
+                    'tag': tag, 'pos_m': _round(position), 'width_m': round(float(width), 3),
+                    'height_m': round(float(height), 3)})
+    return out
+
+
+# ---- step 5 ---------------------------------------------------------------------
+def inventory(job, views, solved, frame, coverage):
+    """Segment an aligned solve into floor, walls, surfaces, ceiling, openings and props."""
+    notes = []
+    base = {'schema': INVENTORY_SCHEMA, 'mode': 'points_only', 'floor': None, 'walls': [], 'surfaces': [],
+            'ceiling': None, 'openings': [], 'props': [], 'notes': notes, 'support_radius_m': 0.25}
+    if not coverage['sufficient']:
+        notes.append(f"Sparse evidence ({coverage['inliers']} inliers, {coverage['density_per_m2']}/m²): "
+                     'no surface is claimed as observed; the shell is a blockout.')
+        return base
+    points, backed = solved.points, solved.backed()
+    tol = tolerance(points)
+    up = np.array([0.0, 0.0, 1.0])
+    seed = _seed(job['place_id'])
+    walls = _wall_records(points, solved, tol, seed)
+    thickness = float(number(job.get('wall_thickness_m', WALL_THICKNESS), 0.02, 2.0, 'wall_thickness_m'))
+    join_corners(walls, thickness, tol)
+
+    floor_index = np.nonzero(np.abs(points[:, 2]) <= 2 * tol)[0]
+    base['floor'] = _element('floor', 'floor', floor_index, backed, frame, views, solved, _plane_extra(
+        points, floor_index, backed, up, 0.0, lambda p: p[:, :2], lambda x, y: (x, y, 0.0)))
+    if not frame['ground_observed']:
+        base['floor']['tag'] = 'inferred'
+
+    used = [floor_index]
+    for k, wall in enumerate(walls):
+        normal, u, offset = np.array([*wall['normal'], 0.0]), wall['u'], wall['offset']
+        flat = np.array([*u, 0.0])
+
+        def lift(s, z, n=wall['normal'], u=u, offset=offset):
+            return (n[0] * offset + u[0] * s, n[1] * offset + u[1] * s, z)
+
+        extra = _plane_extra(points, wall['members'], backed, normal, offset,
+                             lambda p, flat=flat: np.c_[p @ flat, p[:, 2]], lift)
+        extra.update(start_m=_round(lift(wall['s'][0], 0)[:2]), end_m=_round(lift(wall['s'][1], 0)[:2]),
+                     top_m=round(wall['top'], 4), corner=list(wall['corner']),
+                     trim_m=_round(wall['trim']))
+        base['walls'].append(_element('wall', f'wall_{k}', wall['members'], backed, frame, views, solved, extra))
+        used.append(wall['members'])
+
+    surfaces, ceiling = _horizontal(points, np.concatenate(used), solved, tol)
+    for k, (height, index) in enumerate(surfaces):
+        base['surfaces'].append(_element('surface', f'surface_{k}', index, backed, frame, views, solved, _plane_extra(
+            points, index, backed, up, height, lambda p: p[:, :2], lambda x, y, h=height: (x, y, h))))
+    if ceiling is not None:
+        height, index = ceiling
+        base['ceiling'] = _element('ceiling', 'ceiling', index, backed, frame, views, solved, _plane_extra(
+            points, index, backed, up, height, lambda p: p[:, :2], lambda x, y: (x, y, height)))
+
+    base['openings'] = _openings(job, solved, walls, frame, notes)
+    base['props'] = _props(job, solved, frame, notes)
+    base['mode'] = 'measured'
+    base['support_radius_m'] = round(support_radius(points), 4)
+    if not base['walls']:
+        notes.append('No vertical plane had enough support; only the floor was rebuilt.')
+    if frame['scale_tag'] == 'inferred':
+        notes.append('Metric scale is estimated, so every dimension and element is tagged inferred.')
+    return base
+
+
+# ---- step 6 ---------------------------------------------------------------------
+def _blockout(job, solved):
+    """A plain room for the points-only case. Returns ``(x0, y0, x1, y1, height, tag, basis)``."""
+    row = job.get('blockout')
+    if row is not None:
+        fields(row, ('size_m', 'height_m'), ('centre_m',), 'blockout')
+        w, d = vector(row['size_m'], 2, 1.0, 500, 'blockout.size_m')
+        cx, cy = vector(row.get('centre_m', [0, 0]), 2, -900, 900, 'blockout.centre_m')
+        height = number(row['height_m'], 1.8, 30, 'blockout.height_m')
+        return cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2, float(height), 'authored', 'job_blockout'
+    if solved is not None and solved.cameras:
+        cloud = np.array([c.centre for c in solved.cameras.values()])
+        if len(solved.points):
+            cloud = np.vstack([cloud, np.quantile(solved.points, [0.02, 0.98], axis=0)])
+        lo, hi = cloud.min(0), cloud.max(0)
+        if np.all(hi[:2] - lo[:2] < 400):
+            height = float(np.clip(hi[2] + 0.2, 2.4, 30))
+            return lo[0] - 0.6, lo[1] - 0.6, hi[0] + 0.6, hi[1] + 0.6, height, 'inferred', 'camera_and_point_extent'
+    return -2.0, -2.5, 2.0, 2.5, 2.7, 'authored', 'studio_default_no_geometric_evidence'
+
+
+def _fit_openings(rows, wall_id, length, height, notes):
+    """Clamp marked openings into the wall; drop (and say so) any that would need a real change."""
+    placed, out = [], []
+    for row in sorted((r for r in rows if r['wall'] == wall_id), key=lambda r: r['center_m']):
+        x0, x1 = row['center_m'] - row['width_m'] / 2, row['center_m'] + row['width_m'] / 2
+        z0, z1 = row['bottom_m'], row['bottom_m'] + row['height_m']
+        if row['kind'] == 'window':
+            z0 = max(z0, CLEARANCE)
+        elif z0 > 0.25:
+            notes.append(f"Opening {row['id']}: a {row['kind']} starting {z0:.2f} m up does not reach the floor.")
+            continue
+        else:
+            z0 = 0.0
+        fit = (max(x0, CLEARANCE), min(x1, length - CLEARANCE), z0, min(z1, height - CLEARANCE))
+        lost = max(fit[0] - x0, x1 - fit[1], z1 - fit[3])
+        if lost > 0.1 or fit[1] - fit[0] < 0.2 or fit[3] - fit[2] < 0.2:
+            notes.append(f"Opening {row['id']}: does not fit {wall_id}; not cut.")
+            continue
+        if any(not (fit[0] >= p[1] + CLEARANCE or fit[1] <= p[0] - CLEARANCE
+                    or fit[2] >= p[3] + CLEARANCE or fit[3] <= p[2] - CLEARANCE) for p in placed):
+            notes.append(f"Opening {row['id']}: overlaps another opening; not cut.")
+            continue
+        placed.append(fit)
+        fit = [round(v, 4) for v in fit]
+        out.append({'id': row['id'], 'kind': row['kind'], 'center_m': round((fit[0] + fit[1]) / 2, 5),
+                    'width_m': round(fit[1] - fit[0], 4), 'bottom_m': fit[2], 'height_m': round(fit[3] - fit[2], 4)})
+    return out
+
+
+def _kit_bays(job, walls):
+    """W2: snap job kits along named walls. Returns ``(bays, validated kit records)``."""
+    kits = {name: validate_kit_asset(record) for name, record in job.get('kits', {}).items()}
+    bays, taken = [], set()
+    for row in job.get('kit_walls', []):
+        fields(row, ('kit_id',), ('wall', 'near_m'), 'kit wall')
+        kit = kits.get(row['kit_id'])
+        require(kit is not None, f"kit_walls names unknown kit {row['kit_id']}")
+        require(('wall' in row) != ('near_m' in row), 'kit_walls entries name a wall or a near_m point')
+        require(walls, 'Kits need reconstructed walls')
+        if 'wall' in row:
+            wall = next((w for w in walls if w['id'] == row['wall']), None)
+            require(wall is not None, f"Unknown wall {row['wall']}; walls are " + ', '.join(w['id'] for w in walls))
+        else:
+            near = np.array(vector(row['near_m'], 2, -2000, 2000, 'near_m'))
+            wall = min(walls, key=lambda w: np.linalg.norm((np.add(w['start_m'], w['end_m'])) / 2 - near))
+        require(wall['id'] not in taken, f"{wall['id']} already carries a kit")
+        taken.add(wall['id'])
+        by_dir = {s['cardinal_dir']: s for s in kit['sockets']}
+        require('-X' in by_dir and '+X' in by_dir, f"Kit {kit['kit_id']}: wall kits run along local X")
+        a, b = by_dir['-X'], by_dir['+X']
+        start, end = np.array(wall['start_m']), np.array(wall['end_m'])
+        u = (end - start) / np.linalg.norm(end - start)
+        span = float(np.linalg.norm(end - start)) - 2 * KIT_REVEAL
+        pitch = kit['grid_pitch_m']
+        count = max(1, round(span / pitch))
+        stretch = span / (count * pitch)
+        require(1 / 1.15 <= stretch <= 1.15,
+                f"{wall['id']} is {span:.2f} m: not a whole number of {pitch} m bays within 1.15x stretch")
+        rotation = np.array([[u[0], -u[1], 0.0], [u[1], u[0], 0.0], [0.0, 0.0, 1.0]])   # local +Y faces the room
+        local = np.array(a['local_pos_m'], float) * (stretch, 1.0, 1.0)
+        origin = np.array([*(start + u * KIT_REVEAL), 0.0]) - rotation @ np.array([local[0], 0.0, 0.0])
+        transform = np.eye(4)
+        transform[:3, :3], transform[:3, 3] = rotation, origin
+        bays.append({'id': f"bay_{wall['id']}", 'kit_asset_id': row['kit_id'], 'socket_a': a['id'],
+                     'socket_b': b['id'], 'span_m': round(span, 5), 'level_id': 'ground',
+                     'transform_4x4': [_round(r, 8) for r in transform]})
+    return bays, kits
+
+
+def _outline(points):
+    from shapely.geometry import MultiPoint
+    hull = MultiPoint(np.asarray(points, float)).convex_hull.buffer(0.05, join_style=2).simplify(0.02)
+    return [_round(p) for p in list(hull.exterior.coords)[:-1]]
+
+
+def _material(colour, preset):
+    return {'preset_or_shader_graph': preset, 'tile_size_m': [1.0, 1.0], 'color': colour}
+
+
+def rebuild(job, inventory_record, solved):
+    """Step 6. Returns ``(world-shell/v2 spec, kit records, wall faces, notes)``."""
+    notes = []
+    thickness = float(number(job.get('wall_thickness_m', WALL_THICKNESS), 0.02, 2.0, 'wall_thickness_m'))
+    materials, walls, faces = {}, [], []
+    ceiling = inventory_record['ceiling']
+    if inventory_record['mode'] == 'points_only':
+        x0, y0, x1, y1, height, tag, basis = _blockout(job, solved)
+        notes.append(f'Blockout shell ({tag}, {basis}).')
+        corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]       # anticlockwise: left normal faces inwards
+        names = ('south', 'east', 'north', 'west')
+        for k, name in enumerate(names):
+            a, b = np.array(corners[k]), np.array(corners[(k + 1) % 4])
+            u = (b - a) / np.linalg.norm(b - a)
+            n = np.array([-u[1], u[0]])
+            faces.append({'id': f'wall_{name}', 'start_m': _round(a), 'end_m': _round(b), 'tag': tag})
+            # South and north run through the corners; east and west butt against them.
+            ext = thickness if name in ('south', 'north') else 0.0
+            walls.append({'id': f'wall_{name}', 'level_id': 'ground', 'material': 'blockout',
+                          'start_m': _round(a - u * ext - n * thickness / 2),
+                          'end_m': _round(b + u * ext - n * thickness / 2), 'thickness_m': thickness})
+        materials['blockout'] = _material('#8a8a8a', 'blockout_clay')
+        outline = _outline(corners + [(x0 - thickness, y0 - thickness), (x1 + thickness, y1 + thickness),
+                                      (x1 + thickness, y0 - thickness), (x0 - thickness, y1 + thickness)])
+        level_height, floor_material = height, 'blockout'
+    else:
+        tops = [w['top_m'] for w in inventory_record['walls']]
+        if ceiling is not None:
+            level_height = float(np.clip(ceiling['plane']['offset_m'], 1.8, 30))
+        else:
+            level_height = float(np.clip(max(tops, default=2.4), 1.8, 30))
+        footprint = []
+        for row in inventory_record['walls']:
+            face_a, face_b = np.array(row['start_m']), np.array(row['end_m'])
+            n = np.array(row['plane']['normal'][:2])
+            u = (face_b - face_a) / np.linalg.norm(face_b - face_a)
+            a, b = face_a - u * row['trim_m'][0], face_b + u * row['trim_m'][1]
+            name = row['id']
+            wall = {'id': name, 'level_id': 'ground', 'start_m': _round(a - n * thickness / 2),
+                    'end_m': _round(b - n * thickness / 2), 'thickness_m': thickness, 'material': name}
+            height = level_height if ceiling is not None or level_height - row['top_m'] < 0.15 \
+                else max(0.6, row['top_m'])
+            if height < level_height:
+                wall['height_m'] = round(height, 4)
+            openings = _fit_openings(inventory_record['openings'], name, float(np.linalg.norm(b - a)), height, notes)
+            if openings:
+                wall['openings'] = openings
+            walls.append(wall)
+            faces.append({'id': name, 'start_m': row['start_m'], 'end_m': row['end_m'], 'tag': row['tag']})
+            materials[name] = _material(row['colour'] or '#9a9a9a', 'observed_surface')
+            footprint += [a, b, a - n * thickness, b - n * thickness]
+        floor = inventory_record['floor']
+        ground = solved.points[floor['point_index'], :2] if floor['point_index'] else np.zeros((0, 2))
+        cameras = np.array([c.centre[:2] for c in solved.cameras.values()])
+        outline = _outline(np.vstack([ground, cameras, np.asarray(footprint).reshape(-1, 2)]))
+        materials['floor'] = _material(floor['colour'] or '#777777', 'observed_surface')
+        floor_material = 'floor'
+
+    xs = [p[0] for p in outline] + [p[0] for w in walls for p in (w['start_m'], w['end_m'])]
+    ys = [p[1] for p in outline] + [p[1] for w in walls for p in (w['start_m'], w['end_m'])]
+    spec = {'schema': 'world-shell/v2', 'name': identifier(job['place_id']),
+            'bounds_m': _round([min(xs) - 0.5, min(ys) - 0.5, max(xs) + 0.5, max(ys) + 0.5]),
+            'materials': materials,
+            'levels': [{'id': 'ground', 'z_base_m': 0.0, 'clear_height_m': round(level_height, 4),
+                        'slab_thickness_m': 0.15, 'material': floor_material, 'outline_m': outline}],
+            'walls': walls}
+    if ceiling is not None and inventory_record['mode'] == 'measured':   # never invent a lid
+        materials['ceiling'] = _material(ceiling['colour'] or '#bbbbbb', 'observed_surface')
+        spec['roof'] = {'kind': 'flat', 'soffit_thickness_m': 0.1, 'material': 'ceiling'}
+    bays, kits = _kit_bays(job, faces)
+    if bays:
+        spec['kit_bays'] = bays
+    compile_shell(spec, kits)                                    # fail here, not at publication
+    return spec, kits, faces, notes
+
+
+# ---- vertex stamps ---------------------------------------------------------------
+def seen_by(solved, views, point, normal=None):
+    """Number of calibrated views that have ``point`` in frame, unmasked and from its front side."""
+    by_frame = {v.frame_idx: v for v in views}
+    count = 0
+    for frame, camera in solved.cameras.items():
+        if not camera.calibrated or (normal is not None and (camera.centre - point) @ normal <= 0):
+            continue
+        pixel, depth = camera.project(point)
+        if depth[0] <= 0 or not (0 <= pixel[0][0] < camera.size[0] and 0 <= pixel[0][1] < camera.size[1]):
+            continue
+        count += by_frame[frame].allows(pixel[0]) if frame in by_frame else 1
+    return count
+
+
+def stamp(shell, inventory_record, solved, views):
+    """``{object id: {'tags': default, 'observed': [vertex indices]}}`` for a compiled shell.
+
+    A vertex is observed only if it lies on a measured plane, has a backed point
+    of that plane within the support radius, and two calibrated views see it.
+    """
+    planes = {}
+    if inventory_record['mode'] == 'measured':
+        planes['floor_ground'] = inventory_record['floor']
+        planes.update({w['id']: w for w in inventory_record['walls']})
+        if inventory_record['ceiling'] is not None:
+            planes['roof'] = inventory_record['ceiling']
+    backed = solved.backed() if solved is not None and len(solved.points) else np.zeros(0, bool)
+    radius = inventory_record['support_radius_m']
+    out = {}
+    for obj in shell['objects']:
+        row = planes.get(obj['id'])
+        observed = []
+        if row is not None and row['tag'] == 'observed':
+            normal = np.array(row['plane']['normal'])
+            offset = row['plane']['offset_m']
+            support = solved.points[[i for i in row['point_index'] if backed[i]]]
+            facing = None if row['kind'] != 'floor' else np.array([0.0, 0.0, 1.0])
+            if row['kind'] == 'wall':
+                facing = normal
+            for k, vertex in enumerate(np.asarray(obj['vertices'], float)):
+                if (abs(vertex @ normal - offset) <= 0.02 and len(support)
+                        and np.linalg.norm(support - vertex, axis=1).min() <= radius
+                        and seen_by(solved, views, vertex, facing) >= 2):
+                    observed.append(k)
+        out[obj['id']] = {'default': 'authored' if inventory_record['mode'] == 'points_only' else 'inferred',
+                          'vertex_count': len(obj['vertices']), 'observed': observed}
+    return out
