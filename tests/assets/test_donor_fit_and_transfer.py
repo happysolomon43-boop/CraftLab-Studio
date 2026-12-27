@@ -66,6 +66,23 @@ class TransferGuardTest(unittest.TestCase):
 
 
 class DonorIntakeTest(unittest.TestCase):
+    def test_cli_freezes_and_verifies_a_donor(self):
+        import contextlib, io
+        from reference_engine.common import digest
+        import visual_asset_studio
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'STUDIO_DONOR_DIR': tmp + '/donors'}):
+            body = json.dumps({'asset': {'version': '2.0'}}).encode()
+            body += b' ' * (-len(body) % 4)
+            glb = Path(tmp) / 'chair.glb'
+            glb.write_bytes(struct.pack('<4sIIII', b'glTF', 2, 20 + len(body), len(body), 0x4E4F534A) + body)
+            args = {'license': 'CC0-1.0', 'author': 'someone', 'source': 'test', 'expected_sha256': digest(glb)}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                visual_asset_studio.main(['donor-intake', str(glb), 'chair_v1', '--license', 'CC0-1.0',
+                                          '--author', 'A', '--source', 'S', '--sha256', digest(glb)])
+                visual_asset_studio.main(['donor-verify', 'chair_v1'])
+            self.assertEqual(out.getvalue().count(digest(glb)) >= 2, True)
+
     def test_intake_is_immutable_and_verified(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'STUDIO_DONOR_DIR': tmp + '/donors'}):
             body = json.dumps({'asset': {'version': '2.0'}}).encode()

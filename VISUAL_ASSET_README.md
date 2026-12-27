@@ -166,7 +166,7 @@ The authoring controller supports uniform-background foreground extraction and b
 Procedural solids are built in Blender. There is no separate geometry kernel to compile.
 
 - [Native construction](STUDIO_CONSTRUCTION.md): declarative component recipes and sandboxed `bpy` builders (boolean, lathe, profile extrusion and swept tubes through `construction_modelkit`), published as native assets.
-- `visual sculpt-assembly`: named components with explicit mesh geometry and declared joints, published as an immutable GLB prop in the ordinary registry.
+- `python visual_asset_studio.py sculpt-assembly RECIPE`: named components with explicit mesh geometry and declared joints, published as an immutable GLB prop in the ordinary registry.
 
 Retain the original recipe and use a new asset ID for each revision. Supply reviewed rights, source and author metadata. Inspect the published geometry and any articulation before relying on it.
 
@@ -179,6 +179,15 @@ The optional recipe `behavior` contains `capabilities`, `anchors` and `joints`. 
 For independently articulated components, each joint names one unique GLB leaf mesh node and records `pivot` (local studs), unit `axis` and `limits` (degrees, including zero). In a beat prop, `components: {"hinge": [[0,0],[0.8,85]]}` animates a declared `hinge` in beat-local seconds and degrees. Declare and validate joints on the registered asset; a fused mesh is not an articulated assembly. Inspect actual fit and contact, and never treat authoring permission or successful geometry validation as interaction approval.
 
 Character component recipes can use `geometry_asset` in place of a supplied mesh, with an explicit R6 body part, color and fitting parameters. They preserve source geometry provenance and follow the existing identity and wardrobe review process. This is rigid component reuse, not automatic full-body rigging or deformable clothing reconstruction.
+
+## Donor intake
+
+Freeze a reviewed local `.glb` or `.blend` before repairing or fitting it. The donor is copied once, is immutable under its asset ID, and records its rights, source and SHA-256. Intake does not approve the geometry.
+
+```sh
+python visual_asset_studio.py donor-intake chair.glb chair_v1 --license CC0-1.0 --author "Name" --source "Where it came from" --sha256 HASH_OF_REVIEWED_FILE
+python visual_asset_studio.py donor-verify chair_v1
+```
 
 ## Authored graphic surfaces
 

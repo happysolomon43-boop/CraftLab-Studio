@@ -18,6 +18,8 @@ def main(argv=None):
     q=s.add_parser('external-fetch',help='Cache one selected remote asset under an explicit byte budget');q.add_argument('source');q.add_argument('file_id');q.add_argument('--max-bytes',required=True,type=int);q.add_argument('--allow-external',action='store_true')
     q=s.add_parser('external-publish-prop',help='Publish a reviewed cached OBJ through the managed prop registry');q.add_argument('source');q.add_argument('file_id');q.add_argument('asset');q.add_argument('--license',required=True);q.add_argument('--author',required=True);q.add_argument('--scale',type=float,default=1.);q.add_argument('--texture-id')
     s.add_parser('external-sources',help='List registered external asset sources without network access')
+    q=s.add_parser('donor-intake',help='Freeze a reviewed local .glb or .blend donor with its rights and SHA-256');q.add_argument('file');q.add_argument('asset');q.add_argument('--license',required=True);q.add_argument('--author',required=True);q.add_argument('--source',required=True);q.add_argument('--sha256',required=True,help='Hash of the exact file you reviewed')
+    q=s.add_parser('donor-verify',help='Confirm a frozen donor is unchanged and print its provenance');q.add_argument('asset')
     q=s.add_parser('fabricate-art',help='Compose layered original artwork into a new output directory');q.add_argument('recipe');q.add_argument('output')
     q=s.add_parser('fabricate-prop',help='Publish a rigid prop with named authored graphic surfaces');q.add_argument('recipe')
     q=s.add_parser('photograph',help='Render and publish a cast-consistent in-world photograph');q.add_argument('recipe');q.add_argument('--validate-only',action='store_true')
@@ -50,6 +52,10 @@ def main(argv=None):
         elif c=='external-fetch':r=external.fetch(a.source,a.file_id,max_bytes=a.max_bytes,allow_external=a.allow_external)
         elif c=='external-publish-prop':r=external.publish_prop(a.source,a.file_id,a.asset,license=a.license,author=a.author,scale=a.scale,texture_id=a.texture_id)
         elif c=='external-sources':r={'sources':external.summaries()}
+    elif c in ('donor-intake','donor-verify'):
+        from visual_asset_engine import external_library as external
+        if c=='donor-intake':external.intake_donor(a.file,a.asset,license=a.license,author=a.author,source=a.source,expected_sha256=a.sha256)
+        path,record=external.verify_donor(a.asset);r={**record,'path':str(path)}
     elif c in ('photograph','photograph-inspect'):
         from fabrication_engine import photography
         if c=='photograph':r=photography.inspect_recipe(a.recipe) if a.validate_only else photography.publish(a.recipe)
