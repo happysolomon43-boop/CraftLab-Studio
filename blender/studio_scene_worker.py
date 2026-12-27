@@ -7,6 +7,7 @@ Invoked strictly via blender_runtime.run_managed():
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -245,6 +246,14 @@ def _apply_object_transform_state(obj: Any, entry: dict[str, Any], frame: int | 
             pass
 
 
+def _set_eevee(render: Any) -> None:
+    """EEVEE is ``BLENDER_EEVEE`` in Blender 5 and ``BLENDER_EEVEE_NEXT`` in 4.2 to 4.5."""
+    try:
+        render.engine = "BLENDER_EEVEE"
+    except TypeError:
+        render.engine = "BLENDER_EEVEE_NEXT"
+
+
 def _apply_render_profile(scene: Any, revision: dict[str, Any]) -> bool:
     """Apply EEVEE/Cycles render profile flags from render_settings and optional style_profile."""
     rs = revision.get("render_settings") or {}
@@ -259,8 +268,7 @@ def _apply_render_profile(scene: Any, revision: dict[str, Any]) -> bool:
         if "motion_blur_shutter" in profile:
             applied |= _set_if_has(render, "motion_blur_shutter", float(profile["motion_blur_shutter"]))
         if rs.get("engine") in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE") and hasattr(render, "engine"):
-            # Respect Blender 5.x BLENDER_EEVEE enum when caller uses BLENDER_EEVEE_NEXT
-            render.engine = rs["engine"]
+            _set_eevee(render)
             applied = True
         elif rs.get("engine") == "CYCLES" and hasattr(render, "engine"):
             render.engine = "CYCLES"
@@ -310,6 +318,58 @@ def _ensure_world(bpy_mod: Any, scene: Any, revision: dict[str, Any]) -> bool:
         if "Strength" in bg.inputs:
             bg.inputs["Strength"].default_value = bg_strength
     return True
+
+
+def _link_published_world(bpy_mod: Any, scene: Any, revision: dict[str, Any], rel_base: Path) -> dict[str, str]:
+    """Link exactly the collections this tier selects and return the load receipt."""
+    from world_engine.blender_backend import link_shot
+
+    spec = revision["world"]
+    master = _resolve_rel_path(spec["blend_path"], rel_base).resolve(strict=True)
+    need(sha256_file(master) == spec["sha256"], f"Published world master changed: {spec['asset_id']}")
+    link_shot(bpy_mod, master, spec["selections"][revision["tier"]], scene)
+    return {"asset_id": spec["asset_id"], "revision": spec["revision"], "blend_sha256": spec["sha256"]}
+
+
+def _unlink_published_world(bpy_mod: Any, scene: Any) -> None:
+    """Drop the previous tier's selection so the next one can be linked in its place."""
+    from world_engine.blender_backend import CLAY_MATERIAL, SHOT_COLLECTION
+
+    shot = bpy_mod.data.collections.get(SHOT_COLLECTION)
+    if shot is not None:
+        for child in list(shot.children):
+            shot.children.unlink(child)
+        bpy_mod.data.collections.remove(shot)
+    for view_layer in scene.view_layers:
+        view_layer.material_override = None
+    clay = bpy_mod.data.materials.get(CLAY_MATERIAL)
+    if clay is not None:
+        bpy_mod.data.materials.remove(clay)
+
+
+def _place_world_camera(scene: Any, cam_obj: Any, view: dict[str, Any]) -> None:
+    """Put a track-less shot camera where the world block's camera stands.
+
+    The field of view is fitted so the rendered image never leaves the frustum
+    that decided which zones are resident.
+    """
+    from world_engine.assembly_plan import aim_basis, matrix
+    from world_engine.blender_backend import _matrix
+
+    position = view["position_m"]
+    cam_obj.matrix_world = _matrix(matrix(position, aim_basis(position, view["target_m"])).tolist())
+    half_h = math.tan(math.radians(float(view["fov_h_deg"])) / 2)
+    half_v = math.tan(math.radians(float(view["fov_v_deg"])) / 2)
+    aspect = scene.render.resolution_x / scene.render.resolution_y
+    data = cam_obj.data
+    if half_h / half_v >= aspect:
+        data.sensor_fit = "VERTICAL"
+        data.angle_y = math.radians(float(view["fov_v_deg"]))
+    else:
+        data.sensor_fit = "HORIZONTAL"
+        data.angle_x = math.radians(float(view["fov_h_deg"]))
+    data.clip_start = float(view.get("near_m", 0.05))
+    data.clip_end = float(view.get("far_m", 5000.0))
 
 
 def _apply_camera_spec(bpy_mod: Any, cam_obj: Any, cam_spec: dict[str, Any], rel_base: Path) -> bool:
@@ -446,9 +506,16 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
     scene.view_settings.exposure = float(revision["color"].get("exposure", 0.0))
 
     render_profile_applied = _apply_render_profile(scene, revision)
-    world_set = _ensure_world(bpy_mod, scene, revision)
-
     rel_base = Path(job["rel_base_dir"]).resolve()
+    published = "selections" in (revision.get("world") or {})
+    worlds_loaded: list[dict[str, str]] = []
+    if published:
+        scene.world = None                       # the published sky, not an empty-file default
+        worlds_loaded.append(_link_published_world(bpy_mod, scene, revision, rel_base))
+        world_set = scene.world is not None or _ensure_world(bpy_mod, scene, revision)
+    else:
+        world_set = _ensure_world(bpy_mod, scene, revision)
+
     linked_masters: list[str] = []
     warnings: list[str] = []
     override_rebind_errors: list[str] = []
@@ -506,7 +573,7 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
         applied_master_deltas.extend(_apply_master_override_deltas(bpy_mod, m))
 
     world_spec = revision.get("world")
-    if world_spec:
+    if world_spec and not published:
         wsrc = _resolve_rel_path(world_spec["blend_path"], rel_base)
         _link_collection(wsrc, world_spec["collection"], expected_sha=world_spec.get("sha256"))
 
@@ -521,6 +588,11 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
             scene.collection.objects.link(cam_obj)
         if _apply_camera_spec(bpy_mod, cam_obj, cam_spec, rel_base):
             applied_camera_tracks.append(cid)
+        elif published:
+            view = revision["world"].get("view")
+            need(view is not None, f"Camera {cid} has no place in the published world: "
+                                   "give shot.world.camera one camera, or the shot camera a track_ref")
+            _place_world_camera(scene, cam_obj, view)
         if cam_spec.get("active", idx == 0):
             scene.camera = cam_obj
 
@@ -535,6 +607,7 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
         "blender_version": bpy_mod.app.version_string,
         "out_blend_sha256": out_sha,
         "linked_masters": linked_masters,
+        "worlds_loaded": worlds_loaded,
         "unresolved_datapaths": anim_snap["unresolved_datapaths"],
         "override_rebind_errors": override_rebind_errors,
         "frame_range": [f0, f1],
@@ -578,7 +651,12 @@ def swap_tier_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[str, An
             p = (rel_base / p).resolve()
         targets_by_coll[m["collection"]] = (p.resolve(strict=True), m.get("sha256"))
     world_spec = revision.get("world")
-    if world_spec:
+    published = "selections" in (world_spec or {})
+    worlds_loaded: list[dict[str, str]] = []
+    if published:
+        _unlink_published_world(bpy_mod, scene)
+        worlds_loaded.append(_link_published_world(bpy_mod, scene, revision, rel_base))
+    elif world_spec:
         wp = Path(world_spec["blend_path"])
         if not wp.is_absolute():
             wp = (rel_base / wp).resolve()
@@ -651,6 +729,7 @@ def swap_tier_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[str, An
         "blender_version": bpy_mod.app.version_string,
         "out_blend_sha256": out_sha,
         "linked_masters": linked_masters,
+        "worlds_loaded": worlds_loaded,
         "unresolved_datapaths": unresolved,
         "override_rebind_errors": rebind_errors,
         "frame_range": [post_frames[0], post_frames[1] + 1],

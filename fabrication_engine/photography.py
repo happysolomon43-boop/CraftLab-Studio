@@ -2,6 +2,7 @@
 A photograph is a rendered illustration, never source documentary evidence.
 Publication is immutable and retains the exact recipe, cast/set revisions and render evidence.
 """
+import math
 import os
 from contextvars import ContextVar
 import shutil
@@ -115,22 +116,46 @@ def validate_report(raw,deps,data,report):
     render_report(data,report)
 
 
+def _world_camera(cam, width, height):
+    """The recipe's orbit camera (``tx ty tz dist az el fov``) as a metric look-at camera.
+
+    ``fov`` covers the longer image side, as in the recipe's own renderer.
+    """
+    az, el = math.radians(cam['az']), math.radians(cam['el'])
+    target = [float(cam[k]) for k in ('tx', 'ty', 'tz')]
+    reach = float(cam['dist'])
+    position = [target[0] - reach * math.sin(az) * math.cos(el),
+                target[1] + reach * math.cos(az) * math.cos(el),
+                target[2] + reach * math.sin(el)]
+    half = math.tan(math.radians(cam['fov']) / 2)
+    short = min(width, height) / max(width, height)
+    narrow = math.degrees(2 * math.atan(half * short))
+    wide = float(cam['fov'])
+    return {'position_m': position, 'target_m': target,
+            'fov_h_deg': wide if width >= height else narrow, 'fov_v_deg': narrow if width >= height else wide}
+
+
 def compile_photo_revision(raw, work):
     """Compile a 1-frame scene revision via scene_compiler.py (no raw bake.json bypass)."""
     from production_engine.runtime import scene_compiler
     w, h = raw['resolution']
-    res_str = f'{w}x{h}'
-    fmt_spec = {'resolution': res_str, 'aspect': f'{w}:{h}'} if (w, h) not in ((1280, 720), (1920, 1080), (3840, 2160), (7680, 4320)) else {'resolution': res_str, 'aspect': '16:9'}
     cam_id = f'CAM_PHOTO_{raw["asset"]}'
+    world = None
+    if raw.get('set'):
+        from production_engine import world_library
+        from world_engine import shot_world
+        require(world_library.resolve_world(raw['set']) is not None,
+                f"Photograph sets are published worlds; {raw['set']} is not one")
+        world = shot_world.expand({'asset_id': raw['set'], 'camera': _world_camera(raw['camera'], w, h)})
     revision = scene_compiler.compile_scene_revision(
         work,
         f'photo_{raw["asset"]}',
-        tier='final',
+        tier='production_native',
         fps='24/1',
-        format_spec=fmt_spec,
+        format_spec=f'{w}x{h}',
         frame_range=[0, 1],
         masters=[],
-        world={'world_id': raw['set']} if raw.get('set') else None,
+        world=world,
         cameras=[{'id': cam_id, 'kind': 'production', 'track_ref': None, 'active': True}],
         render_settings={
             'engine': 'CYCLES',

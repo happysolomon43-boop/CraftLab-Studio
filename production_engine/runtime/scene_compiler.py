@@ -99,6 +99,8 @@ def _validate_world(world: dict[str, Any] | None) -> dict[str, Any] | None:
     if world is None:
         return None
     need(isinstance(world, dict), "world must be an object or None")
+    need("asset_id" not in world or "selections" in world,
+         "A published world must be expanded with world_engine.shot_world.expand() first")
     coll = nonempty_text(world.get("collection", "WORLD_main"), "world.collection", limit=128)
     blend_path = nonempty_text(world.get("blend_path"), "world.blend_path", limit=1024)
     need("\x00" not in blend_path, "world.blend_path contains NUL")
@@ -114,7 +116,34 @@ def _validate_world(world: dict[str, Any] | None) -> dict[str, Any] | None:
     if "tier_paths" in world and world["tier_paths"] is not None:
         need(isinstance(world["tier_paths"], dict), "world.tier_paths must be an object")
         out["tier_paths"] = dict(world["tier_paths"])
+    if "selections" in world:                      # a published world: what each tier links
+        out.update(_validate_published_world(world, out.get("sha256")))
     return out
+
+
+def _validate_published_world(world: dict[str, Any], master_sha: str | None) -> dict[str, Any]:
+    """The extra, hash-pinned fields ``world_engine.shot_world.expand`` adds to a shot's world."""
+    revision = _validate_sha256_or_none(world.get("revision"), "world.revision")
+    need(revision is not None and master_sha is not None, "A published world is pinned by hash")
+    need(isinstance(world.get("residency"), dict), "world.residency must be an object")
+    view = world.get("view")
+    need(view is None or (isinstance(view, dict) and {"position_m", "target_m", "fov_h_deg", "fov_v_deg"} <= set(view)),
+         "world.view must be a camera with position_m, target_m, fov_h_deg and fov_v_deg")
+    selections = world.get("selections")
+    need(isinstance(selections, dict) and set(selections) == set(VALID_TIERS),
+         f"world.selections needs exactly {VALID_TIERS}")
+    for tier, selection in selections.items():
+        need(isinstance(selection, dict) and isinstance(selection.get("link"), list)
+             and isinstance(selection.get("indirect_only"), list)
+             and isinstance(selection.get("clay_override"), bool),
+             f"world.selections.{tier} is not a shot selection")
+    return {
+        "asset_id": ident(world.get("asset_id"), label="world.asset_id"),
+        "revision": revision,
+        "residency": dict(world["residency"]),
+        "view": None if view is None else dict(view),
+        "selections": {tier: dict(selections[tier]) for tier in VALID_TIERS},
+    }
 
 
 @dataclasses.dataclass
@@ -520,7 +549,19 @@ def build_render_job(
     }
 
 
-def validate_build_receipt(receipt: dict[str, Any], *, expected_masters: Sequence[str] = ()) -> dict[str, Any]:
+def published_world_receipt(world: dict[str, Any] | None) -> list[dict[str, str]]:
+    """What a build or swap receipt must report under ``worlds_loaded`` for this world block."""
+    if not world or "selections" not in world:
+        return []
+    return [{"asset_id": world["asset_id"], "revision": world["revision"], "blend_sha256": world["sha256"]}]
+
+
+def validate_build_receipt(
+    receipt: dict[str, Any],
+    *,
+    expected_masters: Sequence[str] = (),
+    world: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Validate scene-build-receipt/v1 ensuring zero unresolved datapaths and relative // links."""
     need(isinstance(receipt, dict) and receipt.get("schema") == SCENE_BUILD_RECEIPT_SCHEMA, "Invalid scene-build-receipt schema")
     _validate_sha256_or_none(receipt.get("out_blend_sha256"), "out_blend_sha256")
@@ -535,6 +576,13 @@ def validate_build_receipt(receipt: dict[str, Any], *, expected_masters: Sequenc
             isinstance(path_str, str) and path_str.startswith("//"),
             f"Linked master must use Blender relative // path, got {path_str!r}",
             exc=PathSafetyError,
+        )
+    expected_worlds = published_world_receipt(world)
+    if expected_worlds:
+        need(
+            receipt.get("worlds_loaded") == expected_worlds,
+            f"Receipt does not show the pinned published world: expected {expected_worlds}, "
+            f"got {receipt.get('worlds_loaded')!r}",
         )
     if expected_masters:
         need(

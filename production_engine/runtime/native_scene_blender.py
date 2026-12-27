@@ -22,8 +22,9 @@ from .scene_compiler import (
 )
 
 ROOT = studio_root()
-SCENE_WORKER = ROOT / "blender" / "studio_scene_worker.py"
-RENDER_WORKER = ROOT / "blender" / "studio_scene_render_worker.py"
+_CODE_ROOT = Path(__file__).resolve().parents[2]
+SCENE_WORKER = _CODE_ROOT / "blender" / "studio_scene_worker.py"
+RENDER_WORKER = _CODE_ROOT / "blender" / "studio_scene_render_worker.py"
 
 
 def build_scene(
@@ -67,6 +68,7 @@ def build_scene(
     receipt = validate_build_receipt(
         read_json_strict(receipt_path),
         expected_masters=[m["subject_id"] for m in revision.masters],
+        world=revision.world,
     )
     return {
         "blend_path": str(blend_path),
@@ -120,6 +122,7 @@ def swap_scene_tier(
     receipt = validate_build_receipt(
         read_json_strict(receipt_path),
         expected_masters=[m["subject_id"] for m in new_rev.masters],
+        world=new_rev.world,
     )
     return {
         "blend_path": str(blend_path),

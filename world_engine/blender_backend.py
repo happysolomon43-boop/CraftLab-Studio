@@ -17,6 +17,7 @@ from pathlib import Path
 WORLD_ROOT = 'WORLD_ROOT'
 NAV_COLLECTION = 'NAV_COLLISION'
 SHOT_COLLECTION = 'WORLD_SHOT'
+CLAY_MATERIAL = 'StudioProxyClay'
 UV_NAME = 'UVMap'
 TINT = 'studio_tint'
 DUST = (0.23, 0.19, 0.14, 1.0)
@@ -393,6 +394,33 @@ def assemble(bpy, plan, base):
             'blender': list(bpy.app.version)}
 
 
+def _proxy_clay(bpy):
+    """Grey previs clay that stays readable in a closed room.
+
+    Proxy shots link no lights, so under a roof plain clay renders black. The
+    clay therefore adds a camera-only shade from the surface's angle to the view
+    and to world up: it lights nothing else and needs no light objects.
+    """
+    clay = bpy.data.materials.new(CLAY_MATERIAL)
+    clay.use_nodes = True
+    tree = clay.node_tree
+    shader = tree.nodes['Principled BSDF']
+    shader.inputs['Base Color'].default_value = CLAY
+    shader.inputs['Roughness'].default_value = 0.8
+    geometry = _node(tree, 'ShaderNodeNewGeometry')
+    facing = _node(tree, 'ShaderNodeVectorMath', operation='DOT_PRODUCT')
+    tree.links.new(geometry.outputs['Normal'], facing.inputs[0])
+    tree.links.new(geometry.outputs['Incoming'], facing.inputs[1])
+    up = _node(tree, 'ShaderNodeSeparateXYZ')
+    tree.links.new(geometry.outputs['Normal'], up.inputs[0])
+    shade = _math(tree, 'ADD', _math(tree, 'MULTIPLY', _math(tree, 'ABSOLUTE', facing.outputs['Value'], 0.0), 0.22),
+                  _math(tree, 'ADD', _math(tree, 'MULTIPLY', up.outputs['Z'], 0.07), 0.09))
+    seen = _node(tree, 'ShaderNodeLightPath').outputs['Is Camera Ray']
+    shader.inputs['Emission Color'].default_value = (1.0, 1.0, 1.0, 1.0)
+    tree.links.new(_math(tree, 'MULTIPLY', shade, seen), shader.inputs['Emission Strength'])
+    return clay
+
+
 def link_shot(bpy, master, selection, scene=None):
     """Link a published master into a shot according to ``assembly_plan.shot_selection``.
 
@@ -413,13 +441,7 @@ def link_shot(bpy, master, selection, scene=None):
         shot.children.link(collection)
     if scene.world is None and target.worlds:
         scene.world = target.worlds[0]
-    clay = None
-    if selection['clay_override']:
-        clay = bpy.data.materials.new('StudioProxyClay')
-        clay.use_nodes = True
-        shader = clay.node_tree.nodes['Principled BSDF']
-        shader.inputs['Base Color'].default_value = CLAY
-        shader.inputs['Roughness'].default_value = 0.8
+    clay = _proxy_clay(bpy) if selection['clay_override'] else None
     for view_layer in scene.view_layers:
         children = view_layer.layer_collection.children[shot.name].children
         for name in selection['indirect_only']:

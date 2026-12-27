@@ -685,10 +685,13 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
         if act == "previs":
             from production_engine.runtime import progressive_previs
 
+            from world_engine import shot_world
+
             d = _resolve_project(args.project)
             return True, progressive_previs.render(
                 d,
                 args.output,
+                world=shot_world.for_shot(d, args.shot),
                 fps=args.fps,
                 format_spec=args.format_spec,
                 silent=args.silent,
@@ -716,6 +719,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             )
             if compiler_mode:
                 from production_engine.runtime import native_scene_blender, scene_compiler
+                from world_engine import shot_world
 
                 shot_id = args.shot_id or "sh010"
                 tier = args.tier or ("proxy" if args.quality == "preview" else "production_native")
@@ -740,6 +744,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                     fps=args.fps,
                     format_spec=args.format_spec,
                     frame_range=compile_frames,
+                    world=shot_world.for_shot(d, shot_id),
                     audio=audio_cfg,
                     render_settings=rs,
                     out_path=rev_path,
@@ -775,6 +780,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             )
             if compiler_mode:
                 from production_engine.runtime import native_scene_blender, scene_compiler
+                from world_engine import shot_world
 
                 snap = read_json_strict(d / "project_snapshot.json") if (d / "project_snapshot.json").is_file() else {}
                 shot_ids = list((snap.get("shots") or {}).keys()) or ["sh010"]
@@ -799,6 +805,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                         fps=args.fps,
                         format_spec=args.format_spec,
                         frame_range=compile_frames,
+                        world=shot_world.for_shot(d, sid),
                         audio=None if args.silent else None,
                         render_settings=rs,
                         out_path=rev_path,
