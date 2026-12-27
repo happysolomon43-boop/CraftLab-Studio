@@ -47,10 +47,10 @@ def _tiles(width, height):
             for y0, y1 in zip(ys, ys[1:]) for x0, x1 in zip(xs, xs[1:])]
 
 
-def _features(images, roi):
+def _features(images, roi, usable=None):
     import cv2
     out = []
-    for im in images:
+    for index, im in enumerate(images):
         gray = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) if im.ndim == 3 else im
         height, width = gray.shape
         mask = None
@@ -58,6 +58,9 @@ def _features(images, roi):
             x, y, w, h = roi
             mask = np.zeros(gray.shape, np.uint8)
             mask[round(y * height):round((y + h) * height), round(x * width):round((x + w) * width)] = 255
+        if usable is not None:                      # dynamic actors never contribute features
+            allowed = np.where(usable[index], 255, 0).astype(np.uint8)
+            mask = allowed if mask is None else np.minimum(mask, allowed)
         tiles = _tiles(width, height)
         quota = min(TILE_FEATURES, max(400, MAX_FEATURES // len(tiles)))
         detector = cv2.SIFT_create(nfeatures=quota, contrastThreshold=.025)
@@ -67,9 +70,9 @@ def _features(images, roi):
             if window is not None and not window.any():
                 continue
             kp, des = detector.detectAndCompute(gray[y0:y1, x0:x1], window)
-            if des is None:
+            if des is None or not kp:
                 continue
-            found = np.float64([p.pt for p in kp]) + (x0, y0)
+            found = np.float64([p.pt for p in kp]).reshape(-1, 2) + (x0, y0)
             owned = ((found[:, 0] >= cx0) & (found[:, 0] < cx1) &     # the overlap belongs to one core only
                      (found[:, 1] >= cy0) & (found[:, 1] < cy1))
             points.append(found[owned])
@@ -289,7 +292,8 @@ def _relief(points,observations,camera_center,image_size,material,thickness,sour
     return forms,proof
 
 
-def reconstruct_images(images,*,focal_px=None,span_m=3.,thickness=.03,material='measured_finish',roi=None,source='local views'):
+def reconstruct_images(images,*,focal_px=None,span_m=3.,thickness=.03,material='measured_finish',roi=None,source='local views',usable=None):
+    """``usable`` is one boolean array per view; ``False`` pixels are never matched."""
     import cv2
     from fabrication_engine.contracts import identifier
     identifier(material);require(3<=len(images)<=12,'Use 3–12 views of one static location with camera translation')
@@ -299,7 +303,8 @@ def reconstruct_images(images,*,focal_px=None,span_m=3.,thickness=.03,material='
     require(math.isfinite(span_m) and .15<=span_m<=250 and math.isfinite(thickness) and .003<=thickness<=1,'Invalid local scale or closure thickness in metres')
     if roi is not None:require(len(roi)==4 and all(math.isfinite(x) for x in roi) and min(roi)>=0 and roi[2]>0 and roi[3]>0 and roi[0]+roi[2]<=1 and roi[1]+roi[3]<=1,'ROI must be normalized x,y,width,height')
     if focal_px is not None:require(math.isfinite(focal_px) and .3*max(w,h)<=focal_px<=5*max(w,h),'Focal length outside supported range')
-    cv2.setRNGSeed(91);features=_features(images,roi);matches={j:_matches(features[0],features[j]) for j in range(1,len(images))}
+    if usable is not None:require(len(usable)==len(images) and all(np.shape(m)==(h,w) for m in usable),'One static-pixel mask per view, at source resolution')
+    cv2.setRNGSeed(91);features=_features(images,roi,usable);matches={j:_matches(features[0],features[j]) for j in range(1,len(images))}
     def displacement(j):
         pairs=matches[j];ids=sorted(pairs)
         if len(ids)<60:return -1
