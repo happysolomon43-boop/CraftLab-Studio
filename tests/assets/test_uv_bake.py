@@ -112,6 +112,35 @@ class BakeTest(unittest.TestCase):
         values = self.pixels('displacement_1001.exr')[..., 0]
         self.assertAlmostEqual(float(np.median(values[values != 0])), .01, delta=.002)
 
+    def test_object_space_source_normals_rebake_to_tangent_space(self):
+        def plane(name):
+            bpy.ops.mesh.primitive_plane_add(size=2)
+            o = bpy.context.object
+            o.name = name
+            m = bpy.data.materials.new(name)
+            m.use_nodes = True
+            o.data.materials.append(m)
+            return o
+
+        low, high = plane('low'), plane('high')
+        # A provider's object-space map: every texel says "30 degrees toward +X".
+        image = bpy.data.images.new('object_normal', 4, 4, alpha=False, float_buffer=True, is_data=True)
+        image.pixels.foreach_set(np.array([.75, .5, .5 + np.sqrt(3) / 4, 1] * 16, np.float32))
+        tree = high.data.materials[0].node_tree
+        texture = tree.nodes.new('ShaderNodeTexImage')
+        texture.image = image
+        convert = tree.nodes.new('ShaderNodeNormalMap')
+        convert.space = 'OBJECT'
+        tree.links.new(texture.outputs['Color'], convert.inputs['Color'])
+        tree.links.new(convert.outputs['Normal'], tree.nodes['Principled BSDF'].inputs['Normal'])
+        U.pack_atlas(low, resolution=256, tier='BACKGROUND')
+        U.bake(low, self.out, maps=('normal',), high=high, resolution=64, samples=1)
+        inside = self.pixels('normal_1001.png')[24:40, 24:40, :3] * 2 - 1
+        normal = np.median(inside.reshape(-1, 3), axis=0)
+        # Tangent space follows the low-poly UVs, so compare tilt, not the tangent's heading.
+        self.assertAlmostEqual(float(normal[2]), np.sqrt(3) / 2, delta=.02)
+        self.assertAlmostEqual(float(np.hypot(*normal[:2])), .5, delta=.02)
+
     def test_displacement_without_high_fails(self):
         o = self.cube()
         U.pack_atlas(o, resolution=1024)

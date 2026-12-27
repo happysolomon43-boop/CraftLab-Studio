@@ -4,7 +4,7 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-17 — donor intake and verify CLI commands
+- **Last Completed:** `P05` MI-18 — verified object-space to tangent-space normal rebake
 - **Next Active:** `P05` — retire `bounce/render/creatures.py` and box/ellipsoid outfits (needs native replacements), then phase exit verification
 - **Active Sub-Step:** `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
 - **Open Blockers:** `creatures.py` and `character_engine/geometry.py` procedural parts have no replacement yet; many manuals cite `production_studio.py visual …`, which the 12-verb CLI does not provide (use `visual_asset_studio.py`)
@@ -76,6 +76,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-15 (`P05.4`): froze 7 Forma reference meshes and proved `construction_modelkit` parity (volume and surface distance within 0.5%, watertight), then deleted `vendor/forma/`, `modeling/{authoring,backend,publication,worker,smoke}.py` and the `visual model*` verbs. Jointed GLB props are still published by `visual sculpt-assembly` | `tests/assets/test_forma_parity.py`, `tests/assets/fixtures/forma_parity.json`, `tests/assets/test_modeling.py`, `visual_asset_studio.py`, `production_studio.py`, `production_engine/{editions,cache}.py`, `studio_registry/catalog.py`, docs | `bpy` 5.3.1: `test_forma_parity` 9/9 (includes a negative control and a sandboxed build); with modeling, CLI, cache, layer-DAG, capability and performance tests: 89 ran, 2 skip, PASS. Also fixed the MI-14 `test_surface_atlas` input shape | Removed kernel-only tests and the director-recipe test with their modules |
 | 2026-12-27 | `P05` | MI-16: ran the native modules that had not been run against MI-8, and verified UV-seam capture/publication on a real seamed cube | `tests/assets/test_uv_seams_live.py` | `bpy` 5.3.1 behind a host-only `blender` command with anti-aliasing off (not a standalone Blender install): `test_native_publication` 3/3, `test_direct_construction` 5/5, `test_native_foundation_runtime` 8 ran, 1 skip (private Starter), `test_uv_seams_live` 2/2 | No production code changes needed |
 | 2026-12-27 | `P05` | MI-17: added `donor-intake` / `donor-verify` commands over the existing immutable intake (closes the MI-11 follow-up) | `visual_asset_studio.py`, `VISUAL_ASSET_README.md`, `tests/assets/test_donor_fit_and_transfer.py` | `test_donor_fit_and_transfer` 6/6 (`bpy` 5.3.1) | Commands run through `visual_asset_studio.py` |
+| 2026-12-27 | `P05` | MI-18: proved a provider object-space normal map on the high mesh rebakes to tangent space through `uv_bake.bake` | `tests/assets/test_uv_bake.py` | `test_uv_bake` 8/8; 15 P05 modules run together before this: 107 tests PASS (`bpy` 5.3.1). Full baseline suites and the phase `discover` command NOT run (owner instruction) | No production code change needed |
 ---
 
 ## Optional `M1` Proof Film Refreshes
