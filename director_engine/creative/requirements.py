@@ -72,7 +72,7 @@ def revision(kind, asset):
                 need(meta.get('reference_geometry')==[{'kind':'library','prop':asset,'pos':[0,0,0]}],'Native set placement changed')
                 files['native:'+asset]=meta['native_collection'];return {'revision':token(files),'files':files,'capabilities':nr['capabilities']}
             if 'architecture' in meta:
-                from world_engine.architecture import validate
+                from world_engine.legacy_studs import validate
                 need(meta['architecture']['recipe']['name']==asset,'Architectural set identity mismatch')
                 e=validate(meta,meta['reference_geometry'])
                 caps=['authored_architecture']
@@ -234,6 +234,6 @@ def verify_render(bake, report):
             d,m,r=native_metadata(row['kind'],row['asset_id']);instance=row['instance'];rows=[x for x in report.get('native_collections_loaded',[]) if x['asset_id']==row['asset_id'] and x['instance']==instance]
             need(len(rows)==1 and rows[0]['receipt_sha256']==m['files']['native_receipt.json'] and rows[0]['revision']==digest(d/'manifest.json') and rows[0]['evaluated_frames']==(len(bake['frames']) if r['timing']['animated'] else 1),'Missing evaluated native collection load evidence')
         if row['kind']=='set' and 'authored_architecture' in row['dependency']['capabilities']:
-            from world_engine.architecture import expected_receipt
+            from world_engine.legacy_studs import expected_receipt
             meta=read(ROOT/'bounce/render/setlib'/(row['asset_id']+'.json'))
             need(report.get('architecture_loaded')==expected_receipt(meta),'Incomplete architectural component load receipt')

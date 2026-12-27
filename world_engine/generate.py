@@ -7,7 +7,7 @@ from reference_engine.set_builder import create_set
 
 def recipe(spec):
     if isinstance(spec,dict) and spec.get('kind')=='architecture':
-        from .architecture import recipe as architecture
+        from .legacy_studs import recipe as architecture
         return architecture(spec)
     placements=spec.get('assets',[])
     if not isinstance(placements,list) or len(placements)>256:raise ValueError('Invalid environment asset list')

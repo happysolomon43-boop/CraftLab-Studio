@@ -297,7 +297,7 @@ def main(argv=None):
         if Path(x.output).exists():raise ValueError('Choose a new fitted recipe path')
         doc=fit(read(x.recipe),x.evidence,x.patch,rotation=x.rotation,translation=x.translation,scale=x.scale,review=x.review,source_path=x.source);write(x.output,doc);result={'output':x.output,'forms':len(doc['forms']),'review_required':True}
     elif c=='world-inspect':
-        from world_engine.architecture import recipe,inspect
+        from world_engine.legacy_studs import recipe,inspect
         result=recipe(read(x.recipe)) if x.recipe else inspect(x.set)
         if x.output:write(x.output,result)
     elif c=='pose':

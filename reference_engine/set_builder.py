@@ -17,7 +17,7 @@ def _create_set(recipe,expected_name):
     from PIL import ImageColor
     r=read(recipe); name=identifier(r['name']); require(name==expected_name,'Set name changed during publication'); meta=r['metadata']; objects=r['objects']
     if 'architecture' in meta:
-        from world_engine.architecture import validate
+        from world_engine.legacy_studs import validate
         require(meta['architecture']['recipe']['name']==name,'Architectural set identity mismatch')
         validate(meta,objects)
         from bounce.core.setinfo import SETS

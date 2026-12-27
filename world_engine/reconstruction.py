@@ -24,7 +24,7 @@ def reconstruct(raw):
     for row in points:
         fields(row,('id',),('observations','point','confidence','reason'),'reconstruction point');name=identifier(row['id']);require(name not in names,'Duplicate reconstruction point');names.add(name)
         if 'observations' not in row:
-            require(set(row)=={'id','point','confidence','reason'} and row['confidence'] in ('estimated','authored'),'Unseen point needs explicit estimate or authored closure');v=vector(row['point'],3,-162,162,'authored closure');proof.append({'id':name,'confidence':row['confidence'],'reason':text(row['reason'],'closure rationale',1024)});vertices.append(v);continue
+            require(set(row)=={'id','point','confidence','reason'} and row['confidence'] in ('stated','inferred','authored'),'Unseen point needs a stated, inferred or authored closure');v=vector(row['point'],3,-162,162,'authored closure');proof.append({'id':name,'confidence':row['confidence'],'reason':text(row['reason'],'closure rationale',1024)});vertices.append(v);continue
         require(set(row)=={'id','observations'},'Observed and authored point routes are distinct');obs=row['observations'];require(isinstance(obs,dict) and 2<=len(obs)<=16 and set(obs)<=set(cameras),'Invalid architectural correspondences')
         rows=[];used=[]
         for view,value in sorted(obs.items()):

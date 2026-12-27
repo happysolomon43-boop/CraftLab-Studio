@@ -35,7 +35,7 @@ class VideoReconstructionTests(unittest.TestCase):
     def tearDownClass(cls):cls.tmp.cleanup()
     def test_automatic_focal_pose_correspondence_and_topology(self):
         r=self.report;self.assertEqual(r['intrinsics']['origin'],'bounded_focal_search');self.assertEqual(len(r['cameras']),4);self.assertGreater(len(r['points']),35);self.assertGreater(len(r['forms']),0);self.assertGreaterEqual(r['anchor_occupied_cells'],8);self.assertTrue(r['review_required']);self.assertTrue(all(len(p['pixels'])>=3 and max(p['errors_px'].values())<=2.5 for p in r['points']));self.assertTrue(all(c['inlier_fraction']>=.75 for c in r['validation_views']))
-        for f in r['forms']:self.assertGreater(forms.compile_form(f)[1]['volume'],0);self.assertEqual({e['confidence'] for e in f['evidence']},{'estimated','authored'})
+        for f in r['forms']:self.assertGreater(forms.compile_form(f)[1]['volume'],0);self.assertEqual({e['confidence'] for e in f['evidence']},{'inferred','authored'})
     def test_review_evidence_and_fit(self):
         r=self.report;self.assertEqual(r['source_video']['frames'],[0,1,2,3]);self.assertEqual(r['source_video']['sha256'],vr._hash_file(self.video));self.assertTrue((self.evidence/'matches_000003.png').is_file())
         s={'name':'reconstruction_test','kind':'architecture','use':'Reviewed measured surfaces','bounds':[-16,-16,16,16],'materials':{'floor':{'color':'#eeeeee'},'wall':{'color':'#c0c0c0'}},'floor':{'material':'floor'},'walls':[]}

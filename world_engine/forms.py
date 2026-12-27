@@ -1,11 +1,15 @@
 """Measured architectural contours and reviewed triangle geometry.
 
-Coordinates are in studio world studs. Source evidence remains distinct from
-estimated or authored closure. No inference about hidden surfaces is made here.
+Coordinates use the caller's world unit (metres in world-shell/v2, studs in the legacy
+compiler). Source evidence remains distinct from inferred or authored closure. No inference about hidden surfaces is made here.
 """
 import math
 from collections import Counter
-from fabrication_engine.contracts import fields, require, vector, number, text, identifier
+from fabrication_engine.contracts import fields, require, vector, number, text, identifier, integer
+
+
+# Epistemic tags shared by forms, reconstruction and video reconstruction.
+CONFIDENCE = ('observed','stated','inferred','authored')
 
 
 def cross(a,b,c):return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -41,12 +45,64 @@ def triangulate(raw):
 def provenance(value):
     require(isinstance(value,list) and 1<=len(value)<=32,'Measured form needs source evidence')
     for row in value:
-        fields(row,('source','confidence','description'),label='construction evidence');text(row['source'],'source reference',1024);text(row['description'],'measurement or interpretation',2048);require(row['confidence'] in ('observed','estimated','authored'),'Unknown construction evidence confidence')
+        fields(row,('source','confidence','description'),label='construction evidence');text(row['source'],'source reference',1024);text(row['description'],'measurement or interpretation',2048);require(row['confidence'] in CONFIDENCE,'Unknown construction evidence confidence')
     return value
 
 
+def _normal(a,b,c):
+    u=[b[i]-a[i] for i in range(3)];w=[c[i]-a[i] for i in range(3)]
+    return [u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]
+
+
+def _box_corner(v,tri,scale):
+    """Planar coordinates on the dominant cardinal axis of the face normal."""
+    n=[abs(x) for x in _normal(*(v[i] for i in tri))];axis=max(range(3),key=lambda i:(n[i],i==2))
+    i,j={0:(1,2),1:(0,2),2:(0,1)}[axis]
+    return [[round(v[k][i]/scale,6),round(v[k][j]/scale,6)] for k in tri]
+
+
+def project_uvs(raw,kind,v,f):
+    """Per-corner UVs in texel_scale_m units, plus rest attributes for triplanar shading."""
+    fields(raw,('mode','texel_scale_m'),('ring',),'uv projection')
+    mode=raw['mode'];require(mode in ('box','triplanar','seam_sweep'),'Unknown UV projection')
+    scale=number(raw['texel_scale_m'],.001,1000,'texel_scale_m')
+    require('ring' not in raw or (mode=='seam_sweep' and kind=='mesh'),'ring describes a seam-swept mesh')
+    proof={'uv_projection':{'mode':mode,'texel_scale_m':scale},'non_manifold_edges':0}
+    if mode!='seam_sweep':
+        ob={'uvs':[_box_corner(v,t,scale) for t in f]}
+        if mode=='triplanar':
+            normals=[[0.0,0.0,0.0] for _ in v]
+            for t in f:
+                n=_normal(*(v[i] for i in t))
+                for i in t:normals[i]=[a+b for a,b in zip(normals[i],n)]
+            ob['attributes']={'rest_position':[list(p) for p in v],
+                              'rest_normal':[[round(x/(math.hypot(*n) or 1),6) for x in n] for n in normals]}
+        return ob,proof
+    # A sweep is a run of equal rings: arc length runs along the sweep and around each ring.
+    if kind=='profile':ring=len(v)//2
+    else:
+        require(kind=='mesh' and 'ring' in raw,'seam_sweep needs a profile form, or a mesh with its ring size')
+        ring=integer(raw['ring'],3,4096,'ring');require(len(v)%ring==0 and len(v)//ring>=2,'Vertices are not whole rings')
+    rings=[v[i:i+ring] for i in range(0,len(v),ring)]
+    centres=[[sum(p[i] for p in r)/ring for i in range(3)] for r in rings]
+    along=[0.0]
+    for a,b in zip(centres,centres[1:]):along.append(along[-1]+math.dist(a,b))
+    around=[]
+    for r in rings:
+        run=[0.0]
+        for i in range(ring):run.append(run[-1]+math.dist(r[i],r[(i+1)%ring]))
+        around.append(run)
+    uvs=[]
+    for t in f:
+        level=[i//ring for i in t];k=[i%ring for i in t]
+        if max(level)-min(level)!=1:uvs.append(_box_corner(v,t,scale));continue   # end caps
+        wraps=max(k)==ring-1 and min(k)==0
+        uvs.append([[round(along[r]/scale,6),round(around[r][ring if wraps and j==0 else j]/scale,6)] for r,j in zip(level,k)])
+    return {'uvs':uvs},proof
+
+
 def compile_form(raw):
-    fields(raw,('id','kind','material','evidence'),('profile','origin','depth','yaw','vertices','triangles','cameras','max_error_px','min_confidence','min_angle_deg'),'architectural form');name=identifier(raw['id']);provenance(raw['evidence']);kind=raw['kind']
+    fields(raw,('id','kind','material','evidence'),('profile','origin','depth','yaw','vertices','triangles','cameras','max_error_px','min_confidence','min_angle_deg','uv_projection'),'architectural form');name=identifier(raw['id']);provenance(raw['evidence']);kind=raw['kind']
     reconstruction=None
     if kind=='multiview':
         require({'cameras','vertices','triangles'}<=set(raw) and not set(raw)&{'profile','origin','depth','yaw'},'Multiview form needs calibrated vertices and topology')
@@ -75,4 +131,5 @@ def compile_form(raw):
     require(len(used)==len(v) and all(n==1 and directed[j,i]==1 for (i,j),n in directed.items()),'Form must be a closed consistently wound manifold by edges')
     require(volume>1e-8,'Form must have outward winding and positive volume')
     lo=[min(p[i] for p in v) for i in range(3)];hi=[max(p[i] for p in v) for i in range(3)]
-    return {'id':name,'kind':'mesh','vertices':v,'triangles':f,'pos':[(a+b)/2 for a,b in zip(lo,hi)],'size':[b-a for a,b in zip(lo,hi)],'finish':identifier(raw['material']),'yaw':0}, {'id':name,'kind':kind,'evidence':raw['evidence'],'vertices':len(v),'triangles':len(f),'volume':volume,'bounds':[lo,hi],**({'reconstruction':reconstruction} if reconstruction is not None else {})}
+    extra_ob,extra_proof=({},{}) if 'uv_projection' not in raw else project_uvs(raw['uv_projection'],kind,v,f)
+    return {**extra_ob,'id':name,'kind':'mesh','vertices':v,'triangles':f,'pos':[(a+b)/2 for a,b in zip(lo,hi)],'size':[b-a for a,b in zip(lo,hi)],'finish':identifier(raw['material']),'yaw':0}, {'id':name,'kind':kind,'evidence':raw['evidence'],'vertices':len(v),'triangles':len(f),'volume':volume,'bounds':[lo,hi],**({'reconstruction':reconstruction} if reconstruction is not None else {}),**extra_proof}

@@ -9,7 +9,8 @@ from reference_engine.common import ROOT,read,write,digest
 from physics_engine import assets
 from fabrication_engine import publication,content
 from director_engine.creative import requirements,atelier,render_evidence,review
-from world_engine import generate,forms,layout,architecture
+from world_engine import generate,forms,layout
+from world_engine import legacy_studs as architecture
 from reference_engine import set_builder
 from bounce.core import setinfo
 from tests.worlds_look.test_architecture import simple
@@ -102,7 +103,7 @@ class ExactContent(unittest.TestCase):
             vertices.append({'id':'p'+str(i),'observations':{'left':[100+100*x/z,100+100*y/z,1],'right':[100+100*(x-2)/z,100+100*y/z,1]}})
         raw={'id':'measured_form','kind':'multiview','material':'frame','vertices':vertices,'triangles':[[0,2,1],[0,1,3],[1,2,3],[2,0,3]],'cameras':cams,'evidence':[{'source':'frames 10 and 20','confidence':'observed','description':'Reviewed corners in calibrated views'}]}
         ob,proof=forms.compile_form(raw);self.assertEqual(ob['vertices'],pts);self.assertEqual(proof['reconstruction']['observed_vertices'],4)
-        raw['vertices'][3]={'id':'p3','point':pts[3],'confidence':'estimated','reason':'Occluded rear corner'};self.assertEqual(forms.compile_form(raw)[1]['reconstruction']['estimated_or_authored_vertices'],1)
+        raw['vertices'][3]={'id':'p3','point':pts[3],'confidence':'inferred','reason':'Occluded rear corner'};self.assertEqual(forms.compile_form(raw)[1]['reconstruction']['estimated_or_authored_vertices'],1)
         raw['cameras']['right']['projection']=cams['left']['projection']
         with self.assertRaises(ValueError):forms.compile_form(raw)
     def test_dressing_skips_wrong_content_and_selects_mount(self):

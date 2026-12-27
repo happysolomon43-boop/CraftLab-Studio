@@ -14,7 +14,7 @@ MAX_PLACEMENTS=256
 
 
 def overlaps(c,lo,hi,rect,clearance):
-    from .architecture import overlap, footprint
+    from .legacy_studs import overlap, footprint
     expanded=[rect[0]-clearance,rect[1]-clearance,rect[2]+clearance,rect[3]+clearance]
     for o in c.objects:
         if o['kind'] not in ('box','mesh'):continue
@@ -24,7 +24,7 @@ def overlaps(c,lo,hi,rect,clearance):
 
 
 def placements(slot,c,dim):
-    from .architecture import bounds, inside, footprint
+    from .legacy_studs import bounds, inside, footprint
     raw=slot['placement'];fields(raw,(),('region','zone','step','preferred','yaw','z','mounts'),'dressing placement')
     if 'mounts' in raw:
         require(set(raw)=={'mounts'} and isinstance(raw['mounts'],list) and 1<=len(raw['mounts'])<=32,'Use explicit candidate mounts only')
@@ -47,7 +47,7 @@ def placements(slot,c,dim):
 def solve(compiler,raw):
     from physics_engine.assets import get
     from fabrication_engine.content import check,inspect_surface
-    from .architecture import rows
+    from .legacy_studs import rows
     slots=rows(raw,32,'dressing slots',1);seen=set();options=[]
     for s in slots:
         fields(s,('id','purpose','evidence','required','candidates','placement'),('clearance','required_capabilities','content'),'dressing slot');name=identifier(s['id']);require(name not in seen and name not in compiler.ids,'Duplicate dressing instance');seen.add(name);text(s['purpose'],'dressing purpose');text(s['evidence'],'dressing source evidence');require(type(s['required']) is bool,'Required must be boolean');number(s.get('clearance',0),0,2,'dressing clearance');candidates=[]

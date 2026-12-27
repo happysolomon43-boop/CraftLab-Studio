@@ -176,7 +176,7 @@ def _patches(points,material,thickness,source):
                     else:boundary[a,b]=True
             faces=[list(reversed(t)) for t in f]+[[i+N for i in t] for t in f]
             for a,b in boundary:faces.extend([[a,b,b+N],[a,b+N,a+N]])
-            form={'id':f'view_patch_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'estimated','description':'Plane fit and short-edge triangulation of multi-view points; unsupported gaps omitted.'},{'source':source,'confidence':'authored','description':f'Closure extruded {thickness:g} studs; unseen back and side surfaces are not reconstructed observations.'}]}
+            form={'id':f'view_patch_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'inferred','description':'Plane fit and short-edge triangulation of multi-view points; unsupported gaps omitted.'},{'source':source,'confidence':'authored','description':f'Closure extruded {thickness:g} studs; unseen back and side surfaces are not reconstructed observations.'}]}
             try:compile_form(form)
             except ValueError:continue
             forms.append(form);proof.append({'id':form['id'],'support_points':ids[used].tolist(),'plane_rms_studs':float(np.sqrt(np.mean(((cloud-origin)@n)**2))),'edge_limit_studs':edge_limit,'closure_thickness_studs':thickness})
@@ -237,7 +237,7 @@ def _relief(points,observations,camera_center,image_size,material,thickness,sour
                 else:boundary[a,b]=True
         faces=[list(reversed(t)) for t in f]+[[i+N for i in t] for t in f]
         for a,b in boundary:faces.extend([[a,b,b+N],[a,b+N,a+N]])
-        form={'id':f'view_relief_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'estimated','description':'Short-edge, nonplanar visible surface interpolation; triangle orientation supported by at least three common views, depth discontinuities omitted.'},{'source':source,'confidence':'authored','description':f'Ray-offset closure {thickness:g} studs; unseen back and side surfaces are not reconstructed observations.'}]}
+        form={'id':f'view_relief_{len(forms):02d}','kind':'mesh','material':material,'vertices':np.round(vertices,8).tolist(),'triangles':faces,'evidence':[{'source':source,'confidence':'inferred','description':'Short-edge, nonplanar visible surface interpolation; triangle orientation supported by at least three common views, depth discontinuities omitted.'},{'source':source,'confidence':'authored','description':f'Ray-offset closure {thickness:g} studs; unseen back and side surfaces are not reconstructed observations.'}]}
         try:compile_form(form)
         except ValueError:continue
         forms.append(form);proof.append({'id':form['id'],'method':'multi_view_relief','support_points':chosen[used].tolist(),'supported_front_triangles':len(f),'common_views_min':min(len(supports[k]) for k in group),'edge_limit_px':limit,'edge_limit_studs':world_limit,'closure_thickness_studs':thickness})
@@ -338,7 +338,7 @@ def fit(recipe,evidence_directory,patch_ids,*,rotation,translation,scale,review,
     """
     import copy,json
     from fabrication_engine.contracts import vector,number,text,identifier
-    from .architecture import recipe as compile_world
+    from .legacy_studs import recipe as compile_world
     d=Path(evidence_directory);manifest=json.loads((d/'evidence_manifest.json').read_text(encoding='utf-8'))
     require(isinstance(manifest,dict) and 7<=len(manifest)<=25 and 'reconstruction.json' in manifest,'Invalid reconstruction evidence manifest')
     for name,sha in manifest.items():
@@ -356,7 +356,7 @@ def fit(recipe,evidence_directory,patch_ids,*,rotation,translation,scale,review,
     for name in patch_ids:
         identifier(name);require(name in selected and name not in existing,'Unknown or duplicate candidate: '+name)
         support=set(proof[name]['support_points']);require(not used&support,'Overlapping reconstruction alternatives: select one surface route for shared point support');used.update(support)
-        form=copy.deepcopy(selected[name]);form['vertices']=np.round(np.asarray(form['vertices'])@R.T*scale+t,8).tolist();form['evidence'].append({'source':'reconstruction report sha256:'+manifest['reconstruction.json'],'confidence':'estimated','description':'Selected candidate '+name+'; local XYZ rotation '+str(list(rotation))+'; translation '+str(list(translation))+'; scale '+str(scale)+'. '+review});result.setdefault('forms',[]).append(form)
+        form=copy.deepcopy(selected[name]);form['vertices']=np.round(np.asarray(form['vertices'])@R.T*scale+t,8).tolist();form['evidence'].append({'source':'reconstruction report sha256:'+manifest['reconstruction.json'],'confidence':'inferred','description':'Selected candidate '+name+'; local XYZ rotation '+str(list(rotation))+'; translation '+str(list(translation))+'; scale '+str(scale)+'. '+review});result.setdefault('forms',[]).append(form)
     # Validate real native geometry, materials, construction envelope, and routes
     # before returning a recipe. No registry publication or approval here.
     compile_world(result);return result
