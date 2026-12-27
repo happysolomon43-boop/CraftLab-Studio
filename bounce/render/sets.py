@@ -1265,9 +1265,11 @@ def prop(p, fps=24):
             import sets_school
             r = sets_school.school_bus((x, y, z), p.get("yaw", 0))
         elif p.get("kind") == "turkey":
-            import creatures
-            if creatures.is_bug(p.get("style", "turkey")):        # cooties bugs (render/creatures.py)
-                r = creatures.build(p["style"], (x, y, z), p.get("yaw", 0), p.get("scale", 1.0), dog_rig=bool(p.get("dog_pose") or p.get("dog_face")),dog_face_rig=bool(p.get("dog_face")))
+            from roblox_adapter.creatures import is_creature
+            if is_creature(p.get("style", "turkey")):             # story creatures (roblox_adapter/creatures.py)
+                sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
+                import creature_rig
+                r = creature_rig.build(p["style"], (x, y, z), p.get("yaw", 0), p.get("scale", 1.0), dog_rig=bool(p.get("dog_pose") or p.get("dog_face")),dog_face_rig=bool(p.get("dog_face")))
             else:
                 import sets_school
                 r = sets_school.turkey((x, y, z), p.get("yaw", 0), p.get("scale", 1.0), p.get("style", "turkey"))

@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P05` MI-18 — verified object-space to tangent-space normal rebake
-- **Next Active:** `P05` — retire `bounce/render/creatures.py` and box/ellipsoid outfits (needs native replacements), then phase exit verification
+- **Last Completed:** `P05` MI-19 — retired `bounce/render/creatures.py` for data-driven creatures and one rig builder
+- **Next Active:** `P05` — replace the box/ellipsoid outfits and hair in `character_engine/geometry.py`, then phase exit verification
 - **Active Sub-Step:** `P05.3` remainder: fit CC0 base meshes (no approved base assets in repo)
-- **Open Blockers:** `creatures.py` and `character_engine/geometry.py` procedural parts have no replacement yet; many manuals cite `production_studio.py visual …`, which the 12-verb CLI does not provide (use `visual_asset_studio.py`)
+- **Open Blockers:** `character_engine/geometry.py` procedural parts have no replacement yet; many manuals cite `production_studio.py visual …`, which the 12-verb CLI does not provide (use `visual_asset_studio.py`)
 - **Last Updated (UTC):** 2026-12-27
 
 ---
@@ -77,6 +77,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-27 | `P05` | MI-16: ran the native modules that had not been run against MI-8, and verified UV-seam capture/publication on a real seamed cube | `tests/assets/test_uv_seams_live.py` | `bpy` 5.3.1 behind a host-only `blender` command with anti-aliasing off (not a standalone Blender install): `test_native_publication` 3/3, `test_direct_construction` 5/5, `test_native_foundation_runtime` 8 ran, 1 skip (private Starter), `test_uv_seams_live` 2/2 | No production code changes needed |
 | 2026-12-27 | `P05` | MI-17: added `donor-intake` / `donor-verify` commands over the existing immutable intake (closes the MI-11 follow-up) | `visual_asset_studio.py`, `VISUAL_ASSET_README.md`, `tests/assets/test_donor_fit_and_transfer.py` | `test_donor_fit_and_transfer` 6/6 (`bpy` 5.3.1) | Commands run through `visual_asset_studio.py` |
 | 2026-12-27 | `P05` | MI-18: proved a provider object-space normal map on the high mesh rebakes to tangent space through `uv_bake.bake` | `tests/assets/test_uv_bake.py` | `test_uv_bake` 8/8; 15 P05 modules run together before this: 107 tests PASS (`bpy` 5.3.1). Full baseline suites and the phase `discover` command NOT run (owner instruction) | No production code change needed |
+| 2026-12-27 | `P05` | MI-19 (`P05.4`): story creatures are now data (`Creature` joints and parts, no Blender import) built by one `creature_rig.assemble`; deleted `bounce/render/creatures.py`. Art and joint names unchanged. The render cache now hashes `roblox_adapter/`, which it did not before | `roblox_adapter/creatures.py`, `roblox_adapter/blender/creature_rig.py`, `bounce/render/sets.py`, `production_engine/cache.py`, `tests/rig_motion_fx/{test_creature_rig,creature_snapshot}.py`, `creature_parity.json` | `bpy` 5.3.1: 15 variants match the old builder's geometry, materials, joints and pivots; 49 tests (creature, motion, cache, layer DAG, facial) PASS; dog, queen and giant animated through `sets.prop` | Rig is still empties plus rigid parts, not a skinned armature (P09). Dog smoke tests now run without `creatures.py`, meeting the plan's Forma-retirement gate. Removed the mock-Blender dog rig test, replaced by the new rig tests |
 ---
 
 ## Optional `M1` Proof Film Refreshes

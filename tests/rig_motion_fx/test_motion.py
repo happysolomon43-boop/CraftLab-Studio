@@ -85,24 +85,6 @@ class Motion(unittest.TestCase):
         self.assertLess(abs(kin.continuous_euler([-math.pi+.01,0,0],[math.pi-.01,0,0],'XYZ')[0]-(math.pi-.01)),.03)
     def test_hand_orientation_quaternions(self):
         pos=list(map(float,kin.endpoint(self.a,self.a.sample(0),'right_hand')));self.S.props.append({'kind':'lib','prop':'mug','name':'cup','pos':pos,'size':[1,1,1]});self.a.key(0,{'rarm.swing':0});self.a.key(1,{'rarm.swing':90},'linear');m.bind(self.S,{'attachments':[{'actor':'hero','limb':'right_hand','prop':'cup','at':0,'until':.8,'orientation':'hand','rotation':[0,0,20]}]});p=self.S.bake(30)['props'][0];q=np.array([r[1:] for r in p['orientation_path']]);self.assertEqual(q.shape,(30,4));self.assertTrue(np.allclose(np.linalg.norm(q,axis=1),1));self.assertTrue(np.all(np.sum(q[1:]*q[:-1],axis=1)>=0));self.assertTrue(np.allclose(q[-1],q[24]));self.assertFalse(np.allclose(q[0],q[15]))
-    def test_dog_rig_rest_geometry_mock_hierarchy(self):
-        # Mock Blender object construction only. Verifies the real rig builder's parenting and rest transforms.
-        import importlib.util,sys,types
-        from unittest.mock import patch
-        class Obj(dict):
-            def __init__(self,name,loc=(0,0,0)):super().__init__();self.name=name;self.location=loc;self.parent=None
-        class Kit:
-            def __init__(self):self.root=Obj('root');self.meshes=[]
-            def box(self,size,loc,*a,**kw):return self.mesh(loc)
-            def sphere(self,r,loc,*a,**kw):return self.mesh(loc)
-            def mesh(self,loc):o=Obj('mesh',loc);o.parent=self.root;self.meshes.append(o);return o
-        piv=[]
-        def new(name,_):o=Obj(name);piv.append(o);return o
-        bpy=types.SimpleNamespace(data=types.SimpleNamespace(objects=types.SimpleNamespace(new=new)),context=types.SimpleNamespace(scene=types.SimpleNamespace(collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda ob:None)))))
-        with patch.dict(sys.modules,{'bpy':bpy,'proplib':types.ModuleType('proplib')}):
-            spec=importlib.util.spec_from_file_location('dog_rig_test',ROOT/'bounce'/'render'/'creatures.py');mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod);a,b=Kit(),Kit();mod.dog(a,chest=True);mod.dog(b,chest=True,rig=True)
-        def world(o):return np.array(o.location)+(world(o.parent) if o.parent is not None else np.zeros(3))
-        self.assertEqual({p['dog_motion_joint'] for p in piv},set(dog.JOINTS)|{'body'});self.assertEqual(len(a.meshes),len(b.meshes));self.assertTrue(all(np.allclose(world(x),world(y)) for x,y in zip(a.meshes,b.meshes)))
     def test_smoke_fixture_bakes(self):
         from motion_engine.smoke import fixture
         b=fixture().bake(30);self.assertEqual(len(b['frames']),36);self.assertTrue(b['motion_report']['passed']);self.assertTrue(any(p.get('dog_pose') for p in b['props']))

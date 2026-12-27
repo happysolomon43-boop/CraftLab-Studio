@@ -142,6 +142,7 @@ def _core_code_files() -> list[Path]:
         ROOT / "rigging_engine",
         ROOT / "world_engine",
         ROOT / "fabrication_engine",
+        ROOT / "roblox_adapter",
     )
     suffixes = {".py", ".json", ".md", ".blend", ".png", ".jpg", ".obj", ".mesh", ".wav", ".ttf"}
     for directory in scan_dirs:

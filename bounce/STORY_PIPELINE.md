@@ -218,7 +218,7 @@ Built for the "cooties" video; reusable for any creature or transformation premi
   Start a beat already infected with `"bugs": {"lily": 2}`.
 - **Flying:** `{"do": "fly", "h": 5}` hovers at that height with a buzz bob; `{"do": "land"}`. Start a beat in
   the air with `"flying": {"fogg": 5}`. Pair with bug stage 3 for wings.
-- **Bug creatures** (`render/creatures.py`), through the turkey system (`"turkeys": [...]` + `turkey`/`unturkey`
+- **Bug creatures** (`roblox_adapter/creatures.py`), through the turkey system (`"turkeys": [...]` + `turkey`/`unturkey`
   verbs to poof a person into one and back): styles `beetle` (`"beetle:#ef4444"` = wearing a cap in that colour),
   `ladybug` (`"ladybug:sash"` = the mayor), `firefly` (glowing tail, flapping wings; use `"z"` or `"hover"`),
   `cootie` (small bug; scale 0.3-0.5 for swarms), `queen` (the Cootie Queen, scale 3.5-4.5). Extra keys:

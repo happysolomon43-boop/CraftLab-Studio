@@ -1,22 +1,71 @@
-"""Bug creatures for the cooties story (2026-11-19): chunky Roblox-style bugs built from bevelled parts.
+"""Roblox-style story creatures as data: joints and primitive parts, with no Blender dependency.
 
-Styles (all face +y at yaw 0, base at z = 0, kid-sized so `scale` sets the size the same way turkeys do):
-  beetle      a kid turned into a beetle: green shell, big cartoon eyes      ("beetle:#ef4444" adds a cap in that colour)
-  ladybug     red shell with black dots                                       ("ladybug:sash" adds the mayor's sash)
-  firefly     dark body, glowing yellow tail, flapping wings (fly it with "z")
-  cootie      the small cootie bug that spreads it (green, big eyes); scale 0.3-0.5 for swarms
-  queen       the Cootie Queen: crowned, angry face, purple-spotted, big wings; use scale 3.5-4.5
-  dog         a friendly brown dog with floppy ears and a red collar (scale 0.8)
-  gatekeeper  the maze's stone giant ("gatekeeper[:reach|:wide][:red]"); use scale 3.5-4.5
+``describe(style)`` returns a ``Creature``; ``roblox_adapter/blender/creature_rig.py``
+builds any of them. All positions are rest positions in creature space (+y forward,
+base at z = 0, sized so the plan's ``scale`` works as it does for turkeys).
 
-Wing pivots are empties named "bugwing_L/R"; sets.prop() keyframes their flap along the prop's path.
-Used through the turkey/creature system: plan beat "turkeys": [{"id": "q", "style": "queen", "scale": 4, ...}].
+  beetle      a kid turned into a beetle ("beetle:#ef4444" adds a cap in that colour)
+  ladybug     red shell with black dots ("ladybug:sash" adds the mayor's sash)
+  firefly     dark body, glowing tail, flapping wings (fly it with "z")
+  cootie      the small cootie bug; scale 0.3-0.5 for swarms
+  queen       the Cootie Queen: crowned, angry, big wings; use scale 3.5-4.5
+  dog         friendly dog ("dog:#coat:#markings:#collar-or-none[:chest]"); scale 0.8
+  gatekeeper  the maze's stone giant ("gatekeeper[:reach|:wide][:red]"); scale 3.5-4.5
+
+Animation finds joints by name ("bugwing_L/R", "gk_arm_L/R") or by the
+"dog_motion_joint" / "dog_face_joint" property.
 """
-import math
-
-import proplib
+import re
+from dataclasses import dataclass, field
 
 STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper")
+
+
+@dataclass(eq=False)
+class Joint:
+    name: str
+    at: tuple
+    parent: "Joint | None" = None
+    rot: tuple = (0, 0, 0)          # degrees, XYZ
+    props: dict = field(default_factory=dict)
+
+
+@dataclass(eq=False)
+class Part:
+    kind: str                       # "box", "sphere" or "cylinder"
+    at: tuple
+    color: str
+    args: dict                      # size / radius and the remaining kit options
+    rot: tuple = (0, 0, 0)
+    joint: "Joint | None" = None
+
+
+class Creature:
+    """Records what a species function draws; its methods mirror the prop kit."""
+
+    def __init__(self, style):
+        self.style = style
+        self.joints = []
+        self.parts = []
+
+    def joint(self, name, at, parent=None, rot=(0, 0, 0), props=None):
+        item = Joint(name, tuple(at), parent, tuple(rot), dict(props or {}))
+        self.joints.append(item)
+        return item
+
+    def _part(self, kind, at, color, rot, joint, args):
+        item = Part(kind, tuple(at), color, args, tuple(rot), joint)
+        self.parts.append(item)
+        return item
+
+    def box(self, size, at, color, rot=(0, 0, 0), joint=None, **options):
+        return self._part("box", at, color, rot, joint, {"size": tuple(size), **options})
+
+    def sphere(self, radius, at, color, rot=(0, 0, 0), joint=None, **options):
+        return self._part("sphere", at, color, rot, joint, {"r": radius, **options})
+
+    def cyl(self, radius, height, at, color, rot=(0, 0, 0), joint=None, **options):
+        return self._part("cylinder", at, color, rot, joint, {"r": radius, "h": height, **options})
 
 
 def _eyes(k, x0, y, z, r=0.32, angry=False):
@@ -42,20 +91,15 @@ def _antennae(k, x0, y, z, color, tip, length=1.1):
 
 
 def _wings(k, x0, y, z, L, W, color="#dff6ff", emit=0.35, tilt=20):
-    """Two wing pivots (bugwing_L / bugwing_R) at the back; each holds a translucent-looking pane + a vein."""
-    import bpy
+    """Two wing joints (bugwing_L / bugwing_R) at the back; each holds a translucent-looking pane and a vein."""
     for sx, nm in ((-1, "L"), (1, "R")):
-        piv = bpy.data.objects.new("bugwing_" + nm, None)
-        bpy.context.scene.collection.objects.link(piv)
-        piv.parent = k.root
-        piv.location = (sx * x0, y, z)
-        piv["side"] = sx
-        w = k.sphere(1.0, (0, 0, 0), color, scale=(L / 2, W / 2, 0.05), emit=emit, rough=0.2)   # oval wing
-        v = k.box((L * 0.85, 0.08, 0.07), (0, 0, 0), "#7dd3fc", bevel=0.02)                     # vein
-        for o in (w, v):
-            o.parent = piv
-            o.location = (sx * L / 2, -W * 0.3, 0.0 if o is w else 0.05)
-            o.rotation_euler = (0, 0, math.radians(sx * -tilt))
+        piv = k.joint("bugwing_" + nm, (sx * x0, y, z), props={"side": sx})
+        px, py, pz = piv.at
+        turn = (0, 0, sx * -tilt)
+        k.sphere(1.0, (px + sx * L / 2, py - W * 0.3, pz), color, scale=(L / 2, W / 2, 0.05), emit=emit,
+                 rough=0.2, rot=turn, joint=piv)                                                 # oval wing
+        k.box((L * 0.85, 0.08, 0.07), (px + sx * L / 2, py - W * 0.3, pz + 0.05), "#7dd3fc", rot=turn,
+              bevel=0.02, joint=piv)                                                             # vein
 
 
 def beetle(k, cap=None, shell="#2fa84f", dots=None):
@@ -126,46 +170,42 @@ def queen(k):
 
 
 def dog(k, coat="#c58a50", markings="#e8c79c", collar="#ef4444", chest=False, rig=False, face_rig=False):
-    # Exact rest geometry of the native dog; the optional rig only changes parent pivots.
-    def pivot(name, pos, parent, parent_pos, channel="dog_motion_joint"):
-        import bpy
-        ob=bpy.data.objects.new("dog_"+name,None);bpy.context.scene.collection.objects.link(ob)
-        ob.parent=parent;ob.location=tuple(a-b for a,b in zip(pos,parent_pos));ob[channel]=name
-        return ob
-    def attach(ob, parent, pos):
-        if rig:
-            loc=tuple(ob.location);ob.parent=parent;ob.location=tuple(a-b for a,b in zip(loc,pos))
-        return ob
+    # Exact rest geometry of the native dog; the optional rig only adds joints above the same parts.
+    def pivot(name, pos, parent, channel="dog_motion_joint"):
+        return k.joint("dog_" + name, pos, parent, props={channel: name})
+    def attach(part, joint):
+        part.joint = joint
+        return part
     body_pos=(0,0,1.55);head_pos=(0,1.10,2.1)
-    body=pivot('body',body_pos,k.root,(0,0,0)) if rig else k.root
-    head=pivot('head',head_pos,body,body_pos) if rig else k.root
-    attach(k.box((1.3,2.6,1.2),(0,0,1.55),coat,bevel=.3),body,body_pos)
+    if face_rig and not rig:raise ValueError('Dog face requires head rig')
+    body=pivot('body',body_pos,None) if rig else None
+    head=pivot('head',head_pos,body) if rig else None
+    attach(k.box((1.3,2.6,1.2),(0,0,1.55),coat,bevel=.3),body)
     for ob in (k.box((1.15,1.1,1.05),(0,1.55,2.35),coat,bevel=.3),
                k.box((.7,.7,.5),(0,2.25,2.15),markings,bevel=.18),
                k.sphere(.16,(0,2.62,2.3),"#111111",rough=.3)):
-        attach(ob,head,head_pos)
-    if face_rig and not rig:raise ValueError('Dog face requires head rig')
+        attach(ob,head)
     jp=(0,1.95,2.06);tp_face=(0,2.45,1.94)
-    jaw=pivot('jaw',jp,head,head_pos,'dog_face_joint') if face_rig else head
-    tongue=pivot('tongue',tp_face,jaw,jp,'dog_face_joint') if face_rig else head
-    attach(k.box((.4,.04,.12),(0,2.6,1.98),"#7f1d1d",bevel=.03),jaw,jp if face_rig else head_pos)
-    attach(k.box((.3,.15,.32),(0,2.5,1.8),"#f472b6",bevel=.08),tongue,tp_face if face_rig else head_pos)
-    if face_rig:attach(k.box((.62,.6,.22),(0,2.17,1.93),markings,bevel=.1),jaw,jp)
+    jaw=pivot('jaw',jp,head,'dog_face_joint') if face_rig else head
+    tongue=pivot('tongue',tp_face,jaw,'dog_face_joint') if face_rig else head
+    attach(k.box((.4,.04,.12),(0,2.6,1.98),"#7f1d1d",bevel=.03),jaw)
+    attach(k.box((.3,.15,.32),(0,2.5,1.8),"#f472b6",bevel=.08),tongue)
+    if face_rig:attach(k.box((.62,.6,.22),(0,2.17,1.93),markings,bevel=.1),jaw)
     for sx,side in ((-1,'left'),(1,'right')):
         eye_pos=(sx*.3,2.1,2.6)
-        eye=pivot('eye_'+side,eye_pos,head,head_pos,'dog_face_joint') if face_rig else head
-        attach(k.sphere(.13,eye_pos,"#111111",rough=.2),eye,eye_pos if face_rig else head_pos)
-        attach(k.sphere(.04,(sx*.27,2.21,2.65),"#ffffff",rough=.2),eye,eye_pos if face_rig else head_pos)
-        ep=(sx*.62,1.4,2.78);ear=pivot('ear_'+side,ep,head,head_pos) if rig else k.root
-        attach(k.box((.3,.45,.7),(sx*.62,1.4,2.5),"#7c4a24",rot=(0,sx*-15,0),bevel=.1),ear,ep)
+        eye=pivot('eye_'+side,eye_pos,head,'dog_face_joint') if face_rig else head
+        attach(k.sphere(.13,eye_pos,"#111111",rough=.2),eye)
+        attach(k.sphere(.04,(sx*.27,2.21,2.65),"#ffffff",rough=.2),eye)
+        ep=(sx*.62,1.4,2.78);ear=pivot('ear_'+side,ep,head) if rig else None
+        attach(k.box((.3,.45,.7),(sx*.62,1.4,2.5),"#7c4a24",rot=(0,sx*-15,0),bevel=.1),ear)
         for y,which in ((.9,'front'),(-.9,'rear')):
-            lp=(sx*.4,y,1.0);leg=pivot(which+'_'+side,lp,body,body_pos) if rig else k.root
-            attach(k.box((.38,.38,1.),(sx*.4,y,.5),coat,bevel=.1),leg,lp)
-            attach(k.box((.42,.5,.18),(sx*.4,y+.08,.09),markings,bevel=.06),leg,lp)
-    tp=(0,-1.25,1.95);tail=pivot('tail',tp,body,body_pos) if rig else k.root
-    attach(k.box((.22,.9,.22),(0,-1.6,2.2),coat,rot=(-40,0,0),bevel=.08),tail,tp)
-    if chest:attach(k.box((.82,.1,.74),(0,1.28,1.52),markings,bevel=.04),body,body_pos)
-    if collar!="none":attach(k.box((1.2,.2,.25),(0,1.,2.),collar,bevel=.06),body,body_pos)
+            lp=(sx*.4,y,1.0);leg=pivot(which+'_'+side,lp,body) if rig else None
+            attach(k.box((.38,.38,1.),(sx*.4,y,.5),coat,bevel=.1),leg)
+            attach(k.box((.42,.5,.18),(sx*.4,y+.08,.09),markings,bevel=.06),leg)
+    tp=(0,-1.25,1.95);tail=pivot('tail',tp,body) if rig else None
+    attach(k.box((.22,.9,.22),(0,-1.6,2.2),coat,rot=(-40,0,0),bevel=.08),tail)
+    if chest:attach(k.box((.82,.1,.74),(0,1.28,1.52),markings,bevel=.04),body)
+    if collar!="none":attach(k.box((1.2,.2,.25),(0,1.,2.),collar,bevel=.06),body)
 
 
 def gatekeeper(k, pose="down", red=False):
@@ -174,7 +214,6 @@ def gatekeeper(k, pose="down", red=False):
     creatures: about 7.3 tall at scale 1, so scale 3.5-4.5 makes it 26-33 studs (the maze walls are 36).
     pose: "down" (arms hanging), "reach" (both arms straight forward, hands open), "wide" (arms out to the sides,
     wall to wall). Build variants and swap them with show/hide to change pose or eye colour."""
-    import bpy
     st, st2, moss = "#a2a6aa", "#b3b6b8", "#4f9a3f"
     eye = "#ff2a2a" if red else "#5ef2ff"
     dark = eye                                                         # cracks glow with the eyes (reads at night)
@@ -195,33 +234,30 @@ def gatekeeper(k, pose="down", red=False):
     k.box((0.55, 0.7, 0.75), (0, 1.95, 6.55), st, rough=0.9, bevel=0.12)                  # big nose
     k.box((1.3, 0.12, 0.14), (0, 1.77, 6.0), "#2b2f36", rough=0.9, bevel=0.0)                  # stone mouth slit
     k.box((1.2, 1.4, 0.4), (0.2, 0.6, 7.85), moss, rough=0.95, bevel=0.12)                # moss on its head
-    for sx, nm in ((-1, "L"), (1, "R")):                                                  # long arms on pivots
-        piv = bpy.data.objects.new("gk_arm_" + nm, None)
-        bpy.context.scene.collection.objects.link(piv)
-        piv.parent = k.root
-        piv.location = (sx * 2.35, 0.2, 6.0)
-        parts = [k.box((1.1, 1.1, 2.8), (0, 0, -1.4), st, rough=0.9, bevel=0.12),        # upper arm
-                 k.box((1.2, 1.2, 2.6), (0, 0.05, -4.0), st2, rough=0.9, bevel=0.12),     # forearm
-                 k.box((1.6, 1.4, 1.3), (0, 0.1, -5.9), st, rough=0.9, bevel=0.15),       # big hand
-                 k.box((0.35, 0.4, 0.8), (-0.5, 0.55, -6.7), st2, rough=0.9, bevel=0.06),  # fingers
-                 k.box((0.35, 0.4, 0.8), (0.0, 0.6, -6.75), st2, rough=0.9, bevel=0.06),
-                 k.box((0.35, 0.4, 0.8), (0.5, 0.55, -6.7), st2, rough=0.9, bevel=0.06),
-                 k.box((0.6, 0.12, 0.07), (0.1, 0.6, -2.6), dark, emit=2.5, rough=0.9, bevel=0.0)]    # elbow crack
-        for o in parts:
-            loc = o.location.copy()
-            o.parent = piv
-            o.location = loc
+    for sx, nm in ((-1, "L"), (1, "R")):                                                  # long arms on joints
         if pose == "reach":
-            piv.rotation_euler = (math.radians(95), 0, math.radians(sx * 6))
+            turn = (95, 0, sx * 6)
         elif pose == "wide":
-            piv.rotation_euler = (math.radians(-15), math.radians(sx * 95), 0)
+            turn = (-15, sx * 95, 0)
         else:
-            piv.rotation_euler = (math.radians(6), math.radians(sx * 6), 0)
+            turn = (6, sx * 6, 0)
+        piv = k.joint("gk_arm_" + nm, (sx * 2.35, 0.2, 6.0), rot=turn)
+        px, py, pz = piv.at
+        for size, (x, y, z), color, extra in (
+                ((1.1, 1.1, 2.8), (0, 0, -1.4), st, {"bevel": 0.12}),                  # upper arm
+                ((1.2, 1.2, 2.6), (0, 0.05, -4.0), st2, {"bevel": 0.12}),              # forearm
+                ((1.6, 1.4, 1.3), (0, 0.1, -5.9), st, {"bevel": 0.15}),                # big hand
+                ((0.35, 0.4, 0.8), (-0.5, 0.55, -6.7), st2, {"bevel": 0.06}),          # fingers
+                ((0.35, 0.4, 0.8), (0.0, 0.6, -6.75), st2, {"bevel": 0.06}),
+                ((0.35, 0.4, 0.8), (0.5, 0.55, -6.7), st2, {"bevel": 0.06}),
+                ((0.6, 0.12, 0.07), (0.1, 0.6, -2.6), dark, {"emit": 2.5, "bevel": 0.0})):  # elbow crack
+            k.box(size, (px + x, py + y, pz + z), color, rough=0.9, joint=piv, **extra)
 
 
-def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0, dog_rig=False, dog_face_rig=False):
+def describe(style_spec, dog_rig=False, dog_face_rig=False):
+    """Validate a plan style string and return the creature it names."""
     style, _, arg = str(style_spec).partition(":")
-    k = proplib.Kit("bug_" + style)
+    k = Creature(style)
     if style == "beetle":
         beetle(k, cap=arg or None)
     elif style == "ladybug":
@@ -233,25 +269,22 @@ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0, dog_rig=False, dog_face
     elif style == "queen":
         queen(k)
     elif style == "dog":
-        # Optional reference palette: dog:#coat:#markings:#collar (or none):chest.
         if arg:
-            import re
-            opts=arg.split(":")
-            if len(opts) not in (3,4) or any(not re.fullmatch(r"#[0-9a-fA-F]{6}",v) for v in opts[:2]) or (opts[2]!="none" and not re.fullmatch(r"#[0-9a-fA-F]{6}",opts[2])) or (len(opts)==4 and opts[3]!="chest"):
+            opts = arg.split(":")
+            colour = lambda v: re.fullmatch(r"#[0-9a-fA-F]{6}", v)
+            if (len(opts) not in (3, 4) or not all(map(colour, opts[:2])) or (opts[2] != "none" and not colour(opts[2]))
+                    or (len(opts) == 4 and opts[3] != "chest")):
                 raise ValueError("dog style must be dog:#coat:#markings:#collar-or-none[:chest]")
-            dog(k,opts[0],opts[1],opts[2],chest=len(opts)==4,rig=dog_rig,face_rig=dog_face_rig)
+            dog(k, opts[0], opts[1], opts[2], chest=len(opts) == 4, rig=dog_rig, face_rig=dog_face_rig)
         else:
-            dog(k,rig=dog_rig,face_rig=dog_face_rig)
-    elif style == "gatekeeper":                      # "gatekeeper", "gatekeeper:reach", "gatekeeper:wide:red"
+            dog(k, rig=dog_rig, face_rig=dog_face_rig)
+    elif style == "gatekeeper":
         opts = arg.split(":") if arg else []
         gatekeeper(k, pose=next((o for o in opts if o in ("down", "reach", "wide")), "down"), red="red" in opts)
     else:
         raise ValueError("unknown creature style %r" % style_spec)
-    k.root.location = loc
-    k.root.rotation_euler = (0, 0, math.radians(yaw))
-    k.root.scale = (scale, scale, scale)
-    return k.root
+    return k
 
 
-def is_bug(style_spec):
+def is_creature(style_spec):
     return str(style_spec).partition(":")[0] in STYLES

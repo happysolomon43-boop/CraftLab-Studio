@@ -29,6 +29,12 @@ class CacheAndWorkspaceTests(unittest.TestCase):
             with self.assertRaises(PathSafetyError):
                 cache.fingerprint([a, missing], root=root, strict_missing=True)
 
+    def test_shared_inputs_cover_story_creature_art(self):
+        cache.clear_caches()
+        names = {p.as_posix() for p in cache.shared_inputs()}
+        for path in ("roblox_adapter/creatures.py", "roblox_adapter/blender/creature_rig.py"):
+            self.assertIn((studio_root() / path).as_posix(), names)
+
     def test_warm_cache_check_under_50ms_and_excludes_assets(self):
         cache.clear_caches()
         inputs = cache.shared_inputs()
