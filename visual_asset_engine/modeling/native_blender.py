@@ -6,6 +6,7 @@ from pathlib import Path
 from visual_asset_engine.modeling.sculpt_pipeline.native_edit import geometry, publish, validate
 from visual_asset_engine.modeling.sculpt_pipeline.recipe import brush
 from reference_engine.common import read, write, digest
+from .uv_seams import expand, split_corners
 
 
 def check(bpy):
@@ -24,15 +25,18 @@ def active_mesh(bpy, obj):
     return obj
 
 
-def snapshot(bpy,obj):
-    active_mesh(bpy,obj);m=obj.data;m.calc_loop_triangles();uv=None
+def capture(bpy,obj):
+    """Portable record of the mesh, plus the source vertex of every UV-seam duplicate."""
+    active_mesh(bpy,obj);m=obj.data;m.calc_loop_triangles()
+    positions=[list(v.co) for v in m.vertices];faces=[list(t.vertices) for t in m.loop_triangles];uvs=None;sources=[]
     if m.uv_layers.active:
-        layer=m.uv_layers.active; uv=[None]*len(m.vertices)
-        for loop in m.loops:
-            value=list(layer.data[loop.index].uv);i=loop.vertex_index
-            if uv[i] is not None and math.dist(uv[i],value)>1e-6:raise ValueError('Rigid publication requires vertex UVs without split seams')
-            uv[i]=value
-    return geometry({'vertices':[list(v.co) for v in m.vertices],'faces':[list(t.vertices) for t in m.loop_triangles],'uvs':uv})
+        data=m.uv_layers.active.data
+        positions,faces,uvs,sources=split_corners(positions,faces,[[list(data[i].uv) for i in t.loops] for t in m.loop_triangles])
+    return geometry({'vertices':positions,'faces':faces,'uvs':uvs}),sources
+
+
+def snapshot(bpy,obj):
+    return capture(bpy,obj)[0]
 
 
 def begin(bpy,obj,metadata,draft):
@@ -43,7 +47,12 @@ def begin(bpy,obj,metadata,draft):
 
 
 def apply_brush(bpy,obj,stroke):
-    old=snapshot(bpy,obj);new=brush(old['vertices'],**stroke)
+    old,sources=capture(bpy,obj)
+    if sources:
+        stroke=dict(stroke)
+        for key in ('mask','alpha'):
+            if isinstance(stroke.get(key),list) and len(stroke[key])==len(obj.data.vertices):stroke[key]=expand(stroke[key],sources)
+    new=brush(old['vertices'],**stroke)
     if new==old['vertices']:raise ValueError('Brush did not modify mesh')
     geometry({**old,'vertices':new})
     for v,p in zip(obj.data.vertices,new):v.co=p
@@ -92,7 +101,9 @@ def verify_source(bpy,path,expected):
 def commit(bpy,obj,draft):
     doc=read(draft)
     if doc.pop('object')!=obj.name:raise ValueError('Draft object identity changed')
-    doc['after']=snapshot(bpy,obj);validate(doc)
+    doc['after'],sources=capture(bpy,obj);doc.pop('uv_seam_sources',None)
+    if sources:doc['uv_seam_sources']=sources
+    validate(doc)
     # Save only the mesh object in an isolated library, not the user's entire scene.
     # Read back its actual geometry before publication; do not silently accept a mismatched source.
     with tempfile.TemporaryDirectory(prefix='studio-native-source-') as t:

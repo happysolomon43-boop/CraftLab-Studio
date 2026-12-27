@@ -228,6 +228,7 @@ def validate_source(recipe, source, part=None, metres_per_stud=None):
         base,e=evaluate_recipe(source['recipe']);need(e==source['evidence'],'Sculpt rig source evidence mismatch');attrs={k:source['recipe'][k] for k in ('weights','shapes')}
     elif isinstance(source,dict) and 'after' in source:
         from visual_asset_engine.modeling.sculpt_pipeline.native_edit import validate
+        need('uv_seam_sources' not in source,'Foundation editing would tear UV seams; supply an unseamed record')
         base,_=validate(source);attrs={}
     else:raise ValueError('Unsupported portable foundation source; extract a reviewed geometry record')
     need(base==geometry(recipe['base']),'Foundation recipe does not consume exact source geometry')

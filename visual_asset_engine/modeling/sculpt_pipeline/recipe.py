@@ -84,12 +84,14 @@ def evaluate(spec):
     return geometry,evidence
 
 
-def obj_text(geometry):
+def obj_text(geometry, weld=None):
+    """`weld` maps each vertex to the one whose normal it shares (UV-seam duplicates)."""
     vertices=geometry['vertices'];faces=geometry['faces'];uvs=geometry['uvs'];normals=[[0.,0.,0.] for _ in vertices]
     for a,b,c in faces:
         u=[vertices[b][j]-vertices[a][j] for j in range(3)];v=[vertices[c][j]-vertices[a][j] for j in range(3)];n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
         for i in (a,b,c):
-            for j in range(3):normals[i][j]+=n[j]
+            for j in range(3):normals[i if weld is None else weld[i]][j]+=n[j]
+    if weld is not None:normals=[normals[weld[i]] for i in range(len(vertices))]
     lines=['v '+' '.join(format(x,'.17g') for x in v) for v in vertices]
     if uvs is not None:lines+=['vt '+' '.join(format(x,'.17g') for x in uv) for uv in uvs]
     for n in normals:
