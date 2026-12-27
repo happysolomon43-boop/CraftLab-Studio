@@ -4,6 +4,8 @@ Meshes are expressed in local coordinates of the attached body part, not world s
 import math
 from copy import deepcopy
 
+from character_engine import wearables
+
 PARTS=('Torso','Head','Left Arm','Right Arm','Left Leg','Right Leg')
 DEFAULT={'height':1.,'width':1.,'depth':1.,'head':1.,'arm_width':1.,'leg_width':1.,'torso_length':1.,'arm_length':1.,'leg_length':1.}
 
@@ -130,63 +132,14 @@ def _eyewear(mesh, spacing):
                 mesh.polygon([a[i],a[j],b[j],b[i]])
 
 
-def _curl_crown(mesh, kind):
-    """Leave the eyebrow area clear and retain more volume behind the face."""
-    fullness = 1.15 if kind == 'afro' else 1.
-    for i in range(14):
-        angle = (i+.13*math.sin(i*2.1))*math.tau/14
-        front = max(0., -math.sin(angle))
-        variation = 1. + .11*math.sin(i*2.7)
-        mesh.ellipsoid((.486*math.cos(angle), .445+.15*front, .475*math.sin(angle)),
-                       (.235*fullness*variation, (.25-.07*front)*fullness*variation, .225*fullness), 14)
-    for i in range(7):
-        angle = (i+.33)*math.tau/7
-        mesh.ellipsoid((.278*math.cos(angle), .677+.034*math.sin(i*1.7), .275*math.sin(angle)),
-                       (.25*fullness, .214*fullness, .25*fullness), 14)
-    mesh.ellipsoid((0, .70, .015), (.27*fullness, .23*fullness, .27*fullness), 16)
-
-
 def procedural(kind, *, eye_spacing=1.):
     """Original local-coordinate meshes; not exact reproductions of reference photos."""
     out=[]
     def add(part,name,fn):
         m=Mesh();fn(m);out.append((part,name,m.json()))
-    hair={'short','bob','long','ponytail','braids','afro','curly','bun','side_swept'}
-    if kind in hair:
-        def head(m):
-            m.rings((0,0,0),[(.27,.64,.62),(.43,.66,.65),(.60,.53,.52),(.72,.28,.29),(.75,.08,.08)],20,False)
-            if kind in ('bob','long','ponytail','braids','side_swept'): m.ellipsoid((0,.12,.45),(.59,.55,.24))
-            if kind=='bob':
-                for x in (-.53,.53):m.ellipsoid((x,.04,.12),(.19,.53,.35))
-            if kind=='long':
-                for x in (-.42,.42):m.ellipsoid((x,-.60,.46),(.25,.9,.26))
-            if kind=='ponytail':m.ellipsoid((0,-.45,.78),(.26,.88,.25));m.ellipsoid((0,.31,.70),(.3,.28,.31))
-            if kind=='bun':m.ellipsoid((0,.85,.18),(.32,.33,.32))
-            if kind=='braids':
-                for x in (-.48,.48):
-                    for i in range(8):m.ellipsoid((x+(.035 if i%2 else -.035),.21-i*.18,.35),(.16,.16,.16),12)
-            if kind in ('afro','curly'):_curl_crown(m,kind)
-            if kind=='side_swept':m.ellipsoid((-.27,.39,-.54),(.38,.18,.13))
-        add('Head',kind,head)
-    elif kind in ('jacket','hoodie','coat','uniform','apron','armour','dress','skirt','traditional','scarf'):
-        if kind in ('jacket','hoodie','coat','uniform','armour','dress','traditional'):
-            # Open-front pieces, not a solid box filling the torso. Back/side panels avoid coincident surfaces.
-            def shell(m):
-                for x in (-.56,.56):m.box((x,0,-.56),(.94,1.94,.11))
-                m.box((0,0,.56),(2.08,1.94,.11))
-                for x in (-1.06,1.06):m.box((x,0,0),(.11,1.94,1.06))
-                if kind in ('coat','dress','traditional'):m.rings((0,-.9,0),[(-.65,1.36,.78),(0,1.12,.65)],16,False)
-                if kind=='hoodie':m.ellipsoid((0,.88,.53),(.69,.36,.32));m.box((0,-.47,-.65),(.92,.37,.12))
-                if kind in ('uniform','armour'):m.box((-.53,.48,-.64),(.36,.30,.12));m.box((.53,.48,-.64),(.36,.30,.12))
-            add('Torso',kind,shell)
-            if kind not in ('dress','traditional'):
-                for part in PARTS[2:4]:add(part,kind+'_sleeve',lambda m:m.rectangular_shell((0,0,0),-.91,.95,.56,.56))
-        elif kind=='skirt':add('Torso',kind,lambda m:m.rings((0,-.92,0),[(-.86,1.48,.81),(0,1.14,.65)],16,False))
-        elif kind=='apron':add('Torso',kind,lambda m:(m.box((0,-.18,-.61),(1.42,1.55,.10)),m.box((0,-1.05,-.63),(1.64,.45,.10))))
-        else:add('Torso',kind,lambda m:(m.rectangular_shell((0,.90,0),-.16,.14,1.07,.56),m.box((.30,.40,-.56),(.35,.80,.12))))
-    elif kind in ('shoes','boots'):
-        for p in PARTS[4:]:add(p,kind,lambda m:m.box((0,-.80 if kind=='shoes' else -.55,-.08),(1.08,.4 if kind=='shoes' else .9,1.24)))
-    elif kind=='glasses':add('Head',kind,lambda m:_eyewear(m,eye_spacing))
+    if kind in wearables.HAIR or kind in wearables.CLOTH:
+        return wearables.build(kind)
+    if kind=='glasses':add('Head',kind,lambda m:_eyewear(m,eye_spacing))
     elif kind=='mask':add('Head',kind,lambda m:m.box((0,-.22,-.55),(1.0,.48,.23)))
     elif kind in ('cap','hat'):
         add('Head',kind,lambda m:(m.rings((0,.51,0),[(0,.65,.65),(.24,.52,.52),(.29,.12,.12)],20),m.box((0,.51,-.50),(1.16,.075,.74 if kind=='cap' else .96))))

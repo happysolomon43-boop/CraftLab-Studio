@@ -21,8 +21,11 @@ class Geometry(unittest.TestCase):
     def test_shell_avoids_limb_interior_and_faces_outward(self):
         for part,_,mesh in g.procedural('jacket'):
             if 'Arm' in part:
-                self.assertTrue(all(abs(x)>.5 or abs(z)>.5 for x,y,z in mesh['verts']))
-                for (x,y,z),(nx,ny,nz) in zip(mesh['verts'],mesh['normals']):self.assertGreater(x*nx+z*nz,0)
+                # The limb occupies |x|,|z| < .5 and |y| < 1; the sleeve may only close over its top.
+                self.assertTrue(all(abs(x)>.5 or abs(z)>.5 or y>1 for x,y,z in mesh['verts']))
+                for (x,y,z),(nx,ny,nz) in zip(mesh['verts'],mesh['normals']):
+                    if y<.9:self.assertGreater(x*nx+z*nz,0)
+                    elif y>1.03:self.assertGreater(ny,0)
     def test_obj_import_axis_uv_and_normals(self):
         from character_engine.import_obj import convert
         with tempfile.TemporaryDirectory() as td:
