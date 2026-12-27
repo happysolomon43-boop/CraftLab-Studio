@@ -17,14 +17,34 @@ SCHEMA = 'studio-asset-rung/v1'
 MANIFEST = 'rung_manifest.json'
 COLLECTIONS = ('REF', 'BODY', 'WARDROBE', 'HAIR', 'RIG', 'EXPORT')
 # Evidence each rung must present before it counts as reached.
-GATES = {
-    'S0': ('subject_graph',),
-    'S1': ('subject_graph', 'blend', 'geometry_report', 'clay_sheet'),
-    'S2': ('subject_graph', 'blend', 'geometry_report', 'clay_sheet'),
-    'S3': ('subject_graph', 'blend', 'geometry_report', 'clay_sheet', 'uv_audit'),
-    'S4': ('subject_graph', 'blend', 'geometry_report', 'clay_sheet', 'uv_audit', 'bible_sheet'),
-    'S5': ('subject_graph', 'blend', 'geometry_report', 'clay_sheet', 'uv_audit', 'bible_sheet', 'pose_clearance'),
-}
+_S0 = ('brief', 'subject_graph')
+_S1 = _S0 + ('blend', 'geometry_report', 'clay_sheet')
+_S3 = _S1 + ('uv_audit', 'topology_audit')
+_S4 = _S3 + ('fit_report', 'bake_report', 'bible_sheet')
+GATES = {'S0': _S0, 'S1': _S1, 'S2': _S1, 'S3': _S3, 'S4': _S4, 'S5': _S4 + ('pose_clearance',)}
+# Reports that carry their own `passed` verdict.
+VERDICTS = ('uv_audit', 'topology_audit', 'fit_report', 'bake_report', 'pose_clearance')
+BRIEF_SCHEMA = 'studio-asset-brief/v1'
+
+
+def validate_brief(data):
+    """The S0 contract: what is being made, and how tall it is in metres."""
+    require(isinstance(data, dict) and set(data) == {'schema', 'description', 'height_m'}
+            and data['schema'] == BRIEF_SCHEMA, 'Expected studio-asset-brief/v1 with description and height_m')
+    text, height = data['description'], data['height_m']
+    require(isinstance(text, str) and 12 <= len(text.strip()) <= 4000, 'Brief description needs 12..4000 characters')
+    require(type(height) in (int, float) and 0.001 <= height <= 100, 'Brief height_m is 0.001..100 metres')
+    return data
+
+
+def accepted_brief(directory, manifest):
+    """The brief file recorded by the latest passing S0, verified against its hash."""
+    for number, entry in reversed(list(enumerate(manifest['history'], 1))):
+        if entry['rung'] == 'S0' and entry['passed']:
+            path = Path(directory) / 'evidence' / f'{number:03d}_S0' / 'brief.json'
+            require(_sha(path) == entry['brief_sha256'], 'The accepted brief changed; resubmit S0')
+            return path
+    require(False, 'No accepted S0 brief; submit S0 first')
 
 
 def master_name(subject_id):
@@ -67,7 +87,7 @@ def _passes(rung, evidence):
         errors = report.get('summary', {}).get('errors')
         if type(errors) is not int or errors:
             return False
-    for key in ('uv_audit', 'pose_clearance'):
+    for key in VERDICTS:
         if key in evidence and json.loads(Path(evidence[key]).read_text(encoding='utf-8')).get('passed') is not True:
             return False
     return True

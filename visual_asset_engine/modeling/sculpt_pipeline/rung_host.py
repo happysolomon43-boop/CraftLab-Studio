@@ -17,8 +17,9 @@ from . import rungs
 STROKES_SCHEMA = 'studio-sculpt-strokes/v1'
 POSES_SCHEMA = 'studio-rung-poses/v1'
 _EVIDENCE_FILES = {'geometry_report': 'geometry_report.json', 'clay_sheet': 'clay_sheet.png',
-                   'uv_audit': 'uv_audit.json', 'bible_sheet': 'identity_bible.png',
-                   'pose_clearance': 'pose_clearance.json'}
+                   'uv_audit': 'uv_audit.json', 'topology_audit': 'topology_audit.json',
+                   'fit_report': 'fit_report.json', 'bake_report': 'bake_report.json',
+                   'bible_sheet': 'identity_bible.png', 'pose_clearance': 'pose_clearance.json'}
 
 
 def _blend(path):
@@ -72,11 +73,22 @@ def sculpt_brush(blend, strokes_path, output):
     return _new_blend(blend, output, {'operation': 'sculpt', 'strokes': strokes})
 
 
-def _subject_roles(path, asset_id):
+def _subject_parts(path, asset_id):
     from director_engine.creative.subject_graph import validate_subject_graph
     graph = validate_subject_graph(read(path))
     require(graph.subject_id == asset_id, 'SubjectGraph describes a different subject')
-    return {node['part_id']: node['geometry_role'] for node in graph.to_dict()['nodes']}
+    parts = {node['part_id']: node['geometry_role'] for node in graph.to_dict()['nodes']}
+    require(parts, 'The SubjectGraph skeleton names no parts')
+    return parts
+
+
+def _bake_sources(pairs):
+    sources = {}
+    for pair in pairs:
+        low, separator, high = str(pair).partition('=')
+        require(low and separator and high and low not in sources, 'Give each bake source once as LOW=HIGH')
+        sources[low] = high
+    return sources
 
 
 def _poses(path):
@@ -91,17 +103,19 @@ def _poses(path):
     return data['poses']
 
 
-def submit(directory, asset_id, rung, *, subject_graph, blend=None, poses=None, detail=(),
-           resolution=768, samples=32, audit_resolution=1024, timeout=1800):
+def submit(directory, asset_id, rung, *, subject_graph, brief=None, blend=None, poses=None, detail=(),
+           bake_from=(), resolution=768, samples=32, audit_resolution=1024, bake_resolution=1024, timeout=3600):
     """Produce the evidence for `rung` and record the attempt in `rung_manifest.json`."""
     ident(asset_id)
     require(rung in rungs.RUNGS, 'Rung must be S0..S5')
     require(type(resolution) is int and 128 <= resolution <= 2048, 'Resolution is 128..2048')
     require(type(samples) is int and 1 <= samples <= 256, 'Samples are 1..256')
+    require(type(bake_resolution) is int and 128 <= bake_resolution <= 8192, 'Bake resolution is 128..8192')
+    sources = _bake_sources(bake_from)
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=True)
     graph = Path(subject_graph).resolve(strict=True)
-    roles = _subject_roles(graph, asset_id)
+    parts = _subject_parts(graph, asset_id)
     needed = rungs.GATES[rung]
     manifest = rungs.load_manifest(directory, asset_id)
     current = manifest['current_rung']
@@ -110,22 +124,30 @@ def submit(directory, asset_id, rung, *, subject_graph, blend=None, poses=None, 
             f'{rung} cannot follow {current or "an empty manifest"}')
     require(('pose_clearance' in needed) == (poses is not None), 'S5 (and only S5) needs --poses')
     require('blend' not in needed or blend is not None, f'{rung} needs --blend')
+    require((rung == 'S0') == (brief is not None), 'S0 (and only S0) needs --brief')
+    if rung == 'S0':
+        brief_path = Path(brief).resolve(strict=True)
+    else:
+        brief_path = rungs.accepted_brief(directory, manifest)
+    brief_data = rungs.validate_brief(read(brief_path))
     number = len(manifest['history']) + 1
     final = directory / 'evidence' / f'{number:03d}_{rung}'
     require(not final.exists(), f'Evidence folder already exists: {final.name}')
     final.parent.mkdir(exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix='.rung-', dir=final.parent))
     try:
+        shutil.copyfile(brief_path, stage / 'brief.json')
         shutil.copyfile(graph, stage / 'subject_graph.json')
-        files = {'subject_graph': 'subject_graph.json'}
+        files = {'brief': 'brief.json', 'subject_graph': 'subject_graph.json'}
         if 'blend' in needed:
             source = _blend(blend)
             shutil.copyfile(source, stage / 'model.blend')
             sha = digest(stage / 'model.blend')
             _run(stage, {'operation': 'evidence', 'asset_id': asset_id, 'rung': rung, 'blend': str(stage / 'model.blend'),
-                         'blend_sha256': sha, 'out': str(stage), 'roles': roles, 'detail': list(detail),
-                         'poses': _poses(poses) if poses else [], 'resolution': resolution, 'samples': samples,
-                         'audit_resolution': audit_resolution}, timeout)
+                         'blend_sha256': sha, 'out': str(stage), 'parts': parts, 'height_m': brief_data['height_m'],
+                         'detail': list(detail), 'poses': _poses(poses) if poses else [], 'bake_from': sources,
+                         'resolution': resolution, 'samples': samples, 'audit_resolution': audit_resolution,
+                         'bake_resolution': bake_resolution}, timeout)
             require(digest(stage / 'model.blend') == sha, 'Evidence run changed the .blend')
             (stage / 'request.json').unlink()
             (stage / 'result.json').unlink()

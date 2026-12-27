@@ -2,16 +2,22 @@
 
 Every function takes `bpy` so importing this module never requires Blender.
 """
+import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 
 from visual_asset_engine.construction.contracts import require
 
-from . import rungs
+from . import rung_checks, rungs
 
 SHEET_VIEWS = ('front', 'right', 'back', 'three_quarter_left')
 _RENDERABLE = ('MESH', 'CURVE', 'SURFACE', 'FONT', 'META')
+_EXPRESSION = re.compile(r'expr_([a-z0-9_]{1,32})')
+MAX_EXPRESSIONS = 6
+# Share of an object's triangles that may newly self-intersect at an extreme pose (joint creases do a little).
+SELF_INTERSECTION_SHARE = 0.01
 
 
 def organize(bpy, asset_id):
@@ -54,16 +60,23 @@ def world_bounds(bpy, objects):
     return ([min(c[i] for c in corners) for i in range(3)], [max(c[i] for c in corners) for i in range(3)])
 
 
-def geometry_report(objects, roles, out_path):
+def geometry_report(objects, roles, out_path, extra_errors=()):
     from visual_asset_engine.construction import check_geometry
-    return check_geometry.run(spec={'units': 'm', 'ground': False, 'geometry_roles': roles},
-                              names=[o.name for o in objects], out_path=str(out_path), verbose=False)
+    report = check_geometry.run(spec={'units': 'm', 'ground': False, 'geometry_roles': roles},
+                                names=[o.name for o in objects], out_path=None, verbose=False)
+    report['errors'].extend(extra_errors)
+    report['summary']['errors'] = len(report['errors'])
+    Path(out_path).write_text(json.dumps(report, indent=1), encoding='utf-8')
+    return report
 
 
-def uv_report(objects, resolution):
+def uv_report(objects, roles, resolution):
     from visual_asset_engine import uv_bake
     rows, failures = {}, []
     for obj in objects:
+        # Strand hair and volumes are not surfaces that get texture atlases.
+        if obj.type != 'MESH' and roles.get(obj.name) in ('hair', 'volume'):
+            continue
         if obj.type != 'MESH' or obj.data.uv_layers.active is None:
             failures.append(f'{obj.name}: needs a mesh with a UV map')
             continue
@@ -120,20 +133,26 @@ def pose_clearance(bpy, objects, armatures, poses):
     def sample():
         bpy.context.view_layer.update()
         depsgraph = bpy.context.evaluated_depsgraph_get()
-        trees, points = {}, {}
+        trees, points, folds, counts = {}, {}, {}, {}
         for obj in meshes:
             evaluated = obj.evaluated_get(depsgraph)
             mesh = evaluated.to_mesh()
             try:
                 mesh.calc_loop_triangles()
                 co = [evaluated.matrix_world @ v.co for v in mesh.vertices]
-                trees[obj.name] = BVHTree.FromPolygons(co, [tuple(t.vertices) for t in mesh.loop_triangles])
+                faces = [tuple(t.vertices) for t in mesh.loop_triangles]
+                trees[obj.name] = BVHTree.FromPolygons(co, faces)
+                corners = [set(f) for f in faces]
+                # Neighbouring triangles always touch; only pairs without a shared vertex are folds.
+                folds[obj.name] = {(i, j) for i, j in trees[obj.name].overlap(trees[obj.name])
+                                   if i < j and not corners[i] & corners[j]}
+                counts[obj.name] = len(faces)
                 points[obj.name] = np.array([list(c) for c in co])
             finally:
                 evaluated.to_mesh_clear()
         names = sorted(trees)
         hits = {(a, b) for i, a in enumerate(names) for b in names[i + 1:] if trees[a].overlap(trees[b])}
-        return hits, points
+        return hits, points, folds, counts
 
     saved = {b.name: (b.rotation_mode, b.rotation_euler.copy()) for b in rig.pose.bones}
     saved_position, rig.data.pose_position = rig.data.pose_position, 'POSE'
@@ -141,18 +160,23 @@ def pose_clearance(bpy, objects, armatures, poses):
     try:
         for bone in rig.pose.bones:
             bone.rotation_mode, bone.rotation_euler = 'XYZ', (0, 0, 0)
-        rest_hits, rest = sample()
+        rest_hits, rest, rest_folds, _ = sample()
         for pose in poses:
             unknown = sorted(set(pose['bones']) - set(rig.pose.bones.keys()))
             require(not unknown, f"Pose {pose['name']}: unknown bones {unknown}")
             for bone in rig.pose.bones:
                 bone.rotation_euler = Euler([math.radians(a) for a in pose['bones'].get(bone.name, (0, 0, 0))])
-            hits, points = sample()
+            hits, points, folds, counts = sample()
             moved = max(float(np.abs(points[n] - rest[n]).max()) if points[n].shape == rest[n].shape else math.inf
                         for n in rest)
             new = sorted(hits - rest_hits)
+            folded = {n: len({i for pair in folds[n] - rest_folds.get(n, set()) for i in pair}) / max(counts[n], 1)
+                      for n in folds}
+            folded = {n: share for n, share in folded.items() if share > 0}
             rows.append({'name': pose['name'], 'max_displacement_m': moved, 'new_intersections': new,
-                         'passed': moved > 1e-4 and not new})
+                         'self_intersection_share': folded,
+                         'passed': moved > 1e-4 and not new
+                         and all(share <= SELF_INTERSECTION_SHARE for share in folded.values())})
     finally:
         for bone in rig.pose.bones:
             mode, rotation = saved[bone.name]
@@ -160,7 +184,82 @@ def pose_clearance(bpy, objects, armatures, poses):
         rig.data.pose_position = saved_position
         bpy.context.view_layer.update()
     return {'passed': all(r['passed'] for r in rows), 'poses': rows,
-            'scope': 'new intersections between separate parts; self-intersection inside one mesh is not tested'}
+            'scope': f'new intersections between parts, and new self-intersection above '
+                     f'{SELF_INTERSECTION_SHARE:.0%} of a mesh'}
+
+
+def bake_report(bpy, objects, roles, out, resolution, samples, sources):
+    """Cycles PBR bakes per surface; `sources` maps a low mesh to the high sculpt it is baked from."""
+    from visual_asset_engine import uv_bake
+    names = {o.name for o in objects}
+    unknown = sorted(set(sources) - names)
+    require(not unknown, 'Bake targets are not geometry of this asset: ' + ', '.join(unknown))
+    rows, failures = {}, []
+    for index, obj in enumerate(objects):
+        if obj.type != 'MESH':
+            if roles.get(obj.name) not in ('hair', 'volume'):
+                failures.append(f'{obj.name}: only meshes can be baked')
+            continue
+        high = None
+        if obj.name in sources:
+            high = bpy.data.objects.get(sources[obj.name])
+            require(high is not None and high.type == 'MESH' and high.name not in names,
+                    'A bake source is a separate high-resolution mesh, hidden from the asset')
+            high.hide_viewport = high.hide_render = False
+            if high.name not in bpy.context.view_layer.objects:
+                bpy.context.scene.collection.objects.link(high)
+            high.hide_set(False)
+        layers = obj.data.uv_layers
+        if layers.get(uv_bake._UV) is None and layers.active is not None:
+            layers.active.name = uv_bake._UV          # in memory only; this .blend is never saved
+        folder = out / 'bakes' / f"{index:02d}_{re.sub(r'[^A-Za-z0-9_-]', '_', obj.name)[:48]}"
+        maps = uv_bake.MAPS[:4] + (('displacement',) if high else ())
+        try:
+            written = uv_bake.bake(obj, folder, maps=maps, resolution=resolution, high=high, samples=samples)
+        except (ValueError, RuntimeError) as exc:
+            failures.append(f'{obj.name}: {exc}')
+            continue
+        finally:
+            if high is not None:
+                high.hide_render = True
+        rows[obj.name] = {'source': high.name if high else obj.name, 'files': {
+            f'{folder.name}/{name}': hashlib.sha256((folder / name).read_bytes()).hexdigest()
+            for files in written.values() for name in files}}
+    return {'passed': not failures, 'failures': failures, 'resolution': resolution, 'objects': rows}
+
+
+def expression_keys(objects):
+    """`{name: [key blocks]}` for every `expr_<name>` shape key on the asset."""
+    found = {}
+    for obj in objects:
+        keys = getattr(obj.data, 'shape_keys', None)
+        for block in keys.key_blocks if keys else ():
+            match = _EXPRESSION.fullmatch(block.name)
+            if match:
+                found.setdefault(match[1], []).append(block)
+    return found
+
+
+def expression_strip(bpy, objects, out, names, focus, resolution, samples):
+    """One close-up per `expr_<name>` shape key, for the Identity Bible."""
+    from visual_asset_engine.construction import render_views
+    found = expression_keys(objects)
+    saved = {block: block.value for blocks in found.values() for block in blocks}
+    work = out / 'expressions'
+    try:
+        for name in sorted(found)[:MAX_EXPRESSIONS]:
+            for block in saved:
+                block.value = 0.0
+            for block in found[name]:
+                block.value = 1.0
+            render_views.run(str(work), mode='shaded', res=resolution, names=names, views=['front'], focus=focus,
+                             samples=samples)
+            shutil.copyfile(work / 'shaded_front.png', out / f'expr_{name}.png')
+    finally:
+        for block, value in saved.items():
+            block.value = value
+        shutil.rmtree(work, ignore_errors=True)
+    return sorted(found)[:MAX_EXPRESSIONS]
 
 
 def evidence(bpy, job):
@@ -171,11 +270,25 @@ def evidence(bpy, job):
     bpy.ops.wm.open_mainfile(filepath=job['blend'], load_ui=False, use_scripts=False)
     objects, armatures = asset_objects(bpy, asset_id)
     names = [o.name for o in objects]
-    roles = {name: job['roles'][name] for name in names if name in job['roles']}
-    geometry_report(objects, roles, out / 'geometry_report.json')
+    # Identity is judged on the neutral face, whatever expression the file was saved in.
+    for blocks in expression_keys(objects).values():
+        for block in blocks:
+            block.value = 0.0
+    bpy.context.view_layer.update()
+    roles = rung_checks.object_roles(objects, job['parts'])
+    low, high = world_bounds(bpy, objects)
+    geometry_report(objects, roles, out / 'geometry_report.json',
+                    rung_checks.coverage_errors(rung, job['parts'], objects, high[2] - low[2], job['height_m']))
+
+    def report(name, data):
+        (out / f'{name}.json').write_text(json.dumps(data, indent=1), encoding='utf-8')
+
     if 'uv_audit' in needed:
-        (out / 'uv_audit.json').write_text(json.dumps(uv_report(objects, job['audit_resolution']), indent=1),
-                                           encoding='utf-8')
+        report('uv_audit', uv_report(objects, roles, job['audit_resolution']))
+    if 'topology_audit' in needed:
+        report('topology_audit', rung_checks.topology_report(objects, roles))
+    if 'fit_report' in needed:
+        report('fit_report', rung_checks.fit_report(bpy, objects, roles))
     if 'pose_clearance' in needed:
         (out / 'pose_clearance.json').write_text(
             json.dumps(pose_clearance(bpy, objects, armatures, job['poses']), indent=1), encoding='utf-8')
@@ -184,7 +297,6 @@ def evidence(bpy, job):
     if 'bible_sheet' not in needed:
         return
     render_views.run(str(out), mode='shaded', res=resolution, names=names, views=views, samples=job['samples'])
-    low, high = world_bounds(bpy, objects)
     detail = [n for n in job['detail'] if n in names]
     require(len(detail) == len(job['detail']), 'Every --detail object must be visible geometry of this asset')
     # Without a named detail object, frame the top quarter (the head of an upright character).
@@ -194,6 +306,7 @@ def evidence(bpy, job):
                      samples=job['samples'])
     shutil.copyfile(close / 'shaded_front.png', out / 'face.png')
     shutil.rmtree(close)
+    expression_strip(bpy, objects, out, names, focus, resolution, job['samples'])
     triangles = 0
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for obj in objects:
@@ -204,10 +317,10 @@ def evidence(bpy, job):
         evaluated.to_mesh_clear()
     audit = json.loads((out / 'uv_audit.json').read_text(encoding='utf-8'))['objects']
     fill = sum(row['fill'] for row in audit.values()) / len(audit) if audit else 0.0
-    (out / 'bible.json').write_text(json.dumps({
-        'asset_id': asset_id, 'rung': rung, 'tris': triangles, 'uv_fill': fill,
-        'height_m': high[2] - low[2], 'sha256': job['blend_sha256'], 'materials': swatches(objects),
-    }, indent=1), encoding='utf-8')
+    report('bible', {'asset_id': asset_id, 'rung': rung, 'tris': triangles, 'uv_fill': fill,
+                     'height_m': high[2] - low[2], 'sha256': job['blend_sha256'], 'materials': swatches(objects)})
+    report('bake_report', bake_report(bpy, objects, roles, out, job['bake_resolution'], job['samples'],
+                                      job['bake_from']))
 
 
 def scaffold(bpy, job):

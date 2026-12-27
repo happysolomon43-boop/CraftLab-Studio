@@ -225,12 +225,14 @@ Each rung is recorded in `<asset_dir>/rung_manifest.json`, one step at a time. T
 ```
 python3 visual_asset_studio.py asset-scaffold model.blend hero hero_filed.blend
 python3 visual_asset_studio.py sculpt-brush hero_filed.blend strokes.json hero_v2.blend
-python3 visual_asset_studio.py asset-rung assets/hero hero S0 --subject-graph graph.json
+python3 visual_asset_studio.py asset-rung assets/hero hero S0 --subject-graph graph.json --brief brief.json
 python3 visual_asset_studio.py asset-rung assets/hero hero S1 --subject-graph graph.json --blend hero_v2.blend
 ```
 
 - `asset-scaffold` files loose objects under `MASTER_<id>` (`REF`, `BODY`, `WARDROBE`, `HAIR`, `RIG`, `EXPORT`).
 - `strokes.json`: `{"schema":"studio-sculpt-strokes/v1","strokes":[{"object":"torso","kind":"inflate","center":[0,0,1],"radius":0.2,"strength":0.01}]}`. Kinds: `grab` (needs `delta`), `inflate`, `crease`, `smooth`. Coordinates are object-local.
-- SubjectGraph `part_id` names matching object names set each object's geometry role for the check.
-- S4 adds `--detail <object>` (repeatable) for the close-up; without it the top quarter is framed.
-- S5 needs `--poses poses.json`: `{"schema":"studio-rung-poses/v1","poses":[{"name":"bend","bones":{"chest":[30,0,0]}}]}` (degrees). A pose fails if it does not deform the mesh or makes separate parts newly intersect; self-intersection inside one mesh is not tested.
+- `brief.json` (S0): `{"schema":"studio-asset-brief/v1","description":"a lanky courier in a rain cape","height_m":1.78}`. Later rungs reuse the accepted copy; the blockout height must stay within 15% of it.
+- An object belongs to the SubjectGraph part named by its `studio_part_id` property, else by its own name. S1 needs every `organic_skin`/`deforming_hero` part; from S2 every non-volume part must exist and every visible object must belong to one.
+- S3 adds the UV audit and a topology audit: skin, deforming and garment surfaces are meshes with at least 90% quads, no n-gons and marked seams.
+- S4 adds the hair/wardrobe fit report (no sinking into or floating off the body), Cycles normal/AO/albedo/roughness bakes (`--bake-resolution`, default 1024), and the Identity Bible sheet. `--bake-from LOW=HIGH` bakes a low mesh from a hidden high sculpt and adds displacement. `--detail <object>` (repeatable) frames the close-up; otherwise the top quarter is framed. Shape keys named `expr_<name>` become the expression strip.
+- S5 needs `--poses poses.json`: `{"schema":"studio-rung-poses/v1","poses":[{"name":"bend","bones":{"chest":[30,0,0]}}]}` (degrees). A pose fails if it does not deform the mesh, makes separate parts newly intersect, or folds more than 1% of a mesh's triangles through itself.

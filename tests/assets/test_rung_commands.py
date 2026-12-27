@@ -17,6 +17,9 @@ except ImportError:
     bpy = None
 
 
+BRIEF = {'schema': rungs.BRIEF_SCHEMA, 'description': 'a plain test subject, one torso', 'height_m': 1.6}
+
+
 def write(path, data):
     path.write_text(json.dumps(data), encoding='utf-8')
     return path
@@ -28,6 +31,7 @@ class ValidationTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.graph = write(self.root / 'graph.json', GRAPH)
+        self.brief = write(self.root / 'brief.json', BRIEF)
 
     def test_out_of_order_rung_is_refused_before_blender_runs(self):
         with patch.object(rung_host, '_run') as run, self.assertRaisesRegex(ValueError, 'cannot follow'):
@@ -40,9 +44,23 @@ class ValidationTests(unittest.TestCase):
 
     def test_s0_records_the_graph_without_blender(self):
         with patch.object(rung_host, '_run') as run:
-            entry = rung_host.submit(self.root / 'a', 'blob', 'S0', subject_graph=self.graph)
+            entry = rung_host.submit(self.root / 'a', 'blob', 'S0', subject_graph=self.graph, brief=self.brief)
         run.assert_not_called()
         self.assertEqual((entry['passed'], entry['current_rung']), (True, 'S0'))
+        self.assertIn('brief_sha256', entry)
+
+    def test_s0_needs_a_brief_with_a_metric_height(self):
+        with self.assertRaisesRegex(ValueError, 'needs --brief'):
+            rung_host.submit(self.root / 'a', 'blob', 'S0', subject_graph=self.graph)
+        bad = write(self.root / 'bad.json', {**BRIEF, 'height_m': 0})
+        with self.assertRaisesRegex(ValueError, 'height_m'):
+            rung_host.submit(self.root / 'a', 'blob', 'S0', subject_graph=self.graph, brief=bad)
+
+    def test_a_rewritten_brief_is_rejected(self):
+        entry = rung_host.submit(self.root / 'a', 'blob', 'S0', subject_graph=self.graph, brief=self.brief)
+        write(Path(entry['evidence']) / 'brief.json', {**BRIEF, 'height_m': 9})
+        with self.assertRaisesRegex(ValueError, 'brief changed'):
+            rung_host.submit(self.root / 'a', 'blob', 'S1', subject_graph=self.graph, blend=self.graph)
 
     def test_bad_stroke_is_refused(self):
         recipe = write(self.root / 's.json', {'schema': rung_host.STROKES_SCHEMA, 'strokes': [
@@ -93,6 +111,7 @@ class LiveLadderTests(unittest.TestCase):
             root = Path(temp)
             self.build(root / 'loose.blend')
             graph = write(root / 'graph.json', GRAPH)
+            brief = write(root / 'brief.json', BRIEF)
             filed = rung_host.scaffold(root / 'loose.blend', 'blob', root / 'filed.blend')
             self.assertEqual(filed['objects_filed'], 2)
             strokes = write(root / 's.json', {'schema': rung_host.STROKES_SCHEMA, 'strokes': [
@@ -103,16 +122,19 @@ class LiveLadderTests(unittest.TestCase):
                 {'name': 'bend', 'bones': {'chest': [30, 0, 0]}}]})
             for rung in rungs.RUNGS:
                 entry = rung_host.submit(root / 'asset', 'blob', rung, subject_graph=graph, resolution=128, samples=1,
+                                         bake_resolution=128, brief=brief if rung == 'S0' else None,
                                          blend=None if rung == 'S0' else root / 'model.blend',
                                          poses=poses if rung == 'S5' else None)
                 self.assertTrue(entry['passed'], (rung, entry))
                 self.assertEqual(entry['current_rung'], rung)
             last = Path(entry['evidence'])
-            for name in ('geometry_report.json', 'clay_sheet.png', 'uv_audit.json', 'identity_bible.png',
-                         'pose_clearance.json', 'model.blend'):
+            for name in ('geometry_report.json', 'clay_sheet.png', 'uv_audit.json', 'topology_audit.json',
+                         'fit_report.json', 'bake_report.json', 'identity_bible.png', 'pose_clearance.json',
+                         'model.blend'):
                 self.assertTrue((last / name).is_file(), name)
             clearance = json.loads((last / 'pose_clearance.json').read_text())
             self.assertGreater(clearance['poses'][0]['max_displacement_m'], 0.05)
+            self.assertEqual(len(json.loads((last / 'bake_report.json').read_text())['objects']['torso']['files']), 4)
 
 
 if __name__ == '__main__':
