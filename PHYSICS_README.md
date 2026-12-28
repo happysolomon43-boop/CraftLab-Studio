@@ -91,3 +91,15 @@ For tetrahedral soft bodies, convex polyhedral contact and controlled prepartiti
 Every solver steps in SI metres with `g = 9.80665 m/s²`, at most 1/240 s per step (`physics_engine/metric.py`). Frame rates may be integers or exact strings such as `"24000/1001"`. Cloth accepts `root_keys` (`[t, dx, dy, dz, yaw_deg]` for the pinned edge), `cadence` 1–3 and `initial_state` (the previous shot's `final_state`).
 
 Inside Blender, `physics_engine.alembic_cache.export_alembic(bpy, name, "out.abc")` writes a registered mesh sequence to Alembic, reads it back, compares every vertex (≤ 0.1 mm) and returns a SHA-256 receipt. `receipt()` / `verify_receipt()` also bind externally baked `.vdb` volumes; this module does not write volumes.
+
+## Release handoff (`physics_engine/handoff.py`)
+
+`acting.ActingStack.evaluate()` records a release; physics owns the prop from that frame.
+
+```python
+tracks = handoff.resolve_releases(result, {"cup": {"vertices": hull_points_m, "mass": 0.3}}, floor=0.0)
+handoff.bake_track(cup_object, tracks["cup"], start_frame=scene.frame_start)
+```
+
+Colliders are convex hulls in prop space; a released prop without one fails. After a cut, pass `state_delta.initial_conditions(delta)["cup"]` to `handoff.simulate_body()` to keep it flying. The solver limits in the convex section apply (one convex body plus fixed statics, no continuous collision detection).
+

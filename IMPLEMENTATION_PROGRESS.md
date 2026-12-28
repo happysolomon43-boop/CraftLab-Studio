@@ -4,8 +4,8 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P09` `bounce/moves/` relocation (all plan relocations complete)
-- **Next Active:** `P09` — exit gate and gap audit against plan §4/§5
+- **Last Completed:** `P09` release-to-physics handoff (`physics_engine/handoff.py`)
+- **Next Active:** `P09` — exit gate record and close
 - **Active Sub-Step:** exit verification
 - **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
 - **Last Updated (UTC):** 2026-12-28
@@ -74,6 +74,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P09` | Pre-flight: rotation math (`rotation_between`, `quaternion`, `xzy`, `continuous_euler`) moved to stdlib `studio_core/types.py` (fixes `solve.py` upward import); `register_rig_plugin` in `native_armature.py` (Starter/contact-craft branches and R6 proxy hiding removed from core; Town renderer hides its own proxies); `named()` moved into `foundation_native.py`; `motion_engine/dog.py` retired into `roblox_adapter/creature_motion.py` behind `motion_engine/plugins.py`; rebind cache receipts accept rational FPS and up to 100k frames (`P06.3` garment caps confirmed already lifted) | `studio_core/types.py`, `motion_engine/{plugins,runtime,kinematics}.py`, `rigging_engine/{native_armature,solve,foundation_native}.py`, `roblox_adapter/{plugins,creature_motion,__init__}.py`, `bounce/core/anim.py`, renderer callers | rotation parity vs SciPy over 3,000 rotations (max err `3.3e-16`); adapter-blocked import + plugin/dog/clock checks PASS; live `bpy` `5.3.1` rig install without host proxy PASS | Starter files still live under `rigging_engine/` until the `P09.1` adapter relocation |
 | 2026-12-28 | `P09` | Adapter isolation: `studio_core/extensions.py` capability boundary (fail-closed); 9 rigging + 7 character modules and `native_track` moved to `roblox_adapter/`; `tests_contact_craft/`, `tests_starter/` moved to `roblox_adapter/tests/`; non-adapter still preflight keeps working | `studio_core/extensions.py`, `roblox_adapter/{plugins,rigging,characters,tests}`, core callers | 267/267 core modules import with `roblox_adapter`/`bounce` blocked; 370 targeted tests OK (18 skips), live `bpy` 5.3.1; baseline suites not run (owner request) | Town/Starter features now need `STUDIO_ADAPTERS=roblox_adapter` (or an adapter import) |
 | 2026-12-28 | `P09` | Moved `bounce/moves/` to `roblox_adapter/moves/`; all loaders, render cache key and source digest updated (`starter_profile` `1e-3` tolerance and `timeline.path_transform` were already in place) | `roblox_adapter/moves/*`, `bounce/{run.py,scenes,tools}`, `make_video.py`, `reference_engine/render.py`, `production_engine/cache.py` | live bakes of `actiontest`, `proptest`, `demo`, `settest` OK; 368 targeted tests OK (18 skips); 267/267 isolation imports | none |
+| 2026-12-28 | `P09` | New `physics_engine/handoff.py`: acting release records now drive the rigid solver (centre-of-mass conversion, fixed statics, speed-aware substeps), full carried+flight prop tracks, Blender bake, resume after a cut from `initial_conditions()`; convex samples now report quaternions | `physics_engine/{handoff,convex}.py`, `tests/rig_motion_fx/test_release_handoff.py`, `PHYSICS_README.md` | `test_release_handoff` 7/7 live `bpy` 5.3.1 (release→flight→capture→apply→resume, pos ≤ 1e-4 m at the cut) | Flight past the cut matches the uncut take within 1 cm, not bit-exactly (velocity is re-measured at capture); angular resume is approximate for fast tumbling |
 
 ---
 

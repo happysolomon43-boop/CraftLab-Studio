@@ -131,7 +131,7 @@ def simulate(doc):
         return True
     for f in range(s['frames']):
         R=rot.as_matrix();verts=points(R)
-        yield {'vertices':np.concatenate(verts).tolist(),'triangles':faces},{'body_count':n,'contact_impulses':contacts,'max_residual_penetration':max_residual,'centers':p.tolist(),'linear_velocities':v.tolist(),'angular_velocities':w.tolist()}
+        yield {'vertices':np.concatenate(verts).tolist(),'triangles':faces},{'body_count':n,'contact_impulses':contacts,'max_residual_penetration':max_residual,'centers':p.tolist(),'linear_velocities':v.tolist(),'angular_velocities':w.tolist(),'quaternions':rot.as_quat()[:,[3,0,1,2]].tolist()}
         if f==s['frames']-1:break
         for _ in range(s['sub']):
             speed=np.linalg.norm(v,axis=1)+np.linalg.norm(w,axis=1)*np.array([g['radius'] for g in gs]);minwidth=min(g['minimum_width'] for g in gs)
