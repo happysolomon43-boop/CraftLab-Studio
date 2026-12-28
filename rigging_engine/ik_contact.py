@@ -994,6 +994,13 @@ def retarget_cross_proportion(src_rig: dict[str, Any], dst_rig: dict[str, Any], 
     dst_legs = {c: Leg(dst, c) for c in chains}
     ratio = float(np.mean([dst_legs[c].full_length / src_legs[c].full_length for c in chains]))
     frames = []
+    # Only travel scales with leg length. Scaling absolute positions would move
+    # the whole take toward the world origin.
+    start = [float(v) for v in clip["frames"][0]["root"]]
+
+    def travel(p):
+        return [start[0] + (p[0] - start[0]) * ratio, start[1] + (p[1] - start[1]) * ratio, float(p[2])]
+
     for f in clip["frames"]:
         pose = {"rotations": {n: list(q) for n, q in f["pose"]["rotations"].items() if n in dst.bones},
                 "locations": {n: [v * ratio for v in p] for n, p in f["pose"]["locations"].items() if n in dst.bones}}
@@ -1006,11 +1013,14 @@ def retarget_cross_proportion(src_rig: dict[str, Any], dst_rig: dict[str, Any], 
             if s.rolls:
                 turn = source[s.foot][:3, :3] @ src.rest[s.foot][:3, :3].T
             solve_leg(dst, pose, matrices, d, d.ankle + moved * ratio, turn)
-        frames.append({**f, "pose": pose, "root": [v * ratio for v in f["root"]]})
+        frames.append({**f, "pose": pose, "root": travel(f["root"])})
     out = {**clip, "rig_id": dst_rig["rig_id"], "frames": frames, "scale_ratio": ratio}
     for key in ("speed_mps", "stride_m"):
         if key in clip:
             out[key] = clip[key] * ratio
+    if "root_track" in clip:
+        out["root_track"] = [{**row, "position": travel(row["position"]),
+                              "velocity_mps": [v * ratio for v in row["velocity_mps"]]} for row in clip["root_track"]]
     if clip.get("stance_windows"):
         limb = float(np.mean([dst_legs[c].full_length for c in chains]))
         windows = {c: clip["stance_windows"][c] for c in chains}

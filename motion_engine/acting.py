@@ -105,6 +105,22 @@ def keyed(keys: list[dict], *, moving_hold_deg: float = 0.0, hold_period_s: floa
     return sample
 
 
+def planted_stop(clip: dict, wanted_s: float) -> float:
+    """The time nearest ``wanted_s`` at which every foot is on the ground.
+
+    A walk held at an arbitrary time freezes with a foot in the air. Gaits with a
+    flight phase and no all-planted frame keep the requested time.
+    """
+    count, cycle = len(clip["frames"]), clip["cycle_s"]
+    planted = [i for i in range(count)
+               if all(any(a <= i < b for a, b in rows) for rows in clip["stance_windows"].values())]
+    if not planted:
+        return wanted_s
+    base = math.floor(wanted_s / cycle)
+    times = [(base + k + i / count) * cycle for k in (-1, 0, 1) for i in planted]
+    return min((t for t in times if t >= 0), key=lambda t: abs(t - wanted_s))
+
+
 def locomotion(clip: dict, *, start_s: float = 0.0, origin=(0.0, 0.0, 0.0), yaw: float = 0.0,
                duration_s: float | None = None) -> Source:
     """Loop a ``gait-clip/v1`` while travelling from ``origin`` along ``yaw``.
@@ -114,11 +130,12 @@ def locomotion(clip: dict, *, start_s: float = 0.0, origin=(0.0, 0.0, 0.0), yaw:
     frames, fps = clip["frames"], clip["fps"]
     windows, phases = clip["stance_windows"], clip["stance_phases"]
     heading = ik.yaw_matrix(yaw)
+    stop_s = None if duration_s is None else planted_stop(clip, duration_s)
 
     def sample(t: float) -> dict:
         local = max(t - start_s, 0.0)
-        if duration_s is not None:
-            local = min(local, duration_s)
+        if stop_s is not None:
+            local = min(local, stop_s)
         cycle = local / clip["cycle_s"]
         pose = ik.sample_clip(clip, cycle % 1.0)
         index = int(math.floor((cycle % 1.0) * len(frames) + 1e-7)) % len(frames)
