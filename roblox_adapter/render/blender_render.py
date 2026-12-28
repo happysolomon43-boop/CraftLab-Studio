@@ -648,17 +648,16 @@ if data.get("physics"):
 else:
     update_physics = lambda frame: None
 
-from rigging_engine.native_armature import install as install_articulated
-update_articulated = install_articulated(bpy, scene, rigs, data, CINE_REPORT)
-from rigging_engine.starter_blender import install as install_starter
-update_starter, starter_report, contact_report, dynamics_report = install_starter(bpy, scene, rigs, data, bake_path, prop_roots)
-if contact_report: CINE_REPORT["contact_craft"] = contact_report
-if dynamics_report: CINE_REPORT["component_dynamics"] = dynamics_report
+import roblox_adapter  # noqa: F401  registers the Starter rig plugin
+from rigging_engine.native_armature import install as install_articulated, rig_plugin
+
+update_articulated = install_articulated(bpy, scene, rigs, data, CINE_REPORT, bake_path=bake_path, prop_roots=prop_roots)
+# Registry assets replace the R6 stand-in entirely; plugin rigs manage their own proxies.
+PROXY_ROLES = [role for role, spec in data.get("articulated", {}).items() if rig_plugin(spec) is None]
 from rigging_engine.component_dynamics import validate_report as validate_dynamics
 validate_dynamics(data, CINE_REPORT)
 from rigging_engine.contact_craft import validate_report as validate_contacts
 validate_contacts(data, CINE_REPORT)
-if starter_report:CINE_REPORT['starter_rigs']=starter_report
 if data.get("articulated"):
     CINE_REPORT["articulated"] = sorted(data["articulated"])
 
@@ -708,7 +707,9 @@ def _apply_frame(scn, *_):
             node, orig = face_nodes[name]
             node.image = (face_image(fn) if fn else None) or orig   # None = the avatar's own face
     update_articulated(fr)
-    update_starter(fr)
+    for role in PROXY_ROLES:
+        for o in rigs[role]['collection'].objects:
+            o.hide_render = True
     update_physics(scn.frame_current)
     bsets.update_effects(scn.frame_current, data, fr)
     bsets.update_cutaways(fr["cam"]["pos"], fr["cam"].get("target"))

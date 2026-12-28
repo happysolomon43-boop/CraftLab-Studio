@@ -24,6 +24,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ease as E  # noqa: E402
+_STUDIO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if _STUDIO_ROOT not in sys.path:
+    sys.path.append(_STUDIO_ROOT)
+import roblox_adapter  # noqa: E402,F401  registers Town rig and creature plugins
 
 GROUPS = ("root", "torso", "head", "larm", "rarm", "lleg", "rleg")
 CHANNELS = {
@@ -780,16 +784,17 @@ class Scene:
         if hasattr(self, "physics_data"):
             from physics_engine.runtime import bake as bake_physics
             props, extra["physics"], extra["physics_report"] = bake_physics(self, frames, props, fps)
-        from motion_engine.dog import face_pose as dog_face_pose
+        from motion_engine.plugins import creature_provider
         props=[dict(p) for p in props]
         from fabrication_engine.displays import validate_baked
         for prop in props:validate_baked(prop,n)
         animals=getattr(self,'motion_data',(None,None,None,None,[]))[-1]
         for p in props:
-            if p.get('kind')=='turkey' and str(p.get('style','')).split(':')[0]=='dog':
+            provider=creature_provider(p.get('style')) if p.get('kind')=='turkey' else None
+            if provider is not None and provider.face is not None:
                 identity=p.get('name') or p.get('id') or p['style']
                 tracks=[tr for tr in animals if tr['animal']==identity]
-                p['dog_face']=[dog_face_pose(i/fps+getattr(self,'timeline_offset',0.),identity,tracks,i/fps) for i in range(n)]
+                p[provider.face_key]=[provider.face(i/fps+getattr(self,'timeline_offset',0.),identity,tracks,i/fps) for i in range(n)]
         if hasattr(self, "articulated"):
             extra["articulated"]=self.articulated
         if getattr(self,'requirement_bindings',[]):

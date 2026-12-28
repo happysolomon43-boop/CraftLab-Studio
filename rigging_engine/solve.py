@@ -4,7 +4,10 @@ Coordinate convention: right-handed world XYZ, Z up; source points in studs.
 import math
 import numpy as np
 from scipy.spatial.transform import Rotation
-from motion_engine.kinematics import rotation_between, xzy
+from studio_core.types import rotation_between as _rotation_between, xzy
+
+
+def rotation_between(a,b):return np.asarray(_rotation_between(a,b))
 
 
 def array(x,shape,label):

@@ -503,3 +503,103 @@ def configure_logging(level: str = "INFO", *, json_stream: bool = False) -> logg
     logger.handlers = [handler]
     logger.propagate = False
     return logger
+
+
+# ---------------------------------------------------------------------------
+# Rotation primitives (stdlib only; row-major 3x3 lists, quaternions [w, x, y, z])
+# ---------------------------------------------------------------------------
+
+_EULER_ORDERS = ("XYZ", "XZY")
+
+
+def _unit3(v: Any, label: str) -> tuple[float, float, float]:
+    x, y, z = (float(c) for c in v)
+    n = math.sqrt(x * x + y * y + z * z)
+    need(math.isfinite(n) and n > 1e-12, f"{label}: zero or nonfinite direction")
+    return (x / n, y / n, z / n)
+
+
+def rotation_between(a: Any, b: Any) -> list[list[float]]:
+    """Smallest rotation matrix taking direction ``a`` onto direction ``b``.
+
+    Anti-parallel inputs rotate half a turn about a stable axis perpendicular
+    to ``a`` so the result never depends on floating-point noise.
+    """
+    a = _unit3(a, "rotation_between a")
+    b = _unit3(b, "rotation_between b")
+    c = max(-1.0, min(1.0, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))
+    v = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    s2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+    eye = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    if math.sqrt(s2) < 1e-10:
+        if c > 0:
+            return eye
+        k = min(range(3), key=lambda i: abs(a[i]))
+        e = [1.0 if i == k else 0.0 for i in range(3)]
+        axis = _unit3(
+            (a[1] * e[2] - a[2] * e[1], a[2] * e[0] - a[0] * e[2], a[0] * e[1] - a[1] * e[0]),
+            "rotation_between axis",
+        )
+        return [[2 * axis[i] * axis[j] - eye[i][j] for j in range(3)] for i in range(3)]
+    K = [[0.0, -v[2], v[1]], [v[2], 0.0, -v[0]], [-v[1], v[0], 0.0]]
+    f = (1 - c) / s2
+    K2 = [[sum(K[i][m] * K[m][j] for m in range(3)) for j in range(3)] for i in range(3)]
+    return [[eye[i][j] + K[i][j] + K2[i][j] * f for j in range(3)] for i in range(3)]
+
+
+def quaternion(M: Any) -> list[float]:
+    """Unit quaternion ``[w, x, y, z]`` of a proper rotation matrix (Blender order).
+
+    Shepperd's method: pivot on the largest diagonal term for stability.
+    The sign is chosen so that ``w >= 0``.
+    """
+    m = [[float(M[i][j]) for j in range(3)] for i in range(3)]
+    need(all(math.isfinite(x) for row in m for x in row), "quaternion: nonfinite matrix")
+    t = m[0][0] + m[1][1] + m[2][2]
+    choices = (t, m[0][0], m[1][1], m[2][2])
+    k = max(range(4), key=lambda i: choices[i])
+    if k == 0:
+        s = math.sqrt(max(0.0, 1.0 + t)) * 2
+        q = [s / 4, (m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s]
+    elif k == 1:
+        s = math.sqrt(max(0.0, 1.0 + m[0][0] - m[1][1] - m[2][2])) * 2
+        q = [(m[2][1] - m[1][2]) / s, s / 4, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s]
+    elif k == 2:
+        s = math.sqrt(max(0.0, 1.0 + m[1][1] - m[0][0] - m[2][2])) * 2
+        q = [(m[0][2] - m[2][0]) / s, (m[0][1] + m[1][0]) / s, s / 4, (m[1][2] + m[2][1]) / s]
+    else:
+        s = math.sqrt(max(0.0, 1.0 + m[2][2] - m[0][0] - m[1][1])) * 2
+        q = [(m[1][0] - m[0][1]) / s, (m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / 4]
+    n = math.sqrt(sum(x * x for x in q))
+    need(n > 1e-12, "quaternion: degenerate rotation matrix")
+    if q[0] < 0:
+        n = -n
+    return [x / n for x in q]
+
+
+def xzy(M: Any) -> list[float]:
+    """XZY Euler angles in degrees, returned as ``[x, y, z]``."""
+    z = math.asin(max(-1.0, min(1.0, float(M[1][0]))))
+    if abs(math.cos(z)) < 1e-7:
+        x = 0.0
+        y = math.atan2(M[0][2], M[2][2])
+    else:
+        x = math.atan2(-M[1][2], M[1][1])
+        y = math.atan2(-M[2][0], M[0][0])
+    return [math.degrees(x), math.degrees(y), math.degrees(z)]
+
+
+def continuous_euler(current: Any, previous: Any, order: str) -> list[float]:
+    """Equivalent Euler branch (radians) closest to ``previous``; orientation is unchanged."""
+    need(order in _EULER_ORDERS, f"continuous_euler: unsupported order {order!r}")
+    x, y, z = current
+    branches = [(x, y, z)]
+    if order == "XYZ":
+        branches.append((x + math.pi, math.pi - y, z + math.pi))
+    else:
+        branches.append((x + math.pi, y + math.pi, math.pi - z))
+
+    def unwrap(p: tuple[float, float, float]) -> list[float]:
+        return [a + (b - a + math.pi) % (2 * math.pi) - math.pi for a, b in zip(previous, p)]
+
+    return min((unwrap(p) for p in branches), key=lambda p: sum((a - b) ** 2 for a, b in zip(p, previous)))

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from character_engine import faces, facial_animation as fa
 from cinematic_engine.config import production_resolution
-from motion_engine.dog import face_pose
+from roblox_adapter.creature_motion import face_pose
 from roblox_adapter.adapter import story_module as town
 
 

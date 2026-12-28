@@ -1,10 +1,76 @@
 """Registered, explicitly mapped armatures in the native scene renderer.
-A classic proxy supplies root motion/camera framing; the visible rig is external.
+
+The host scene supplies each actor's root motion (and camera framing) through an
+optional root object; the visible rig is external. Domain-specific rig families
+plug in through ``register_rig_plugin`` -- core code imports none of them.
 """
-import math, os, shutil, tempfile
+import dataclasses, math, os, shutil, tempfile
+from collections.abc import Callable
+from fractions import Fraction
 from pathlib import Path
 from reference_engine.common import ROOT, identifier, read, write, digest
+from studio_core.types import parse_fps
 LIB=ROOT/'assets'/'articulated_library'
+MAX_CACHE_FRAMES=100_000
+
+
+@dataclasses.dataclass(frozen=True)
+class RigPlugin:
+    """A rig family selected by ``key`` appearing in an actor's articulated spec.
+
+    bind(scene, actor, spec) -> placement stored in ``scene.articulated``
+    install(bpy, scene, rigs, data, report, **context) -> frame updater or None
+    finalize(scene, placements)  after every actor is bound
+    prepare(actors, raw)         before baking (for example face tracks)
+    """
+
+    key: str
+    bind: Callable
+    install: Callable | None = None
+    finalize: Callable | None = None
+    prepare: Callable | None = None
+
+
+_RIG_PLUGINS: dict[str, RigPlugin] = {}
+# Spec keys only an adapter can serve, mapped to how to enable it.
+_ADAPTER_KEYS = {'starter': 'import roblox_adapter (or set STUDIO_ADAPTERS=roblox_adapter)'}
+
+
+def register_rig_plugin(key, bind_fn, install_fn=None, *, finalize_fn=None, prepare_fn=None):
+    """Register a rig family. Re-registering the same functions is a no-op replacement."""
+    identifier(key)
+    if key in ('asset', 'scale', 'bounds', 'ground_mesh', 'attachments'):
+        raise ValueError('Rig plugin key collides with a core articulated field: ' + key)
+    fns = (bind_fn, install_fn, finalize_fn, prepare_fn)
+    if not callable(bind_fn) or any(f is not None and not callable(f) for f in fns):
+        raise ValueError('Rig plugin needs a callable bind function')
+    old = _RIG_PLUGINS.get(key)
+    if old is not None:
+        name = lambda f: None if f is None else (getattr(f, '__module__', None), getattr(f, '__qualname__', None))
+        if [name(f) for f in (old.bind, old.install, old.finalize, old.prepare)] != [name(f) for f in fns]:
+            raise ValueError('A different rig plugin is already registered for ' + key)
+    plugin = _RIG_PLUGINS[key] = RigPlugin(key, *fns)
+    return plugin
+
+
+def unregister_rig_plugin(key):
+    _RIG_PLUGINS.pop(key, None)
+
+
+def rig_plugin(spec):
+    """The plugin claiming an actor spec, or None for a core registry asset."""
+    found = [p for k, p in _RIG_PLUGINS.items() if k in spec]
+    if len(found) > 1:
+        raise ValueError('Articulated actor matches more than one rig plugin')
+    return found[0] if found else None
+
+
+def prepare_actors(actors, raw):
+    """Run every plugin's pre-bake preparation for the actors it claims."""
+    for plugin in list(_RIG_PLUGINS.values()):
+        claimed = {r: s for r, s in raw.items() if isinstance(s, dict) and plugin.key in s}
+        if claimed and plugin.prepare is not None:
+            plugin.prepare(actors, claimed)
 
 
 def validate_action(doc):
@@ -60,7 +126,7 @@ def verify_rebind_receipt(receipt, blend, action, collection, armature):
     row=next(iter(meshes.values()))
     if receipt['schema']=='studio-native-garment-receipt/v1':
         garment=row;row=garment.get('rig_adoption',{});cache=row.get('cache',{});first=cache.get('first');last=cache.get('last');fps=cache.get('fps')
-        if garment.get('schema')!='studio-native-garment-result/v1' or row.get('schema')!='studio-native-wardrobe-adoption/v1' or not h(row.get('source_rebind_receipt_sha256')) or garment.get('recipe_sha256')!=row.get('recipe_sha256') or type(first)is not int or type(last)is not int or not 1<=last-first<120 or fps not in (24,30) or cache.get('mode') not in ('cloth','corrective') or cache.get('mode')!=garment.get('mode') or type(cache.get('clearance')) not in (int,float) or not 0<cache['clearance']<=.5 or set(cache.get('local_geometry_sha256',{}))!={str(f) for f in range(first,last+1)} or not all(h(v) for v in cache['local_geometry_sha256'].values()) or not isinstance(cache.get('colliders'),list) or not cache['colliders'] or not set(cache['colliders'])<=set(row.get('parts',{})) or cache.get('garment') not in row.get('parts',{}) or cache['garment'] in cache['colliders'] or abs(action['frames'][-1]['time']-(last-first)/fps)>1e-7 or cache['mode']=='cloth' and not garment.get('native_simulation_displacement',0)>1e-6:raise ValueError('Invalid exact actor wardrobe cache receipt')
+        if garment.get('schema')!='studio-native-garment-result/v1' or row.get('schema')!='studio-native-wardrobe-adoption/v1' or not h(row.get('source_rebind_receipt_sha256')) or garment.get('recipe_sha256')!=row.get('recipe_sha256') or type(first)is not int or type(last)is not int or not 1<=last-first<MAX_CACHE_FRAMES or type(fps) not in (int,str) or parse_fps(fps).to_float()<=0 or cache.get('mode') not in ('cloth','corrective') or cache.get('mode')!=garment.get('mode') or type(cache.get('clearance')) not in (int,float) or not 0<cache['clearance']<=.5 or set(cache.get('local_geometry_sha256',{}))!={str(f) for f in range(first,last+1)} or not all(h(v) for v in cache['local_geometry_sha256'].values()) or not isinstance(cache.get('colliders'),list) or not cache['colliders'] or not set(cache['colliders'])<=set(row.get('parts',{})) or cache.get('garment') not in row.get('parts',{}) or cache['garment'] in cache['colliders'] or abs(action['frames'][-1]['time']-float((last-first)/parse_fps(fps).as_fraction()))>1e-7 or cache['mode']=='cloth' and not garment.get('native_simulation_displacement',0)>1e-6:raise ValueError('Invalid exact actor wardrobe cache receipt')
     if row.get('schema') not in ('studio-native-rebind-result/v1','studio-native-wardrobe-adoption/v1') or row.get('collection')!=collection or row.get('armature')!=armature or row.get('action')!=action or row.get('action_sha256')!=token(action) or not h(row.get('recipe_sha256')):raise ValueError('Native rig receipt/action or collection identity differs')
     parts=row.get('parts')
     if parts is not None:
@@ -118,10 +184,12 @@ def bind(scene,raw):
     actors={a.name:a for a in scene.actors};out={};attached={};used=set()
     for actor,spec in raw.items():
         if actor not in actors or not isinstance(spec,dict):raise ValueError('Invalid articulated actor')
-        if 'starter' in spec:
-            from rigging_engine.starter_profile import bind_actor
-            out[actor]=bind_actor(scene,actors[actor],spec)
+        plugin=rig_plugin(spec)
+        if plugin is not None:
+            out[actor]=plugin.bind(scene,actors[actor],spec)
             continue
+        for key,hint in _ADAPTER_KEYS.items():
+            if key in spec:raise ValueError(f"'{key}' actors need their rig adapter: {hint}")
         if set(spec)-{'asset','scale','bounds','ground_mesh','attachments'}:raise ValueError('Invalid articulated actor')
         directory,m,doc=get(spec['asset']);scale=spec.get('scale',1.)
         if m.get('schema')==3:
@@ -136,12 +204,13 @@ def bind(scene,raw):
         cache=None
         if 'rebind_receipt.json' in m['files']:
             row=verify_rebind_receipt(read(directory/'rebind_receipt.json'),directory/'model.blend',doc,m['collection'],m['armature']);cache=row.get('cache')
-        fps=getattr(scene,'production_fps',30)
+        rate=parse_fps(getattr(scene,'production_fps',30)).as_fraction()
         if 'root_motion' in doc and 'bounds' not in spec:raise ValueError('Root-motion actions require current measured articulated bounds')
         if cache and 'root_motion' in doc:raise ValueError('Existing wardrobe cache does not authorize additional root motion')
-        if cache and (fps!=cache['fps'] or round(scene.duration*fps)!=cache['last']-cache['first']+1):raise ValueError('Wardrobe cache requires its exact local frame clock')
+        frame_count=round(scene.duration*rate)
+        if cache and (rate!=parse_fps(cache['fps']).as_fraction() or frame_count!=cache['last']-cache['first']+1):raise ValueError('Wardrobe cache requires its exact local frame clock')
         # Receipt-bound actions cover actual sampled frames, not the exclusive end time.
-        needed=max(0,round(scene.duration*fps)-1)/fps if 'rebind_receipt.json' in m['files'] else scene.duration
+        needed=float(max(0,frame_count-1)/rate) if 'rebind_receipt.json' in m['files'] else scene.duration
         if not math.isfinite(scale) or not .01<=scale<=100 or doc['frames'][-1]['time']+1e-8<needed:raise ValueError('Action must cover entire beat; valid scale required')
         a=actors[actor]
         ground=spec.get('ground_mesh',False)
@@ -165,21 +234,30 @@ def bind(scene,raw):
                 a.articulated_ground_mesh=True
                 out[actor]['grounding']='sampled_mesh_minimum'
     if attached:scene.articulated_attachments=attached
-    from rigging_engine.contact_craft import configure
-    configure(scene,out)
+    for plugin in list(_RIG_PLUGINS.values()):
+        if plugin.finalize is not None:plugin.finalize(scene,out)
     scene.articulated=out
 
 
-def install(bpy,scene,rigs,data,report=None):
-    from mathutils import Quaternion
-    result={}
-    for role,s in data.get('articulated',{}).items():
-        if 'starter' in s:continue
+def install(bpy,scene,rigs,data,report=None,**context):
+    """Load every bound rig into ``scene``; returns a per-frame visibility updater.
+
+    ``rigs[role]['root']`` (optional) is the host object that carries root motion.
+    Hiding any host stand-in geometry is the host renderer's job, not this one.
+    """
+    result={};plugin_roles={};articulated=data.get('articulated',{})
+    for role,s in articulated.items():
+        plugin=rig_plugin(s)
+        if plugin is not None:
+            plugin_roles.setdefault(plugin.key,[]).append(role)
+            continue
+        for key,hint in _ADAPTER_KEYS.items():
+            if key in s:raise ValueError(f"'{key}' actors need their rig adapter: {hint}")
         d,m,doc=get(s['asset'])
         if m['files']!=s['files']:raise ValueError('Rig changed after scene bake')
         if m.get('schema')==3:
             from visual_asset_engine.construction.native_publication import load
-            root,objects,measured=load(bpy,d,m,doc,role,parent=rigs[role]['root'],scale=s['scale'])
+            root,objects,measured=load(bpy,d,m,doc,role,parent=rigs.get(role,{}).get('root'),scale=s['scale'])
             root['studio_native_receipt_sha256']=measured['native_receipt_sha256'];root['studio_native_evaluated_frames']=measured['evaluated_frames']
             for o in objects:o['studio_articulated_instance']=role
             if report is not None:report.setdefault('articulated_loaded',{})[role]={'asset_id':s['asset'],'revision':digest(d/'manifest.json'),'files':m['files'],'measured':measured}
@@ -227,7 +305,7 @@ def install(bpy,scene,rigs,data,report=None):
             if bone is None or (bone.parent.name if bone.parent else None)!=b.get('parent'):raise ValueError('Rig hierarchy differs')
             R=bone.matrix_local.to_3x3().normalized()
             if max(abs(R[i][j]-b['rest_rotation'][i][j]) for i in range(3) for j in range(3))>1e-4:raise ValueError('Rig orientation differs')
-        anchor=bpy.data.objects.new(role+'_articulated_root',None);scene.collection.objects.link(anchor);anchor.parent=rigs[role]['root'];anchor.scale=(s['scale'],)*3
+        anchor=bpy.data.objects.new(role+'_articulated_root',None);scene.collection.objects.link(anchor);anchor.parent=rigs.get(role,{}).get('root');anchor.scale=(s['scale'],)*3
         for o in objects:
             o.animation_data_clear()
             if o.type=='MESH' and o.data.shape_keys:
@@ -260,9 +338,15 @@ def install(bpy,scene,rigs,data,report=None):
             measured['wardrobe_cache']=verify_actor_cache(bpy,scene,objects,cache,data,role,s['scale'])
         for o in objects:o['studio_articulated_instance']=role
         result[role]=objects
+    updaters=[]
+    for key,roles in plugin_roles.items():
+        plugin=_RIG_PLUGINS[key]
+        if plugin.install is not None:
+            fn=plugin.install(bpy,scene,rigs,data,report,roles=roles,**context)
+            if fn is not None:updaters.append(fn)
     def update(fr):
         for role,objects in result.items():
             visible=fr['actors'][role].get('vis',True)
-            for o in rigs[role]['collection'].objects:o.hide_render=True
             for o in objects:o.hide_render=not visible or bool(o.get('studio_hidden_helper'))
+        for fn in updaters:fn(fr)
     return update

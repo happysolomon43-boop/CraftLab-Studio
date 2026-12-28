@@ -1,6 +1,6 @@
-"""Deterministic quadruped performance; sampled at native render FPS."""
+"""Deterministic Town dog performance (adapter creature provider); sampled at native render FPS."""
 import math
-from .clips import weight
+from motion_engine.clips import weight
 
 JOINTS=('front_left','front_right','rear_left','rear_right','head','ear_left','ear_right','tail')
 ACTIONS=('idle','walk','run','sit','lie','jump','scratch','bark','look','wag')

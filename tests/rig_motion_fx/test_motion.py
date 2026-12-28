@@ -4,7 +4,8 @@ import numpy as np
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town
 from reference_engine.common import write,read,run,B,ROOT,digest
-from motion_engine import clips,kinematics as kin,runtime as m,dog,dialogue,audio
+from motion_engine import clips,kinematics as kin,runtime as m,dialogue,audio
+from roblox_adapter import creature_motion as dog
 
 class Motion(unittest.TestCase):
     def setUp(self):

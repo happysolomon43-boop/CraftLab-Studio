@@ -23,6 +23,9 @@ from .adapter import (
     story_module,
     studs_to_metres,
 )
+from .plugins import register_plugins
+
+register_plugins()
 
 __all__ = [
     "ADAPTER_NAME",
@@ -44,6 +47,7 @@ __all__ = [
     "load_plan",
     "metres_to_studs",
     "register_adapter",
+    "register_plugins",
     "story_module",
     "studs_to_metres",
 ]

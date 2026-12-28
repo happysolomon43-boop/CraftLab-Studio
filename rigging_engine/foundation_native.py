@@ -96,9 +96,17 @@ def apply(obj,row):
     return {'operation':result['evidence'],'authored_edit_sha256':token(row),'before_sha256':token(before),'after_sha256':token(actual),'rest_geometry_sha256':actual['geometry_sha256'],'requires_pose_and_wardrobe_review':True}
 
 
+def named(items,name):
+    """Exact datablock name, else the single ``name.NNN`` collision copy; never guess."""
+    exact=[o for o in items if o.name==name]
+    if len(exact)==1:return exact[0]
+    matches=[o for o in items if re.fullmatch(re.escape(name)+r'\.\d{3,}',o.name)]
+    need(len(matches)==1,'Missing or ambiguous appended datablock: '+name)
+    return matches[0]
+
+
 def apply_selection(objects,spec,source_sha256):
     validate_edits(spec);need(spec['source_sha256']==source_sha256,'Native foundation source changed')
-    from rigging_engine.starter_blender import named
     selected={name:named([o for o in objects if o.type=='MESH'],name) for name in spec['meshes']}
     need(len(set(selected.values()))==len(selected),'Duplicate native mesh selection')
     # Preflight every edit before touching scene data.

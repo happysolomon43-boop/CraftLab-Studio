@@ -1,7 +1,8 @@
 """Strict opt-in performance schema and native scene binding."""
 import math,copy
 import numpy as np
-from . import clips,kinematics as kin,dog,dialogue
+from . import clips,kinematics as kin,dialogue
+from .plugins import creature_provider
 from .timeline import path_transform,path_position
 
 
@@ -167,7 +168,7 @@ def bind(scene,raw,at=lambda t:t):
     for tr in contacts+gazes:
         check(not isinstance(tr['target'],dict) or tr['target'].get('prop') not in moving_names,'contacts/gaze on an attached prop require an explicit independent target')
     for r in raw.get('animals',[]):
-        fields(r,'animal action at until weight fade_in fade_out cycles',('animal','action','at','until'));check(r['animal'] in props and str(props[r['animal']].get('style','')).split(':')[0]=='dog','animal track requires named native dog');check(r['action'] in dog.ACTIONS and num(r.get('cycles',1),.01,100),'unknown dog action/cycles');animals.append({**window(r,at,dur),'animal':r['animal'],'action':r['action'],'cycles':r.get('cycles',1)})
+        fields(r,'animal action at until weight fade_in fade_out cycles',('animal','action','at','until'));check(r['animal'] in props,'animal track requires a named creature prop');provider=creature_provider(props[r['animal']].get('style'));check(provider is not None,'animal track requires a registered creature adapter for this style');check(r['action'] in provider.actions and num(r.get('cycles',1),.01,100),'unknown creature action/cycles');animals.append({**window(r,at,dur),'animal':r['animal'],'action':r['action'],'cycles':r.get('cycles',1)})
     for r in raw.get('dialogue',[]):
         fields(r,'actor phonemes',('actor','phonemes'));check(r['actor'] in actors and (actors[r['actor']].facial_design is not None or r['actor'] not in getattr(scene,'articulated',{})),'dialogue requires a compatible native layered face');a=actors[r['actor']];a.facial_keys=dialogue.merge(a.facial_keys,dialogue.schedule(r['phonemes'],dur))
     for n,a in actors.items():
@@ -215,5 +216,5 @@ def bake(scene,fps):
         p['path']=keys
         if orientations:p['orientation_path']=orientations
     for name in {tr['animal'] for tr in animals}:
-        p=byname[name];ts=[tr for tr in animals if tr['animal']==name];p['dog_pose']=[dog.sample(ts,t) for t in times]
+        p=byname[name];ts=[tr for tr in animals if tr['animal']==name];provider=creature_provider(p.get('style'));p[provider.pose_key]=[provider.sample(ts,t) for t in times]
     return out,dict(metrics=metrics,issues=issues,passed=not issues)

@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 import bpy
 from reference_engine.common import digest,read,write
-from rigging_engine.foundation_native import capture,apply_selection,need
+from rigging_engine.foundation_native import capture,apply_selection,named,need
 from studio_core.io import canonical_sha256 as token
 
 
@@ -28,12 +28,10 @@ def main():
     action=req['action'];spec=req['edits'];need(spec['source_sha256']==req['source_sha256'],'Source-bound recipe differs')
     if action=='retopo':
         from rigging_engine.native_reconstruction import reconstruct,evaluated
-        from rigging_engine.starter_blender import named
         obj=named(objects,spec['mesh']);report=reconstruct(bpy,obj,spec);receipts={obj.name:report}
     elif action=='rebind':
         from rigging_engine.native_rebind import bind
         from rigging_engine.native_reconstruction import evaluated
-        from rigging_engine.starter_blender import named
         obj=named(objects,spec['mesh']);report=bind(bpy,obj,spec);receipts={obj.name:report}
     elif action=='garment-bake':
         from rigging_engine.native_garment import bake,sample,actor_source,adopt_cache

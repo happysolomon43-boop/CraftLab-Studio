@@ -79,8 +79,7 @@ def build(raw):
     import anim
     from character_engine.faces import validate_keys
     from character_engine.atelier import implicit
-    from rigging_engine.native_armature import bind
-    from rigging_engine.starter_profile import enable_faces
+    from rigging_engine.native_armature import bind, prepare_actors
     from cinematic_engine.config import resolve
     scene=anim.Scene('photograph_'+raw['asset'],duration=1/24,set_name=raw['set']);actors={}
     for name,row in sorted(raw['cast'].items()):
@@ -89,7 +88,7 @@ def build(raw):
         for k in pose:a.spring[k]=None
         if pose:a.key(0,pose)
     art=implicit(actors,{})
-    if art:enable_faces(actors,art)
+    if art:prepare_actors(actors,art)
     for name,row in raw['cast'].items():
         if 'facial' in row:
             a=actors[name];keys=[{'at':0,**row['facial']}];validate_keys(keys,scene.duration,(a.atelier or {}).get('portrait'));a.facial_keys=keys

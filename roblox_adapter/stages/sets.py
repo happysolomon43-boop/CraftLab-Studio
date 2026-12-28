@@ -1301,7 +1301,7 @@ def prop(p, fps=24):
             for t,w,qx,qy,qz in p["orientation_path"]:
                 r.rotation_quaternion=(w,qx,qy,qz);r.keyframe_insert("rotation_quaternion",frame=int(round(t*fps))+1)
         if p.get("dog_pose"):
-            from motion_engine.dog import JOINTS
+            from roblox_adapter.creature_motion import JOINTS
             joints={o.get("dog_motion_joint"):o for o in _all_children(r) if o.get("dog_motion_joint")}
             if set(joints)!=set(JOINTS)|{"body"}:raise ValueError("Incomplete dog rig")
             for f,pose in enumerate(p["dog_pose"],1):
