@@ -99,6 +99,10 @@ The Blender builder creates a `Character` collection containing `Armature` and a
 
 `tools rig-face ACTION.json PERFORMANCE.json MESH.json OUTPUT.json` bakes a `face-performance/v1` direction into an action: coarticulated visemes (bilabials always close), FACS expressions, gaze with eyes leading the head, seeded saccades and blinks, and the vocal channels `pant`, `bark`, `growl`, `roar`, `hiss`, `chirp`, `snarl`, `sigh`, `gasp`. `MESH.json` is `{"object":"Face","shapes":[...ARKit shape keys on the mesh...],"bone_channels":[]}`; list `jaw`, `lids` or `tongue` in `bone_channels` only when the mesh moves them with `DEF_*` bones, which must then be in the action rig. A control the mesh cannot perform is an error.
 
+`tools face-build JOB.json OUTDIR` builds an anatomical head in managed Blender, grooms it, runs the anatomy, FACS and root-binding audits, and writes `face.blend` plus `face_report.json` (a failed audit saves no blend). `JOB.json` is `{"schema":"face-build/v1","face":{},"grooms":[{"region":"scalp"},{"region":"brow_L"},{"region":"brow_R"}],"locks":[],"cards":[]}`.
+
+For the reusable female base use `tools rig-face-base ACTION.json PERFORMANCE.json OUTPUT.json` instead: it drives the 52 ARKit shapes on `Face` and `Head` and turns `head_joint`; register the result with the base's rig.
+
 ## Automatic tracking, contact candidates and uncertainty
 
 - `tools detect-tracks VIDEO DETECTOR.onnx TRACKS.json [--size 640 --stride 1 --max-frames 1800 --threshold .5 --person-class 0]`: requires an explicit local ONNX detector accepting resized RGB float NCHW input in 0–1 and producing post-NMS `[x1,y1,x2,y2,confidence,class]` rows in normalized coordinates. It associates candidates by gated geometric distance and one-to-one matching; ambiguous and missing detections remain lost. IDs are provisional, not verified identities; crossing, occlusion and re-entry require review. Output feeds `tools tracked-pose` directly. Models with raw detection tensors require a compatible wrapper; no weights are bundled.

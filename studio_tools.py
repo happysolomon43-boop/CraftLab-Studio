@@ -218,6 +218,7 @@ def main(argv=None):
     p=s.add_parser('rig-phonemes',help='Generate articulated facial shape tracks from reviewed phonemes');p.add_argument('action');p.add_argument('phonemes');p.add_argument('mapping');p.add_argument('output');p.add_argument('--object',required=True);p.add_argument('--transition',type=float,default=.045)
     p=s.add_parser('rig-face',help='Bake a face-performance/v1 (visemes, expressions, gaze, blinks, vocals) into a skeletal action');p.add_argument('action');p.add_argument('performance');p.add_argument('mesh',help='JSON: {"object": name, "shapes": [...], "bone_channels": [...]}');p.add_argument('output')
     p=s.add_parser('rig-face-base',help='Bake a face-performance/v1 onto the reusable female base (Face+Head ARKit shapes, head_joint)');p.add_argument('action');p.add_argument('performance');p.add_argument('output');p.add_argument('--no-head-turn',action='store_true')
+    p=s.add_parser('face-build',help='Build, groom and audit an anatomical face in managed Blender');p.add_argument('job');p.add_argument('output')
     p=s.add_parser('soft-body',help='Simulate tetrahedral soft body and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('infer-rig',help='Infer fifteen-part rigid T-pose skeleton from disconnected mesh components');p.add_argument('mesh');p.add_argument('output');p.add_argument('report')
     p=s.add_parser('convex-bodies',help='Simulate convex mesh contact and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
@@ -507,6 +508,14 @@ def main(argv=None):
         out=Path(x.output).resolve()
         if out.exists():raise ValueError('Choose unused action output')
         doc,report=perform_on_base(read(x.action),read(x.performance),turn_head=not x.no_head_turn);write(out,doc);result={'output':str(out),**report}
+    elif c=='face-build':
+        from blender_runtime import run_managed
+        from visual_asset_engine.modeling.face_job import validate_job
+        validate_job(read(x.job));out=Path(x.output).resolve()
+        if out.exists():raise ValueError('Choose unused output directory')
+        out.mkdir(parents=True)
+        run_managed(Path(__file__).resolve().parent/'blender/studio_face_worker.py',[Path(x.job).resolve(),out],log_path=out/'blender.log',est_bytes=2*1024**3)
+        result={'output':str(out/'face.blend'),'report':str(out/'face_report.json'),'review_required':True}
     elif c=='rig-phonemes':
         from rigging_engine.facial import apply
         out=Path(x.output).resolve()
