@@ -8,7 +8,7 @@ from production_engine import workflow,cache
 from production_engine.verify import audit
 from cinematic_engine import config
 from director_engine.creative import atelier,policy
-from tests.editorial_audio.test_creative import fixture
+from tests.editorial_audio.test_creative import bind,fixture
 
 class RecutWorkflow(unittest.TestCase):
     def test_authorized_reference_recutter(self):
@@ -19,7 +19,7 @@ class RecutWorkflow(unittest.TestCase):
             for i,fact in enumerate(score['canon']):fact['evidence']=ids[i]
             score['approach']='visual_retelling';sh=copy.deepcopy(score['beats'][1]['shots'][0]);sh['frame']=12;sh['camera']['az']=30;sh['transition']={'kind':'dissolve','reason':'Synthetic overlap','out_frames':3,'in_frames':3,'resample':'stretch'};score['beats'][1]['shots'].append(sh)
             write(d/'cinematic.json',{'version':1,'defaults':{'profile':'cinematic','preview_resolution':'90x160','final_resolution':'90x160'},'shots':{}})
-            score['source_token']=atelier.source_context(d,catalog=ctx['catalog'])['source_token']
+            bind(score,atelier.source_context(d,catalog=ctx['catalog']))
             with patch.object(atelier.inventory,'catalog',return_value=ctx['catalog']):atelier.apply(d,score=score)
             p=read(d/'reference_plan.json');p['timeline_review']={'approved':True,'notes':'Synthetic source cut'}
             for b in p['beats']:b['review']={'visual':True,'notes':'Synthetic fixture only'}

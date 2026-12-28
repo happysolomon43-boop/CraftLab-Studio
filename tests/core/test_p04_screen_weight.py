@@ -100,18 +100,26 @@ class Projection(unittest.TestCase):
 
 class Command(unittest.TestCase):
     def test_breakdown_build_measures_and_persists_what_the_director_then_binds(self):
+        import shutil
         import subprocess
         import sys
 
+        from reference_engine.common import CLIPS
         from tests.core.test_p04_binding import Project
 
         case = Project("test_a_direction_persists_the_breakdown_it_names")
         case.setUp()
         self.addCleanup(case.doCleanups)
+        root = Path(__file__).resolve().parents[2]
+        name = "test_p04_breakdown_build"                      # the command takes a project name, not a path
+        folder = CLIPS / name
+        self.assertFalse(folder.exists())
+        self.addCleanup(shutil.rmtree, folder, True)
+        shutil.copytree(case.d, folder)
+        case.d = folder
         (case.d / "thing.json").write_text(json.dumps(graph()))
         (case.d / "views.json").write_text(json.dumps(views(2.0)))
-        root = Path(__file__).resolve().parents[2]
-        run = subprocess.run([sys.executable, str(root / "studio_tools.py"), "breakdown-build", str(case.d),
+        run = subprocess.run([sys.executable, str(root / "studio_tools.py"), "breakdown-build", name,
                               "--views", str(case.d / "views.json")], cwd=root, capture_output=True, text=True,
                              timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
