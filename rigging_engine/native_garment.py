@@ -338,7 +338,7 @@ def validate_pattern(pattern):
         fields(
             p,
             ('panel_id', 'fabric_id', 'grain_angle_deg', 'outline_2d_m', 'place_3d', 'grid_spacing_m'),
-            ('darts', 'pleats'),
+            ('darts', 'pleats', 'pin_edges'),
         )
         pid = p['panel_id']
         need(isinstance(pid, str) and pid and pid not in panel_ids, f'Duplicate or invalid panel_id: {pid!r}')
@@ -367,6 +367,9 @@ def validate_pattern(pattern):
         for v in place['rotation_euler']:
             number(v, -math.tau * 2, math.tau * 2)
         number(place['wrap_radius_m'], 0.02, 5.0)
+        for pin in p.get('pin_edges', ()):
+            need(isinstance(pin, (list, tuple)) and len(pin) == 2 and all(type(i) is int and 0 <= i < len(outline) for i in pin)
+                 and (pin[0] - pin[1]) % len(outline) in (1, len(outline) - 1), f'Panel {pid} pin_edges must name outline edges')
         panel_ids[pid] = p
 
     seams = pattern['seams']
@@ -429,150 +432,9 @@ def _point_in_poly_2d(x, y, poly):
 
 
 def build_panel_mesh_data(pattern):
-    """Build pure-Python 3D panel geometry, ``UVPattern`` coordinates, and zero-face sewing edges."""
-    validate_pattern(pattern)
-    verts = []
-    uv_pattern = []
-    faces = []
-    sewing_edges = []
-    panel_edge_verts = {}
-
-    for p in pattern['panels']:
-        pid = p['panel_id']
-        outline = p['outline_2d_m']
-        xs = [pt[0] for pt in outline]
-        ys = [pt[1] for pt in outline]
-        min_x, max_x = min(xs), max(xs)
-        min_y, max_y = min(ys), max(ys)
-        span_x = max(1e-6, max_x - min_x)
-        span_y = max(1e-6, max_y - min_y)
-        step = float(p['grid_spacing_m'])
-        place = p['place_3d']
-        pos = place['position']
-        rot = place['rotation_euler']
-        wrap_r = float(place['wrap_radius_m'])
-
-        base_idx = len(verts)
-        # Discretize outline into edge vertex rings so seam edges align cleanly.
-        nx = max(2, min(64, int(math.ceil(span_x / step))))
-        ny = max(2, min(64, int(math.ceil(span_y / step))))
-        grid_idx = {}
-        for j in range(ny + 1):
-            v_norm = j / ny
-            py = min_y + v_norm * span_y
-            for i in range(nx + 1):
-                u_norm = i / nx
-                px = min_x + u_norm * span_x
-                # Keep boundary corners and interior grid points inside or on panel polygon.
-                cx = px - (min_x + span_x * 0.5)
-                cy = py - (min_y + span_y * 0.5)
-                # Apply dart pinch and pleat fold shaping offsets in local panel coordinates.
-                z_fold = 0.0
-                for dart in p.get('darts', ()):
-                    ax, ay = dart['apex']
-                    dx, dy = px - ax, py - ay
-                    depth = float(dart['depth_m'])
-                    if 0.0 <= dy <= depth or -depth <= dy <= 0.0:
-                        t_d = abs(dy) / max(1e-6, depth)
-                        half_w = max(1e-6, float(dart['width_m']) * 0.5)
-                        if abs(dx) < half_w:
-                            z_fold += (1.0 - abs(dx) / half_w) * t_d * float(dart['width_m']) * 0.35
-                for pleat in p.get('pleats', ()):
-                    x0, y0 = pleat['start']
-                    x1, y1 = pleat['end']
-                    sdx, sdy = x1 - x0, y1 - y0
-                    slen2 = sdx * sdx + sdy * sdy
-                    if slen2 > 1e-12:
-                        proj = max(0.0, min(1.0, ((px - x0) * sdx + (py - y0) * sdy) / slen2))
-                        qx, qy = x0 + proj * sdx, y0 + proj * sdy
-                        dist_p = math.hypot(px - qx, py - qy)
-                        width_p = max(1e-4, float(pleat['depth_m']))
-                        if dist_p < width_p:
-                            if pleat['fold'] == 'knife':
-                                z_fold += (1.0 - dist_p / width_p) * width_p
-                            else:
-                                z_fold += (0.5 * (1.0 + math.cos(math.pi * dist_p / width_p))) * width_p
-                theta = cx / max(1e-6, wrap_r)
-                local_3d = [math.sin(theta) * wrap_r, (math.cos(theta) - 1.0) * wrap_r + z_fold, cy]
-                world = _euler_xyz_rotate(local_3d, rot)
-                world = [world[0] + pos[0], world[1] + pos[1], world[2] + pos[2]]
-                idx = len(verts)
-                verts.append(world)
-                # Preserve normalized 2D UVPattern coordinates rotated by grain_angle_deg when authored.
-                g_rad = math.radians(float(p.get('grain_angle_deg', 0.0)))
-                du_g, dv_g = u_norm - 0.5, v_norm - 0.5
-                gu = 0.5 + du_g * math.cos(g_rad) - dv_g * math.sin(g_rad)
-                gv = 0.5 + du_g * math.sin(g_rad) + dv_g * math.cos(g_rad)
-                uv_pattern.append([gu, gv])
-                grid_idx[(i, j)] = idx
-
-        for j in range(ny):
-            for i in range(nx):
-                mx = min_x + ((i + 0.5) / nx) * span_x
-                my = min_y + ((j + 0.5) / ny) * span_y
-                if _point_in_poly_2d(mx, my, outline) or (nx <= 2 and ny <= 2):
-                    a = grid_idx[(i, j)]
-                    b = grid_idx[(i + 1, j)]
-                    c = grid_idx[(i + 1, j + 1)]
-                    d = grid_idx[(i, j + 1)]
-                    faces.append((a, b, c))
-                    faces.append((a, c, d))
-
-        # Map each outline edge to the closest sampled vertex indices along that segment.
-        def _closest_vert(pt):
-            u_t = max(0.0, min(1.0, (pt[0] - min_x) / span_x))
-            v_t = max(0.0, min(1.0, (pt[1] - min_y) / span_y))
-            ii = min(nx, max(0, round(u_t * nx)))
-            jj = min(ny, max(0, round(v_t * ny)))
-            return grid_idx[(ii, jj)]
-
-        panel_edge_verts[pid] = {}
-        n_out = len(outline)
-        for ei in range(n_out):
-            p0 = outline[ei]
-            p1 = outline[(ei + 1) % n_out]
-            samples = max(2, min(16, int(math.ceil(math.dist(p0, p1) / step))))
-            chain = []
-            for k in range(samples + 1):
-                t = k / samples
-                pt = (p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t)
-                vi = _closest_vert(pt)
-                if not chain or chain[-1] != vi:
-                    chain.append(vi)
-            panel_edge_verts[pid][ei] = chain
-        # Always guarantee the panel has at least one pair of vertices even for tiny outlines.
-        if not faces:
-            a, b, c, d = grid_idx[(0, 0)], grid_idx[(nx, 0)], grid_idx[(nx, ny)], grid_idx[(0, ny)]
-            faces.extend(((a, b, c), (a, c, d)))
-        _ = base_idx
-
-    # Build zero-face sewing-spring edges bridging seam pairs.
-    for s in pattern['seams']:
-        if s['kind'] not in ('sewn', 'zipper', 'button_placket'):
-            continue
-        pa, ea = s['panel_a'], s['edge_a'][0]
-        pb, eb = s['panel_b'], s['edge_b'][0]
-        chain_a = panel_edge_verts[pa].get(ea, [])
-        chain_b = panel_edge_verts[pb].get(eb, [])
-        if not chain_a or not chain_b:
-            continue
-        steps = max(len(chain_a), len(chain_b))
-        for k in range(steps):
-            ia = chain_a[min(len(chain_a) - 1, int(k * len(chain_a) / steps))]
-            ib = chain_b[min(len(chain_b) - 1, int(k * len(chain_b) / steps))]
-            if ia != ib:
-                sewing_edges.append((ia, ib))
-
-    return {
-        'garment_id': pattern['garment_id'],
-        'uv_pattern_layer': pattern.get('uv_pattern_layer', 'UVPattern'),
-        'vertices': verts,
-        'uv_pattern': uv_pattern,
-        'faces': faces,
-        'sewing_edges': sewing_edges,
-        'trims': list(pattern.get('trims', ())),
-        'cache': dict(pattern['cache']),
-    }
+    """Panel geometry for a pattern; see ``pattern_drape`` for meshing and sewing rules."""
+    from rigging_engine.pattern_drape import build_panel_mesh_data as build
+    return build(pattern)
 
 
 def _ray_hits_triangle(orig, direction, a, b, c):
@@ -656,134 +518,7 @@ def verify_zero_penetration(garment_verts, collider_verts, collider_faces):
     }
 
 
-def bake_pattern_alembic(
-    bpy,
-    pattern,
-    colliders,
-    *,
-    frame_start,
-    frame_end,
-    out_abc,
-    fabric_thickness_m=None,
-    preroll_frames=None,
-    sewing_force_max=15.0,
-    quality=8,
-    self_distance_min=0.003,
-    collider_thickness_outer=0.004,
-):
-    """Build a multi-panel garment in Blender 5.x, run sewing-spring cloth drape, export Alembic (.abc),
-    and bind it back via a whitelisted ``MESH_SEQUENCE_CACHE`` modifier (never ``.mdd`` or shape keys).
-    """
-    from pathlib import Path
-    from production_engine.time_contracts import validate_rational_fps
-
-    validate_pattern(pattern)
-    data = build_panel_mesh_data(pattern)
-    fps_obj = validate_rational_fps(pattern['cache']['fps_rational'])
-    thickness = float(pattern.get('fabric_thickness_m', 0.002) if fabric_thickness_m is None else fabric_thickness_m)
-    preroll = int(pattern['cache']['preroll_frames'] if preroll_frames is None else preroll_frames)
-    scene = bpy.context.scene
-    scene.render.fps = fps_obj.num
-    scene.render.fps_base = float(fps_obj.den)
-
-    all_edges = list(data['sewing_edges'])
-    me = bpy.data.meshes.new(pattern['garment_id'])
-    me.from_pydata(data['vertices'], all_edges, data['faces'])
-    me.update()
-    uv_layer = me.uv_layers.new(name=data['uv_pattern_layer'])
-    for poly in me.polygons:
-        for li in poly.loop_indices:
-            vi = me.loops[li].vertex_index
-            uv_layer.data[li].uv = data['uv_pattern'][vi]
-
-    obj = bpy.data.objects.new(pattern['garment_id'], me)
-    scene.collection.objects.link(obj)
-
-    for body in colliders:
-        if not any(m.type == 'COLLISION' for m in body.modifiers):
-            body.modifiers.new('StudioGarmentCollision', 'COLLISION')
-        body.collision.thickness_outer = float(collider_thickness_outer)
-
-    cloth = obj.modifiers.new('StudioGarmentCloth', 'CLOTH')
-    s = cloth.settings
-    s.use_sewing_springs = True
-    s.sewing_force_max = float(sewing_force_max)
-    s.quality = int(quality)
-    c = cloth.collision_settings
-    c.use_collision = True
-    c.use_self_collision = True
-    c.self_distance_min = float(self_distance_min)
-    sim_start = max(1, int(frame_start) - preroll)
-    cloth.point_cache.frame_start = sim_start
-    cloth.point_cache.frame_end = int(frame_end)
-
-    scene.frame_start = int(frame_start)
-    scene.frame_end = int(frame_end)
-    for f in range(sim_start, int(frame_end) + 1):
-        scene.frame_set(f)
-        bpy.context.view_layer.update()
-
-    # Post-drape: weld sewn seam vertices (1e-4 m), then apply thickness and subdivision stack.
-    try:
-        import bmesh
-        bm = bmesh.new()
-        bm.from_mesh(obj.data)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-        bm.to_mesh(obj.data)
-        bm.free()
-        obj.data.update()
-    except ImportError:
-        pass
-    solid = obj.modifiers.new('StudioGarmentSolidify', 'SOLIDIFY')
-    solid.thickness = thickness
-    sub = obj.modifiers.new('StudioGarmentSubsurf', 'SUBSURF')
-    sub.levels = 1
-    sub.render_levels = 1
-
-    penetration_reports = []
-    deps = bpy.context.evaluated_depsgraph_get()
-    g_eval = obj.evaluated_get(deps)
-    g_me = g_eval.to_mesh()
-    try:
-        g_verts = [list(g_eval.matrix_world @ v.co) for v in g_me.vertices]
-    finally:
-        g_eval.to_mesh_clear()
-    for body in colliders:
-        b_vs, b_fs = sample(bpy, body)
-        penetration_reports.append(
-            verify_zero_penetration(g_verts, [list(v) for v in b_vs], [list(f) for f in b_fs])
-        )
-    all_clear = all(r['passed'] for r in penetration_reports)
-
-    out_path = Path(out_abc)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.wm.alembic_export(
-        filepath=str(out_path),
-        start=int(frame_start),
-        end=int(frame_end),
-        selected=True,
-    )
-
-    cache_file = bpy.data.cache_files.load(str(out_path))
-    reader_obj = bpy.data.objects.new(pattern['garment_id'] + '_Cache', me.copy())
-    scene.collection.objects.link(reader_obj)
-    seq_mod = reader_obj.modifiers.new('StudioGarmentCache', 'MESH_SEQUENCE_CACHE')
-    seq_mod.cache_file = cache_file
-    seq_mod.object_path = f'/{obj.name}'
-    return {
-        'garment_id': pattern['garment_id'],
-        'object': reader_obj.name,
-        'uv_pattern_layer': data['uv_pattern_layer'],
-        'cache_format': 'abc',
-        'cache_path': str(out_path),
-        'modifier_type': 'MESH_SEQUENCE_CACHE',
-        'fps_rational': fps_obj.as_str(),
-        'preroll_frames': preroll,
-        'frame_range': [int(frame_start), int(frame_end) + 1],
-        'penetration_passed': all_clear,
-        'penetration_reports': penetration_reports,
-    }
-
+def bake_pattern_alembic(bpy, pattern, colliders, **options):
+    """Drape, verify and cache a pattern garment inside Blender (``pattern_drape.bake``)."""
+    from rigging_engine.pattern_drape import bake as drape
+    return drape(bpy, pattern, colliders, **options)
