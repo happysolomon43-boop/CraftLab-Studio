@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P09` release-to-physics handoff (`physics_engine/handoff.py`)
-- **Next Active:** `P09` — exit gate record and close
-- **Active Sub-Step:** exit verification
+- **Last Completed:** `P09` complete: exit gate passed
+- **Next Active:** `P10` — composable `vfx_engine/` (not started)
+- **Active Sub-Step:** none (P09 closed)
 - **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
 - **Last Updated (UTC):** 2026-12-28
 
@@ -27,7 +27,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | `P06` | Hard-Surface, 3-Tier Props, Garments & Stylized Mediums | `done` | 8 suites green (`core` 305/3s, `docs_contracts` 10, `editorial_audio` 117, `rig_motion_fx` 78/2s, `worlds_look` 145/2s, `tests_contact_craft` 41, `tests_starter` 26, `tests/assets` 582/73s); `P06` targeted `59/59`; `test_layer_dag` `8/8`; `scan-leaks rrs` `0` hits / `2,998` files | Hard-surface, tier gate, multi-panel drape, stylized builders & PBR wiring complete | 2026-12-28 |
 | `P07` | Layered World Building (`W0–W6`), Path B & `StateDelta` | `done` | `blender_world_smoke.py` `23/23` (live Blender `5.3.1`, decals `0.00182..0.00212 m`, floor gap `0.020 m`, `0` horizon misses); `P07`+`physics` `177/177`; `test_layer_dag` `8/8`; `check_imports` `0` hits; `scan-leaks rrs` `0` hits / `2,998` files | Full live Blender `5.3.1` verification complete; ready for `P08` | 2026-12-28 |
 | `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `done` | `blender_p08_audit.py` `64/64` (live Blender `5.3.1`); `face-build` -> `native_publication.validate_objects` `17/17`; `rig-face-base` real base `28` tracks (`0` missing); `check_single_owner` `0`; `test_look_*` `35/35`; `test_character_craft*` `33/33` (5 bpy skipped); targeted+DAG `29/29`; `scan-leaks rrs` `0` hits | Full live Blender `5.3.1` verification complete; ready for `P09` | 2026-12-28 |
-| `P09` | Universal Rigging, IK/Contact, Acting & Adapter Isolation | `in_progress` | pre-flight done | Verify `P06.3` garment caps; delete `dog.py` | 2026-12-28 |
+| `P09` | Universal Rigging, IK/Contact, Acting & Adapter Isolation | `done` | §5 gate: isolation PASS, rig/acting/state 98, metric 16, adapter 70, DAG 8 (live `bpy` `5.3.1`); `scan-leaks rrs` 0 hits | Adapter features need `STUDIO_ADAPTERS=roblox_adapter`; ready for `P10` | 2026-12-28 |
 | `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `todo` | — | Optional `M1` VFX refresh after exit | — |
 | `P11` | Cinematography, `edl.py`, Streaming Audio & Render Bundles | `todo` | — | `-14 LUFS`, 0-sample PCM drift | — |
 | `P12` | Smart Verify, Critique Packet, Slices & Paired Release | `todo` | — | 6 slices, 8 negative controls, `Latest`/`RRS` parity | — |
@@ -75,6 +75,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P09` | Adapter isolation: `studio_core/extensions.py` capability boundary (fail-closed); 9 rigging + 7 character modules and `native_track` moved to `roblox_adapter/`; `tests_contact_craft/`, `tests_starter/` moved to `roblox_adapter/tests/`; non-adapter still preflight keeps working | `studio_core/extensions.py`, `roblox_adapter/{plugins,rigging,characters,tests}`, core callers | 267/267 core modules import with `roblox_adapter`/`bounce` blocked; 370 targeted tests OK (18 skips), live `bpy` 5.3.1; baseline suites not run (owner request) | Town/Starter features now need `STUDIO_ADAPTERS=roblox_adapter` (or an adapter import) |
 | 2026-12-28 | `P09` | Moved `bounce/moves/` to `roblox_adapter/moves/`; all loaders, render cache key and source digest updated (`starter_profile` `1e-3` tolerance and `timeline.path_transform` were already in place) | `roblox_adapter/moves/*`, `bounce/{run.py,scenes,tools}`, `make_video.py`, `reference_engine/render.py`, `production_engine/cache.py` | live bakes of `actiontest`, `proptest`, `demo`, `settest` OK; 368 targeted tests OK (18 skips); 267/267 isolation imports | none |
 | 2026-12-28 | `P09` | New `physics_engine/handoff.py`: acting release records now drive the rigid solver (centre-of-mass conversion, fixed statics, speed-aware substeps), full carried+flight prop tracks, Blender bake, resume after a cut from `initial_conditions()`; convex samples now report quaternions | `physics_engine/{handoff,convex}.py`, `tests/rig_motion_fx/test_release_handoff.py`, `PHYSICS_README.md` | `test_release_handoff` 7/7 live `bpy` 5.3.1 (release→flight→capture→apply→resume, pos ≤ 1e-4 m at the cut) | Flight past the cut matches the uncut take within 1 cm, not bit-exactly (velocity is re-measured at capture); angular resume is approximate for fast tumbling |
+| 2026-12-28 | `P09` | P09 exit gate and phase close | `IMPLEMENTATION_PROGRESS.md` | isolation import PASS; `test_rig_*`/`test_acting_*`/`test_state_delta`/release handoff 98 OK; `test_metric_*` 16 OK; `roblox_adapter/tests` 70 OK; `test_layer_dag` 8 OK; 268/268 isolation imports; 474 further impacted tests OK (4 skips); `scan-leaks rrs` 0 hits / 3,049 files; live `bpy` 5.3.1 module | Not run: full baseline suites (owner request); managed Blender-binary workers with private Starter assets (no binary/assets here). `raincloud`/`effects` integer clocks retire in `P10` |
 
 ---
 
