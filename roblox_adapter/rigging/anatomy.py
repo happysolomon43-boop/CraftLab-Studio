@@ -5,8 +5,8 @@ import math
 from pathlib import Path
 from reference_engine.common import read,write,digest,finite
 from production_engine.workspace import reservation
-from character_engine import starter_library as L
-from rigging_engine import starter_profile as P
+from roblox_adapter.characters import starter_library as L
+from roblox_adapter.rigging import starter_profile as P
 
 
 def require(ok,msg):
@@ -79,13 +79,13 @@ def validate(rig,review,library=None):
         require(isinstance(row,dict) and set(row)=={'bone','matrix','categories'} and row['bone'] in set(p['primary'].values())|set(p['extra'].values()),'Attachment bone is not a calibrated control')
         require(row['bone'] in evidence['bone_world'],'Missing measured attachment bone matrix');transform(evidence['bone_world'][row['bone']]);transform(row['matrix']);cats=row['categories'];require(isinstance(cats,list) and cats and len(cats)==len(set(cats)) and set(cats)<={'hair','identity','accessory','clothing'},'Invalid reviewed attachment categories')
     if "grips" in review:
-        from rigging_engine.contact_craft import validate_grips
+        from roblox_adapter.rigging.contact_craft import validate_grips
         validate_grips(review["grips"],p)
     if "feet" in review:
-        from rigging_engine.contact_craft import validate_feet
+        from roblox_adapter.rigging.contact_craft import validate_feet
         validate_feet(review["feet"],p)
     if "secondary_parts" in review:
-        from rigging_engine.component_dynamics import validate_parts
+        from roblox_adapter.rigging.component_dynamics import validate_parts
         validate_parts(review["secondary_parts"],review)
     return p,h
 

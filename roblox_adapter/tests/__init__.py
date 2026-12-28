@@ -1,0 +1,1 @@
+"""Optional adapter parity suite."""

@@ -8,7 +8,7 @@ import soundfile as sf
 from PIL import Image
 from audio_tools import word_alignment as a
 from cinematic_engine import preflight as p, config
-from character_engine import external_pack as ep
+from roblox_adapter.characters import external_pack as ep
 from production_engine.verify import still_preflight as sp
 from reference_engine.common import ROOT,write,digest
 from roblox_adapter.adapter import story_module as town

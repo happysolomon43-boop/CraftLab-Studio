@@ -43,7 +43,7 @@ def tags(name):
     return sorted(k for k,terms in TAGS.items() if words.intersection(terms))
 
 def install_packs(rigs,faces,*,private=False,library=None):
-    from character_engine.external_pack import inspect, checked_members
+    from roblox_adapter.characters.external_pack import inspect,checked_members
     if private is not True:raise ValueError('Explicit private-use authorization required')
     lib=Path(library or LIB);rp=inspect(rigs);fp=inspect(faces)
     rows={Path(x['member']).name:x for x in rp['assets'] if x['kind']=='blend_rig_candidate'}

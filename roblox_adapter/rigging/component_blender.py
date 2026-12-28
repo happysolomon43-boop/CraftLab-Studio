@@ -1,5 +1,5 @@
 """Evaluate assembled meshes, adapt native secondary shape keys, verify actual deformation."""
-from rigging_engine.component_dynamics import require,plan
+from roblox_adapter.rigging.component_dynamics import require,plan
 
 
 def boxes_for(bpy,meshes):
@@ -19,9 +19,9 @@ def install(bpy,scene,meshes,components,data,role,specs):
     import numpy as np
     from physics_engine.blender_backend import key_secondary
     mapping={str(o['atelier_component_id']):o for o in components};require(len(mapping)==len(components),'ambiguous assembled components')
-    from character_engine.atelier import get_avatar
+    from roblox_adapter.characters.atelier import get_avatar
     _,doc,_=get_avatar(data['articulated'][role]['atelier_avatar']);canonical={str(a['id']):a for a in doc['accessories']}
-    from rigging_engine.anatomy import get
+    from roblox_adapter.rigging.anatomy import get
     review,_=get(data['articulated'][role]['starter']);require(all(s['component'] in canonical and canonical[s['component']].get('category') in ('hair','clothing') and canonical[s['component']]['part'] in review.get('secondary_parts',[]) for s in specs),'secondary geometry differs from reviewed regions')
     require(len(data['frames'])<=1200 and sum(len(canonical[s['component']]['verts']) for s in specs)*len(data['frames'])*len(meshes)<=20_000_000,'evaluated secondary geometry budget exceeded (split beat or simplify components)')
     boxes=[];matrices={s['component']:[] for s in specs}

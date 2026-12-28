@@ -1,9 +1,10 @@
 """Actual Blender acceptance for a projected outfit and a supplied rigid model."""
+from studio_core import extensions
 import shutil,tempfile
 from pathlib import Path
 from reference_engine.common import ROOT,read,write
 from . import images,projection,models,turnaround
-from character_engine import library
+library=extensions.lazy('character_library')
 
 def run_smoke(output,cpu=False):
     import settings

@@ -22,7 +22,7 @@ Pair this technical guide with [SHOWRUNNER.md](SHOWRUNNER.md) for creative craft
 | `roblox_adapter/` | Optional domain adapter (disabled by default; enabled via `STUDIO_ADAPTERS=roblox_adapter`). Isolates `rbx/`, `blender/{props,rbx_import}.py`, `tools/`, `avatars/`, `avatars_classic/`, `build_avatar.py`, and `new_character.py`. |
 | `.skills/` | Canonical single skill directory (10 skills). `.agent/skills.json`, `.agents/skills.json`, `.claude/skills.json` are non-symlink JSON adapters referencing `../.skills`. |
 | `docs/` | 12 specialist craft & engineering manuals routed from `SHOWRUNNER.md`. |
-| `tests/` | 6 consolidated unittest suites (`core`, `assets`, `worlds_look`, `rig_motion_fx`, `editorial_audio`, `docs_contracts`) + `regression_runner.py`. (`tests_contact_craft/` and `tests_starter/` remain at root until P09 `roblox_adapter/` relocation.) |
+| `tests/` | 6 consolidated unittest suites (`core`, `assets`, `worlds_look`, `rig_motion_fx`, `editorial_audio`, `docs_contracts`) + `regression_runner.py`. (Adapter parity suites live in `roblox_adapter/tests/`.) |
 | `LICENSES/` | Immutable third-party license/attribution notices (`SculptGL-MIT.txt`, `creative.md`, `Beta-Blox-MIT.md`). |
 
 ## 2. Unified 12-Verb CLI (`production_studio.py`)
@@ -63,7 +63,8 @@ Legacy root CLIs (`studio_tools.py`, `visual_asset_studio.py`, `make_video.py`, 
 - **Immutable files:** Do not alter `CINEMATIC_ATELIER.md`, `director_engine/creative/model_contract.md`, `LICENSES/*`, `visual_asset_engine/construction/knowledge/handbook/TECHNIQUE_ATLAS.md`, or `SOURCE_PROVENANCE.md`.
 - **Zero upward inversions:** `studio_core` imports stdlib only. `production_engine` core modules (`time_contracts`, `asset_registry`, `project_state`, `cache`, `workspace`, `inventory`, `verify/audit`, `runtime/resource_broker`) do not import `reference_engine`, `director_engine`, or `bounce`.
 - **Retired modules:** Do not re-introduce any of the 18 retired P01/P02 `production_engine` modules (`art_direction`, `coordination`, `coordination_worker`, `craftsmanship`, `design_exploration`, `design_selection`, `elevation`, `methodology`, `progressive`, `progressive_design`, `progressive_native`, `reference_landmarks`, `surface_comparison`, `surface_studies`, `visual_quality`, `construction_timing`, `acceptance`, `review`).
-- **Timing precision:** Use 0-based half-open `[start, end)` integer frame clocks. Preserve `1e-8` second timestamp epsilons in `rigging_engine/starter_profile.py` keyframe lookup/validation.
+- **Adapter features:** Town, Starter, Atelier, contact-craft and R15 code lives in `roblox_adapter/`. Core asks for it through `studio_core/extensions.py` and fails closed; enable it with `STUDIO_ADAPTERS=roblox_adapter`.
+- **Timing precision:** Use 0-based half-open `[start, end)` integer frame clocks. Preserve `1e-8` second timestamp epsilons in `roblox_adapter/rigging/starter_profile.py` keyframe lookup/validation.
 - **Optional dependencies:** Keep `pocketsphinx`, `edge-tts`, `faster-whisper`, `kokoro-onnx`, and cloud APIs out of core `requirements.txt` and default `setup_check.py`.
 
 ## 5. Verification & Environment Commands
@@ -85,8 +86,7 @@ python3 -m unittest discover -s tests/worlds_look -v
 python3 -m unittest discover -s tests/rig_motion_fx -v
 python3 -m unittest discover -s tests/editorial_audio -v
 python3 -m unittest discover -s tests/docs_contracts -v
-python3 -m unittest discover -s tests_contact_craft -v
-python3 -m unittest discover -s tests_starter -v
+python3 -m unittest discover -s roblox_adapter/tests -v  # optional adapter parity
 
 # Leak scan & frozen archive regression
 python3 production_studio.py release scan-leaks --bucket rrs --json

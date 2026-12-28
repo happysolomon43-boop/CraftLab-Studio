@@ -22,7 +22,7 @@ def ancestors(bones,name):
 
 
 def validate_anchors(grips,profile,limbs):
-    from rigging_engine.anatomy import transform
+    from roblox_adapter.rigging.anatomy import transform
     require(isinstance(grips,dict) and set(grips)<=set(limbs),'unknown limb anchor')
     bones=profile['probe']['bones'];world=profile['probe']['anatomy_evidence']['bone_world'];bounds=profile['probe']['bounds'];height=bounds['max'][2]-bounds['min'][2]
     used=set()
@@ -71,7 +71,7 @@ def tracks_for(scene,actor,spec):
             t=r.get('target');require(not(isinstance(t,dict) and t.get('actor')==actor.name and t.get('point','head')!='root'),'gaze at Starter geometry requires evaluated target landmarks')
     if not (own_c or own_a):return None
     require('atelier_avatar' in spec,'native contact/attachment geometry is a proxy; use reviewed Atelier limb mappings')
-    from rigging_engine.anatomy import get
+    from roblox_adapter.rigging.anatomy import get
     review,_=get(spec['starter']);grips=review.get('grips',{});anchors={**grips,**review.get('feet',{})};owned=physics_owned(scene)
     require(len(own_c)+len(own_a)<=16,'too many limb/attachment tracks')
     for r in own_c:

@@ -2,6 +2,7 @@
 A photograph is a rendered illustration, never source documentary evidence.
 Publication is immutable and retains the exact recipe, cast/set revisions and render evidence.
 """
+from studio_core import extensions
 import math
 import os
 from contextvars import ContextVar
@@ -51,22 +52,21 @@ def source_dependencies(raw,host=False):
         require((d/'avatar.json').is_file() and not d.is_symlink(),'Missing photograph character')
         files={str(p.relative_to(d)):digest(p) for p in sorted(d.rglob('*')) if p.is_file()}
         if host:
-            from character_engine.library import validate_asset
+            validate_asset=extensions.attrs('character_library','validate_asset')
             validate_asset(name)
         return token(files)
-    from character_engine.atelier import binding
     roles={}
     for name,row in sorted(raw['cast'].items()):
         base=row['identity'];avatar=row.get('wardrobe',base)
         if avatar!=base:
             # A wardrobe variant must be a managed identity, never a random stock actor.
             if host:
-                from character_engine.library import consistent
+                consistent=extensions.attrs('character_library','consistent')
                 consistent(base,avatar)
             root=ROOT/'assets'/'avatars_classic';a=read(root/base/'character_manifest.json');b=read(root/avatar/'character_manifest.json')
             require(a['identity_hash']==b['identity_hash'] and a['identity_asset']==b['identity_asset'],'Photograph wardrobe identity mismatch')
         item={'identity':base,'identity_revision':character_revision(base),'avatar':avatar,'avatar_revision':character_revision(avatar)}
-        foundation=binding(avatar)
+        foundation=extensions.attrs('atelier','binding')(avatar)
         if foundation:item['foundation']=foundation['files']
         roles[name]=item
     return {'cast':roles,'set':raw['set'],'set_revision':revision('set',raw['set'])['revision']}
@@ -78,7 +78,7 @@ def build(raw):
     sys.path.insert(0,str(B/'core')) if str(B/'core') not in sys.path else None
     import anim
     from character_engine.faces import validate_keys
-    from character_engine.atelier import implicit
+    implicit=extensions.attrs('atelier','implicit')
     from rigging_engine.native_armature import bind, prepare_actors
     from cinematic_engine.config import resolve
     scene=anim.Scene('photograph_'+raw['asset'],duration=1/24,set_name=raw['set']);actors={}
@@ -111,8 +111,7 @@ def validate_report(raw,deps,data,report):
     version=report.get('blender_runtime',{}).get('version',[]);require(isinstance(version,list) and tuple(version)>=tuple(MINIMUM),'Photograph needs the supported Blender runtime')
     from character_engine.facial_animation import verify_render
     verify_render(data,report)
-    from rigging_engine.starter_profile import render_report
-    render_report(data,report)
+    extensions.verify_rig_evidence(data,report)
 
 
 def _world_camera(cam, width, height):

@@ -775,7 +775,7 @@ class Scene:
             report['max_joint_step_degrees']=continuity(frames,[a.name for a in self.actors if a.performance is not None])
             extra['motion_report'] = report
             if getattr(self,'contact_craft',None):
-                from rigging_engine.contact_craft import schedule
+                from roblox_adapter.rigging.contact_craft import schedule
                 extra['contact_craft']=schedule(self,frames,fps)
                 report['pending_evaluated_contacts']=sorted(self.contact_craft)
         if hasattr(self, "articulated_attachments"):
@@ -884,7 +884,7 @@ def _hide_blocking_extras(scene, frames, near=5.5, far=10.0):
 
 def save(data, path):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    from character_engine.atelier import prepare_portraits
+    from roblox_adapter.characters.atelier import prepare_portraits
     from studio_core.io import write_json_atomic
     prepare_portraits(data,path)
     write_json_atomic(path, data)

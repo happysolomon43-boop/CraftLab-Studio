@@ -1,7 +1,7 @@
 """Asset-space diagnostics and true 2D asset contact sheets (not rendered avatars)."""
 from PIL import Image,ImageDraw,ImageOps
 import numpy as np
-from . import faces,geometry
+from character_engine import faces,geometry
 from .library import asset,validate_asset
 from reference_engine.common import read
 
@@ -37,9 +37,9 @@ def preview_assembled(name,out):
     from pathlib import Path
     from reference_engine.common import ROOT,B,read,write,run
     from reference_engine.runtime import require_story_backend
-    from rigging_engine.starter_profile import render_report
+    from roblox_adapter.rigging.starter_profile import render_report
     from rigging_engine.native_armature import bind
-    from character_engine.atelier import binding,implicit,prepare_portraits
+    from roblox_adapter.characters.atelier import binding,implicit,prepare_portraits
     from cinematic_engine import config
     import settings
     validate_asset(name);spec=binding(name)

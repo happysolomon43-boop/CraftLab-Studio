@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
+from studio_core import extensions
 import bpy
 from reference_engine.common import digest,read,write
 from rigging_engine.foundation_native import capture,apply_selection,named,need
@@ -13,10 +14,11 @@ def main():
     from blender_runtime import require_version
     require_version(bpy.app.version)
     req_path,out_path=sys.argv[sys.argv.index('--')+1:];req=read(req_path);out=Path(out_path)
+    extensions.discover(req.get('adapters',[]))
     source=Path(req['source']).resolve(strict=True);need(digest(source)==req['source_sha256'],'Native source changed')
     if req.get('starter'):
-        from rigging_engine.starter_blender import append,visible_meshes,calibrate_fk,driver_errors
-        from character_engine.starter_library import asset
+        append,visible_meshes,calibrate_fk,driver_errors=extensions.attrs('starter_blender','append','visible_meshes','calibrate_fk','driver_errors')
+        asset=extensions.attrs('starter_library','asset')
         p,_=asset('rigs',req['starter']);need(p.resolve()==source,'Starter source mismatch')
         bpy.ops.wm.read_factory_settings(use_empty=True);coll,objects,arm=append(bpy,bpy.context.scene,req['starter']);switches,unresolved,repairs=calibrate_fk(bpy,bpy.context.scene,arm,objects,req['starter']);need(not unresolved and not driver_errors(bpy,objects),'Starter rig needs compatible runtime calibration');objects=visible_meshes(coll,arm)
     else:

@@ -71,7 +71,7 @@ class Publication(unittest.TestCase):
         recipe=P.register_set(self.root,'native_set_v1',meta,digest(d/'manifest.json'));self.assertEqual(K.read(recipe)['native_collection'],digest(d/'manifest.json'));self.assertIn('native_collection',(recipe.with_suffix('.py')).read_text());self.assertRaises(ValueError,P.validate_set_metadata,meta,'native_set_v1')
     def test_actor_registry_and_bind(self):
         d,m,r=self.register('articulated_rig',True,asset='native_actor_v1');self.assertEqual(native_armature.get('native_actor_v1'),(d,m,r));self.assertIn('bone_articulation',Q.revision('articulated_rig','native_actor_v1')['capabilities']);a=SimpleNamespace(name='hero');s=SimpleNamespace(actors=[a],duration=2/24,production_fps=24,production_frame_start=11)
-        with patch('rigging_engine.contact_craft.configure'):
+        with patch('roblox_adapter.rigging.contact_craft.configure'):
             native_armature.bind(s,{'hero':{'asset':'native_actor_v1','scale':2,'ground_mesh':True}})
         self.assertEqual(a.articulated_bounds[0]['head'],[.5,.5,.5]);self.assertEqual(a.articulated_scale,2);self.assertTrue(a.articulated_ground_mesh);self.assertEqual(s.articulated['hero']['files'],m['files'])
     def test_actor_legacy_overlay_rejected(self):

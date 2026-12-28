@@ -122,7 +122,7 @@ def main():
         with open(report_path,encoding="utf8") as file: physics_render=json.load(file).get("physics",{})
         if physics_render.get("bake")!=json.loads(json.dumps(data["physics_report"])):raise RuntimeError("Physics renderer report missing or mismatched")
     if any('starter' in s for s in data.get('articulated',{}).values()):
-        from rigging_engine.starter_profile import render_report
+        from roblox_adapter.rigging.starter_profile import render_report
         with open(report_path,encoding='utf8') as file:render_report(data,json.load(file))
     # Even when the subprocess reports success, reject missing/extra frame numbers.
     requested=tuple(map(int,args.frames.split("-"))) if args.frames else (1,len(data["frames"]))

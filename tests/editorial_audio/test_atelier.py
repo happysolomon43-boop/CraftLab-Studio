@@ -3,8 +3,8 @@ import copy,io,shutil,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image,ImageDraw,ImageChops
-from character_engine import atelier,portrait,faces,library,geometry,starter_library as L
-from rigging_engine import anatomy,starter_profile as P
+from character_engine import portrait,faces,geometry; from roblox_adapter.characters import atelier,library,starter_library as L
+from roblox_adapter.rigging import anatomy,starter_profile as P
 from reference_engine.common import read,write,digest
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town
@@ -157,7 +157,7 @@ class Atelier(unittest.TestCase):
             data=self.reference(Path(td));self.assertRaises(ValueError,P.render_report,data,{})
 
     def test_inspection_discloses_proxy(self):
-        from character_engine.inspection import inspect
+        from roblox_adapter.characters.inspection import inspect
         with patch.object(L,'LIB',self.lib):
             r=inspect(self.name);self.assertEqual(r['diagnostic_geometry'],'native_staging_proxy');self.assertEqual(r['binding']['starter'],'boy')
 

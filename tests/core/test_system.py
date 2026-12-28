@@ -8,6 +8,7 @@ from reference_engine.common import write,read,digest,ROOT
 from production_engine.workspace import create,reservation
 from roblox_adapter.adapter import story_module as town
 from rigging_engine import solve,detection
+from roblox_adapter.rigging.native_track import native_track
 from physics_engine import collisions,runtime as physics
 from visual_asset_engine import reconstruct
 from roblox_adapter.worlds import recipes as generate
@@ -60,12 +61,12 @@ class Reconstruction(unittest.TestCase):
         from scipy.spatial.transform import Rotation
         rig={'bones':[{'name':'upper','from':'a','to':'b','rest_rotation':np.eye(3).tolist()},{'name':'lower','parent':'upper','from':'b','to':'c','rest_rotation':np.eye(3).tolist()}]};doc={'frames':[{'time':t,'joints':{'a':[0,0,0],'b':[1,0,0],'c':[1,0,1]}} for t in (0,1)]};result=solve.retarget(doc,rig);q=result['frames'][0]['rotation_quaternions'];R=lambda n:Rotation.from_quat(q[n][1:]+q[n][:1]).as_matrix();np.testing.assert_allclose(R('upper')[:,1],[1,0,0],atol=1e-6);np.testing.assert_allclose((R('upper')@R('lower'))[:,1],[0,0,1],atol=1e-6)
     def test_native_motion_bake(self):
-        native=town();s=native.anim.Scene('reconstruction',duration=1,set_name='baseplate');actor=s.actor('hero','red');j={'left_shoulder':[-1,0,5],'right_shoulder':[1,0,5],'left_wrist':[-1,2,5],'right_wrist':[1,0,3],'left_hip':[-.5,0,3],'right_hip':[.5,0,3],'left_ankle':[-.5,0,0],'right_ankle':[.5,0,0]};doc={'frames':[{'time':0,'joints':j},{'time':1,'joints':{k:[v[0]+2,v[1],v[2]] for k,v in j.items()}}]};track=solve.native_track(doc,'hero',1,'red');from motion_engine.runtime import bind
+        native=town();s=native.anim.Scene('reconstruction',duration=1,set_name='baseplate');actor=s.actor('hero','red');j={'left_shoulder':[-1,0,5],'right_shoulder':[1,0,5],'left_wrist':[-1,2,5],'right_wrist':[1,0,3],'left_hip':[-.5,0,3],'right_hip':[.5,0,3],'left_ankle':[-.5,0,0],'right_ankle':[.5,0,0]};doc={'frames':[{'time':0,'joints':j},{'time':1,'joints':{k:[v[0]+2,v[1],v[2]] for k,v in j.items()}}]};track=native_track(doc,'hero',1,'red');from motion_engine.runtime import bind
         bind(s,{'tracks':[track]});data=s.bake(30);self.assertEqual(len(data['frames']),30);self.assertGreater(data['frames'][-1]['actors']['hero']['loc'][0],1.8)
         from motion_engine.kinematics import endpoint,basis
         pose=actor.sample(0);o,_,_,_=basis(actor,pose,'left_hand');direction=endpoint(actor,pose,'left_hand')-o;direction/=np.linalg.norm(direction);np.testing.assert_allclose(direction,[0,1,0],atol=1e-5)
     def test_missing_joint_rejected(self):
-        with self.assertRaises(ValueError):solve.native_track({'frames':[{'time':0,'joints':{}}]},'hero',1)
+        with self.assertRaises(ValueError):native_track({'frames':[{'time':0,'joints':{}}]},'hero',1)
     def test_model_output_decoding(self):
         a=np.tile([.5,.5,.9],(17,1));p=detection.decode(a,100,50,1.92,(192,0,48));np.testing.assert_allclose(p['nose'],[50,25,.9]);
         with self.assertRaises(ValueError):detection.decode(np.zeros((16,3)),100,50,1,(192,0,0))

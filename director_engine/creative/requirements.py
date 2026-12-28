@@ -1,4 +1,5 @@
 """Required scene features: immutable registry revision and canonical placement binding."""
+from studio_core import extensions
 from pathlib import Path
 from reference_engine.common import ROOT, digest, read
 from studio_core.types import fields, ident, text, integer, need, token
@@ -63,12 +64,12 @@ def revision(kind, asset):
             if 'cache' in row:caps.extend(['native_wardrobe_cache','native_cloth_bake' if row['cache']['mode']=='cloth' else 'native_corrective_bake'])
         return {'revision':digest(d/'manifest.json'),'files':m['files'],'capabilities':caps}
     if kind == 'character':
-        from character_engine.library import validate_asset
+        validate_asset=extensions.attrs('character_library','validate_asset')
         validate_asset(asset)
         d=ROOT/'assets/avatars_classic'/asset
         need((d/'avatar.json').is_file(),'missing character geometry')
         files={str(p.relative_to(d)):digest(p) for p in sorted(d.rglob('*')) if p.is_file()}
-        from character_engine.atelier import binding
+        binding=extensions.attrs('atelier','binding')
         b=binding(asset)
         if b is not None:
             files.update({'atelier:'+k:v for k,v in b['files'].items()})

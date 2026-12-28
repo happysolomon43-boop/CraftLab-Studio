@@ -9,8 +9,8 @@ from reference_engine.common import read,write,digest
 from physics_engine import assets
 from fabrication_engine import interaction,mechanisms,displays,production
 from fabrication_engine.blender_backend import install_surfaces,display_updater
-from rigging_engine import contact_craft
-from rigging_engine.contact_blender import solve_contacts
+from roblox_adapter.rigging import contact_craft
+from roblox_adapter.rigging.contact_blender import solve_contacts
 out=Path(sys.argv[sys.argv.index('--')+1]).resolve()
 assets.LIB=out/'registry'
 d,m=assets.get('contact_console_v1')

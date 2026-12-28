@@ -1,4 +1,5 @@
 """Strict opt-in scene binding and deterministic physics bake, shared by both production paths."""
+from studio_core import extensions
 import copy,math
 from reference_engine.common import ROOT,read
 from . import effects,secondary,rigid,assets,collisions
@@ -95,7 +96,7 @@ def bake(scene,frames,props,fps):
         _,m=assets.get(a['asset']);report['assets'].append({'asset':a['asset'],'name':a['name'],'files':m['files']})
     for s in cfg['secondary']:
         if 'atelier_avatar' in getattr(scene,'articulated',{}).get(s['actor'],{}):
-            from rigging_engine.component_dynamics import validate_tracks
+            validate_tracks=extensions.attrs('component_dynamics','validate_tracks')
             validate_tracks(scene,actors[s['actor']],scene.articulated[s['actor']])
             need(any(s['at']<=i/fps<s['until'] for i in range(len(frames))),'secondary track has no rendered frame')
             out.setdefault('atelier_secondary',[]).append(copy.deepcopy(s));report.setdefault('pending_evaluated_secondary',[]).append({'actor':s['actor'],'component':s['component']});continue

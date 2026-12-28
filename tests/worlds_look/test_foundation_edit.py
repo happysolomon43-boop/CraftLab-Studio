@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 from visual_asset_engine.modeling.sculpt_pipeline import foundation as F
 from rigging_engine import surface_fit as S
-from character_engine import geometry as G, library as L; from visual_asset_engine.modeling.sculpt_pipeline import body as body_sculpt
+from character_engine import geometry as G; from roblox_adapter.characters import library as L; from visual_asset_engine.modeling.sculpt_pipeline import body as body_sculpt
 from visual_asset_engine.construction.recipe import compile_recipe
 from visual_asset_engine.construction import specification
 from reference_engine.common import ROOT, read, write, digest

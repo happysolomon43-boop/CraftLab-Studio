@@ -3,7 +3,7 @@ import copy, shutil, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
-from character_engine import portrait_collection as hd, portrait, faces, library, atelier, starter_library as L
+from character_engine import portrait_collection as hd,portrait,faces; from roblox_adapter.characters import library,atelier,starter_library as L
 from reference_engine.common import read, write
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town
@@ -74,7 +74,7 @@ class HDPortrait(unittest.TestCase):
     def test_host_uv_timeline(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);d=self.reference(root);d['articulated']={'hero':{'atelier_avatar':self.name,'starter':'boy','files':{}}};out=root/'bake.json'
-            with patch.object(atelier,'binding',return_value={'files':{}}),patch('rigging_engine.anatomy.get',return_value=({'face_uv':[.1,.1,.9,.9]},{})):
+            with patch.object(atelier,'binding',return_value={'files':{}}),patch('roblox_adapter.rigging.anatomy.get',return_value=({'face_uv':[.1,.1,.9,.9]},{})):
                 with self.assertRaisesRegex(ValueError,'independently controllable'):atelier.prepare_portraits(d,out)
                 for f in d['frames']:
                     f['actors']['hero']['facial']['face_asset']=self.base

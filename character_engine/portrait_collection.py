@@ -2,9 +2,10 @@
 All source artwork stays private. Composition is host-side; Blender reads only the
 same two facial texture nodes already used by managed character identities.
 """
+from studio_core import extensions
 from pathlib import Path
 from reference_engine.common import read, digest, identifier
-from character_engine import starter_library as L, faces
+from character_engine import faces; L=extensions.lazy('starter_library')
 from studio_core.actor_contract import require_planar_face
 
 SCHEMA='portrait-collection/v1'

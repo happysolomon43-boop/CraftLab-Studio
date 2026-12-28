@@ -654,9 +654,9 @@ from rigging_engine.native_armature import install as install_articulated, rig_p
 update_articulated = install_articulated(bpy, scene, rigs, data, CINE_REPORT, bake_path=bake_path, prop_roots=prop_roots)
 # Registry assets replace the R6 stand-in entirely; plugin rigs manage their own proxies.
 PROXY_ROLES = [role for role, spec in data.get("articulated", {}).items() if rig_plugin(spec) is None]
-from rigging_engine.component_dynamics import validate_report as validate_dynamics
+from roblox_adapter.rigging.component_dynamics import validate_report as validate_dynamics
 validate_dynamics(data, CINE_REPORT)
-from rigging_engine.contact_craft import validate_report as validate_contacts
+from roblox_adapter.rigging.contact_craft import validate_report as validate_contacts
 validate_contacts(data, CINE_REPORT)
 if data.get("articulated"):
     CINE_REPORT["articulated"] = sorted(data["articulated"])

@@ -503,7 +503,7 @@ def build_beat(plan, i):
         from pathlib import Path
         root=Path(__file__).resolve().parents[2]
         if str(root) not in sys.path:sys.path.insert(0,str(root))
-        from character_engine.library import consistent
+        from roblox_adapter.characters.library import consistent
         for role,variant in b['outfit_assets'].items():
             if role not in cast:raise ValueError('Unknown outfit role '+role)
             consistent(cast[role],variant)
@@ -517,7 +517,7 @@ def build_beat(plan, i):
         avatar_name=cast.get(name,name)
         if (project_root/'assets'/'avatars_classic'/avatar_name/'character_manifest.json').is_file():
             if str(project_root) not in sys.path:sys.path.insert(0,str(project_root))
-            from character_engine.library import validate_asset
+            from roblox_adapter.characters.library import validate_asset
             validate_asset(avatar_name)
         actors[name] = S.actor(name, avatar=avatar_name, x=x, y=y, yaw=yaw)
         pl = b.get("place", {}).get(name) or []
@@ -529,13 +529,13 @@ def build_beat(plan, i):
                 girth_to(actors[name], 0.0, pl[3] / GIRTH_AT, 0.0)
     articulated=b.get('articulated',{})
     if b.get('articulation') is not None or any(a.atelier is not None for a in actors.values()):
-        from character_engine.atelier import implicit
+        from roblox_adapter.characters.atelier import implicit
         articulated=implicit(actors,articulated,b.get("articulation"))
     if any(isinstance(spec,dict) and 'starter' in spec for spec in articulated.values()):
         from pathlib import Path
         project_root=Path(__file__).resolve().parents[2]
         if str(project_root) not in sys.path:sys.path.insert(0,str(project_root))
-        from rigging_engine.starter_profile import enable_faces
+        from roblox_adapter.rigging.starter_profile import enable_faces
         enable_faces(actors,articulated)
     for name, st in (b.get("bugs") or {}).items():      # "bugs": {"lily": 2} = starts the beat at that bug stage
         if name in actors:

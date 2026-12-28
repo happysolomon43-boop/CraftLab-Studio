@@ -1,6 +1,6 @@
 """Blender execution for Contact Craft, against measured evaluated limb matrices."""
 import math
-from rigging_engine.contact_craft import require,solve_fk,attachment_transform,root_shift_delta,ground_correction,FEET
+from roblox_adapter.rigging.contact_craft import require,solve_fk,attachment_transform,root_shift_delta,ground_correction,FEET
 
 
 def linear_keys(obj):
@@ -19,7 +19,7 @@ def grip_matrix(bpy,arm,grip):
 
 def solve_contacts(bpy,scene,arm,data,role,anchors,contacts,anchor,root,meshes,height,base):
     from mathutils import Vector,Quaternion
-    from rigging_engine.starter_blender import bounds
+    from roblox_adapter.rigging.starter_blender import bounds
     reports=[{'id':c['id'],'limb':c['limb'],'samples':[]} for c in contacts];events={};root_shifts=[];previous_offsets={}
     for idx,c in enumerate(contacts):
         for sample in c['samples']:events.setdefault(sample['frame'],[]).append((idx,c,sample))

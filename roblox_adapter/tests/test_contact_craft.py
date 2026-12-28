@@ -6,11 +6,11 @@ import numpy as np
 from reference_engine.common import read,write,digest
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town
-from rigging_engine import contact_craft as C, anatomy, native_armature as N, starter_profile as P
-from character_engine import atelier,library,starter_library as L
+from rigging_engine import native_armature as N; from roblox_adapter.rigging import contact_craft as C,anatomy,starter_profile as P
+from roblox_adapter.characters import atelier,library,starter_library as L
 from motion_engine import runtime as motion
 import tests.editorial_audio.test_atelier as earlier
-from rigging_engine import component_dynamics as D
+from roblox_adapter.rigging import component_dynamics as D
 from physics_engine import runtime as phys
 
 

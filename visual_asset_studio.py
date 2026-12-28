@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Local visual reference intake, UV reconstruction, component recipes and rigid model import."""
+from studio_core import extensions
 import argparse,json,sys,subprocess
 from visual_asset_engine import images,projection,components,models
 from reference_engine.common import ROOT
@@ -100,7 +101,7 @@ def main(argv=None):
         if inspection.get('schema')!='studio-native-foundation-inspection/v1' or a.mesh not in inspection['meshes'] or out.exists():raise ValueError('Expected inspected native mesh and unused output')
         result=portable(inspection['meshes'][a.mesh],a.uv_layer);result['evidence'].update(source_sha256=inspection['source_sha256'],inspection_sha256=digest(a.inspection),mesh=a.mesh);write(out,result);r={'output':str(out),'evidence':result['evidence'],'native_certified':False}
     elif c=='foundation-catalog':
-        from character_engine.foundation_catalog import catalog
+        catalog=extensions.attrs('foundation_catalog','catalog')
         r=catalog()
     elif c in ('native-foundation-inspect','native-foundation-edit','native-foundation-retopo','native-garment-bake','native-foundation-rig'):
         from visual_asset_engine.modeling.native_host import foundation_native

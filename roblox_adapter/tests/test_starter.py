@@ -4,8 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 from PIL import Image
-from character_engine import starter_library as L
-from rigging_engine import starter_profile as P, starter_blender as B, native_armature as N
+from roblox_adapter.characters import starter_library as L
+from rigging_engine import native_armature as N; from roblox_adapter.rigging import starter_profile as P,starter_blender as B
 from reference_engine.common import write,digest
 from roblox_adapter.adapter import story_module as town
 

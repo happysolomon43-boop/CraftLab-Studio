@@ -2,7 +2,7 @@
 import collections
 import unittest
 
-from character_engine import library, wearables
+from character_engine import wearables; from roblox_adapter.characters import library
 
 
 def topology(mesh):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from studio_core import extensions
 import importlib.util
 import tempfile
 from pathlib import Path
@@ -89,9 +90,13 @@ def render(
                 sd = work / f"segment_{i:04d}"
                 sd.mkdir()
                 bake = sd / "bake.json"
-                from character_engine.atelier import prepare_portraits
+                if any({"starter", "atelier_avatar"} & set(row) for row in data.get("articulated", {}).values()):
+                    extensions.attrs("atelier", "prepare_portraits")(data, bake)
+                else:
+                    from character_engine.facial_animation import prepare_native
 
-                prepare_portraits(data, bake)
+                    prepare_native(data, bake)
+                    data.pop("atelier_portraits", None)
                 write_json_atomic(bake, data)
                 frames = sd / "frames"
                 frames.mkdir()
@@ -134,9 +139,7 @@ def render(
                     or r.get("image_dependencies", {}).get("missing") != []
                 ):
                     raise ValueError("Incomplete or inconsistent still renderer evidence")
-                from rigging_engine.starter_profile import render_report
-
-                render_report(data, r)
+                extensions.verify_rig_evidence(data, r)
                 from director_engine.creative.requirements import verify_render
 
                 verify_render(data, r)

@@ -2,7 +2,7 @@
 import math, re
 from pathlib import Path
 from reference_engine.common import read, write, digest, identifier, finite
-from character_engine import starter_library as L
+from roblox_adapter.characters import starter_library as L
 from character_engine.faces import MOODS, VISEMES
 from production_engine.workspace import reservation
 
@@ -163,10 +163,10 @@ def renderer_probe(profile, profile_sha256, blender_version, library=None):
 
 def placement(spec,duration,library=None):
     if isinstance(spec,dict) and 'atelier_avatar' in spec:
-        from character_engine.atelier import binding
+        from roblox_adapter.characters.atelier import binding
         require({'starter','atelier_avatar'}<=set(spec)<={'starter','atelier_avatar','joint_tracks'},'Atelier identity does not accept separate rig overrides')
         b=binding(spec['atelier_avatar'],library=library);require(b is not None and b['starter']==spec['starter'],'Atelier body does not match identity')
-        from rigging_engine.anatomy import channels
+        from roblox_adapter.rigging.anatomy import channels
         profile,_=get(b['starter'],library);available=channels(profile);tracks=spec.get('joint_tracks',{})
         require(isinstance(tracks,dict) and set(tracks)<=set(available),'Unsupported semantic articulation channel')
         controls={available[k]:v for k,v in tracks.items()}
@@ -222,9 +222,9 @@ def bind_actor(scene,actor,spec):
         require(not (spec.get('face_keys') and keys),'Explicit whole-face track conflicts with semantic facial tracks')
         require(all('viseme:'+k['viseme'] in expressions for k in keys if k.get('viseme','rest')!='rest'),'Missing reviewed dialogue viseme mapping')
         require(not (not spec.get('face_keys') and any(face=='talk' for _,face in authored) and 'viseme:a' not in expressions),'Native talk requires reviewed mouth A mapping')
-    from rigging_engine.contact_craft import tracks_for
+    from roblox_adapter.rigging.contact_craft import tracks_for
     tracks_for(scene,actor,spec)
-    from rigging_engine.component_dynamics import validate_tracks
+    from roblox_adapter.rigging.component_dynamics import validate_tracks
     validate_tracks(scene,actor,spec)
     return result
 
@@ -241,9 +241,9 @@ def enable_faces(actors,raw):
 
 
 def render_report(data,report):
-    from rigging_engine.contact_craft import validate_report
+    from roblox_adapter.rigging.contact_craft import validate_report
     validate_report(data,report)
-    from rigging_engine.component_dynamics import validate_report as validate_dynamics
+    from roblox_adapter.rigging.component_dynamics import validate_report as validate_dynamics
     validate_dynamics(data,report)
     expected={role:s for role,s in data.get('articulated',{}).items() if 'starter' in s}
     if not expected:return

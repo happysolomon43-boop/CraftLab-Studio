@@ -1,11 +1,12 @@
 """Build reviewed reference-derived accessory recipes and comparison evidence."""
+from studio_core import extensions
 import copy,tempfile
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageColor
 import cv2
 from reference_engine.common import read,write,digest,identifier
-from character_engine import library as lib
+lib=extensions.lazy('character_library')
 from studio_core.obj_import import load_obj_mesh as convert
 from . import images
 need=images.need

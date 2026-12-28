@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIPPED = {'roblox_adapter', 'tests', 'tests_contact_craft', 'tests_starter', 'vendor', '.git', 'node_modules',
+SKIPPED = {'roblox_adapter', 'tests', 'vendor', '.git', 'node_modules',
            'assets', 'projects', '.venv', 'venv'}
 COLOR = 'look_engine/color.py'
 # target -> (the module that owns it, names that may only be defined there)

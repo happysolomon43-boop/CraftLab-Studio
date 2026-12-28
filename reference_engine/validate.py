@@ -1,4 +1,5 @@
 """Reject incomplete, drifting, or unreviewed reference plans. Run native bake and QC."""
+from studio_core import extensions
 import math
 import copy
 from .common import *
@@ -23,7 +24,7 @@ def validate(d, bake=True, verify_source=True):
     fps_f = fps_obj.to_float()
     require(len(p['beats'])==len(m['shots']),'Every reference shot must have exactly one beat')
     require(p.get('timeline_review',{}).get('approved') is True and bool(p['timeline_review'].get('notes','').strip()),'Review the overview grid and confirm or correct shot boundaries first')
-    from character_engine.library import validate_asset,consistent
+    validate_asset,consistent=extensions.attrs('character_library','validate_asset','consistent')
     from production_engine import inventory
     sets_fn=inventory.ADAPTER_REGISTRY.get_hook('sets_map')
     known_sets=sets_fn() if callable(sets_fn) else inventory.read_static_dict(B.parent/'roblox_adapter'/'stages'/'setinfo.py','SETS')

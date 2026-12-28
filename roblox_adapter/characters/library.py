@@ -3,7 +3,7 @@ import copy, json, math, shutil, tempfile, re
 from pathlib import Path
 import numpy as np
 from reference_engine.common import ROOT, read, write, digest, identifier
-from . import geometry as G, faces
+from character_engine import geometry as G,faces
 from studio_core.actor_contract import check_face_record, require_planar_face
 ASSETS=ROOT/'assets'/'avatars_classic'
 SCHEMA='cinematic-character/v1'

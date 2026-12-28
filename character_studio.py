@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build and inspect persistent cinematic R6 characters and wardrobes."""
+from studio_core import extensions
 import argparse,json,sys
-from character_engine import library,inspection
+library=extensions.lazy('character_library'); inspection=extensions.lazy('character_inspection')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='cmd',required=True)
@@ -29,7 +30,7 @@ def main():
     elif a.cmd=='preview':
         from reference_engine.common import ROOT,run
         library.validate_asset(a.asset)
-        from character_engine.atelier import binding
+        binding=extensions.attrs('atelier','binding')
         if binding(a.asset):print(inspection.preview_assembled(a.asset,a.out or ROOT/'bounce'/'out'/'atelier_previews'/a.asset))
         else:
             if a.out:raise ValueError('--out is supported for assembled Starter foundation previews only')
@@ -38,7 +39,7 @@ def main():
             if not callable(script_fn):raise ValueError('Cast lineup preview requires an active avatar adapter (set STUDIO_ADAPTERS=roblox_adapter)')
             run([sys.executable,str(script_fn()),a.asset],cwd=ROOT)
     else:
-        from character_engine.smoke import run_smoke
+        run_smoke=extensions.attrs('character_smoke','run_smoke')
         run_smoke(a.out,a.cpu)
 if __name__=='__main__':
     print('DEPRECATED: Use `python3 production_studio.py character ...` (legacy shim retained until P12).',file=sys.stderr)

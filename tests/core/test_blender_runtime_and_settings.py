@@ -14,7 +14,7 @@ from unittest import mock
 
 import blender_runtime
 import settings
-from rigging_engine import starter_profile
+from roblox_adapter.rigging import starter_profile
 from studio_core.io import SubprocessFailureError
 
 

@@ -7,16 +7,29 @@ from __future__ import annotations
 
 from motion_engine.plugins import CreatureProvider, register_creature_provider
 from rigging_engine.native_armature import register_rig_plugin
+from studio_core import extensions
+
+CAPABILITIES = {
+    **{name: f"roblox_adapter.rigging.{name}" for name in (
+        "starter_profile", "starter_blender", "atelier_blender", "contact_craft", "contact_blender",
+        "component_dynamics", "component_blender", "anatomy", "native_track")},
+    **{name: f"roblox_adapter.characters.{name}" for name in (
+        "atelier", "starter_library", "foundation_catalog", "external_pack")},
+    "rig_inference": "roblox_adapter.rigging.infer",
+    "character_library": "roblox_adapter.characters.library",
+    "character_inspection": "roblox_adapter.characters.inspection",
+    "character_smoke": "roblox_adapter.characters.smoke",
+}
 
 
 def _starter_bind(scene, actor, spec):
-    from rigging_engine.starter_profile import bind_actor
+    from roblox_adapter.rigging.starter_profile import bind_actor
 
     return bind_actor(scene, actor, spec)
 
 
 def _starter_install(bpy, scene, rigs, data, report, *, roles, bake_path=None, prop_roots=None, **_):
-    from rigging_engine.starter_blender import install
+    from roblox_adapter.rigging.starter_blender import install
 
     update, starter_report, contact_report, dynamics_report = install(bpy, scene, rigs, data, bake_path, prop_roots)
     if report is not None:
@@ -30,13 +43,13 @@ def _starter_install(bpy, scene, rigs, data, report, *, roles, bake_path=None, p
 
 
 def _starter_finalize(scene, placements):
-    from rigging_engine.contact_craft import configure
+    from roblox_adapter.rigging.contact_craft import configure
 
     configure(scene, placements)
 
 
 def _starter_prepare(actors, raw):
-    from rigging_engine.starter_profile import enable_faces
+    from roblox_adapter.rigging.starter_profile import enable_faces
 
     enable_faces(actors, raw)
 
@@ -54,6 +67,8 @@ def _dog_face(t, identity, tracks=(), local_t=None):
 
 
 def register_plugins() -> None:
+    for capability, module in CAPABILITIES.items():
+        extensions.provide(capability, module, adapter="roblox_adapter")
     from .creature_motion import ACTIONS
 
     register_rig_plugin(

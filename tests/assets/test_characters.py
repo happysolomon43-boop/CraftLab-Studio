@@ -1,7 +1,8 @@
+import os
 import copy,math,shutil,sys,tempfile,unittest
 from pathlib import Path
 from PIL import Image
-from character_engine import geometry as g,faces,library as lib,inspection
+from character_engine import geometry as g,faces; from roblox_adapter.characters import library as lib,inspection
 from reference_engine.common import ROOT,B,read,write,digest
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town
@@ -47,7 +48,7 @@ sys.meta_path.insert(0,NoPillow())
 from director_engine.creative.requirements import revision
 assert len(revision('character','ben')['revision'])==64
 """
-        subprocess.run([sys.executable,'-c',script],cwd=ROOT,check=True,timeout=30,capture_output=True)
+        subprocess.run([sys.executable,'-c',script],cwd=ROOT,check=True,timeout=30,capture_output=True,env={**os.environ,'STUDIO_ADAPTERS':'roblox_adapter'})
     def test_real_identity_and_variant(self):
         a=lib.validate_asset(self.base);b=lib.validate_asset(self.variant);self.assertEqual(a['identity_hash'],b['identity_hash']);self.assertNotEqual(digest(lib.asset(self.base)/'body.png'),digest(lib.asset(self.variant)/'body.png'));lib.consistent(self.base,self.variant)
         self.assertEqual(lib.identity_payload(read(lib.asset(self.base)/'avatar.json')),lib.identity_payload(read(lib.asset(self.variant)/'avatar.json')))

@@ -3,10 +3,10 @@ Runs only inside Blender with autoexec disabled. A profile is not self-approving
 """
 import math, re, sys
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
-from character_engine import starter_library as L
-from rigging_engine import starter_profile as P
+from roblox_adapter.characters import starter_library as L
+from roblox_adapter.rigging import starter_profile as P
 from reference_engine.common import digest,write
 
 
@@ -385,7 +385,7 @@ def install(bpy,scene,rigs,data,bake_path=None,prop_roots=None):
             require(abs(arm.pose.bones[n].matrix_basis.to_quaternion().normalized().dot(Quaternion(p['bones'][n]['neutral'])))>1-1e-5,'Starter neutral control differs from calibration')
         actual=bounds(bpy,meshes);expected=p['bounds'];require(max(abs(a-b) for k in ('min','max') for a,b in zip(actual[k],expected[k]))<1e-4*max(1.,expected['max'][2]-expected['min'][2]),'Starter neutral bounds differ from probe')
         if 'atelier_avatar' in spec:
-            from rigging_engine.anatomy import get as get_anatomy
+            from roblox_adapter.rigging.anatomy import get as get_anatomy
             anatomy,_=get_anatomy(rig)
             omitted={named(meshes,n) for n in anatomy.get('omit_meshes',[])}
             require(None not in omitted,'Reviewed omitted mesh missing')
@@ -404,7 +404,7 @@ def install(bpy,scene,rigs,data,bake_path=None,prop_roots=None):
         node=None;images={};target=profile['review']['face_target'];expressions=profile['review']['expressions'];keys=spec.get('face_keys',[]);portrait_frames=None;extra_report={};components=[]
         if 'atelier_avatar' in spec:
             require(bake_path is not None,'Atelier renderer needs prepared bake path')
-            from rigging_engine.atelier_blender import apply_appearance,evaluated_geometry
+            from roblox_adapter.rigging.atelier_blender import apply_appearance,evaluated_geometry
             node,images,portrait_frames,components,helpers,extra_report=apply_appearance(bpy,scene,coll,objects,arm,rigs[role],spec,profile,bake_path,data,role)
             objects=objects+components+helpers
         elif target:
@@ -425,15 +425,15 @@ def install(bpy,scene,rigs,data,bake_path=None,prop_roots=None):
                     b.rotation_quaternion=Quaternion(p['bones'][n]['neutral']);b.keyframe_insert('rotation_quaternion',frame=i+1,group=n)
         ground=ground_keys(bpy,scene,anchor,rigs[role]['root'],meshes,data,role,height*spec['scale'])
         if contact is not None:
-            from rigging_engine.contact_blender import solve_contacts,attach_props
+            from roblox_adapter.rigging.contact_blender import solve_contacts,attach_props
             c_report,root_shifts,ground=solve_contacts(bpy,scene,arm,data,role,contact['anchors'],contact['contacts'],anchor,rigs[role]['root'],meshes,height*spec['scale'],neutral_anchor)
             a_report=attach_props(bpy,scene,arm,data,role,contact['anchors'],contact['attachments'],prop_roots or {})
             contact_reports[role]={'contacts':c_report,'attachments':a_report,'root_shifts':root_shifts}
         dynamic=[s for s in data.get('physics',{}).get('atelier_secondary',[]) if s['actor']==role]
         if dynamic:
             require(not extra_report.get('foundation_sculpt'),'Edited Starter secondary dynamics requires renewed calibration')
-            from rigging_engine.component_blender import install as install_dynamics
-            from rigging_engine.component_dynamics import validate_parts
+            from roblox_adapter.rigging.component_blender import install as install_dynamics
+            from roblox_adapter.rigging.component_dynamics import validate_parts
             require('atelier_avatar' in spec and anatomy.get('secondary_parts'),'Missing reviewed secondary correspondence')
             dynamics_reports[role]=install_dynamics(bpy,scene,meshes,components,data,role,dynamic)
         if 'atelier_avatar' in spec:extra_report.update(evaluated_geometry(bpy,scene,meshes+components,data,role))

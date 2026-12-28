@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image,ImageDraw
 import numpy as np
 from reference_engine.common import ROOT,read,write,digest,run
-from character_engine import library as lib,geometry as G
+from character_engine import geometry as G; from roblox_adapter.characters import library as lib
 from visual_asset_engine import images,projection,components,models
 from reference_engine.runtime import load_clip
 from roblox_adapter.adapter import story_module as town

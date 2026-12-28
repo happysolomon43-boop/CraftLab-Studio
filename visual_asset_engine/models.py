@@ -1,10 +1,11 @@
 """Import explicitly separated rigid R6 meshes, not arbitrary skeletal animation retargeting."""
+from studio_core import extensions
 import copy,shutil,tempfile,json,struct,sys
 from pathlib import Path
 from PIL import Image,ImageColor
 import numpy as np
 from reference_engine.common import ROOT,identifier,read,write,digest,run
-from character_engine import library as lib,geometry as G
+from character_engine import geometry as G; lib=extensions.lazy('character_library')
 from studio_core.obj_import import load_obj_mesh
 def convert(path, axes='blender'):
     return load_obj_mesh(path, axis_map=axes)

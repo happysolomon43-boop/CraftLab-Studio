@@ -4,8 +4,8 @@ from studio_core.types import token
 from rigging_engine.foundation_native import plan_edit,shifted_shapes,validate_edits,verify_receipts
 from visual_asset_engine.modeling.topology_transfer import transfer
 from rigging_engine.surface_fit import fit_poses
-from character_engine.foundation_catalog import catalog
-from character_engine.atelier import intent
+from roblox_adapter.characters.foundation_catalog import catalog
+from roblox_adapter.characters.atelier import intent
 
 
 def plane(z=0.):

@@ -85,7 +85,7 @@ class ModelingTests(unittest.TestCase):
         with self.assertRaises(ValueError):route(r,[0,0],[4,0])
 
     def test_inventory_and_character_geometry(self):
-        self.publish();from character_engine import library as lib
+        self.publish();from roblox_adapter.characters import library as lib
         from character_engine import geometry as G
         r=lib.components([{'geometry_asset':'test_model','part':'Head','name':'hat','color':'#334455'}],'hair',{},self.root,self.root,G.shape({}))
         self.assertEqual(r[0]['geometry_source']['asset'],'test_model');self.assertEqual(r[0]['part'],'Head')

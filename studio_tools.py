@@ -1,4 +1,5 @@
 """Integrated authoring tools; outputs are native plans, assets, and motion tracks."""
+from studio_core import extensions
 import argparse, json, shutil, sys, tempfile, math
 from pathlib import Path
 from reference_engine.common import ROOT, read, write, digest, project, run
@@ -25,7 +26,7 @@ def _project_fps(d, doc=None):
 
 
 def apply_motion(d,index,actor,landmarks):
-    from rigging_engine.solve import native_track
+    native_track=extensions.attrs('native_track','native_track')
     with workflow.lock(d):
         p=plan_path(d);doc=read(p);b=doc['beats'][index]
         if actor not in b.get('place',{}):raise ValueError('Actor must be explicitly placed in beat')
@@ -44,7 +45,7 @@ def apply_motion(d,index,actor,landmarks):
 
 def apply_dialogue(d,report_path,audio_path=None):
     from audio_tools.performance import beat_dialogue
-    from character_engine.library import validate_asset
+    validate_asset=extensions.attrs('character_library','validate_asset')
     with workflow.lock(d):
         p=plan_path(d);doc=read(p);report=read(report_path);mode=workflow.mode(d)
         if report.get('schema')!='dialogue-performance/v1':raise ValueError('Invalid dialogue report')
@@ -69,7 +70,7 @@ def apply_dialogue(d,report_path,audio_path=None):
                 validate_asset(avatar);av=read(ROOT/'assets/avatars_classic'/avatar/'avatar.json')
                 starter=b.get('articulated',{}).get(role,{})
                 if 'starter' in starter:
-                    from rigging_engine.starter_profile import get
+                    get=extensions.attrs('starter_profile','get')
                     from motion_engine.dialogue import schedule
                     profile,_=get(starter['starter']);expressions=profile['review']['expressions']
                     local_duration=(s['end_frame']-s['start_frame'])/fps
@@ -117,7 +118,7 @@ def apply_starter(d,index,actor,spec):
 
 def apply_starter_placements(d,placements=None,cast=None):
     """Publish all actor bindings atomically, using the existing native clock and scene builder."""
-    from rigging_engine.starter_profile import placement
+    placement=extensions.attrs('starter_profile','placement')
     import copy
     with workflow.lock(d):
         p=plan_path(d);doc=read(p);mode=workflow.mode(d)
@@ -368,7 +369,7 @@ def main(argv=None):
         from audio_tools.performance import render
         result=render(read(x.recipe),Path(x.recipe).resolve().parent,x.output);write(x.report,result)
     elif c in ('inspect-character-pack','extract-character-asset'):
-        from character_engine import external_pack
+        external_pack=extensions.lazy('external_pack')
         if c=='inspect-character-pack':
             if Path(x.output).resolve()==Path(x.archive).resolve():raise ValueError('Report cannot overwrite source archive')
             result=external_pack.inspect(x.archive);write(x.output,result)
@@ -601,7 +602,7 @@ def main(argv=None):
         from physics_engine.convex import publish,block_fragments
         doc=read(x.recipe);result=publish(block_fragments(doc) if c=='break-block' else doc,x.output)
     elif c=='infer-rig':
-        from rigging_engine.infer import infer
+        infer=extensions.attrs('rig_inference','infer')
         doc,result=infer(read(x.mesh));write(x.output,doc);write(x.report,result)
     elif c=='fit-garment-sequence':
         from physics_engine.mesh_contact import publish
@@ -622,41 +623,41 @@ def main(argv=None):
         ref=d if mode=='reference' else workflow.project(read(d/'production.json')['visual_project'])
         result=_build_brief(ref);write(x.output,result)
     elif c=='starter-install':
-        from character_engine.starter_library import install_packs
+        install_packs=extensions.attrs('starter_library','install_packs')
         result=install_packs(x.rigs,x.faces,private=x.private_use)
     elif c=='starter-catalog':
-        from character_engine.starter_library import catalog
+        catalog=extensions.attrs('starter_library','catalog')
         result=catalog(query=x.query)
         if x.output:write(x.output,result)
     elif c=='starter-face-sheets':
-        from character_engine.starter_library import face_sheets
+        face_sheets=extensions.attrs('starter_library','face_sheets')
         result=face_sheets(x.output)
     elif c=='starter-audit':
-        from character_engine.starter_library import audit
+        audit=extensions.attrs('starter_library','audit')
         result=audit()
     elif c=='starter-probe':
         import settings
-        from character_engine.starter_library import RIGS,asset
-        from rigging_engine.starter_profile import probe_contract
+        RIGS,asset=extensions.attrs('starter_library','RIGS','asset')
+        probe_contract=extensions.attrs('starter_profile','probe_contract')
         if x.rig not in RIGS:raise ValueError('Unknown starter rig; see starter-catalog')
         asset('rigs',x.rig);out=Path(x.output).resolve();out.parent.mkdir(parents=True,exist_ok=True)
         exe=settings.blender_exe(required=False)
         if not exe:raise ValueError('Blender unavailable; no starter calibration has been performed')
         # Keep the probe report even if it identifies an unsupported control; never register it as approved.
         from blender_runtime import run_managed
-        run_managed(ROOT/'rigging_engine/starter_blender.py', [x.rig, out], project_dir=out.parent, job_id=f'starter_probe_{x.rig}', executable=exe, cwd=ROOT);r=read(out)
+        run_managed(ROOT/'roblox_adapter/rigging/starter_blender.py', [x.rig, out], project_dir=out.parent, job_id=f'starter_probe_{x.rig}', executable=exe, cwd=ROOT);r=read(out)
         try:probe_contract(r,x.rig);ready=True;reason=None
         except ValueError as e:ready=False;reason=str(e)
         result={'probe':str(out),'eligible_for_review':ready,'reason':reason,'requires_review':True}
     elif c=='starter-profile':
-        from rigging_engine.starter_profile import prepare_profile
+        prepare_profile=extensions.attrs('starter_profile','prepare_profile')
         result=prepare_profile(x.rig,read(x.probe),read(x.review))
     elif c=='rig-anatomy':
-        from rigging_engine.anatomy import register
+        register=extensions.attrs('anatomy','register')
         result={'profile':str(register(x.rig,read(x.review))),'review_required':True}
     elif c=='atelier-inspect':
-        from character_engine.atelier import get_avatar,binding
-        from character_engine.library import validate_asset
+        get_avatar,binding=extensions.attrs('atelier','get_avatar','binding')
+        validate_asset=extensions.attrs('character_library','validate_asset')
         validate_asset(x.asset);_,doc,info=get_avatar(x.asset);result={'asset':x.asset,'atelier':info,'binding':binding(x.asset) if info else None,'components':[{'id':str(a['id']),'part':a['part'],'category':a.get('category','identity')} for a in doc['accessories']]}
     elif c=='starter-cast':
         result=apply_starter_placements(project(x.name),cast=read(x.cast))

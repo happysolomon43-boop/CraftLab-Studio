@@ -3,7 +3,7 @@ Foundation resolution is explicit, deterministic and capability-aware. No false 
 """
 from pathlib import Path
 from reference_engine.common import ROOT,read,write,digest,identifier,finite
-from character_engine import starter_library as L
+from roblox_adapter.characters import starter_library as L
 
 SCHEMA='character-atelier/v1'
 NEEDS={'held_objects','precise_contacts','secondary_physics','custom_proportions','deforming_garments','custom_geometry','hand_contacts','foot_contacts'}
@@ -29,7 +29,7 @@ def check_components(data,review):
     require(not data.get('custom_body_uv') and not data.get('imported_model'),'Starter wardrobe adapter requires native R6 atlas')
     require(data.get('rig','R6')=='R6' and set(data['parts'])==set(L.PRIMARY),'Starter wardrobe adapter requires canonical native R6 parts')
     if 'native_uv_sha256' in review:
-        from rigging_engine.anatomy import native_uv_sha256
+        from roblox_adapter.rigging.anatomy import native_uv_sha256
         require(native_uv_sha256(data['parts'])==review['native_uv_sha256'],
                 'Native body UVs differ from the calibrated wardrobe atlas')
     require(not any(data.get('head_sculpt',{}).values()),'Custom head sculpt requires native geometry')
@@ -50,19 +50,19 @@ def resolve(data,spec,folder,library=None):
     """Resolve an identity exactly once. Outfits must retain the selected foundation."""
     from studio_core.actor_contract import require_planar_face
     require_planar_face(data,'atelier starter assembly')
-    from rigging_engine import anatomy
+    from roblox_adapter.rigging import anatomy
     from character_engine import portrait
     intent(spec);style=spec['body_style'];needs=sorted(spec.get('needs',[]));chosen='native';reason='custom_body_requested';hashes={};failures=[]
     candidates=spec.get('preferred_styles',['blocky']) if style=='auto' else ([style] if style!='custom' else [])
     for candidate in candidates:
         try:
-            from rigging_engine.contact_craft import supported
+            from roblox_adapter.rigging.contact_craft import supported
             # Existing unsupported capabilities retain the native path; calibrated hand support is opt-in.
             require(set(needs)<={'held_objects','hand_contacts','foot_contacts','secondary_physics'},'Requested capabilities need native character support: '+', '.join(needs))
             review,files=anatomy.get(candidate,library);check_components(data,review)
             require(supported(review,[n for n in needs if n!='secondary_physics']),'Requested capabilities need reviewed limb anchors: '+', '.join(needs))
             if 'secondary_physics' in needs:
-                from rigging_engine.component_dynamics import supports
+                from roblox_adapter.rigging.component_dynamics import supports
                 require(supports(review,data),'Requested secondary physics needs reviewed compatible component regions')
             require('face_design' in data,'Starter assembly requires native layered face design')
             chosen=candidate;hashes=files;reason='reviewed_compatible_foundation';break
@@ -76,7 +76,7 @@ def resolve(data,spec,folder,library=None):
     if 'foundation_edits' in spec:
         require(chosen==style and chosen!='native','Sculpted Starter cannot silently fall back to native R6')
         _,source=L.asset('rigs',chosen,library);edits=spec['foundation_edits'];require(edits['source_sha256']==source['sha256'],'Starter sculpt source changed')
-        from rigging_engine import starter_profile
+        from roblox_adapter.rigging import starter_profile
         profile,_=starter_profile.get(chosen,library);require(set(edits['meshes'])<=set(profile['probe']['visible_meshes'])-set(review.get('omit_meshes',[])),'Starter sculpt must select reviewed visible meshes')
     art=None
     if 'portrait' in spec:
@@ -121,7 +121,7 @@ def geometry_texture(source, map_path, size, color):
 def surfaces(data,folder,library=None):
     """Derive outfit-specific UV images from the immutable native character atlas."""
     from PIL import Image
-    from rigging_engine import anatomy
+    from roblox_adapter.rigging import anatomy
     import shutil
     info=data['atelier'];root=folder/'atelier_surfaces'
     if root.exists():shutil.rmtree(root)
@@ -159,7 +159,7 @@ def get_avatar(name,root=None):
 
 
 def binding(name,root=None,library=None):
-    from rigging_engine import anatomy
+    from roblox_adapter.rigging import anatomy
     folder,doc,info=get_avatar(name,root)
     if info is None or info['foundation']=='native':return None
     rig=info['foundation'];review,hashes=anatomy.get(rig,library);require(hashes==info['profile_files'],'Atelier foundation calibration changed')
@@ -211,7 +211,7 @@ def portrait_key(folder,manifest,state,face_uv,cache=None,portrait=None,motion=N
 
 def validate_portrait_timeline(data,role,spec,bake_path):
     """Check frame-to-image correspondence as well as image integrity inside the renderer."""
-    from rigging_engine import anatomy
+    from roblox_adapter.rigging import anatomy
     folder,_,info=get_avatar(spec['atelier_avatar']);review,_=anatomy.get(spec['starter']);manifest=read(folder/'character_manifest.json');portrait_info=info.get('portrait')
     evidence=data.get('atelier_portraits',{}).get(role);require(isinstance(evidence,dict) and evidence.get('private_only') is True and len(evidence.get('frames',[]))==len(data['frames']),'Missing canonical portrait timeline')
     require(set(evidence['frames'])==set(evidence['images']),'Portrait timeline/image set differs')
@@ -235,7 +235,7 @@ def prepare_portraits(data,bake_path):
     from character_engine import portrait,faces
     from PIL import Image
     import os,tempfile
-    from rigging_engine import anatomy
+    from roblox_adapter.rigging import anatomy
     from character_engine.facial_animation import prepare_native, compose_managed
     prepare_native(data,bake_path)
     base=Path(bake_path).resolve().parent;out=base/'atelier_portraits';report={}

@@ -8,7 +8,7 @@ import numpy as np
 from reference_engine.common import read, write, digest, run
 from roblox_adapter.adapter import story_module as town
 from physics_engine import softbody, convex, mesh_cache, runtime as physics
-from rigging_engine import infer, weights, bounds, native_armature
+from rigging_engine import weights,bounds,native_armature; from roblox_adapter.rigging import infer
 from production_engine.verify import audit
 
 

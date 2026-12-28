@@ -1,10 +1,11 @@
 """Orthographic, reviewer-guided image projection to actual per-part UV triangles."""
+from studio_core import extensions
 from pathlib import Path
 import struct,tempfile,copy
 import numpy as np
 from PIL import Image
 from reference_engine.common import read,write,digest,identifier
-from character_engine import library,geometry
+from character_engine import geometry; library=extensions.lazy('character_library')
 from . import images
 need=images.need
 # Image horizontal axis (viewer-right), vertical axis (viewer-down), face normal, in R6 space.

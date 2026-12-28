@@ -6,7 +6,7 @@ from arbitrary continuous meshes or automatically decide front orientation.
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-from .weights import recipe
+from rigging_engine.weights import recipe
 
 
 def infer(doc):

@@ -1,4 +1,5 @@
 """Host-only Blender application launch and native authoring worker commands."""
+from studio_core import extensions
 import subprocess,tempfile
 from blender_runtime import run_native
 from pathlib import Path
@@ -44,7 +45,7 @@ def foundation_native(action, source, output, *, starter=None, edits=None, meshe
     import os
     if action not in ('inspect','edit','retopo','garment-bake','rebind'):raise ValueError('Unknown native foundation action')
     if starter:
-        from character_engine.starter_library import asset
+        asset=extensions.attrs('starter_library','asset')
         source,_=asset('rigs',starter)
     source=Path(source).resolve(strict=True);dest=Path(output).resolve();before=digest(source)
     if source.suffix.lower()!='.blend' or dest.exists() or dest==source:raise ValueError('Choose a native Blender source and unused output')
@@ -66,7 +67,7 @@ def foundation_native(action, source, output, *, starter=None, edits=None, meshe
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.foundation-',dir=dest.parent) as t:
         tmp=Path(t);req=tmp/'request.json';receipt=tmp/'receipt.json';candidate=tmp/'candidate.blend'
-        write(req,{'action':action,'source':str(source),'source_sha256':before,'starter':starter,'edits':edits,'meshes':meshes,'output':str(candidate)})
+        write(req,{'action':action,'source':str(source),'source_sha256':before,'starter':starter,'edits':edits,'meshes':meshes,'output':str(candidate),'adapters':extensions.active_adapters()})
         args=command();args.insert(1,'--background');runtime=digest(Path(args[0]).resolve())
         run_native(args+['--python-exit-code','1','--python',str(ROOT/'blender/studio_foundation_worker.py'),'--',str(req),str(receipt)],check=True,timeout=600)
         report=read(receipt)

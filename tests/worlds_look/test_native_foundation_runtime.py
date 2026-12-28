@@ -75,7 +75,7 @@ class NativeFoundationRuntime(unittest.TestCase):
             m=A.register('assembly_v1',*args,rebind_receipt=receipt_path);self.assertIn('rebind_receipt.json',m['files']);A.get('assembly_v1')
             from types import SimpleNamespace
             actor=SimpleNamespace(name='hero');scene=SimpleNamespace(actors=[actor],duration=.5,production_fps=24)
-            with patch('rigging_engine.contact_craft.configure'):A.bind(scene,{'hero':{'asset':'assembly_v1'}})
+            with patch('roblox_adapter.rigging.contact_craft.configure'):A.bind(scene,{'hero':{'asset':'assembly_v1'}})
             scene.duration=.6
             with self.assertRaisesRegex(ValueError,'Action must cover'):A.bind(scene,{'hero':{'asset':'assembly_v1'}})
         script=self.root/'assembly_adopt.py'
@@ -104,7 +104,7 @@ class NativeFoundationRuntime(unittest.TestCase):
                 with patch.object(A,'LIB',registry):
                     m=A.register(asset,out,out.with_suffix('.action.json'),row['collection'],row['armature'],'CC0','Studio fixture',str(bound),rebind_receipt=out.with_suffix('.receipt.json'));dep=requirements.revision('articulated_rig',asset);self.assertIn('native_wardrobe_cache',dep['capabilities']);self.assertIn('native_'+('cloth_bake' if mode=='cloth' else 'corrective_bake'),dep['capabilities'])
                     actor=SimpleNamespace(name='hero');scene=SimpleNamespace(actors=[actor],duration=.5,production_fps=24)
-                    with patch('rigging_engine.contact_craft.configure'):A.bind(scene,{'hero':{'asset':asset}})
+                    with patch('roblox_adapter.rigging.contact_craft.configure'):A.bind(scene,{'hero':{'asset':asset}})
                     scene.duration=.6
                     with self.assertRaisesRegex(ValueError,'exact local frame clock'):A.bind(scene,{'hero':{'asset':asset}})
                 script=self.root/('cache_adopt_'+mode+'.py')
@@ -123,7 +123,7 @@ class NativeFoundationRuntime(unittest.TestCase):
             if mode=='cloth':self.assertGreater(r['native_simulation_displacement'],.1)
             else:self.assertGreater(max(x['maximum_correction'] for x in r['frames'].values()),.04)
     def test_real_starter_rig_rest_edit(self):
-        from character_engine.starter_library import asset
+        from roblox_adapter.characters.starter_library import asset
         try:source,_=asset('rigs','robloxian_2')
         except (ValueError,FileNotFoundError,KeyError):self.skipTest('Private Starter resource not installed')
         i=self.inspect(source,'starter',starter='robloxian_2');g=i['meshes']['Torso'];spec={'source_sha256':i['source_sha256'],'meshes':{'Torso':{'geometry_sha256':g['geometry_sha256'],'regions':{'upper':{'min':[0,0,.65],'max':[1,1,1],'feather':.06}},'operations':[{'tool':'scale','region':'upper','factor':[1.06,1,1],'strength':.6}]}}}

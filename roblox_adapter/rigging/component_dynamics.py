@@ -26,8 +26,8 @@ def validate_tracks(scene,actor,spec):
     tracks=[s for s in getattr(scene,'physics_data',{}).get('secondary',[]) if s['actor']==actor.name]
     if not tracks:return
     require('atelier_avatar' in spec,'native proxy secondary tracks cannot target legacy Starter meshes')
-    from character_engine.atelier import get_avatar
-    from rigging_engine.anatomy import get
+    from roblox_adapter.characters.atelier import get_avatar
+    from roblox_adapter.rigging.anatomy import get
     _,doc,_=get_avatar(spec['atelier_avatar']);review,_=get(spec['starter']);parts=review.get('secondary_parts',[])
     for s in tracks:
         matches=[a for a in doc['accessories'] if str(a['id'])==s['component']]
@@ -140,7 +140,7 @@ def validate_report(data,report):
     require(set(actual)=={s['actor'] for s in specs},'component dynamics actor mismatch')
     for role,rows in actual.items():
         expected=[s for s in specs if s['actor']==role];require(isinstance(rows,list) and len(rows)==len(expected),'missing component dynamics tracks')
-        from character_engine.atelier import get_avatar
+        from roblox_adapter.characters.atelier import get_avatar
         _,doc,_=get_avatar(data['articulated'][role]['atelier_avatar'])
         import numpy as np
         for spec,row in zip(expected,rows):

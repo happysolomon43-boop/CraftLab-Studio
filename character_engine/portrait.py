@@ -1,9 +1,10 @@
 """Portrait Composer: reviewed HD artwork and the native independent performance layers.
 Reviewed artwork and feature layers. Source assets remain immutable; Pillow work stays on the host.
 """
+from studio_core import extensions
 from pathlib import Path
 from reference_engine.common import digest, finite, read, identifier
-from character_engine import starter_library as L, faces
+from character_engine import faces; L=extensions.lazy('starter_library')
 from studio_core.actor_contract import require_planar_face
 
 

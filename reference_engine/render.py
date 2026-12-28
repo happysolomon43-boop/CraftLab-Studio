@@ -1,4 +1,5 @@
 """Frame-accurate render orchestration and verified, lossless soundtrack reuse."""
+from studio_core import extensions
 import concurrent.futures
 import hashlib
 import os
@@ -128,8 +129,7 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
         verify_render(baked,report)
         actual=sorted(frames.glob('*.png'),key=lambda f:int(f.stem))
         if baked.get('articulated'): require(report.get('articulated')==sorted(baked['articulated']),f'{sd.name}: articulated renderer report missing')
-        from rigging_engine.starter_profile import render_report
-        render_report(baked,report)
+        extensions.verify_rig_evidence(baked,report)
         if baked.get('physics',{}).get('cloth'): require(len(report.get('physics',{}).get('cloth_objects',[]))==len(baked['physics']['cloth']),f'{sd.name}: cloth renderer report missing')
         if baked.get('physics',{}).get('mesh_caches'): require(report.get('physics',{}).get('mesh_cache_objects')==[c['name'] for c in baked['physics']['mesh_caches']],f'{sd.name}: simulation cache renderer report missing')
         require([int(f.stem) for f in actual]==list(range(1,z-a+1)),f'{sd.name}: incomplete Blender frame sequence; see render.log')

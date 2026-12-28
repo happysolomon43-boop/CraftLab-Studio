@@ -1,10 +1,10 @@
 """Discover installed, calibrated Starter foundations without choosing a style."""
-from character_engine import starter_library as L
+from roblox_adapter.characters import starter_library as L
 from reference_engine.common import digest
 
 
 def catalog(library=None):
-    from rigging_engine import anatomy, starter_profile as P
+    from roblox_adapter.rigging import anatomy,starter_profile as P
     result=[]
     for rig in L.RIGS:
         row={'foundation':rig,'available':False,'reviewed_calibration':False,'private_only':True}

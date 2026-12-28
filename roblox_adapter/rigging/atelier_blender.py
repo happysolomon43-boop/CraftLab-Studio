@@ -10,7 +10,7 @@ def require(ok,msg):
 
 
 def material_node(objects,target,cache):
-    from rigging_engine.starter_blender import named
+    from roblox_adapter.rigging.starter_blender import named
     obj=named([o for o in objects if o.type=='MESH'],target['object']);i=target['slot']
     require(i<len(obj.material_slots),'Reviewed material slot missing')
     slot=obj.material_slots[i];key=(obj,i)
@@ -39,8 +39,8 @@ def apply_appearance(bpy,scene,coll,objects,arm,rig,spec,profile,bake_path,data,
             if bdir not in sys.path:sys.path.insert(0,bdir)
         import rbx_import
     from mathutils import Matrix
-    from character_engine.atelier import binding,get_avatar,validate_portrait_timeline
-    from rigging_engine import anatomy
+    from roblox_adapter.characters.atelier import binding,get_avatar,validate_portrait_timeline
+    from roblox_adapter.rigging import anatomy
     avatar=spec['atelier_avatar'];folder,doc,info=get_avatar(avatar)
     require(Path(rig['avatar_dir']).resolve()==folder.resolve(),'Rendered avatar differs from Atelier identity')
     bound=binding(avatar);require(bound is not None and bound['files']==spec['files'],'Atelier appearance changed after scene bake')
@@ -48,7 +48,7 @@ def apply_appearance(bpy,scene,coll,objects,arm,rig,spec,profile,bake_path,data,
     sculpt={}
     if 'foundation_edits' in info:
         from rigging_engine.foundation_native import apply_selection
-        from character_engine.starter_library import asset
+        from roblox_adapter.characters.starter_library import asset
         _,source=asset('rigs',spec['starter']);sculpt=apply_selection(objects,info['foundation_edits'],source['sha256']);bpy.context.view_layer.update()
     for row in doc['atelier_surfaces']:
         node=material_node(objects,row['target'],cache);require(node.type=='TEX_IMAGE','Wardrobe target no longer an image')
@@ -82,7 +82,7 @@ def apply_appearance(bpy,scene,coll,objects,arm,rig,spec,profile,bake_path,data,
         require(max(abs(expected[i][j]-actual[i][j]) for i in range(4) for j in range(4))<=1e-4*max(1.,max(abs(x) for row in expected for x in row)),'Component attachment did not evaluate to reviewed transform: '+ident)
         if 'starter_fit' in a:
             from rigging_engine.foundation_native import fit_native_garment
-            from rigging_engine.starter_blender import named
+            from roblox_adapter.rigging.starter_blender import named
             cfg=a['starter_fit'];bodies=[named([o for o in objects if o.type=='MESH' and not o.hide_render],n) for n in cfg['body_meshes']];fits[ident]=fit_native_garment(bpy,ob,bodies,cfg)
         helpers.append(holder);components.append(ob)
     return face,images,portrait['frames'],components,helpers,{'atelier':avatar,'appearance_surfaces':len(doc['atelier_surfaces']),'components':len(components),'portrait_frames':len(portrait['frames']),'portrait_images':{k:v['sha256'] for k,v in portrait['images'].items()},**({'foundation_sculpt':sculpt} if sculpt else {}),**({'starter_surface_fits':fits} if fits else {})}
@@ -92,7 +92,7 @@ def evaluated_geometry(bpy,scene,meshes,data,role):
     """Actual evaluated world AABBs and conservative projected bounds; not mesh contact/occlusion."""
     from mathutils import Vector
     from bpy_extras.object_utils import world_to_camera_view
-    from rigging_engine.starter_blender import bounds
+    from roblox_adapter.rigging.starter_blender import bounds
     from itertools import product
     samples=[];out_of_frame=[];behind=[]
     require(scene.camera is not None,'Evaluated Atelier geometry requires camera')

@@ -1,11 +1,12 @@
 """Render genuine multi-angle inspection using the existing renderer, not synthetic images."""
+from studio_core import extensions
 import subprocess,sys,tempfile,math
 from pathlib import Path
 from blender_runtime import run_native
 from PIL import Image,ImageDraw
 from reference_engine.common import ROOT,write,digest
 from studio_core.io import write_json_atomic
-from character_engine import library
+library=extensions.lazy('character_library')
 from cinematic_engine import config
 
 def render(asset,output,cpu=False):
