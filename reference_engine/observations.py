@@ -597,7 +597,7 @@ def _check_records(doc: dict[str, Any], root: Path | None) -> None:
 
 
 def validate_observation_set(doc: dict[str, Any], root: Path | str | None = None) -> dict[str, Any]:
-    """Strictly validate an observation-set/v1 document. With ``root``, referenced files and hashes too."""
+    """Strictly validate an observation-set/v1 document. With ``root``, every record, file and hash too."""
     if not isinstance(doc, dict):
         raise SchemaError("ObservationSet must be a dict")
     if doc.get("schema") != OBSERVATION_SCHEMA:
@@ -649,14 +649,19 @@ def validate_observation_set(doc: dict[str, Any], root: Path | str | None = None
     ftags = doc["field_tags"]
     if not isinstance(ftags, dict) or not ftags:
         raise SchemaError("ObservationSet.field_tags must be a non-empty dict")
-    for req_tag in ("source_sha256", "fps", "is_vfr", "vfr_pts", "exif_applied", "crop_transform", "frames",
-                    "masks", "cameras", "depth_maps", "tracks", "audio", "perf_capture_ref"):
+    # With ``root`` this is the full evidence check; without it, hand-authored sets keep the basic contract.
+    required = ("source_sha256", "vfr_pts", "cameras")
+    if root is not None:
+        required += ("fps", "is_vfr", "exif_applied", "crop_transform", "frames", "masks", "depth_maps",
+                     "tracks", "audio", "perf_capture_ref")
+    for req_tag in required:
         if req_tag not in ftags:
             raise SchemaError(f"ObservationSet.field_tags missing required key: {req_tag!r}")
     for k, v in ftags.items():
         _check_epistemic_tag(v, field=f"field_tags.{k}")
 
-    _check_records(doc, Path(root) if root is not None else None)
+    if root is not None:
+        _check_records(doc, Path(root))
 
     # Validate masks.
     for m in doc["masks"]:

@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from motion_engine import dog
+from roblox_adapter import creature_motion as dog
 from roblox_adapter.creatures import STYLES, describe, is_creature
 
 from tests.rig_motion_fx import creature_snapshot

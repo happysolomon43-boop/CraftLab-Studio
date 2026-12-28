@@ -5,13 +5,12 @@ saved. Anything that cannot be restyled faithfully stops the render.
 """
 from __future__ import annotations
 
-from typing import Any
 
 from studio_core.shot_style import exposure_step
 from studio_core.types import need
 
 
-def _flat_colour(material: Any) -> tuple[float, float, float]:
+def _flat_colour(material: object) -> tuple[float, float, float]:
     tree = material.node_tree if material is not None and material.use_nodes else None
     if tree is None:
         need(material is not None, "A visible mesh has an empty material slot")
@@ -24,7 +23,7 @@ def _flat_colour(material: Any) -> tuple[float, float, float]:
     return tuple(socket.default_value)[:3]
 
 
-def apply_to_scene(bpy: Any, scene: Any, profile: dict[str, Any], *, styles: Any = None) -> dict[str, Any]:
+def apply_to_scene(bpy: object, scene: object, profile: dict[str, object], *, styles: object = None) -> dict[str, object]:
     """Build the profile's shading and contours on every rendered mesh; returns what was done."""
     if styles is None:
         from look_engine import styles
@@ -45,7 +44,7 @@ def apply_to_scene(bpy: Any, scene: Any, profile: dict[str, Any], *, styles: Any
     meshes = [ob for ob in visible if ob.type == 'MESH']
     need(bool(meshes), "The style needs shading or contours but the shot renders no mesh")
 
-    made: dict[str, Any] = {}
+    made: dict[str, object] = {}
     for ob in meshes:
         if ob.data.library is not None:
             ob.data = ob.data.copy()          # linked mesh data is read-only; a local copy is not
