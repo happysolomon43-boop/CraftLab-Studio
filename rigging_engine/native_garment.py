@@ -25,7 +25,7 @@ def validate(spec):
             'pin_group', 'quality', 'mass', 'tension', 'compression', 'shear', 'bending',
             'self_collision', 'collision_quality', 'actor',
             'cache_budget_vframes', 'cache_format', 'preroll_frames', 'allow_moving_root',
-            'fps_rational', 'pattern',
+            'fps_rational', 'pattern', 'cadence',
         ),
     )
     need(spec['schema'] == 'studio-native-garment-bake/v1', 'Invalid garment bake schema')
@@ -60,6 +60,8 @@ def validate(spec):
     if 'fps_rational' in spec:
         from production_engine.time_contracts import validate_rational_fps
         validate_rational_fps(spec['fps_rational'])
+    if 'cadence' in spec:
+        need(type(spec['cadence']) is int and spec['cadence'] in (1, 2, 3), 'cadence is 1, 2 or 3')
     if 'pattern' in spec:
         validate_pattern(spec['pattern'])
     controls = {'pin_group', 'quality', 'mass', 'tension', 'compression', 'shear', 'bending', 'self_collision', 'collision_quality'}
@@ -135,6 +137,25 @@ def correct(points,faces,solids,gap,maximum,pinned=()):
     return p,minimum,max((a-b).length for a,b in zip(p,points))
 
 
+def hold_on_cadence(frames, review, first, cadence):
+    """Hold cloth on its wearer's twos or threes so it never slides on a held pose.
+
+    Fails closed if a collider moves inside a hold: the cadence would then not
+    be the body's, and the held cloth could cut through it.
+    """
+    need(type(cadence) is int and cadence in (1, 2, 3), 'cadence is 1, 2 or 3')
+    for frame in sorted(frames):
+        held = first + (frame - first) // cadence * cadence
+        if held == frame:
+            continue
+        need(review[str(frame)]['body_geometry_sha256'] == review[str(held)]['body_geometry_sha256'],
+             f'Garment cadence {cadence} differs from its colliders: the body moves at frame {frame}')
+        frames[frame] = [list(v) for v in frames[held]]
+        for key in ('minimum_sampled_normal_clearance', 'maximum_correction', 'geometry_sha256'):
+            review[str(frame)][key] = review[str(held)][key]
+    return frames
+
+
 def bake(bpy,spec):
     from mathutils import Matrix
     from rigging_engine.native_reconstruction import surface
@@ -183,6 +204,7 @@ def bake(bpy,spec):
         delta=max((v-w).length for v,w in zip(points,baseline[frame])) if baseline else 0.;simulation=max(simulation,delta)
         adjusted,minimum,max_correction=correct(points,tri,solids,gap,maximum,pinned)
         frames[frame]=[list(v) for v in adjusted];review[str(frame)]={'minimum_sampled_normal_clearance':minimum,'maximum_correction':max_correction,'simulation_displacement':delta,'body_geometry_sha256':body_tokens,'geometry_sha256':token(frames[frame])}
+    hold_on_cadence(frames,review,first,spec.get('cadence',1))
     if spec['mode']=='cloth':need(simulation>1e-6,'Native cloth did not change the garment relative to the unsimulated poses')
     for body,old in collision_settings:body.collision.thickness_outer=old
     for obj,mod in reversed(temporary):obj.modifiers.remove(mod)

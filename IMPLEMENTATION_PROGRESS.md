@@ -7,7 +7,7 @@
 - **Last Completed:** `P09` complete: exit gate passed
 - **Next Active:** `P10` — composable `vfx_engine/` (not started)
 - **Active Sub-Step:** none (P09 closed)
-- **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
+- **Open Blockers:** P09 audit fixes (patches 14-16) not yet run under Blender, and baseline suites not run (owner request). Run both before `P10`.
 - **Last Updated (UTC):** 2026-12-28
 
 ---
@@ -76,6 +76,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P09` | Moved `bounce/moves/` to `roblox_adapter/moves/`; all loaders, render cache key and source digest updated (`starter_profile` `1e-3` tolerance and `timeline.path_transform` were already in place) | `roblox_adapter/moves/*`, `bounce/{run.py,scenes,tools}`, `make_video.py`, `reference_engine/render.py`, `production_engine/cache.py` | live bakes of `actiontest`, `proptest`, `demo`, `settest` OK; 368 targeted tests OK (18 skips); 267/267 isolation imports | none |
 | 2026-12-28 | `P09` | New `physics_engine/handoff.py`: acting release records now drive the rigid solver (centre-of-mass conversion, fixed statics, speed-aware substeps), full carried+flight prop tracks, Blender bake, resume after a cut from `initial_conditions()`; convex samples now report quaternions | `physics_engine/{handoff,convex}.py`, `tests/rig_motion_fx/test_release_handoff.py`, `PHYSICS_README.md` | `test_release_handoff` 7/7 live `bpy` 5.3.1 (release→flight→capture→apply→resume, pos ≤ 1e-4 m at the cut) | Flight past the cut matches the uncut take within 1 cm, not bit-exactly (velocity is re-measured at capture); angular resume is approximate for fast tumbling |
 | 2026-12-28 | `P09` | P09 exit gate and phase close | `IMPLEMENTATION_PROGRESS.md` | isolation import PASS; `test_rig_*`/`test_acting_*`/`test_state_delta`/release handoff 98 OK; `test_metric_*` 16 OK; `roblox_adapter/tests` 70 OK; `test_layer_dag` 8 OK; 268/268 isolation imports; 474 further impacted tests OK (4 skips); `scan-leaks rrs` 0 hits / 3,049 files; live `bpy` 5.3.1 module | Not run: full baseline suites (owner request); managed Blender-binary workers with private Starter assets (no binary/assets here). `raincloud`/`effects` integer clocks retire in `P10` |
+| 2026-12-28 | `P09` | Post-close audit: retargeted travel no longer scales toward the world origin; stopped walks hold with feet planted; face/gaze now bake onto meshes; garment bakes follow actor cadence | `rigging_engine/{ik_contact,native_garment}.py`, `motion_engine/acting.py`, `tests/rig_motion_fx/test_{rig_travel,acting_face_bake,garment_cadence}.py` | pure-Python tests only (no Blender in the audit environment) | `bake_face`, garment `cadence` and the earlier bpy gates need a live Blender run |
 
 ---
 
