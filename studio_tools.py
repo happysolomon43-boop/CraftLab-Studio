@@ -217,6 +217,7 @@ def main(argv=None):
     p=s.add_parser('apply-crowd',help='Apply reviewed crowd schedule to native beat');p.add_argument('name');p.add_argument('beat',type=int);p.add_argument('schedule')
     p=s.add_parser('rig-phonemes',help='Generate articulated facial shape tracks from reviewed phonemes');p.add_argument('action');p.add_argument('phonemes');p.add_argument('mapping');p.add_argument('output');p.add_argument('--object',required=True);p.add_argument('--transition',type=float,default=.045)
     p=s.add_parser('rig-face',help='Bake a face-performance/v1 (visemes, expressions, gaze, blinks, vocals) into a skeletal action');p.add_argument('action');p.add_argument('performance');p.add_argument('mesh',help='JSON: {"object": name, "shapes": [...], "bone_channels": [...]}');p.add_argument('output')
+    p=s.add_parser('rig-face-base',help='Bake a face-performance/v1 onto the reusable female base (Face+Head ARKit shapes, head_joint)');p.add_argument('action');p.add_argument('performance');p.add_argument('output');p.add_argument('--no-head-turn',action='store_true')
     p=s.add_parser('soft-body',help='Simulate tetrahedral soft body and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('infer-rig',help='Infer fifteen-part rigid T-pose skeleton from disconnected mesh components');p.add_argument('mesh');p.add_argument('output');p.add_argument('report')
     p=s.add_parser('convex-bodies',help='Simulate convex mesh contact and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
@@ -501,6 +502,11 @@ def main(argv=None):
         mesh=read(x.mesh)
         if not isinstance(mesh,dict) or set(mesh)-{'object','shapes','bone_channels'} or not isinstance(mesh.get('shapes'),list):raise ValueError('mesh JSON is {"object", "shapes", "bone_channels"}')
         curves=facial.perform(read(x.performance));doc=facial.bake(read(x.action),curves,mesh.get('object'),mesh['shapes'],mesh.get('bone_channels',()));write(out,doc);result={'output':str(out),'shape_tracks':len(doc.get('shape_tracks',[])),'frames':len(doc['frames']),'review_required':True}
+    elif c=='rig-face-base':
+        from rigging_engine.p05_base import perform_on_base
+        out=Path(x.output).resolve()
+        if out.exists():raise ValueError('Choose unused action output')
+        doc,report=perform_on_base(read(x.action),read(x.performance),turn_head=not x.no_head_turn);write(out,doc);result={'output':str(out),**report}
     elif c=='rig-phonemes':
         from rigging_engine.facial import apply
         out=Path(x.output).resolve()

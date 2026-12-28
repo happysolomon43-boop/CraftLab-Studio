@@ -81,6 +81,14 @@ CORRECTIVES = {'corr_smile_cheek': ('AU12', 'AU06'), 'corr_brow_lips': ('AU04', 
 GAZE_YAW_DEG = 32.0
 GAZE_PITCH_DEG = (-25.0, 20.0)
 LID_FOLLOW = 0.30
+# ARKit eye-look shapes. Positive yaw is the character's left, so the left eye
+# looks *out* and the right eye looks *in*; positive pitch is up.
+GAZE_SHAPES = {
+    'eyeLookOutLeft': ('yaw', 1), 'eyeLookInRight': ('yaw', 1),
+    'eyeLookInLeft': ('yaw', -1), 'eyeLookOutRight': ('yaw', -1),
+    'eyeLookUpLeft': ('pitch', 1), 'eyeLookUpRight': ('pitch', 1),
+    'eyeLookDownLeft': ('pitch', -1), 'eyeLookDownRight': ('pitch', -1),
+}
 
 # ---- speech ----------------------------------------------------------------------
 VISEMES = {
@@ -484,11 +492,40 @@ def _slerp(a, b, u):
     return [v / size for v in out]
 
 
-def bake(action, curves, object_name, available_shapes, bone_channels=(), *, strict=True):
+def gaze_shape_curves(yaw, pitch):
+    """``{ARKit shape: weights}`` for eye angles in degrees, for meshes without eye bones."""
+    yaw, pitch = clamp_gaze(np.asarray(yaw, float), np.asarray(pitch, float))
+    up = np.clip(pitch / GAZE_PITCH_DEG[1], 0, 1)
+    down = np.clip(pitch / GAZE_PITCH_DEG[0], 0, 1)
+    out = {}
+    for shape, (axis, sign) in GAZE_SHAPES.items():
+        if axis == 'yaw':
+            out[shape] = np.clip(sign * yaw / GAZE_YAW_DEG, 0, 1)
+        else:
+            out[shape] = up if sign > 0 else down
+    return out
+
+
+def _head_quat(rest_rotation, yaw, pitch):
+    """A head turn in armature space (up +Z, left +X, facing -Y) as a parent-space quaternion."""
+    rest = np.asarray(rest_rotation, float)
+    # Axes are expressed in the bone's rest frame so the result does not depend on bone roll.
+    up, left = rest.T @ [0.0, 0.0, 1.0], rest.T @ [1.0, 0.0, 0.0]
+    out = [1.0, 0.0, 0.0, 0.0]
+    for axis, degrees in ((up, yaw), (left, -pitch)):
+        half = math.radians(float(degrees)) / 2
+        out = _quat_multiply(out, [math.cos(half), *(math.sin(half) * axis)])
+    return [float(v) for v in out]
+
+
+def bake(action, curves, object_name, available_shapes, bone_channels=(), *, strict=True, head_bone=None):
     """Merge a performance into a ``skeletal-action/v1``. The input is not modified.
 
     Face bones that move must already be in the action's rig. Eye bones receive
-    the clamped gaze directly, with upper lids following at 0.3 of eye pitch.
+    the clamped gaze directly, with upper lids following at 0.3 of eye pitch. A
+    mesh without eye bones gets the same gaze on its ARKit ``eyeLook*`` shapes.
+    ``head_bone`` names the bone that makes the head's share of a gaze shift;
+    without one the eyes cover the whole angle, so they still reach the target.
     """
     validate_action(action)
     if curves.get('schema') != CURVES_SCHEMA:
@@ -508,8 +545,15 @@ def bake(action, curves, object_name, available_shapes, bone_channels=(), *, str
 
     angles = {bone: {axis: np.interp(times, routed['times'], values) for axis, values in axes.items()}
               for bone, axes in routed['bones'].items()}
+    if head_bone is not None and head_bone not in rig:
+        raise ValueError(f'The action rig lacks the head bone {head_bone}')
     yaw = _sample(curves['gaze']['yaw'], times)
     pitch = _sample(curves['gaze']['pitch'], times)
+    head_yaw = _sample(curves['head']['yaw'], times)
+    head_pitch = _sample(curves['head']['pitch'], times)
+    if head_bone is None:
+        yaw, pitch = clamp_gaze(yaw + head_yaw, pitch + head_pitch)
+    eye_bones = any(f'DEF_eye.{side}' in rig for side in SIDES)
     for side in SIDES:
         eye = f'DEF_eye.{side}'
         if eye in rig:
@@ -525,6 +569,7 @@ def bake(action, curves, object_name, available_shapes, bone_channels=(), *, str
         if bone in angles:
             angles[bone] = {axis: np.clip(v, lo, hi) for axis, v in angles[bone].items()}
 
+    rest = {b['name']: b.get('rest_rotation') for b in action['rig']['bones']}
     source = action['frames']
     stamps = [f['time'] for f in source]
     frames = []
@@ -538,6 +583,9 @@ def bake(action, curves, object_name, available_shapes, bone_channels=(), *, str
                 if bone in angles and axis in angles[bone]:
                     q = _quat_multiply(q, _axis_quat(axis, float(angles[bone][axis][row])))
             rotations[bone] = q
+        if head_bone is not None:
+            turn = _head_quat(rest[head_bone], head_yaw[row], head_pitch[row])
+            rotations[head_bone] = _quat_multiply(turn, rotations[head_bone])
         frames.append({'time': float(t), 'rotation_quaternions': rotations, 'missing_bones': []})
 
     result = copy.deepcopy(action)
@@ -551,6 +599,17 @@ def bake(action, curves, object_name, available_shapes, bone_channels=(), *, str
             raise ValueError('Facial shape conflicts with existing authored track')
         tracks.append({'object': object_name, 'shape': shape,
                        'keys': [[float(t), float(v)] for t, v in zip(routed['times'], values)]})
+    if not eye_bones:
+        # Gaze has its own key times; a shape the mesh lacks is left alone.
+        stamps_gaze = times[times <= curves['duration'] + 1e-9]
+        looks = gaze_shape_curves(yaw[:len(stamps_gaze)], pitch[:len(stamps_gaze)])
+        for shape, values in sorted(looks.items()):
+            if shape not in available_shapes or values.max() <= 1e-4:
+                continue
+            if (object_name, shape) in taken:
+                raise ValueError('Facial shape conflicts with existing authored track')
+            tracks.append({'object': object_name, 'shape': shape,
+                           'keys': [[float(t), float(v)] for t, v in zip(stamps_gaze, values)]})
     return validate_action(result)
 
 
