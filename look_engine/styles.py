@@ -243,7 +243,7 @@ def build_cel_shader(bpy, name, base_color, *, bands=CEL_BANDS, key_direction=(0
     key.name = key.label = KEY_NODE
     normal = _node(tree, 'ShaderNodeNewGeometry').outputs['Normal']
     facing = _node(tree, 'ShaderNodeVectorMath', {0: normal, 1: key.outputs[0]}, operation='DOT_PRODUCT')
-    lit_cycles = _node(tree, 'ShaderNodeClamp', {'Value': facing.outputs['Value']}).outputs[0]
+    lit_cycles = _node(tree, 'ShaderNodeMapRange', {'Value': facing.outputs['Value']}, clamp=True).outputs[0]
     ramp_cycles = _band_ramp(tree, lit_cycles, base, tint, bands)
     colour = inked(ramp_cycles.outputs['Color'], lit_cycles)
     toon = _node(tree, 'ShaderNodeBsdfToon', {'Color': colour, 'Size': 0.9, 'Smooth': 0.0})
@@ -467,6 +467,45 @@ def _bilinear(image, x, y):
     return top * (1 - fy) + bottom * fy
 
 
+def _binary_erosion(mask, iterations=1):
+    import numpy as np
+
+    try:
+        from scipy.ndimage import binary_erosion
+        return binary_erosion(mask, iterations=iterations)
+    except ModuleNotFoundError:
+        out = np.asarray(mask, bool).copy()
+        for _ in range(int(iterations)):
+            padded = np.pad(out, 1, mode='constant', constant_values=False)
+            out = (padded[1:-1, 1:-1] & padded[:-2, 1:-1] & padded[2:, 1:-1]
+                   & padded[1:-1, :-2] & padded[1:-1, 2:])
+        return out
+
+
+def _distance_to_true(target):
+    """Exact Euclidean distance from every pixel to the nearest True pixel."""
+    import numpy as np
+
+    try:
+        from scipy.ndimage import distance_transform_edt
+        return distance_transform_edt(~np.asarray(target, bool))
+    except ModuleNotFoundError:
+        target = np.asarray(target, bool)
+        h, w = target.shape
+        pts = np.argwhere(target).astype(float)
+        if not len(pts):
+            return np.full((h, w), np.inf, float)
+        yy, xx = np.mgrid[0:h, 0:w].astype(float)
+        coords = np.column_stack((yy.ravel(), xx.ravel()))
+        best = np.full(coords.shape[0], np.inf, float)
+        for start in range(0, len(coords), 2048):
+            chunk = coords[start:start + 2048]
+            dy = chunk[:, None, 0] - pts[None, :, 0]
+            dx = chunk[:, None, 1] - pts[None, :, 1]
+            best[start:start + 2048] = np.min(dy * dy + dx * dx, axis=1)
+        return np.sqrt(best).reshape(h, w)
+
+
 def verify_temporal_stability(frames, motion_vectors, masks, *, max_rms=FLICKER_MAX_RMS,
                               max_edge_jitter_px=EDGE_JITTER_MAX_PX, min_frames=24, erode_px=2):
     """Warp each previous frame onto the next along the render's motion vectors and measure what is left.
@@ -476,7 +515,6 @@ def verify_temporal_stability(frames, motion_vectors, masks, *, max_rms=FLICKER_
     same surface point in frame ``t-1`` (image coordinates, ``y`` down).
     """
     import numpy as np
-    from scipy.ndimage import binary_erosion, distance_transform_edt
 
     need(len(frames) == len(motion_vectors) == len(masks), 'frames, motion_vectors and masks must align')
     need(len(frames) >= max(2, min_frames), f'A stability proof needs at least {max(2, min_frames)} frames')
@@ -490,20 +528,20 @@ def verify_temporal_stability(frames, motion_vectors, masks, *, max_rms=FLICKER_
         need(light.shape == shape and mask.shape == shape and vector.shape == shape + (2,), 'Frame sizes differ')
         need(np.isfinite(vector[mask]).all(), 'Motion vectors are not finite on the actor')
         px, py = x + np.nan_to_num(vector[..., 0]), y + np.nan_to_num(vector[..., 1])
-        inside = binary_erosion(mask, iterations=erode_px) if erode_px else mask
+        inside = _binary_erosion(mask, iterations=erode_px) if erode_px else mask
         before = previous_mask
         if erode_px:
-            before = binary_erosion(previous_mask, iterations=erode_px)
+            before = _binary_erosion(previous_mask, iterations=erode_px)
         valid = inside & (_bilinear(before.astype(float), px, py) > 0.999)
         count = int(valid.sum())
         warped = _bilinear(previous_light, px, py)
         rms = float(np.sqrt(np.mean((light[valid] - warped[valid]) ** 2))) if count else float('inf')
 
         # silhouette: each outline pixel, carried back a frame, should land on the previous outline
-        edge = mask & ~binary_erosion(mask)
-        old_edge = previous_mask & ~binary_erosion(previous_mask)
+        edge = mask & ~_binary_erosion(mask)
+        old_edge = previous_mask & ~_binary_erosion(previous_mask)
         if edge.any() and old_edge.any():
-            far = distance_transform_edt(~old_edge)
+            far = _distance_to_true(old_edge)
             jitter = float(np.median(_bilinear(far, px[edge], py[edge])))
         else:
             jitter = float('inf')

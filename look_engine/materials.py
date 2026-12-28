@@ -381,9 +381,9 @@ def build_layered_surface(bpy, name, base_color, *, roughness=.55, metallic=0.0,
     dirt = mask('grime', lambda: ramp(noise(3.0), .48, .72))
     chips = _maths(tree, 'MULTIPLY', _maths(tree, 'MULTIPLY', edge, ramp(noise(28.0), .38, .62)), wear)
     scuffs = _maths(tree, 'MULTIPLY', ramp(noise(11.0), .66, .74), wear * .6)
-    worn = _node(tree, 'ShaderNodeClamp', {'Value': _maths(tree, 'ADD', chips, scuffs)}).outputs[0]
-    dirty = _node(tree, 'ShaderNodeClamp',
-                  {'Value': _maths(tree, 'MULTIPLY', _maths(tree, 'ADD', cavity, dirt), grime)}).outputs[0]
+    worn = _node(tree, 'ShaderNodeMapRange', {'Value': _maths(tree, 'ADD', chips, scuffs)}, clamp=True).outputs[0]
+    dirty = _node(tree, 'ShaderNodeMapRange',
+                  {'Value': _maths(tree, 'MULTIPLY', _maths(tree, 'ADD', cavity, dirt), grime)}, clamp=True).outputs[0]
     base = (*C.light_colour(base_color), 1.0)
     colour = _mix_colour(tree, worn, base, (*C.light_colour(wear_color), 1.0))
     colour = _mix_colour(tree, dirty, colour, (*C.light_colour(grime_color), 1.0))
@@ -412,8 +412,9 @@ def build_hair_shader(bpy, name, melanin=.55, roughness=.3, *, redness=.3, rando
     tree = made.node_tree
     info = _node(tree, 'ShaderNodeHairInfo')
     centred = _maths(tree, 'SUBTRACT', info.outputs['Random'], .5)
-    strand = _node(tree, 'ShaderNodeClamp',
-                   {'Value': _maths(tree, 'ADD', melanin, _maths(tree, 'MULTIPLY', centred, random * .5))}).outputs[0]
+    strand = _node(tree, 'ShaderNodeMapRange',
+                   {'Value': _maths(tree, 'ADD', melanin, _maths(tree, 'MULTIPLY', centred, random * .5))},
+                   clamp=True).outputs[0]
     hair = _node(tree, 'ShaderNodeBsdfHairPrincipled', parametrization='MELANIN')
     for key, value in {'Melanin': strand, 'Melanin Redness': redness, 'Roughness': roughness,
                        'Radial Roughness': min(1.0, roughness + .1), 'Coat': .15,

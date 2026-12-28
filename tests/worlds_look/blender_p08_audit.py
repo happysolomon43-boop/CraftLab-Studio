@@ -566,10 +566,23 @@ def _stability_checks(out):
 
 def _save_strip(frames, path):
     import numpy as np
-    from PIL import Image
 
     row = np.concatenate([frames[i] for i in (0, 6, 12, 18, 23)], axis=1)
-    Image.fromarray(np.round(C.linear_to_srgb(np.clip(row, 0, 1)) * 255).astype(np.uint8)).save(path)
+    srgb = np.clip(C.linear_to_srgb(np.clip(row, 0, 1)), 0, 1)
+    try:
+        from PIL import Image
+        Image.fromarray(np.round(srgb * 255).astype(np.uint8)).save(path)
+    except ModuleNotFoundError:
+        h, w = srgb.shape[:2]
+        rgba = np.ones((h, w, 4), dtype=np.float32)
+        rgba[..., :3] = srgb[::-1].astype(np.float32)
+        img = bpy.data.images.new('_p08_strip_tmp', w, h, alpha=False)
+        img.colorspace_settings.name = 'Non-Color'
+        img.pixels.foreach_set(rgba.ravel())
+        img.filepath_raw = str(path)
+        img.file_format = 'PNG'
+        img.save()
+        bpy.data.images.remove(img)
 
 
 def style_checks(out):

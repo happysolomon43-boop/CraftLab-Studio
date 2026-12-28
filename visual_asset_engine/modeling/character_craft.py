@@ -362,6 +362,20 @@ def prepare_for_publication(face):
             removed += 1
     if 'gaze_follow' in face.rig:
         del face.rig['gaze_follow']
+    import re
+    import bpy
+    used = {o.get('studio_component_id') for o in bpy.data.objects if isinstance(o.get('studio_component_id'), str)}
+    for ob in sorted(bpy.data.objects, key=lambda o: o.name):
+        if isinstance(ob.get('studio_component_id'), str) and ob['studio_component_id']:
+            continue
+        base = re.sub(r'[^a-z0-9_]+', '_', ob.name.lower()).strip('_') or 'part'
+        cid = base
+        idx = 1
+        while cid in used:
+            idx += 1
+            cid = f'{base}_{idx}'
+        ob['studio_component_id'] = cid
+        used.add(cid)
     return removed
 
 
