@@ -545,8 +545,8 @@ def build_stylized_shader(
         gran_mix.data_type = "RGBA"
         gran_mix.blend_type = "MULTIPLY"
         gran_mix.inputs["Factor"].default_value = 0.25
-        nt.links.new(edge_ramp.outputs["Color"], gran_mix.inputs["A"])
-        nt.links.new(gran.outputs["Fac"], gran_mix.inputs["B"])
+        nt.links.new(edge_ramp.outputs["Color"], gran_mix.inputs[6])
+        nt.links.new(gran.outputs["Fac"], gran_mix.inputs[7])
 
         gran_rough = nt.nodes.new("ShaderNodeMapRange")
         gran_rough.inputs["To Min"].default_value = 0.80
@@ -559,7 +559,7 @@ def build_stylized_shader(
 
         bs = nt.nodes.new("ShaderNodeBsdfPrincipled")
         nt.links.new(gran_rough.outputs["Result"], bs.inputs["Roughness"])
-        nt.links.new(gran_mix.outputs["Result"], bs.inputs["Base Color"])
+        nt.links.new(gran_mix.outputs[2], bs.inputs["Base Color"])
         nt.links.new(bump.outputs["Normal"], bs.inputs["Normal"])
         nt.links.new(bs.outputs["BSDF"], out.inputs["Surface"])
         mode = "watercolor_paper_pooling"

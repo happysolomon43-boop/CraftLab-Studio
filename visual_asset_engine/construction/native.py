@@ -45,7 +45,7 @@ def blender_rate(fps):
     whole=math.ceil(rate);return whole,float(whole/rate)
 
 
-def build(root,compiled,stage,host=None):
+def build(root,compiled,stage,host=None,engine='CYCLES'):
     import bpy, visual_asset_engine.modeling.construction_modelkit as mk
     from mathutils import Vector,Euler
     if host:bpy.ops.wm.open_mainfile(filepath=str(file(root,host)),load_ui=False,use_scripts=False)
@@ -65,6 +65,8 @@ def build(root,compiled,stage,host=None):
         return images[name]
     for n,m in source['materials'].items():
         mat=mk.material('mat_'+n,m['color'],roughness=m.get('roughness',.5),metallic=m.get('metallic',0),variation=m.get('variation',0),bump=m.get('bump',0),scale=m.get('scale',8),transmission=m.get('transmission',0),coat=m.get('coat',0),emission=m.get('emission'))
+        if 'style' in m:
+            from .hero import styled_material;mat=styled_material(bpy,'mat_'+n,m,engine)
         if 'image' in m:
             tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.name='Artwork';tex.image=image_for(n);bs=mat.node_tree.nodes.get('Principled BSDF');mat.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
         materials[n]=mat
@@ -136,6 +138,7 @@ def build(root,compiled,stage,host=None):
         if c.get('bevel') and kind not in ('text','panel','instance'):mk.finish(o,bevel=c['bevel'])
         if c.get('smooth'):mk.shade_smooth(o)
         if c.get('modifiers'):decl.apply_modifiers(o,c['modifiers'])
+        from .hero import finish_component;finish_component(mk,o,c)
         if c.get('stage_rung'):o['studio_stage_rung']=c['stage_rung']
         if c.get('parent'):
             bpy.context.view_layer.update();mw=o.matrix_world.copy();o.parent=objects[c['parent']][0];o.matrix_world=mw
@@ -227,6 +230,10 @@ def inspect(root,compiled,state,stage,policy,out,tag,requirements=()):
         for key,fn in [('channels',check_channels.run),('verify',verify_cuts.run)]:
             if key in policy:
                 data=fn(spec={'units':'m',key:policy[key]},verbose=False);receipts[key]=json.loads(json.dumps(data,default=float,allow_nan=False));errs.extend(data['errors'])
+    if stage=='final':
+        from .hero import verify as verify_hero
+        data=verify_hero(verify_cuts.run,state,bpy.data.objects)
+        if data is not None:receipts['hero']=json.loads(json.dumps(data,default=float,allow_nan=False));errs.extend(data['errors'])
     receipts['donors']={};receipts['spans']={}
     if compiled.get('edited'):
         receipts['edited']={}
@@ -312,7 +319,7 @@ def execute(root,out,stage):
     import bpy, visual_asset_engine.construction.render_views as render_views
     from blender_runtime import require_version
     require_version(bpy.app.version)
-    root=Path(root).resolve();out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True);project=read(root/'specification.json');c=compile_recipe(root,read(file(root,project['scene'])));state=build(root,c,stage,project.get('host'));scene=bpy.context.scene
+    root=Path(root).resolve();out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True);project=read(root/'specification.json');c=compile_recipe(root,read(file(root,project['scene'])));state=build(root,c,stage,project.get('host'),engine=project['render']['engine']);scene=bpy.context.scene
     tag_components(state)
     try:scene.render.engine=project['render']['engine']
     except ValueError:
@@ -322,7 +329,7 @@ def execute(root,out,stage):
     if scene.render.engine=='CYCLES':scene.cycles.samples=project['render']['samples']
     before=inspect(root,c,state,stage,{**project['geometry'],'print_required':project['purpose']=='print'},out,'geometry',project['requirements']);require(not before['errors'],'Mechanical gate failed; inspect geometry.json')
     # Save a fresh native candidate with assets packed, then inspect the reopened bytes.
-    bpy.ops.file.pack_all();model=out/'model.blend';require(not model.exists(),'Candidate already exists');bpy.ops.wm.save_as_mainfile(filepath=str(model),compress=False);bpy.ops.wm.open_mainfile(filepath=str(model),load_ui=False,use_scripts=False);verify_component_tags(state);after=inspect(root,c,state,stage,{**project['geometry'],'print_required':project['purpose']=='print'},out,'reopened',project['requirements']);require(not after['errors'] and before['geometry']['geometry_sha256']==after['geometry']['geometry_sha256'] and before['content']==after['content'] and before['rigs']==after['rigs'] and before['motion']==after['motion'] and before['relations']==after['relations'] and before['boxes']==after['boxes'] and before.get('edited')==after.get('edited') and before.get('fabrication')==after.get('fabrication') and before['donors']==after['donors'] and before['spans']==after['spans'] and before['dialogue']==after['dialogue'] and before.get('channels')==after.get('channels') and before.get('verify')==after.get('verify'),'Saved candidate differs or failed reopening')
+    bpy.ops.file.pack_all();model=out/'model.blend';require(not model.exists(),'Candidate already exists');bpy.ops.wm.save_as_mainfile(filepath=str(model),compress=False);bpy.ops.wm.open_mainfile(filepath=str(model),load_ui=False,use_scripts=False);verify_component_tags(state);after=inspect(root,c,state,stage,{**project['geometry'],'print_required':project['purpose']=='print'},out,'reopened',project['requirements']);require(not after['errors'] and before['geometry']['geometry_sha256']==after['geometry']['geometry_sha256'] and before['content']==after['content'] and before['rigs']==after['rigs'] and before['motion']==after['motion'] and before['relations']==after['relations'] and before['boxes']==after['boxes'] and before.get('edited')==after.get('edited') and before.get('fabrication')==after.get('fabrication') and before['donors']==after['donors'] and before['spans']==after['spans'] and before['dialogue']==after['dialogue'] and before.get('channels')==after.get('channels') and before.get('verify')==after.get('verify') and before.get('hero')==after.get('hero'),'Saved candidate differs or failed reopening')
     render_views.run(str(out),mode='clay',res=project['render']['diagnostic_resolution'],collection='Craft')
     if STAGES.index(stage)>=STAGES.index('surface'):render_views.run(str(out),mode='shaded',res=project['render']['diagnostic_resolution'],collection='Craft')
     report=views(c,out);require(all(l['within_tolerance'] for v in report.values() for l in v['landmarks']),'Declared camera landmarks fail tolerance')

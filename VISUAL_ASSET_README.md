@@ -251,3 +251,11 @@ python3 visual_asset_studio.py asset-rung assets/hero hero S1 --subject-graph gr
 - S3 adds the UV audit and a topology audit: skin, deforming and garment surfaces are meshes with at least 90% quads, no n-gons and marked seams.
 - S4 adds the hair/wardrobe fit report (no sinking into or floating off the body), Cycles normal/AO/albedo/roughness bakes (`--bake-resolution`, default 1024), and the Identity Bible sheet. `--bake-from LOW=HIGH` bakes a low mesh from a hidden high sculpt and adds displacement. `--detail <object>` (repeatable) frames the close-up; otherwise the top quarter is framed. Shape keys named `expr_<name>` become the expression strip.
 - S5 needs `--poses poses.json`: `{"schema":"studio-rung-poses/v1","poses":[{"name":"bend","bones":{"chest":[30,0,0]}}]}` (degrees). A pose fails if it does not deform the mesh, makes separate parts newly intersect, or folds more than 1% of a mesh's triangles through itself.
+
+## Phase 6 options and commands
+
+- Recipe component `"hardsurface": {"bevel_m": 0.002, "solidify_m": 0.004, "mirror_axis": [true,false,false]}` applies the mirror, solidify, bevel, weighted-normal order. It replaces `bevel` and `modifiers`.
+- Recipe component `"tier": "HERO_INTERACTIVE"` makes the final stage require watertight geometry. Channel and intended-opening checks still come from the policy.
+- Recipe material `"style": "cel" | "watercolor" | "clay"` (not with `image`).
+- `visual_asset_studio.py garment-drape job.json` runs the pattern drape (`pattern, source_blend, colliders, first, last, output`).
+- `visual_asset_studio.py stylized-build spec.json out.blend` with `{"schema":"studio-stylized/v1","kind":"voxels"|"bricks"|"lines",...}`.

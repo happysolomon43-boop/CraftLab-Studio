@@ -45,6 +45,8 @@ def main(argv=None):
     q=s.add_parser('asset-scaffold',help='copy a .blend into the canonical MASTER_<id> collections');q.add_argument('blend');q.add_argument('asset_id');q.add_argument('output')
     q=s.add_parser('sculpt-brush',help='apply grab/inflate/crease/smooth strokes into a new .blend');q.add_argument('blend');q.add_argument('strokes');q.add_argument('output')
     q=s.add_parser('asset-rung',help='produce and record S0-S5 gate evidence');q.add_argument('directory');q.add_argument('asset_id');q.add_argument('rung');q.add_argument('--subject-graph',required=True);q.add_argument('--brief',help='S0 brief with metric height');q.add_argument('--bake-from',action='append',default=[],metavar='LOW=HIGH');q.add_argument('--bake-resolution',type=int,default=1024);q.add_argument('--blend');q.add_argument('--poses');q.add_argument('--detail',action='append',default=[]);q.add_argument('--resolution',type=int,default=768);q.add_argument('--samples',type=int,default=32,help='shaded render samples')
+    q=s.add_parser('garment-drape',help='sew, drape, verify and cache a pattern garment');q.add_argument('job')
+    q=s.add_parser('stylized-build',help='build voxels, bricks or grease-pencil lines into a new .blend');q.add_argument('spec');q.add_argument('output')
     q=s.add_parser('native-sculpt');q.add_argument('blend');q.add_argument('recipe')
     q=s.add_parser('sculpt');q.add_argument('recipe');q.add_argument('--editable-blend',action='store_true')
     q=s.add_parser('smoke');q.add_argument('--out',default='verification/visual_assets_render');q.add_argument('--cpu',action='store_true')
@@ -141,6 +143,9 @@ def main(argv=None):
     elif c=='base-fit':
         from visual_asset_engine.modeling.sculpt_pipeline import base_fit_host
         r=base_fit_host.fit_base(a.blend,a.spec,a.output)
+    elif c in ('garment-drape','stylized-build'):
+        from visual_asset_engine.modeling import stylized_host
+        r=stylized_host.drape(a.job) if c=='garment-drape' else stylized_host.stylized(a.spec,a.output)
     elif c=='native-sculpt':
         from visual_asset_engine.modeling.native_host import author
         r=author(a.blend,a.recipe)

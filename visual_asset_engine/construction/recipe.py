@@ -13,16 +13,17 @@ def compile_recipe(root,d):
     fields(d,('schema','materials','components','cameras','relations'),('lights','timeline','rigs','scope'),'scene');require(d['schema']=='craft-scene/1','Unknown scene schema')
     require(isinstance(d['materials'],dict) and 0<len(d['materials'])<=256,'Invalid material palette');inputs=set()
     for k,m in d['materials'].items():
-        ident(k);fields(m,('color',),('roughness','metallic','transmission','coat','variation','bump','scale','emission','image'),'material');vec(m['color'],3,0,1)
+        ident(k);fields(m,('color',),('roughness','metallic','transmission','coat','variation','bump','scale','emission','image','style'),'material');vec(m['color'],3,0,1)
         for p in ('roughness','metallic','transmission','coat','variation','bump'):num(m.get(p,0),0,1)
         num(m.get('scale',8),.01,10000)
         if 'emission' in m:vec(m['emission'],4,0,100);require(max(m['emission'][:3])<=1,'Emission RGB outside 0..1')
+        from .hero import validate_style;validate_style(m)
         if 'image' in m:inputs.add(m['image']);file(root,m['image'])
     cap=decl.component_cap(d);comps=rows(d['components'],'components',cap);require(comps,'No components');out=[];seen=set();logical={};materials=d['materials'];edited={};compiled_rigs=[]
     common=('position','rotation','material','group','stage','bevel','smooth','parent','stage_rung','geometry_role','organic_group')
     extra={'box':('size',),'sphere':('radius','scale'),'cylinder':('radius','depth','segments'),'lathe':('profile','segments'),'profile':('points','depth'),'tube':('points','radius'),'mesh':('vertices','faces','foundation','foundation_source','foundation_part','foundation_metres_per_stud','surface_fit','surface_body'),'wall':('start','end','height','thickness','base','openings','uv_projection','uv_scale'),'text':('body','size','depth','font','align'),'panel':('size','states'),'custom':('script','objects'),'instance':('of',),'donor':('path','parts','fit','finish','native'),'span':('anchors','section','embed'),'fabrication':('recipe','metres_per_stud'),'metaball':('balls','resolution','threshold'),'curve':('points','radii','bevel_resolution')}
     for k,c in comps.items():
-        kind=c.get('kind');require(kind in KINDS,f'{k}: unknown kind');surfacing=('modifiers','uv_projection','uv_scale') if kind in SURFACED else ();corner=('uvs','corner_uvs') if kind=='mesh' else ();fields(c,('id','kind','group'),common+extra[kind]+surfacing+corner,k);ident(c['group']);require(c.get('stage','structure') in STAGES,'Unknown component stage')
+        kind=c.get('kind');require(kind in KINDS,f'{k}: unknown kind');surfacing=('modifiers','uv_projection','uv_scale','hardsurface','tier') if kind in SURFACED else ();corner=('uvs','corner_uvs') if kind=='mesh' else ();fields(c,('id','kind','group'),common+extra[kind]+surfacing+corner,k);ident(c['group']);require(c.get('stage','structure') in STAGES,'Unknown component stage')
         require(c.get('parent') is None or c['parent'] in seen,'Parent must precede child');
         if c.get('parent'):require(STAGES.index(comps[c['parent']].get('stage','structure'))<=STAGES.index(c.get('stage','structure')),'Parent stage must precede child')
         vec(c.get('position',[0,0,0]));vec(c.get('rotation',[0,0,0]),3,-3600,3600);num(c.get('bevel',0),0,10)
@@ -33,6 +34,7 @@ def compile_recipe(root,d):
         require(c.get('geometry_role') is None or c['geometry_role'] in decl.GEOMETRY_ROLES,f'{k}: unknown geometry_role')
         if 'organic_group' in c:ident(c['organic_group'])
         require(kind not in ('custom','fabrication','donor','wall') or not set(c)&{'geometry_role','organic_group'},f'{k}: {kind} geometry sets studio_geometry_role/studio_organic_group on its own objects')
+        from .hero import validate_component;validate_component(c)
         if 'modifiers' in c:
             decl.validate_modifiers(c['modifiers'])
             textured=c.get('material') in materials and 'image' in materials[c['material']]
