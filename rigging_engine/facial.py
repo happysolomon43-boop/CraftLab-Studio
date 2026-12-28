@@ -70,8 +70,6 @@ BONES = {
     'AU27': ('jaw', ('jawOpen',), {'DEF_jaw': ('x', 24.0)}),
     'AU43': ('lids', ('eyeBlink*',), {'DEF_eyelid_upper.*': ('x', 30.0), 'DEF_eyelid_lower.*': ('x', -8.0)}),
     'AU45': ('lids', ('eyeBlink*',), {'DEF_eyelid_upper.*': ('x', 30.0), 'DEF_eyelid_lower.*': ('x', -8.0)}),
-    'tongue_out': ('tongue', ('tongueOut',), {'DEF_tongue_01': ('x', 8.0), 'DEF_tongue_02': ('x', 14.0),
-                                              'DEF_tongue_03': ('x', 18.0)}),
     'tongue_tip': ('tongue', (), {'DEF_tongue_02': ('x', -10.0), 'DEF_tongue_03': ('x', -28.0)}),
 }
 BONE_LIMITS = {'DEF_jaw': (0.0, 30.0)}

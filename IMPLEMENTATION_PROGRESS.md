@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P08.1` — FACS and performance core (`rigging_engine/facial.py`)
-- **Next Active:** `P08.1` — anatomical face builders, rig authoring and `verify_face_anatomy()`
-- **Active Sub-Step:** face geometry (`character_craft.py`)
+- **Last Completed:** `P08.1` — anatomical 3D face geometry, rig, FACS routing and `verify_face_anatomy()` (live Blender `5.3.1`)
+- **Next Active:** `P08.1` — grooming (`groom-spec/v1`: curves, locks, cards, `verify_groom_binding()`)
+- **Active Sub-Step:** groom builders in `character_craft`
 - **Open Blockers:** none (Blender `5.3.1` installed at `/usr/local/bin/blender`, `verify doctor --offline-core --json` `ok:true`, 10/10 core deps + `ffmpeg 6.1.1`). Note: Path B real-footage accuracy benchmark, legacy stud-set avatar render, and P08 multi-view `delight()` remain honestly scoped out.
 - **Last Updated (UTC):** 2026-12-28
 
@@ -88,3 +88,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
   - `Showrunner_Protocol.md`: `1,460L`, `240,064` B, SHA-256 `8dfb95cb8d9ead12fa9bb3afe0644ef3826d39d3a5e2b51e0acec75a46cb2318`
   - `CINEMATIC_ATELIER.md`: `577L`, `71,221` B, SHA-256 `25411861a87d26fa239e30d3a6b03efff80eca53a7ab137159969b5586080e38`
   - `director_engine/creative/model_contract.md`: `311L`, `39,181` B, SHA-256 `53868e1160607768f26b736d7434b5b32006fedbf65cd4f7c1fa58d9038da615`
+| 2026-12-28 | `P08` | Anatomical faces: `face_geometry.py` (orbits with 16 lid loops, thick lids, welded mouth, eyes, teeth, tongue) and `character_craft.py` (`face-rig-spec/v1`, materials, rig, gaze drivers, `verify_face_anatomy()`, `verify_facs_controls()`, catchlight); tongue-out bone routing; thin-lid scatter fix | `visual_asset_engine/modeling/{face_geometry,character_craft}.py`, `rigging_engine/facial.py`, `tests/assets/test_character_craft_{faces,live}.py` | `test_character_craft_{live,faces,performance}` + `tests_characters.test_face_mode_gate` `38/38` OK with `bpy` `5.3.1`; audit all checks passed; buried-eye negative control fails as required; Cycles CPU review render inspected | Baseline suites not run (user instruction). No ears or brows on the analytic head yet |
