@@ -19,7 +19,7 @@ def content_fingerprint(reports):
 
 
 def _recipe(spec,physical):
-    fields(spec,('schema','resources','artworks')+ (('asset','logical_id','revision','license','author','source','category','surfaces','components') if physical else ()), ('displays','attachment','programs','assembly','art_direction','information','interaction','mechanisms','derivation','mechanism_system') if physical else (),label='fabrication recipe')
+    fields(spec,('schema','resources','artworks')+ (('asset','logical_id','revision','license','author','source','category','surfaces','components') if physical else ()), ('displays','attachment','programs','assembly','art_direction','information','interaction','mechanisms','derivation','mechanism_system','prop_tier') if physical else (),label='fabrication recipe')
     require(spec['schema']==SCHEMA,'Unsupported fabrication schema');rs=spec['resources'];art=spec['artworks']
     require(isinstance(rs,dict) and len(rs)<=64,'Invalid resource map')
     for name,r in rs.items():identifier(name);resource_spec(r)
@@ -100,6 +100,9 @@ def _build(spec,blobs,stage):
     mesh=_mesh_normalized(stage/'fabrication_source.obj');mesh_hash=token(mesh)
     hashes={k:hashlib.sha256(v).hexdigest() for k,v in blobs.items()}
     e={'schema':SCHEMA,'asset':spec['asset'],'recipe_sha256':digest(stage/'fabrication_recipe.json'),'source_sha256':digest(stage/'fabrication_source.obj'),'resource_hashes':hashes,'resource_archive_sha256':digest(stage/'fabrication_inputs.zip'),'mesh_sha256':mesh_hash,'atlas_size':list(texture.size),'atlas_pixel_sha256':hashlib.sha256(texture.convert('RGBA').tobytes()).hexdigest(),'surfaces':surfaces,'tiles':positions,'face_surfaces':face_surfaces,'mappings':maps,'artworks':reports,'content_sha256':content_fingerprint(reports)}
+    if 'prop_tier' in authored:
+        from .prop_tiers import gate_recipe
+        e['prop_tier']=gate_recipe(authored,len(mesh['faces']),list(texture.size),positions)
     if displays:e['displays']=build_atlases(stage,displays,surfaces,art,texture,positions,reports,programs=set(schedules))
     if schedules:e['functional_tracks']=schedules
     if streams:
@@ -186,6 +189,10 @@ def validate_publication(d,m):
         x,y,a,b=e['tiles'][s]
         for v in f:
             u,t=mesh['uvs'][v];require(x/w-1e-8<=u<=(x+a)/w+1e-8 and y/h-1e-8<=t<=(y+b)/h+1e-8,'Registered UV outside named surface')
+    if 'prop_tier' in authored:
+        from .prop_tiers import gate_recipe
+        require(e.get('prop_tier')==gate_recipe(authored,len(mesh['faces']),e['atlas_size'],e['tiles']),'Prop tier evidence changed')
+    else:require('prop_tier' not in e,'Unexpected prop tier evidence')
     require(set(e['artworks'])==set(spec['artworks']),'Artwork report mismatch')
     from .layout import expand
     for name,art in spec['artworks'].items():

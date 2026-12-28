@@ -335,3 +335,56 @@ def promotion_audit_log(
 ) -> list[dict[str, Any]]:
     """Evaluate a batch of assets and return an auditable promotion log."""
     return [evaluate_tier(a, breakdown, animatic_stats).to_dict() for a in assets]
+
+
+TIER_FIELDS = ("tier", "screen_weight", "min_cam_dist_m", "read_required")
+_CONTACT_KEYS = ("attachment", "interaction", "mechanisms", "mechanism_system")
+
+
+def gate_recipe(recipe: dict[str, Any], tri_count: int, atlas_size: Any, tiles: dict[str, Any]) -> dict[str, Any]:
+    """Promote a recipe's declared ``prop_tier`` from its content, then enforce that tier's budget.
+
+    A prop that can be held, touched or operated is promoted to hero, as is one that
+    must be read, so a low declared tier cannot dodge the hero budget. Raises
+    ``ValueError`` listing every violation; returns the record to store as evidence.
+    """
+    declared = recipe.get("prop_tier")
+    if not isinstance(declared, dict) or "tier" not in declared or set(declared) - set(TIER_FIELDS):
+        raise ValueError(f"prop_tier needs 'tier' and allows only {', '.join(TIER_FIELDS)}")
+    for key, low, high in (("screen_weight", 0.0, 1.0), ("min_cam_dist_m", 0.0, 1e6)):
+        value = declared.get(key, low)
+        if type(value) not in (int, float) or not low <= value <= high:
+            raise ValueError(f"prop_tier.{key} must be a number from {low:g} to {high:g}")
+    if type(declared.get("read_required", False)) is not bool:
+        raise ValueError("prop_tier.read_required must be true or false")
+    if not isinstance(declared["tier"], str) or not declared["tier"].strip():
+        raise ValueError("prop_tier.tier must name a tier")
+
+    asset = {
+        "asset_id": recipe["asset"],
+        "tier": declared["tier"],
+        "sw": declared.get("screen_weight", 0.0),
+        "read_required": declared.get("read_required", False),
+        "interactive": any(recipe.get(key) for key in _CONTACT_KEYS),
+    }
+    if "min_cam_dist_m" in declared:
+        asset["min_cam_dist_m"] = declared["min_cam_dist_m"]
+    decision = evaluate_tier(asset)
+
+    width, height = atlas_size
+    # Share of the atlas that authored surfaces occupy; tiles never overlap.
+    fill = min(1.0, sum(w * h for _, _, w, h in tiles.values()) / (width * height))
+    budget = enforce_tier_budget(decision.to_tier, tri_count, texture_size=max(width, height), uv_fill=fill)
+    if not budget["passed"]:
+        raise ValueError(
+            f"Prop tier budget failed ({decision.to_tier}, {decision.trigger_reason}): "
+            + "; ".join(budget["violations"])
+        )
+    return {
+        "declared": decision.from_tier,
+        "tier": decision.to_tier,
+        "reason": decision.trigger_reason,
+        "tri_count": tri_count,
+        "texture_size": max(width, height),
+        "atlas_fill": round(fill, 6),
+    }
