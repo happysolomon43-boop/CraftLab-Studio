@@ -39,7 +39,7 @@ class Conversions(unittest.TestCase):
                 C.kelvin_to_linear_rgb(bad)
 
     def test_this_package_is_a_leaf(self):
-        allowed = {'__future__', 'contextlib', 'math', 'pathlib', 'fnmatch', 'hashlib', 'json', 'dataclasses',
+        allowed = {'__future__', 'contextlib', 'tempfile', 'math', 'pathlib', 'fnmatch', 'hashlib', 'json', 'dataclasses',
                    'numpy', 'PIL', 'cv2', 'scipy', 'bpy', 'bmesh', 'mathutils', 'studio_core', 'look_engine'}
         for path in (ROOT / 'look_engine').glob('*.py'):
             for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):

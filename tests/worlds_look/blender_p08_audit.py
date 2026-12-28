@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from look_engine import color as C  # noqa: E402
 from look_engine import lighting as L  # noqa: E402
 from look_engine import materials as M  # noqa: E402
+from look_engine import styles as S  # noqa: E402
 
 RESULTS = []
 
@@ -361,7 +362,222 @@ def material_checks(out):
           len({json.dumps(M.TEXTILES[p], sort_keys=True) for p, _ in presets}) == 5)
 
 
-SECTIONS = {'color': color_checks, 'lights': light_checks, 'materials': material_checks}
+# ---- styles ------------------------------------------------------------------------------------
+def _uv_sphere(name, material, *, radius=1.0, segments=64):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=segments // 2, radius=radius)
+    ob = bpy.context.object
+    ob.name = name
+    bpy.ops.object.shade_smooth()
+    ob.data.materials.clear()
+    ob.data.materials.append(material)
+    return ob
+
+
+def _sun(scene, direction, power=3.14159):
+    data = bpy.data.lights.new('sun', 'SUN')
+    data.energy, data.angle = power, 0.0
+    ob = bpy.data.objects.new('sun', data)
+    scene.collection.objects.link(ob)
+    ob.location = [v * 5 for v in direction]
+    L.aim(ob, (0, 0, 0))
+    return ob
+
+
+def _band_share(image, mask, levels=4):
+    """How much of the masked area falls into its ``levels`` commonest flat tones."""
+    import numpy as np
+
+    tones = np.round(image[mask][:, :3] * 40).astype(int)
+    _, counts = np.unique(tones, axis=0, return_counts=True)
+    return float(np.sort(counts)[::-1][:levels].sum() / counts.sum())
+
+
+def _disc(size, fraction):
+    import numpy as np
+
+    y, x = np.mgrid[0:size, 0:size]
+    return (x - size / 2 + 0.5) ** 2 + (y - size / 2 + 0.5) ** 2 < (size / 2 * fraction) ** 2
+
+
+def _cel_checks(out):
+    key = (0.55, -0.7, 0.45)
+    for engine in ('CYCLES', 'BLENDER_EEVEE'):
+        scene = fresh(160, 160, 16)
+        scene.render.engine = engine
+        C.apply_color_management(scene, view_transform='Standard', look=None, allow_standard_2d=True)
+        material = S.build_cel_shader(bpy, 'cel', '#c8553d', key_direction=key)
+        _uv_sphere('ball', material)
+        _sun(scene, key)
+        camera(scene, (0, -5, 0), (0, 0, 0), ortho=2.4)
+        image = pixels(render(scene, out / f'cel_{engine.lower()}.png'))
+        share = _band_share(image, _disc(160, 0.75), levels=3)
+        check('styles', f'{engine} cel renders in three flat bands', share > 0.9, f'share={share:.3f}')
+        S.validate_temporal_stability(material)
+    check('styles', 'cel graph passes the deforming-actor validator', True)
+    hatched = S.build_cel_shader(bpy, 'hatched', '#c8553d', coordinates='rest', grain=0.3,
+                                 hatching={'scale': 8.0, 'strength': 0.5})
+    check('styles', 'rest_position hatching and grain pass the validator', not S.temporal_findings(hatched),
+          S.temporal_findings(hatched))
+    for socket in ('Window', 'Camera', 'Object'):
+        bad = S.build_cel_shader(bpy, f'bad_{socket}', '#888888', hatching={'scale': 8.0})
+        coords = bad.node_tree.nodes.new('ShaderNodeTexCoord')
+        mapping = next(n for n in bad.node_tree.nodes if n.bl_idname == 'ShaderNodeMapping')
+        bad.node_tree.links.new(coords.outputs[socket], mapping.inputs['Vector'])
+        check('styles', f'negative: {socket} coordinates are rejected',
+              raises(ValueError, S.validate_temporal_stability, bad))
+
+
+def _added_width(before, after):
+    """Pixels the hull adds to each side of the silhouette, counting anti-aliased coverage."""
+    rows = range(before.shape[0] // 2 - 8, before.shape[0] // 2 + 8)
+    return float(sum(after[r, :, 3].sum() - before[r, :, 3].sum() for r in rows) / (2 * len(rows)))
+
+
+def _rigged_contour_check(out):
+    """A skinned actor walks away by its bone while the object origin stays put."""
+    widths, areas, reach = {}, {}, {}
+    for label, depth in (('near', 0.0), ('far', 4.0)):
+        scene = fresh(320, 320, 16)
+        scene.render.film_transparent = True
+        C.apply_color_management(scene, view_transform='Standard', look=None, allow_standard_2d=True)
+        ball = _uv_sphere('ball', emissive('flat', (0.6, 0.5, 0.4)), segments=96)
+        rig_data = bpy.data.armatures.new('rig')
+        rig = bpy.data.objects.new('rig', rig_data)
+        scene.collection.objects.link(rig)
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode='EDIT')
+        bone = rig_data.edit_bones.new('DEF_hips')
+        bone.head, bone.tail = (0, 0, 0), (0, 0, 0.3)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        ball.vertex_groups.new(name='DEF_hips').add(range(len(ball.data.vertices)), 1.0, 'REPLACE')
+        ball.modifiers.new('skin', 'ARMATURE').object = rig
+        rig.pose.bones['DEF_hips'].location = (0, 0, -depth)      # bone -Z is world +Y: away from the camera
+        cam = camera(scene, (0, -4, 0), (0, 0, 0))
+        cam.data.lens = 50 * (4 + depth) / 4                       # same framing at both depths
+        bpy.context.view_layer.update()
+        before = pixels(render(scene, out / f'rigged_{label}_off.png'))
+        record = S.add_inverted_hull(bpy, ball, cam, resolution=(320, 320), width_px=2.5)
+        bpy.context.view_layer.update()
+        widths[label] = round(_added_width(before, pixels(render(scene, out / f'rigged_{label}.png'))), 3)
+        areas[label] = float(before[:, :, 3].sum())
+        solid = ball.evaluated_get(bpy.context.evaluated_depsgraph_get()).modifiers['studio_hull']
+        reach[label] = round(solid.thickness / record['thickness_per_metre'], 4)
+    check('styles', 'the hull driver reads the bone distance, not the still object origin',
+          reach == {'near': 4.0, 'far': 8.0} and abs(areas['far'] / areas['near'] - 1) < 0.08, (reach, areas))
+    check('styles', 'a skinned actor keeps its line width when its bones carry it away',
+          record['anchor'] == ['rig', 'DEF_hips'] and all(abs(w - 2.5) <= 0.4 for w in widths.values()),
+          (widths, record['anchor']))
+
+
+def _contour_checks(out):
+    import numpy as np
+
+    widths = {}
+    for label, distance in (('near', 4.0), ('far', 8.0)):
+        scene = fresh(320, 320, 16)
+        scene.render.film_transparent = True
+        C.apply_color_management(scene, view_transform='Standard', look=None, allow_standard_2d=True)
+        material = emissive('flat', (0.6, 0.5, 0.4))
+        ball = _uv_sphere('ball', material, segments=96)
+        cam = camera(scene, (0, -distance, 0), (0, 0, 0))
+        cam.data.lens = 50 * distance / 4.0          # same framing, so only the line width could change
+        before = pixels(render(scene, out / f'hull_{label}_off.png'))
+        record = S.add_inverted_hull(bpy, ball, cam, resolution=(320, 320), width_px=2.5)
+        bpy.context.view_layer.update()
+        after = pixels(render(scene, out / f'hull_{label}.png'))
+        widths[label] = round(_added_width(before, after), 3)
+        inner = _disc(320, 0.4)
+        drift = float(np.abs(after[inner][:, :3] - before[inner][:, :3]).max())
+        check('styles', f'{label} hull leaves the model face untouched', drift < 0.02, f'max={drift:.4f}')
+        thickness = ball.evaluated_get(bpy.context.evaluated_depsgraph_get()).modifiers['studio_hull'].thickness
+        check('styles', f'{label} hull thickness follows camera distance',
+              abs(thickness - distance * record['thickness_per_metre']) < 1e-6, f'{thickness:.5f} m')
+    check('styles', 'a 2.5 px contour adds 2.5 px at both camera distances',
+          all(abs(w - 2.5) <= 0.4 for w in widths.values()), widths)
+    _rigged_contour_check(out)
+
+    scene = fresh(200, 200, 8)
+    scene.render.engine = 'BLENDER_EEVEE'
+    C.apply_color_management(scene, view_transform='Standard', look=None, allow_standard_2d=True)
+    bpy.ops.mesh.primitive_cube_add(size=1.6)
+    cube = bpy.context.object
+    cube.data.materials.append(emissive('paper', (0.8, 0.8, 0.8)))
+    camera(scene, (3.2, -4.0, 2.6), (0, 0, 0))
+    S.add_line_art(bpy, scene, cube, radius_m=0.012)
+    image = pixels(render(scene, out / 'lineart_eevee.png'))
+    dark = int(((image[..., :3].sum(axis=2) < 0.25) & (image[..., 3] > 0.5)
+                & _disc(200, 0.95)).sum())
+    lit = int((image[..., :3].sum(axis=2) > 1.5).sum())
+    check('styles', 'Line Art draws contour and crease strokes over the cube', dark > 250 and lit > 2000,
+          f'dark={dark} lit={lit}')
+    check('styles', 'negative: soft crease thresholds are refused',
+          raises(ValueError, S.add_line_art, bpy, scene, cube, crease_deg=60))
+
+
+def _orbit_scene(scene, material, frames=24, size=192):
+    """A bending, stretched actor seen by an orbiting camera."""
+    scene.render.resolution_x = scene.render.resolution_y = size
+    scene.cycles.samples = 24
+    actor = _uv_sphere('actor', material, radius=0.8, segments=96)
+    actor.scale = (0.8, 0.8, 1.35)
+    bend = actor.modifiers.new('bend', 'SIMPLE_DEFORM')
+    bend.deform_method, bend.deform_axis = 'BEND', 'Y'
+    S.ensure_rest_position(actor)
+    cam = camera(scene, (0, -5, 0), (0, 0, 0))
+    scene.frame_start, scene.frame_end = 1, frames
+    for frame in range(1, frames + 1):
+        phase = (frame - 1) / (frames - 1)
+        bend.angle = math.radians(30) * math.sin(phase * math.pi)
+        bend.keyframe_insert('angle', frame=frame)
+        swing = math.radians(-12 + 24 * phase)
+        cam.location = (5 * math.sin(swing), -5 * math.cos(swing), 0.3)
+        L.aim(cam, (0, 0, 0))
+        cam.keyframe_insert('location', frame=frame)
+        cam.keyframe_insert('rotation_euler', frame=frame)
+    return scene, actor
+
+
+def _stability_checks(out):
+    frames = list(range(1, 25))
+    hatching = {'scale': 2.2, 'strength': 0.6, 'below': 2.0}
+    results = {}
+    for label in ('uv', 'window'):
+        scene = fresh()
+        material = S.build_cel_shader(bpy, 'cel', '#d08060', hatching=hatching, self_light=1.0,
+                                      key_direction=(0.5, -0.7, 0.5))
+        if label == 'window':                           # the mistake the invariant exists to stop
+            tree = material.node_tree
+            coords = tree.nodes.new('ShaderNodeTexCoord')
+            for mapping in [n for n in tree.nodes if n.bl_idname == 'ShaderNodeMapping']:
+                tree.links.new(coords.outputs['Window'], mapping.inputs['Vector'])
+                mapping.inputs['Scale'].default_value = (6.0, 6.0, 1.0)
+        scene, actor = _orbit_scene(scene, material)
+        beauty, vectors, masks = S.capture_stability_frames(bpy, scene, [actor], out / f'seq_{label}', frames=frames)
+        results[label] = S.verify_temporal_stability(beauty, vectors, masks)
+        _save_strip(beauty, out / f'stability_{label}.png')
+    good, bad = results['uv'], results['window']
+    check('styles', '24-frame orbit with a deforming actor stays stable on UV hatching', good.passed,
+          f'rms={good.luminance_rms} jitter={good.edge_jitter_px}px overlap={good.min_overlap_pixels}')
+    check('styles', 'negative: screen-space hatching fails the same measurement',
+          not bad.passed and bad.luminance_rms > 2 * good.luminance_rms, f'rms={bad.luminance_rms}')
+
+
+def _save_strip(frames, path):
+    import numpy as np
+    from PIL import Image
+
+    row = np.concatenate([frames[i] for i in (0, 6, 12, 18, 23)], axis=1)
+    Image.fromarray(np.round(C.linear_to_srgb(np.clip(row, 0, 1)) * 255).astype(np.uint8)).save(path)
+
+
+def style_checks(out):
+    _cel_checks(out)
+    _contour_checks(out)
+    _stability_checks(out)
+
+
+SECTIONS = {'color': color_checks, 'lights': light_checks, 'materials': material_checks,
+            'styles': style_checks}
 
 
 def main():
