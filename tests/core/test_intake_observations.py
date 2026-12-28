@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -638,6 +639,95 @@ class TestP03Hardening(unittest.TestCase):
             receipt["masks"][0]["sha256"] = sha
             with self.assertRaises(IntegrityError):
                 validate_sam2_receipt(receipt, root=Path(td) / "elsewhere")
+
+
+class TestP03Remaining(unittest.TestCase):
+    K = np.array([[700.0, 0, 320], [0, 700.0, 240], [0, 0, 1]])
+
+    def _views(self, folder: Path, shifts) -> None:
+        rng = np.random.default_rng(3)
+        pts = rng.uniform([-3, -2, 5], [3, 2, 11], (350, 3))
+        tiles = rng.integers(0, 255, (350, 7, 7), np.uint8)
+        for n, shift in enumerate(shifts):
+            img = np.full((480, 640), 128, np.uint8)
+            uv = (pts + [shift, 0, 0]) @ self.K.T
+            xy = (uv[:, :2] / uv[:, 2:]).round().astype(int)
+            for i in np.argsort(-pts[:, 2]):
+                x, y = xy[i]
+                if 15 < x < 625 and 15 < y < 465:
+                    img[y - 10:y + 11, x - 10:x + 11] = np.kron(tiles[i], np.ones((3, 3), np.uint8))
+            cv2.imwrite(str(folder / f"frame_{n:06d}.png"), img)
+
+    def test_colmap_runs_on_real_images(self) -> None:
+        from reference_engine.observations import run_colmap_optional
+
+        if importlib.util.find_spec("pycolmap") is None:
+            self.skipTest("pycolmap not installed")
+        with tempfile.TemporaryDirectory() as td:
+            images = Path(td) / "images"
+            images.mkdir()
+            self._views(images, (0.0, -0.3, -0.6, -0.9, -1.2))
+            result = run_colmap_optional(images, Path(td) / "out")
+        self.assertEqual(result["status"], "ok", result.get("reason"))
+        centres = np.array([c["extrinsics_c2w"] for c in result["cameras"]])[:, :3, 3]
+        self.assertGreaterEqual(len(centres), 3)
+        spread = np.linalg.svd(centres - centres.mean(axis=0), compute_uv=False)
+        np.testing.assert_array_less(spread[1:], 0.05 * spread[0])      # the true path is a straight line
+
+    def test_moving_actor_landmark_and_metric_scale(self) -> None:
+        from reference_engine.observations import triangulate_actor_landmarks
+
+        intr = {"fx": 700.0, "fy": 700.0, "cx": 320.0, "cy": 240.0}
+        poses = np.tile(np.eye(4), (3, 1, 1))
+        poses[:, :3, 3] = [[0, 0, 6], [0.8, 0.1, 6.5], [-0.6, -0.2, 5.5]]
+        local = np.array([0.2, -0.1, 0.3, 1.0])
+        uv = (poses @ local)[:, :3] @ self.K.T
+        uv = uv[:, :2] / uv[:, 2:]
+        cameras = [{"frame_idx": i, "intrinsics": intr, "extrinsics_c2w": np.eye(4).tolist()} for i in range(3)]
+        rows = [{"frame_idx": i, "uv": uv[i].tolist(), "local_to_world": poses[i].tolist()} for i in range(3)]
+        track = triangulate_actor_landmarks(cameras, {"nose": rows})[0]
+        np.testing.assert_allclose(track["point_local"], local[:3], atol=1e-5)
+
+    def test_baseline_sets_metres(self) -> None:
+        from reference_engine.intake import analyze_still
+        from reference_engine.observations import build_observation_set
+
+        cams = []
+        for n, x in enumerate((0.0, 1.0)):
+            pose = np.eye(4)
+            pose[0, 3] = x
+            cams.append({"id": f"CAM_DIAG_0{n}", "kind": "diagnostic", "locked": True, "epistemic_tag": "inferred",
+                         "intrinsics": {"fx": 1.0, "fy": 1.0, "cx": 0.0, "cy": 0.0},
+                         "extrinsics_c2w": pose.tolist()})
+        with tempfile.TemporaryDirectory() as td:
+            Image.new("RGB", (64, 48)).save(Path(td) / "s.png")
+            analyze_still(Path(td) / "s.png", Path(td) / "intake")
+            doc = build_observation_set(td, cameras=cams, baseline_m=2.5, write_file=False)
+        np.testing.assert_allclose(np.array(doc["cameras"][1]["extrinsics_c2w"])[:3, 3], [2.5, 0, 0])
+
+    def test_mediapipe_backend_maps_pixels(self) -> None:
+        from unittest.mock import MagicMock
+        from enum import IntEnum
+        from reference_engine.perf_capture import capture_performance
+
+        mp = MagicMock()
+        vision = mp.tasks.python.vision
+        vision.PoseLandmark = IntEnum("PoseLandmark", {"NOSE": 0})
+        detector = vision.PoseLandmarker.create_from_options.return_value.__enter__.return_value
+        detector.detect_for_video.return_value.pose_landmarks = [[MagicMock(x=0.5, y=0.25, visibility=0.9)]]
+        modules = {"mediapipe": mp, "mediapipe.tasks": mp.tasks, "mediapipe.tasks.python": mp.tasks.python}
+        mp.tasks.python.vision = vision
+        clip = ROOT / "fixtures" / "vfr_clip.mp4"
+        with tempfile.TemporaryDirectory() as td, patch.dict(sys.modules, modules), \
+                patch("importlib.util.find_spec", return_value=object()):
+            model = Path(td) / "pose.task"
+            model.write_bytes(b"x")
+            doc = capture_performance(str(clip), "actor", ["nose"], model_path=str(model))
+        video = cv2.VideoCapture(str(clip))
+        size = np.array([video.get(cv2.CAP_PROP_FRAME_WIDTH), video.get(cv2.CAP_PROP_FRAME_HEIGHT)])
+        video.release()
+        got = np.array([f["keypoints"]["nose"][:2] for f in doc["frames"]])
+        np.testing.assert_allclose(got, np.tile(size * [0.5, 0.25], (len(got), 1)))
 
 
 if __name__ == "__main__":

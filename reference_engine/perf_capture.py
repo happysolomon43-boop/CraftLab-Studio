@@ -11,6 +11,7 @@ human pose estimators or GPU weights.
 from __future__ import annotations
 
 import copy
+import functools
 import importlib.util
 import math
 from pathlib import Path
@@ -170,6 +171,45 @@ def fill_occluded_spans(doc: dict[str, Any], *, max_gap_frames: int = 8) -> dict
     return validate_perf_capture(parsed)
 
 
+def mediapipe_pose_backend(source: str, subject_id: str, keypoint_names: list[str], *,
+                           model_path: str) -> dict[str, Any]:
+    """Human pose capture with a local MediaPipe ``.task`` model. Non-humans need their own backend_fn."""
+    import cv2
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions, vision
+
+    index = {point.name.lower(): int(point) for point in vision.PoseLandmark}
+    unknown = sorted(set(keypoint_names) - set(index))
+    if unknown:
+        raise SchemaError(f"MediaPipe pose has no keypoints named {unknown}")
+    options = vision.PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(model_path)),
+                                           running_mode=vision.RunningMode.VIDEO)
+    video = cv2.VideoCapture(str(source))
+    frames, frame_idx, last_ms = [], 0, -1
+    try:
+        with vision.PoseLandmarker.create_from_options(options) as detector:
+            while True:
+                stamp = video.get(cv2.CAP_PROP_POS_MSEC)
+                ok, bgr = video.read()
+                if not ok:
+                    break
+                last_ms = max(last_ms + 1, round(stamp))       # MediaPipe needs increasing milliseconds
+                height, width = bgr.shape[:2]
+                image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+                found = detector.detect_for_video(image, last_ms).pose_landmarks
+                points = {}
+                if found:
+                    for name in keypoint_names:
+                        lm = found[0][index[name]]
+                        points[name] = [lm.x * width, lm.y * height, None,
+                                        min(1.0, max(0.0, float(lm.visibility))), EpistemicTag.INFERRED.value]
+                frames.append({"frame_idx": frame_idx, "pts_num": last_ms, "pts_den": 1000, "keypoints": points})
+                frame_idx += 1
+    finally:
+        video.release()
+    return {"frames": frames}
+
+
 def capture_performance(
     source: str | Path,
     subject_id: str,
@@ -182,6 +222,9 @@ def capture_performance(
     """Run optional performance capture or skip cleanly when backend weights are absent."""
     if not keypoint_names:
         raise SchemaError("keypoint_names must be non-empty")
+    if (backend_fn is None and model_path and str(model_path).endswith(".task") and Path(model_path).is_file()
+            and importlib.util.find_spec("mediapipe") is not None):
+        backend_fn = functools.partial(mediapipe_pose_backend, model_path=model_path)
     if backend_fn is not None:
         raw = backend_fn(str(source), subject_id, list(keypoint_names))
         if isinstance(raw, dict):
@@ -195,7 +238,7 @@ def capture_performance(
             "schema": PERF_CAPTURE_SCHEMA,
             "status": "skipped",
             "reason": "perf_capture_unavailable",
-            "capability": "deferred",
+            "capability": "needs a MediaPipe .task model_path (humans) or backend_fn",
             "subject_id": str(subject_id),
             "keypoint_names": list(keypoint_names),
             "bone_graph": [list(e) for e in (bone_graph or [])],
@@ -205,7 +248,7 @@ def capture_performance(
         "schema": PERF_CAPTURE_SCHEMA,
         "status": "skipped",
         "reason": "perf_capture_weights_not_configured",
-        "capability": "deferred",  # no built-in detector: supply backend_fn
+        "capability": "needs a MediaPipe .task model_path (humans) or backend_fn",
         "subject_id": str(subject_id),
         "keypoint_names": list(keypoint_names),
         "bone_graph": [list(e) for e in (bone_graph or [])],

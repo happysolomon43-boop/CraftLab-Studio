@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-import shutil
+import tempfile
 from typing import Any
 
 import cv2
@@ -421,15 +421,61 @@ def pose_conditioned_triangulation(
 
 
 def run_colmap_optional(images_dir: Path | str, out_dir: Path | str) -> dict[str, Any]:
-    """Optional COLMAP SfM hook; skips cleanly when colmap/pycolmap is absent."""
-    if shutil.which("colmap") is None:
+    """Sparse SfM through PyCOLMAP on one shared camera; skips cleanly when it is not installed."""
+    try:
+        import pycolmap
+    except ImportError:
         return {"status": "skipped", "reason": "colmap_unavailable"}
-    return {
-        "status": "skipped",
-        "reason": "colmap_execution_not_implemented",
-        "images_dir": str(images_dir),
-        "out_dir": str(out_dir),
-    }
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.TemporaryDirectory(dir=out) as tmp:
+            database = str(Path(tmp) / "database.db")
+            pycolmap.extract_features(database, str(images_dir), camera_mode=pycolmap.CameraMode.SINGLE)
+            pycolmap.match_exhaustive(database)
+            maps = pycolmap.incremental_mapping(database, str(images_dir), str(Path(tmp) / "sparse"))
+    except Exception as exc:
+        return {"status": "error", "reason": f"{type(exc).__name__}: {exc}"}
+    if not maps:
+        return {"status": "error", "reason": "no_reconstruction"}
+    best = max(maps.values(), key=lambda r: r.num_reg_images())
+    cameras = []
+    for n, image in enumerate(sorted((i for i in best.images.values() if i.has_pose), key=lambda i: i.name)):
+        cam = best.cameras[image.camera_id]
+        pose = image.cam_from_world()
+        rot, t = np.asarray(pose.rotation.matrix()), np.asarray(pose.translation)
+        c2w = np.eye(4)
+        c2w[:3, :3], c2w[:3, 3] = rot.T, -rot.T @ t
+        cameras.append({
+            "id": f"{DIAG_CAMERA_PREFIX}{n:02d}", "kind": "diagnostic", "locked": True,
+            "calibration_method": "colmap", "image": image.name, "extrinsics_c2w": c2w.tolist(),
+            "intrinsics": {"fx": float(cam.focal_length_x), "fy": float(cam.focal_length_y),
+                           "cx": float(cam.principal_point_x), "cy": float(cam.principal_point_y),
+                           "width": int(cam.width), "height": int(cam.height)},
+            "translation_scale": "arbitrary", "epistemic_tag": EpistemicTag.INFERRED.value,
+        })
+    return {"status": "ok", "cameras": cameras, "points": len(best.points3D)}
+
+
+def triangulate_actor_landmarks(cameras: list[dict[str, Any]], landmarks: dict[str, Any]) -> list[dict[str, Any]]:
+    """Locate fixed body-local landmarks on a moving actor.
+
+    ``landmarks`` maps an id to rows of ``{frame_idx, uv, local_to_world}``. The actor poses
+    must use the same world frame and scale as the cameras.
+    """
+    by_frame = {c["frame_idx"]: c for c in cameras if "frame_idx" in c and c.get("extrinsics_c2w") is not None}
+    tracks = []
+    for name, rows in landmarks.items():
+        used = [r for r in rows if r["frame_idx"] in by_frame]
+        if len(used) < 2:
+            raise SchemaError(f"Landmark {name!r} needs observations in at least 2 solved camera frames")
+        projections = [intrinsics_matrix(by_frame[r["frame_idx"]]["intrinsics"])
+                       @ np.linalg.inv(np.asarray(by_frame[r["frame_idx"]]["extrinsics_c2w"]))[:3] for r in used]
+        point, error = pose_conditioned_triangulation(
+            [np.asarray(r["uv"], float) for r in used], projections, [r["local_to_world"] for r in used])
+        tracks.append({"id": name, "frames": [r["frame_idx"] for r in used], "point_local": point.tolist(),
+                       "reproj_error_px": round(error, 5), "epistemic_tag": EpistemicTag.INFERRED.value})
+    return tracks
 
 
 def match_correspondences(image0: Path, image1: Path, *, max_matches: int = 600) -> tuple[np.ndarray, np.ndarray]:
@@ -657,6 +703,9 @@ def build_observation_set(
     tracks: list[dict[str, Any]] | None = None,
     perf_capture_ref: str | None = None,
     write_file: bool = True,
+    use_colmap: bool = False,
+    baseline_m: float | None = None,
+    landmarks: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble and validate an observation-set/v1 bundle from a project's intake outputs."""
     proj = Path(project_dir).resolve()
@@ -705,6 +754,32 @@ def build_observation_set(
                     for cam, k in zip(cam_list, solved["frame_pair"]):
                         cam["frame_idx"] = int(manifest["frames"][k]["frame_idx"])
                         cam["translation_scale"] = "arbitrary"
+
+    if use_colmap and cameras is None:
+        by_name = {Path(str(f["path"])).name: f for f in manifest["frames"]}
+        with tempfile.TemporaryDirectory() as work:
+            images = Path(work) / "images"
+            images.mkdir()
+            for name, f in by_name.items():
+                (images / name).write_bytes(_resolve_artifact(proj, str(f["path"])).read_bytes())
+            result = run_colmap_optional(images, Path(work) / "out")
+        if result["status"] != "ok" or len(result["cameras"]) < 2:
+            raise IntegrityError(f"COLMAP was requested but failed: {result.get('reason', 'fewer than 2 cameras')}")
+        cam_list = result["cameras"]
+        for cam in cam_list:
+            cam["frame_idx"] = int(by_name[cam.pop("image")]["frame_idx"])
+
+    if baseline_m is not None:
+        solved = [c for c in cam_list if c.get("extrinsics_c2w") is not None]
+        if len(solved) < 2 or not baseline_m > 0:
+            raise SchemaError("baseline_m must be positive and needs two solved cameras")
+        poses = np.array([c["extrinsics_c2w"] for c in solved])
+        scale = baseline_m / np.linalg.norm(poses[1, :3, 3] - poses[0, :3, 3])
+        poses[:, :3, 3] = poses[0, :3, 3] + (poses[:, :3, 3] - poses[0, :3, 3]) * scale
+        for cam, pose in zip(solved, poses):
+            cam["extrinsics_c2w"], cam["translation_scale"] = pose.tolist(), "metres"
+    if landmarks:
+        tracks = [*(tracks or []), *triangulate_actor_landmarks(cam_list, landmarks)]
 
     doc = {
         "schema": OBSERVATION_SCHEMA,
@@ -766,6 +841,7 @@ __all__ = [
     "run_colmap_optional",
     "match_correspondences",
     "solve_cameras_from_frames",
+    "triangulate_actor_landmarks",
     "assert_diagnostic_cameras_isolated",
     "validate_observation_set",
     "export_diag_cameras",

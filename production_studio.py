@@ -264,6 +264,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--end", type=int)
     p = isub.add_parser("observe", help="Build or load validated observation-set/v1 bundle for a project.")
     p.add_argument("project")
+    p.add_argument("--colmap", action="store_true", help="Solve cameras with PyCOLMAP.")
+    p.add_argument("--baseline-m", type=float, help="Real distance between the first two cameras, to set scale.")
+    p.add_argument("--landmarks", help="JSON of moving-actor landmarks to triangulate.")
 
     # 3. plan
     vpl = sub.add_parser("plan", help="Plan initialization, validation, beats, shots, disk budget.")
@@ -572,7 +575,8 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             d = _resolve_project(args.project)
             obs_path = d / "intake" / "observation_set.json"
             if (d / "intake" / "intake_manifest.json").is_file() or (d / "reference.json").is_file():
-                doc = build_observation_set(d, write_file=True)
+                doc = build_observation_set(d, write_file=True, use_colmap=args.colmap, baseline_m=args.baseline_m,
+                                            landmarks=read_json_strict(args.landmarks) if args.landmarks else None)
                 return True, validate_observation_set(doc, root=d), warnings
             if obs_path.is_file():
                 return True, validate_observation_set(read_json_strict(obs_path), root=d), warnings
@@ -917,7 +921,12 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                     iou = mask4_iou(m, m)["iou"]
                     perf = capture_performance(str(still_p), "prop_01", ["base", "tip"])
                     obs = build_observation_set(tp, write_file=True)
-                    validate_observation_set(obs)
+                    validate_observation_set(obs, root=tp)
+                    from reference_engine.intake import analyze as video_intake
+
+                    proj = video_intake(ROOT / "fixtures" / "vfr_clip.mp4", "smoke_video", project_root=tp)
+                    video_obs = build_observation_set(proj)
+                    validate_observation_set(video_obs, root=proj)
                 elapsed = round(time.monotonic() - t0, 4)
                 return (
                     True,
@@ -928,6 +937,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                         "mask4_self_iou": iou,
                         "perf_capture_status": perf.get("status"),
                         "observation_schema": obs["schema"],
+                        "video_frames_validated": len(video_obs["frames"]),
                         "diag_cameras": [c["id"] for c in obs["cameras"]],
                     },
                     warnings,
