@@ -226,7 +226,7 @@ def main(argv=None):
     p=s.add_parser('liquid',help='Simulate particle liquid and publish changing-topology mesh sequence');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('impact-break',help='Trigger prepartitioned block breakup at a qualifying floor impact');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('apply-simulation',help='Attach registered simulation cache range to a native beat');p.add_argument('name');p.add_argument('beat',type=int);p.add_argument('spec',help='JSON cache placement including optional source start_frame and material')
-    p=s.add_parser('measure-rig',help='Measure registered articulated mesh bounds with Blender');p.add_argument('asset');p.add_argument('output');p.add_argument('--head-bone',required=True);p.add_argument('--fps',type=str,default=None,help='Rational FPS (e.g. 24, 24000/1001) or project_snapshot active_fps');p.add_argument('--anchor',action='append',default=[],help='NAME:BONE:head or NAME:BONE:tail')
+    p=s.add_parser('measure-rig',help='Measure registered articulated mesh bounds with Blender');p.add_argument('asset');p.add_argument('output');p.add_argument('--head-bone');p.add_argument('--primary-root',help='Framing bone for headless rigs');p.add_argument('--extremity',action='append',default=[],help='Extremity bone to sample');p.add_argument('--fps',type=str,default=None,help='Rational FPS (e.g. 24, 24000/1001) or project_snapshot active_fps');p.add_argument('--anchor',action='append',default=[],help='NAME:BONE:head|tail or NAME:BONE:socket[:16 numbers]')
     p=s.add_parser('fit-garment-sequence',help='Fit sampled garment poses against closed animated body meshes and publish native cache');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('articulated-contact',help='Solve authored timed world-space hand and foot targets and retarget skeletal action');p.add_argument('landmarks');p.add_argument('contacts');p.add_argument('rig');p.add_argument('output');p.add_argument('report')
     p=s.add_parser('expressive-stem',help='Apply explicit expressive prosody while retaining speech sample clock');p.add_argument('audio');p.add_argument('recipe');p.add_argument('output');p.add_argument('report')
@@ -673,7 +673,7 @@ def main(argv=None):
         if fps_raw is None: raise ValueError('Specify --fps explicitly (or run inside a project with project_snapshot.json)')
         fps_val=parse_fps(fps_raw)
         out=Path(x.output).resolve();out.parent.mkdir(parents=True,exist_ok=True)
-        run_managed(ROOT/'rigging_engine/blender_bounds.py', [x.asset, x.head_bone, fps_val.to_float(), out, *x.anchor], project_dir=out.parent, job_id='measure_rig', executable=settings.blender_exe(), cwd=ROOT);result=read(out)
+        run_managed(ROOT/'rigging_engine/blender_bounds.py', [x.asset, x.head_bone or '-', fps_val.as_str(), out, *x.anchor, *(['--primary-root', x.primary_root] if x.primary_root else []), *(v for n in x.extremity for v in ('--extremity', n))], project_dir=out.parent, job_id='measure_rig', executable=settings.blender_exe(), cwd=ROOT);result=read(out)
     print(json.dumps(result,indent=2,ensure_ascii=False));return 0
 
 

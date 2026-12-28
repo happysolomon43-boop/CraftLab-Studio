@@ -577,6 +577,68 @@ def quaternion(M: Any) -> list[float]:
     return [x / n for x in q]
 
 
+# Quaternions are [w, x, y, z] (Blender order) throughout the studio.
+QUAT_IDENTITY = (1.0, 0.0, 0.0, 0.0)
+
+
+def quat_normalize(q: Any) -> list[float]:
+    w, x, y, z = (float(c) for c in q)
+    n = math.sqrt(w * w + x * x + y * y + z * z)
+    need(math.isfinite(n) and n > 1e-12, "quaternion: zero or nonfinite")
+    return [w / n, x / n, y / n, z / n]
+
+
+def quat_mul(a: Any, b: Any) -> list[float]:
+    """Hamilton product: applying the result rotates by ``b`` first, then ``a``."""
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return [aw * bw - ax * bx - ay * by - az * bz,
+            aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw]
+
+
+def quat_conj(q: Any) -> list[float]:
+    return [q[0], -q[1], -q[2], -q[3]]
+
+
+def quat_dot(a: Any, b: Any) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+def quat_slerp(a: Any, b: Any, t: float) -> list[float]:
+    """Shortest-arc interpolation; ``b`` is flipped into ``a``'s hemisphere first."""
+    a, b = quat_normalize(a), quat_normalize(b)
+    d = quat_dot(a, b)
+    if d < 0:
+        b, d = [-c for c in b], -d
+    if d > 0.9995:
+        return quat_normalize([x + (y - x) * t for x, y in zip(a, b)])
+    theta = math.acos(min(1.0, d))
+    s = math.sin(theta)
+    u, v = math.sin((1 - t) * theta) / s, math.sin(t * theta) / s
+    return quat_normalize([u * x + v * y for x, y in zip(a, b)])
+
+
+def quat_matrix(q: Any) -> list[list[float]]:
+    w, x, y, z = quat_normalize(q)
+    return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+
+def quat_rotate(q: Any, v: Any) -> list[float]:
+    M = quat_matrix(q)
+    return [sum(M[i][j] * v[j] for j in range(3)) for i in range(3)]
+
+
+def quat_axis_angle(axis: Any, angle: float) -> list[float]:
+    """Rotation of ``angle`` radians about ``axis``."""
+    x, y, z = _unit3(axis, "rotation axis")
+    s = math.sin(angle / 2)
+    return [math.cos(angle / 2), x * s, y * s, z * s]
+
+
 def xzy(M: Any) -> list[float]:
     """XZY Euler angles in degrees, returned as ``[x, y, z]``."""
     z = math.asin(max(-1.0, min(1.0, float(M[1][0]))))

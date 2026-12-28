@@ -316,8 +316,9 @@ def install(bpy,scene,rigs,data,report=None,**context):
                     if key!=sk.reference_key:key.value=0
             if o.parent is None:o.parent=anchor
         from .action_application import apply,verify_root_motion
-        apply(arm,doc,data['fps'])
-        root_proof=verify_root_motion(bpy,scene,arm,doc,data['fps'])
+        rate=float(parse_fps(data['fps']).as_fraction())
+        apply(arm,doc,rate)
+        root_proof=verify_root_motion(bpy,scene,arm,doc,rate)
         if root_proof is not None:measured['root_motion']=root_proof
         for track in doc.get('shape_tracks',[]):
             matches=[o for o in objects if o.type=='MESH' and (o.get('studio_rebind_part')==track['object'] if 'rebind_receipt.json' in m['files'] and o.get('studio_rebind_part') else (o.name==track['object'] or o.name.rsplit('.',1)[0]==track['object']))]
@@ -326,7 +327,7 @@ def install(bpy,scene,rigs,data,report=None,**context):
             if key is None or key==keys.reference_key:raise ValueError('Facial shape key not found')
             if keys.animation_data and keys.animation_data.drivers:raise ValueError('Remove source shape-key drivers')
             for t,value in track['keys']:
-                key.value=value;key.keyframe_insert('value',frame=1+t*data['fps'])
+                key.value=value;key.keyframe_insert('value',frame=1+t*rate)
         if cache:
             # Cache tracks are integer-frame shape interpolation, not facial easing.
             target=next(o for o in objects if o.get('studio_rebind_part')==cache['garment']);action=target.data.shape_keys.animation_data.action

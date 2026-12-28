@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P09.1` `rig-profile/v1` schema, 7 presets, `build_armature`, GLB/FBX `qualify_interop`
-- **Next Active:** `P09.1` remainder: generalized `bounds`/`blender_bounds`, 6-DOF `anchors`, `roblox_adapter/` relocations
-- **Active Sub-Step:** `P09.1`
+- **Last Completed:** `P09.1` headless-rig bounds, 6-DOF socket anchors, rational-clock rig measurement
+- **Next Active:** `P09.2` `rigging_engine/weights.py` + `ik_contact.py`; then `roblox_adapter/` relocations (`P09.1` leftover)
+- **Active Sub-Step:** `P09.2`
 - **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
 - **Last Updated (UTC):** 2026-12-28
 
@@ -97,3 +97,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P08` | Grooming: `groom_geometry.py` (scalp/brow patches, seeded roots, guides, locks, cards) and builders in `character_craft.py` (`groom-spec/v1`, `GN_StudioGroom`, Surface Deform / bone binding, card normal transfer, `verify_groom_binding()`). Order differs from plan: interpolate/clump/frizz run at rest, then deform, so frizz turns with the head; bundled groups' `IsViewport` pinned to render for publication | `visual_asset_engine/modeling/{groom_geometry,character_craft}.py`, `tests/assets/test_character_craft_groom.py` | face + groom + performance + face-mode suites OK with `bpy` `5.3.1`; drift within 2 mm over all poses; unbound-lock negative control fails; node signature accepted; Cycles render inspected | Baseline suites not run (user instruction) |
 | 2026-12-28 | `P08` | Exit gate: added `face` and `groom` sections to the live audit; face/groom usage in `ADVANCED_AUTHORING.md`; fixed stale `facial_blender` reference | `tests/worlds_look/blender_p08_audit.py`, `ADVANCED_AUTHORING.md`, `rigging_engine/facial.py` | audit `64/64`, `0` fail; single-owner `0` violations; `test_look_*` `35/35`; `test_layer_dag` `8/8`; swatch sheet reviewed | Publication gap (see Open Blockers); `P09` not started |
 | 2026-12-28 | `P09` | New `rigging_engine/profiles.py` with live Blender tests | `rigging_engine/profiles.py`, `tests/rig_motion_fx/{rig_fixtures,test_rig_profiles}.py` | `python -m unittest tests.rig_motion_fx.test_rig_profiles` (bpy `5.3.1`) -> PASS `10/10` (GLB+FBX x 4 archetypes) | Bounds, anchors, adapter moves |
+| 2026-12-28 | `P09` | Generalized `bounds`/`anchors`/`blender_bounds`; pure quaternion helpers; fixed `measure-rig` NTSC crash and `install()` rational FPS | `rigging_engine/{bounds,anchors,blender_bounds,native_armature}.py`, `studio_core/types.py`, `studio_tools.py` | `test_rig_bounds` `8/8` (incl. live register+measure, bpy `5.3.1`); `test_simulation.Grounding`+`test_reliability` `28/28` | 8 adapter-file relocations still pending |
