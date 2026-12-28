@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P09.3` metric physics core (`physics_engine/metric.py`, moving-root cloth)
-- **Next Active:** `P09.3` — remaining metric solvers, decoupling, binary caches
-- **Active Sub-Step:** mesh_contact/liquid clock, native_relations, `.abc`
+- **Last Completed:** `P09.3` metric physics, `native_relations` decoupling, Alembic caches
+- **Next Active:** `P09` — `motion_engine/timeline.py` extraction and `roblox_adapter/` relocations
+- **Active Sub-Step:** adapter isolation
 - **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
 - **Last Updated (UTC):** 2026-12-28
 
@@ -103,3 +103,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P09` | New `motion_engine/acting.py`: 8 quaternion layers, rational-clock cadence, contact lock as L4, mouth priority, eyes-head-chest gaze, spring overlap at 1/240 s, prop handoff/release, `perf-capture` intake, FCurve and per-layer NLA bake | `motion_engine/acting.py`, `tests/rig_motion_fx/test_acting_stack.py` | `test_acting_stack` `13/13` live bpy `5.3.1`; adapter-blocked import PASS; `test_layer_dag` PASS | With foot locking on, layers above L4 are masked from legs, pelvis and root |
 | 2026-12-28 | `P09` | New `physics_engine/state_delta.py`: `capture_shot_end_state()` / `apply_incoming_deltas()` over the canonical `state-delta/v1` (transforms with cadence-aware velocities, hinges, prop variants, lights, decals, SHA-256 residues and pose/cloth deformations, spawned/removed), read-back verification; scene worker routes full deltas through it (it previously dropped decals, lights, residues) | `physics_engine/state_delta.py`, `blender/studio_scene_worker.py`, `tests/rig_motion_fx/test_state_delta.py` | `test_state_delta` `13/13` live `bpy` `5.3.1`; `test_scene_compiler` `6` (1 skip); `test_layer_dag` `8/8`; adapter-blocked import PASS | Tracked lights must declare `studio_full_energy` |
 | 2026-12-28 | `P09` | New `physics_engine/metric.py` (exact clock, `g=9.80665`, `<=1/240 s`, step-independent damping); rigid/collisions/rotating/convex/softbody/secondary/cloth use it; cloth gains moving pinned root, cadence hold and carried state; caches accept `num/den` FPS | `physics_engine/{metric,cloth,rigid,collisions,rotating,convex,softbody,secondary,runtime,sequence_writer,mesh_cache,blender_sequence}.py`, `tests/rig_motion_fx/test_metric_physics.py` | `test_metric_physics` `12/12`; 30 physics-touching modules `459` tests OK (`6` skip), live `bpy` `5.3.1` | none |
+| 2026-12-28 | `P09` | Garment contact and liquid on the metric clock; `native_relations` imports without the production layer; new `physics_engine/alembic_cache.py` (topology-changing `.abc` export with read-back parity, `.abc`/`.vdb` SHA-256 receipts) | `physics_engine/{mesh_contact,liquid,native_relations,alembic_cache}.py`, `tests/rig_motion_fx/test_metric_caches.py`, `PHYSICS_README.md` | `test_metric_caches` `4/4` (live `bpy` `5.3.1`), with metric/publication/`layer_dag` `58` OK (`1` skip) | `.vdb` volume writing belongs to `P10`; `effects`/`raincloud` clocks left for their `P10` retirement |

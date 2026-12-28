@@ -85,3 +85,9 @@ For tetrahedral soft bodies, convex polyhedral contact and controlled prepartiti
 ## Anchored timed effects
 
 `cinematic-atelier/v2` creative scores no longer accept `timed_effects` (use `vfx_briefs`, pending P10). The notes below describe the retained adapter: `timed_effects` raincloud instances with a stable ID, canonical frame interval, actor or world anchor, offset and seed. The physics adapter derives scene-local seconds from the global clock and evaluates a deterministic particle phase across cuts. See the [score contract](director_engine/creative/model_contract.md) for fields. Inspect onset, target position, visibility, motion and cleanup in actual camera coverage; numerical continuity is not picture acceptance. For an authored environment example see `examples/authoring/beta_street.json`; use the ordinary world publisher and route checks.
+
+## Metric clock and binary caches
+
+Every solver steps in SI metres with `g = 9.80665 m/s²`, at most 1/240 s per step (`physics_engine/metric.py`). Frame rates may be integers or exact strings such as `"24000/1001"`. Cloth accepts `root_keys` (`[t, dx, dy, dz, yaw_deg]` for the pinned edge), `cadence` 1–3 and `initial_state` (the previous shot's `final_state`).
+
+Inside Blender, `physics_engine.alembic_cache.export_alembic(bpy, name, "out.abc")` writes a registered mesh sequence to Alembic, reads it back, compares every vertex (≤ 0.1 mm) and returns a SHA-256 receipt. `receipt()` / `verify_receipt()` also bind externally baked `.vdb` volumes; this module does not write volumes.

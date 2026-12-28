@@ -6,6 +6,8 @@ continuous collision detection or a general rigid-body contact manifold.
 from collections import Counter
 import numpy as np
 
+from .metric import clock
+
 
 class Solid:
     def __init__(self, vertices, triangles):
@@ -76,7 +78,7 @@ def fit_frame(garment, body, clearance=.025, maximum=.5, max_stretch=.25, iterat
 
 def sequence(doc):
     frames=doc['frames'];fps=doc.get('fps',30);pairs=doc['poses']
-    if type(frames) is not int or not 1<=frames<=600 or type(fps) is not int or not 1<=fps<=120 or len(pairs)!=frames:raise ValueError('Invalid garment pose clock')
+    if type(frames) is not int or not 1<=frames<=600 or clock(fps).rate>120 or len(pairs)!=frames:raise ValueError('Invalid garment pose clock')
     if sum(len(x['garment']['vertices'])*len(x['body']['triangles']) for x in pairs)>8_000_000:raise ValueError('Garment sequence contact budget exceeded')
     maximum=stretch=0.;minimum=float('inf');topology=None
     for pair in pairs:

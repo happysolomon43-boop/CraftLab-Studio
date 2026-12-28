@@ -9,18 +9,20 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 from .convex import integer, number, vec
+from .metric import STANDARD_GRAVITY, clock, retention
 from .sequence_writer import publish as publish_sequence
 
 
 def prepare(doc):
     allowed={'frames','fps','substeps','iterations','spacing','domain','fill','velocity','gravity','viscosity','spheres','surface_resolution','surface_volume_mode','surface_volume_tolerance'}
     if not isinstance(doc,dict) or set(doc)-allowed:raise ValueError('Unknown liquid recipe field')
-    spacing=number(doc.get('spacing',.25),.05,2,'particle spacing');fps=integer(doc.get('fps',30),1,120,'fps');frames=integer(doc.get('frames',60),2,600,'frames');sub=integer(doc.get('substeps',4),2,16,'substeps');iterations=integer(doc.get('iterations',4),1,10,'iterations');resolution=integer(doc.get('surface_resolution',40),16,96,'surface resolution')
+    spacing=number(doc.get('spacing',.25),.05,2,'particle spacing');timing=clock(doc.get('fps',30));frames=integer(doc.get('frames',60),2,600,'frames');requested=integer(doc.get('substeps',4),2,16,'substeps');sub=max(requested,timing.substeps);iterations=integer(doc.get('iterations',4),1,10,'iterations');resolution=integer(doc.get('surface_resolution',40),16,96,'surface resolution')
+    if timing.rate>120:raise ValueError('Invalid fps')
     volume_mode=doc.get('surface_volume_mode','fixed_radius')
     if volume_mode not in ('fixed_radius','preserve_initial'):raise ValueError('Unknown liquid surface volume mode')
     volume_tolerance=number(doc.get('surface_volume_tolerance',.005),.001,.05,'surface volume tolerance')
     if volume_mode=='preserve_initial' and frames*resolution**3*16>200_000_000:raise ValueError('Liquid volume-fit computation budget exceeded')
-    gravity=vec(doc.get('gravity',[0,0,-9.81]),'gravity',100);velocity=vec(doc.get('velocity',[0,0,0]),'initial velocity',40);viscosity=number(doc.get('viscosity',.08),0,1,'velocity smoothing');dt=1/(fps*sub)
+    gravity=vec(doc.get('gravity',[0,0,-STANDARD_GRAVITY]),'gravity',100);velocity=vec(doc.get('velocity',[0,0,0]),'initial velocity',40);viscosity=number(doc.get('viscosity',.08),0,1,'velocity smoothing');dt=1/(timing.fps*sub);smoothing=1-retention(viscosity,sub,requested)
     def box(key):
         raw=doc[key]
         if not isinstance(raw,list) or len(raw)!=2:raise ValueError('Require min/max for '+key)
@@ -32,7 +34,7 @@ def prepare(doc):
     if np.any(upper<=lower) or np.any(a<lo) or np.any(b>hi):raise ValueError('Fill must be inside liquid domain')
     counts=np.floor((b-a)/spacing+1e-9).astype(int)
     if np.any(counts<1) or not 8<=math.prod(counts)<=1200:raise ValueError('Require 8..1200 initial particles')
-    if frames*sub*iterations*math.prod(counts)>6_000_000 or frames*resolution**3>100_000_000:raise ValueError('Liquid computation budget exceeded')
+    if frames*sub*iterations*math.prod(counts)>15_000_000 or frames*resolution**3>100_000_000:raise ValueError('Liquid computation budget exceeded')
     p=np.asarray(list(itertools.product(*(a[i]+spacing*(np.arange(n)+.5) for i,n in enumerate(counts)))),float)
     if np.any(p<lower-1e-8) or np.any(p>upper+1e-8):raise ValueError('Initial particle intersects domain wall')
     spheres=[]
@@ -155,7 +157,7 @@ def simulate(doc):
             for __ in range(s['iterations']):
                 constrain(p,s['h'],s['target'],s['spacing']);contacts+=boundary(p,s)
             if any(np.any(np.linalg.norm(p-c,axis=1)<r+s['radius']-1e-6) for c,r in s['spheres']):raise ValueError('Unresolved liquid obstacle overlap')
-            v=(p-old)/dt;i,j,w,_=neighborhood(p,s['h']);dv=np.zeros_like(v);weight=np.zeros(len(p));np.add.at(weight,i,w);np.add.at(weight,j,w);change=s['viscosity']*w[:,None]*(v[j]-v[i])/np.maximum(1,np.maximum(weight[i],weight[j]))[:,None];np.add.at(dv,i,change);np.add.at(dv,j,-change);v+=dv
+            v=(p-old)/dt;i,j,w,_=neighborhood(p,s['h']);dv=np.zeros_like(v);weight=np.zeros(len(p));np.add.at(weight,i,w);np.add.at(weight,j,w);change=s['smoothing']*w[:,None]*(v[j]-v[i])/np.maximum(1,np.maximum(weight[i],weight[j]))[:,None];np.add.at(dv,i,change);np.add.at(dv,j,-change);v+=dv
             if not np.isfinite(p).all() or not np.isfinite(v).all():raise ValueError('Liquid solver diverged')
 
 
