@@ -14,6 +14,8 @@ from .types import need, token
 
 BREAKDOWN_NAME = "production_breakdown.json"
 CADENCE_STEP = {"on-1s": 1, "on-2s": 2, "on-3s": 3}
+# The profile fields that change what the render worker builds.
+_RENDERED = ("render_family", "framerate_cadence", "shading_model", "linework", "camera_rules", "animation_rules")
 
 
 def style_block(profile: dict[str, Any]) -> dict[str, Any]:
@@ -37,7 +39,15 @@ def project_style(project_dir: Path | str, shot_id: str) -> dict[str, Any] | Non
     if not path.is_file():
         return None
     record = verify_seal(read_json_strict(path), "ProductionBreakdown")
-    profile = (record.get("shot_styles") or {}).get(str(shot_id)) or record.get("style_profile")
+    shot_styles = record.get("shot_styles") or {}
+    known = {str(s.get("shot_id", s.get("id"))) for s in record.get("shots") or ()}
+    need(not shot_styles or str(shot_id) in known,
+         f"Shot {shot_id!r} is not in the breakdown, so its style cannot be chosen; use the breakdown's shot ids")
+    profile = shot_styles.get(str(shot_id)) or record.get("style_profile")
+    # One look is applied to the whole shot. An asset override that would render differently is not dropped quietly.
+    unrendered = sorted(aid for aid, own in (record.get("asset_styles") or {}).items()
+                        if any(own.get(k) != (record.get("style_profile") or {}).get(k) for k in _RENDERED))
+    need(not unrendered, f"Per-asset render styles are not supported by the shot renderer yet: {unrendered}")
     return style_block(profile) if profile else None
 
 

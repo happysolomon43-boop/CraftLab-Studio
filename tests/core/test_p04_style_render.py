@@ -69,7 +69,8 @@ class Configuration(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'changed'):
             S.check_block(block)
         with tempfile.TemporaryDirectory() as temp:
-            record = {'style_profile': profile(), 'shot_styles': {'1': profile('painterly_npr')}}
+            record = {'style_profile': profile(), 'shot_styles': {'1': profile('painterly_npr')},
+                      'shots': [{'shot_id': 0}, {'shot_id': 1}]}
             record['sha256'] = digest_of(record)
             path = Path(temp) / S.BREAKDOWN_NAME
             path.write_text(json.dumps(record))
@@ -78,6 +79,21 @@ class Configuration(unittest.TestCase):
             record['style_profile']['medium'] = 'voxel'
             path.write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+                S.project_style(temp, '0')
+
+    def test_overrides_the_renderer_cannot_honour_are_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / S.BREAKDOWN_NAME
+
+            def seal(**change):
+                record = {'style_profile': profile(), 'shots': [{'shot_id': 0}], **change}
+                path.write_text(json.dumps({**record, 'sha256': digest_of(record)}))
+
+            seal(shot_styles={'0': profile('painterly_npr')})
+            with self.assertRaisesRegex(ValueError, 'not in the breakdown'):
+                S.project_style(temp, 'sh010')
+            seal(asset_styles={'cup': profile(shading_model='pbr_ggx')})
+            with self.assertRaisesRegex(ValueError, "Per-asset.*cup"):
                 S.project_style(temp, '0')
 
 
