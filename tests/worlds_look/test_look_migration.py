@@ -5,6 +5,7 @@ from pathlib import Path
 
 from look_engine import materials as M
 from tools import check_single_owner as owner
+from tools.check_imports import violations
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -41,6 +42,13 @@ class SingleOwner(unittest.TestCase):
             self.assertFalse((ROOT / f'cinematic_engine/{name}.py').exists(), name)
         self.assertTrue((ROOT / 'world_engine/blender_backend.py').is_file())
         self.assertFalse((ROOT / 'bounce/render/blender_render.py').exists())
+
+
+class Leaf(unittest.TestCase):
+    def test_look_engine_imports_no_other_studio_package(self):
+        allowed = {'studio_core', 'look_engine'}
+        packages = {p.name for p in ROOT.iterdir() if (p / '__init__.py').is_file()}
+        self.assertEqual(violations(['look_engine'], packages - allowed, ROOT), [])
 
 
 class ProtectionFlags(unittest.TestCase):

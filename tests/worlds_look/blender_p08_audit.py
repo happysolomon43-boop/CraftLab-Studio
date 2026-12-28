@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from look_engine import color as C  # noqa: E402
 from look_engine import lighting as L  # noqa: E402
+from look_engine import materials as M  # noqa: E402
 
 RESULTS = []
 
@@ -278,7 +279,89 @@ def light_checks(out):
           not backdrop.hide_render and not any(o.name.startswith('_relight') for o in scene.objects))
 
 
-SECTIONS = {'color': color_checks, 'lights': light_checks}
+def uv_mesh(name, build, material):
+    """A primitive with a ``UVMap``, smooth shaded, holding ``material``."""
+    build()
+    ob = bpy.context.object
+    ob.name = name
+    ob.data.uv_layers[0].name = 'UVMap'
+    ob.data.materials.append(material)
+    for polygon in ob.data.polygons:
+        polygon.use_smooth = len(ob.data.polygons) > 50
+    return ob
+
+
+def hair_patch(material, centre, strands=900, points=6):
+    import random
+
+    rng = random.Random(3)
+    curves = bpy.data.hair_curves.new('patch')
+    curves.add_curves([points] * strands)
+    positions, radii = [], []
+    for _ in range(strands):
+        x, y = rng.uniform(-.12, .12), rng.uniform(-.02, .02)
+        sway = rng.uniform(-.015, .015)
+        for i in range(points):
+            t = i / (points - 1)
+            positions.extend((centre[0] + x + sway * t * t, centre[1] + y - .05 * t * t, centre[2] + .13 - .26 * t))
+            radii.append(.0009 * (1 - .8 * t))
+    curves.position_data.foreach_set('vector', positions)
+    curves.attributes.new('radius', 'FLOAT', 'POINT').data.foreach_set('value', radii)
+    curves.materials.append(material)
+    ob = bpy.data.objects.new('patch', curves)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def material_checks(out):
+    scene = fresh(960, 640, 48)
+    scene.cycles.use_denoising = False
+    presets = (('cotton', '#c8553d'), ('denim_twill', '#33507a'), ('silk', '#7b2a52'), ('knitted_wool', '#c9b98f'),
+               ('leather', '#5a3420'))
+    swatch = lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=.14)
+    made = {}
+    for index, (preset, colour) in enumerate(presets):
+        made[preset] = M.build_textile_shader(bpy, preset, preset, colour)
+        ob = uv_mesh(preset, swatch, made[preset])
+        ob.location = ((index - 2) * .34, 0, .18)
+        ob.rotation_euler = (math.radians(70), 0, math.radians(20))
+    made['skin'] = M.build_skin_shader(bpy, 'skin', '#c98d6f')
+    uv_mesh('skin', swatch, made['skin']).location = (-.68, 0, -.18)
+    made['layered'] = M.build_layered_surface(bpy, 'layered', '#2f6d62', wear=.9, grime=.8)
+    box = uv_mesh('layered', lambda: bpy.ops.mesh.primitive_cube_add(size=.22), made['layered'])
+    bevel = box.modifiers.new('bevel', 'BEVEL')
+    bevel.width, bevel.segments = .012, 3
+    subdivide = box.modifiers.new('cuts', 'SUBSURF')
+    subdivide.subdivision_type, subdivide.levels, subdivide.render_levels = 'SIMPLE', 3, 3
+    box.location, box.rotation_euler = (-.34, 0, -.18), (math.radians(20), 0, math.radians(35))
+    made['metal'] = M.build_principled(bpy, 'metal', '#d8b46a', roughness=.25, metallic=1.0)
+    uv_mesh('metal', swatch, made['metal']).location = (0, 0, -.18)
+    made['glass'] = M.build_principled(bpy, 'glass', '#dff2ff', roughness=.03, transmission=1.0)
+    uv_mesh('glass', swatch, made['glass']).location = (.34, 0, -.18)
+    made['hair'] = M.build_hair_shader(bpy, 'hair', melanin=.5, roughness=.3)
+    hair_patch(made['hair'], (.68, 0, -.18))
+    camera(scene, (0, -3, 0), (0, 0, 0), ortho=1.75)
+    L.apply_turntable_rig(scene, (0, 0, 0), .5, azimuth_deg=-40, key_power=120)
+    L.apply_world_light(scene, {'schema': L.WORLD_SCHEMA, 'kind': 'solid', 'color': '#404248'})
+    C.apply_color_management(scene, look='None')
+    data = pixels(render(scene, out / 'swatches.png'))
+    lit = float((data[:, :, :3].max(-1) > .08).mean())
+    check('materials', 'swatch sheet renders every shader', lit > .25, round(lit, 3))
+    check('materials', 'no texture node failed to compile (no magenta)',
+          float(((data[:, :, 0] > .95) & (data[:, :, 1] < .05) & (data[:, :, 2] > .95)).mean()) < .001)
+    outputs = sorted(n.target for n in made['hair'].node_tree.nodes if n.type == 'OUTPUT_MATERIAL')
+    check('materials', 'hair has a Cycles BSDF and an EEVEE fallback output', outputs == ['CYCLES', 'EEVEE'], outputs)
+    check('materials', 'textiles read UVs, never screen or world position',
+          all(not any(n.type in ('TEX_COORD', 'NEW_GEOMETRY', 'CAMERA') for n in made[p].node_tree.nodes)
+              for p, _ in presets))
+    made['cotton']['studio_fabricated_artwork'] = True
+    check('materials', 'a protected material cannot be rebuilt',
+          raises(ValueError, M.build_textile_shader, bpy, 'cotton', 'silk', '#000000', material=made['cotton']))
+    check('materials', 'five textile presets are physically distinct',
+          len({json.dumps(M.TEXTILES[p], sort_keys=True) for p, _ in presets}) == 5)
+
+
+SECTIONS = {'color': color_checks, 'lights': light_checks, 'materials': material_checks}
 
 
 def main():

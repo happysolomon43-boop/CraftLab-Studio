@@ -7,11 +7,19 @@ printed surfaces.
 """
 from __future__ import annotations
 
+import math
 from fnmatch import fnmatchcase
 
 from studio_core.types import need
 
 from . import color as C
+from .delight import delight, delight_handoff
+
+__all__ = [
+    'PRESETS', 'PROTECTION_FLAGS', 'TEXTILES', 'apply_surface_rules', 'build_hair_shader', 'build_layered_surface',
+    'build_principled', 'build_skin_shader', 'build_textile_shader', 'choose_rule', 'delight', 'delight_handoff',
+    'melanin_colour', 'permission',
+]
 
 PRESETS = {
     'water': dict(roughness=.08, metallic=0, transmission=1, ior=1.333, scale=3, bump=.055),
@@ -155,3 +163,275 @@ def _apply_rule(bpy, material, shader, rule, resolve_path):
         normal = bump.outputs['Normal']
     if normal is not None:
         link(normal, shader.inputs['Normal'])
+
+
+# ---- builders ------------------------------------------------------------------------------
+PROTECTION_FLAGS = ('studio_native_preserve_material', 'studio_architectural_finish',
+                    'studio_fabricated_surface', 'studio_fabricated_artwork')
+TRIPLANAR_BLEND = 0.2
+TEXTILES = {
+    'cotton': dict(roughness=.86, bump_m=.0004, scale=180, inputs={'Sheen Weight': .25, 'Sheen Roughness': .60}),
+    'denim_twill': dict(roughness=.82, bump_m=.0007, scale=220, inputs={'Sheen Weight': .20}),
+    'silk': dict(roughness=.28, bump_m=.00015, scale=240,
+                 inputs={'Anisotropic': .75, 'Sheen Weight': .35, 'Coat Weight': .15}),
+    'knitted_wool': dict(roughness=.94, bump_m=.0018, scale=65,
+                         inputs={'Sheen Weight': .85, 'Sheen Roughness': .45, 'Subsurface Weight': .08,
+                                 'Subsurface Scale': .002}),
+    'leather': dict(roughness=.50, bump_m=.0006, scale=140, roughness_range=(.42, .58),
+                    inputs={'Coat Weight': .25, 'Coat Roughness': .35, 'Specular IOR Level': .55}),
+}
+
+
+def _material(bpy, name, material=None):
+    """A clean node tree: a new material, or ``material`` if nothing protects its current graph."""
+    if material is None:
+        material = bpy.data.materials.new(name)
+    else:
+        held = [flag for flag in PROTECTION_FLAGS if material.get(flag, False)]
+        need(not held, f'{material.name} is protected ({held[0] if held else ""}) and cannot be rebuilt')
+    material.use_nodes = True
+    material.node_tree.nodes.clear()
+    return material
+
+
+def _node(tree, kind, inputs=None, **settings):
+    node = tree.nodes.new(kind)
+    for name, value in settings.items():
+        setattr(node, name, value)
+    for key, value in (inputs or {}).items():
+        socket = node.inputs[key]
+        if isinstance(value, (int, float, tuple, list)):
+            socket.default_value = value
+        else:
+            tree.links.new(value, socket)
+    return node
+
+
+def _maths(tree, operation, a, b=None):
+    values = {0: a} if b is None else {0: a, 1: b}
+    return _node(tree, 'ShaderNodeMath', values, operation=operation).outputs[0]
+
+
+def _mix_colour(tree, factor, first, second, blend='MIX'):
+    node = _node(tree, 'ShaderNodeMix', data_type='RGBA', blend_type=blend)
+    sockets = {socket.identifier: socket for socket in node.inputs}
+    for key, value in (('Factor_Float', factor), ('A_Color', first), ('B_Color', second)):
+        if isinstance(value, (int, float, tuple, list)):
+            sockets[key].default_value = value
+        else:
+            tree.links.new(value, sockets[key])
+    return next(o for o in node.outputs if o.identifier == 'Result_Color')
+
+
+def _surface(tree, inputs, target='ALL'):
+    """A Principled BSDF wired to its own material output."""
+    shader = _node(tree, 'ShaderNodeBsdfPrincipled', inputs)
+    output = _node(tree, 'ShaderNodeOutputMaterial', target=target)
+    tree.links.new(shader.outputs[0], output.inputs['Surface'])
+    return shader
+
+
+def _image(bpy, tree, path, *, data, vector=None, box=False):
+    node = _node(tree, 'ShaderNodeTexImage')
+    node.image = bpy.data.images.load(str(path), check_existing=True)
+    node.image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
+    if box:
+        node.projection, node.projection_blend = 'BOX', TRIPLANAR_BLEND
+    if vector is not None:
+        tree.links.new(vector, node.inputs['Vector'])
+    return node
+
+
+def build_principled(bpy, name, base_color, *, roughness=.6, metallic=0.0, ior=1.45, coat=0.0, sss=0.0,
+                     transmission=0.0, maps=None, tile_size_m=1.0, material=None):
+    """A physically based surface. ``maps`` (``base_color``/``roughness``/``normal``) are box projected.
+
+    ``base_color`` is ``#rrggbb`` or a linear triple. Box projection uses object
+    space, so it suits rigid things; deforming surfaces need UVs.
+    """
+    maps = maps or {}
+    need(set(maps) <= {'base_color', 'roughness', 'normal'}, 'maps are base_color, roughness and normal')
+    need(tile_size_m > 0, 'tile_size_m must be positive')
+    made = _material(bpy, name, material)
+    tree = made.node_tree
+    colour = (*C.light_colour(base_color), 1.0)
+    shader = _surface(tree, {'Base Color': colour, 'Roughness': roughness, 'Metallic': metallic, 'IOR': ior,
+                             'Coat Weight': coat, 'Subsurface Weight': sss, 'Transmission Weight': transmission})
+    if transmission:
+        made.use_raytrace_refraction = True
+    if maps:
+        coordinates = _node(tree, 'ShaderNodeTexCoord')
+        vector = _node(tree, 'ShaderNodeMapping', {'Vector': coordinates.outputs['Object'],
+                                                   'Scale': (1 / tile_size_m,) * 3}).outputs[0]
+        if 'base_color' in maps:
+            tree.links.new(_image(bpy, tree, maps['base_color'], data=False, vector=vector, box=True)
+                           .outputs['Color'], shader.inputs['Base Color'])
+        if 'roughness' in maps:
+            tree.links.new(_image(bpy, tree, maps['roughness'], data=True, vector=vector, box=True)
+                           .outputs['Color'], shader.inputs['Roughness'])
+        if 'normal' in maps:
+            texture = _image(bpy, tree, maps['normal'], data=True, vector=vector, box=True)
+            normal = _node(tree, 'ShaderNodeNormalMap', {'Color': texture.outputs['Color']})
+            tree.links.new(normal.outputs[0], shader.inputs['Normal'])
+    return made
+
+
+def build_textile_shader(bpy, name, preset, base_color, *, uv_map='UVMap', material=None):
+    """One of five woven, knitted or grain surfaces, read in UV space so it never crawls on moving cloth."""
+    need(preset in TEXTILES, 'Textile preset is one of ' + ', '.join(TEXTILES))
+    spec = TEXTILES[preset]
+    made = _material(bpy, name, material)
+    tree = made.node_tree
+    uv = _node(tree, 'ShaderNodeUVMap', uv_map=uv_map).outputs['UV']
+    base = (*C.light_colour(base_color), 1.0)
+    shade = lambda factor: (*(min(1.0, channel * factor) for channel in base[:3]), 1.0)
+
+    def wave(direction, scale, vector=uv, **inputs):
+        return _node(tree, 'ShaderNodeTexWave', {'Vector': vector, 'Scale': scale, **inputs},
+                     wave_type='BANDS', bands_direction=direction).outputs['Fac']
+
+    roughness = spec['roughness']
+    colour = base
+    if preset == 'cotton':
+        height = _maths(tree, 'MULTIPLY', wave('X', spec['scale']), wave('Y', spec['scale']))
+        colour = _mix_colour(tree, height, shade(.88), shade(1.08))
+    elif preset == 'denim_twill':
+        diagonal = wave('DIAGONAL', spec['scale'])
+        weft = wave('Y', spec['scale'] * 1.7)
+        height = _maths(tree, 'ADD', _maths(tree, 'MULTIPLY', diagonal, .8), _maths(tree, 'MULTIPLY', weft, .2))
+        colour = _mix_colour(tree, diagonal, shade(.72), _mix_colour(tree, .35, base, (.55, .6, .68, 1.0)))
+    elif preset == 'silk':
+        height = wave('DIAGONAL', spec['scale'])
+    elif preset == 'knitted_wool':
+        rib = wave('X', spec['scale'] / 2, Distortion=2.0, Detail=1.0)
+        loops = _node(tree, 'ShaderNodeTexVoronoi', {'Vector': uv, 'Scale': spec['scale']}).outputs['Distance']
+        height = _maths(tree, 'ADD', _maths(tree, 'MULTIPLY', rib, .6),
+                        _maths(tree, 'MULTIPLY', _maths(tree, 'SUBTRACT', 1.0, loops), .4))
+        colour = _mix_colour(tree, height, shade(.7), shade(1.1))
+    else:                                                                    # leather
+        pebble = _node(tree, 'ShaderNodeTexVoronoi', {'Vector': uv, 'Scale': spec['scale']}).outputs['Distance']
+        crease = _node(tree, 'ShaderNodeTexNoise', {'Vector': uv, 'Scale': spec['scale'] / 9, 'Detail': 6.0,
+                                                    'Roughness': .65}).outputs['Fac']
+        height = _maths(tree, 'ADD', _maths(tree, 'MULTIPLY', pebble, .6), _maths(tree, 'MULTIPLY', crease, .4))
+        low, high = spec['roughness_range']
+        roughness = _node(tree, 'ShaderNodeMapRange', {'Value': crease, 'To Min': high, 'To Max': low}).outputs[0]
+        colour = _mix_colour(tree, crease, shade(.78), shade(1.12))
+    bump = _node(tree, 'ShaderNodeBump', {'Height': height, 'Distance': spec['bump_m'], 'Strength': 1.0})
+    inputs = {'Base Color': colour, 'Roughness': roughness, 'Normal': bump.outputs[0], **spec['inputs']}
+    if preset == 'silk':
+        inputs['Tangent'] = _node(tree, 'ShaderNodeTangent', direction_type='UV_MAP', uv_map=uv_map).outputs[0]
+    _surface(tree, inputs)
+    made['studio_textile'] = preset
+    return made
+
+
+def build_skin_shader(bpy, name, tone, *, uv_map='UVMap', pore_depth_m=.00012, oiliness=.12, material=None):
+    """Skin with subsurface scattering, patchy tone variation, pore micro-relief and an oil sheen."""
+    need(0 <= oiliness <= 1, 'oiliness is 0..1')
+    made = _material(bpy, name, material)
+    tree = made.node_tree
+    uv = _node(tree, 'ShaderNodeUVMap', uv_map=uv_map).outputs['UV']
+    base = C.light_colour(tone)
+    flushed = (min(1.0, base[0] * 1.12), base[1] * .88, base[2] * .88, 1.0)
+    deeper = (base[0] * .78, base[1] * .72, base[2] * .68, 1.0)
+    noise = lambda scale: _node(tree, 'ShaderNodeTexNoise', {'Vector': uv, 'Scale': scale, 'Detail': 3.0}).outputs['Fac']
+    spread = lambda source, low, high: _node(tree, 'ShaderNodeMapRange',
+                                             {'Value': source, 'From Min': low, 'From Max': high}).outputs[0]
+    colour = _mix_colour(tree, spread(noise(7.0), .45, .75), (*base, 1.0), flushed)     # blood near the surface
+    colour = _mix_colour(tree, spread(noise(23.0), .58, .78), colour, deeper)            # melanin mottling
+    pores = _node(tree, 'ShaderNodeTexVoronoi', {'Vector': uv, 'Scale': 420.0}).outputs['Distance']
+    bump = _node(tree, 'ShaderNodeBump', {'Height': pores, 'Distance': pore_depth_m, 'Strength': 1.0})
+    roughness = _node(tree, 'ShaderNodeMapRange', {'Value': noise(5.0), 'To Min': .38, 'To Max': .56}).outputs[0]
+    _surface(tree, {'Base Color': colour, 'Roughness': roughness, 'Normal': bump.outputs[0], 'IOR': 1.4,
+                    'Subsurface Weight': 1.0, 'Subsurface Scale': .006, 'Subsurface Radius': (1.0, .42, .22),
+                    'Coat Weight': oiliness, 'Coat Roughness': .28})
+    made['studio_skin'] = True
+    return made
+
+
+def build_layered_surface(bpy, name, base_color, *, roughness=.55, metallic=0.0, wear_color='#b9b4aa',
+                          grime_color='#2b2118', wear=.5, grime=.4, masks=None, uv_map='UVMap', material=None):
+    """A base coat with worn edges and grime in the cavities, so nothing reads as uniform plastic.
+
+    ``masks`` (``edge``, ``cavity``, ``grime`` images baked over ``uv_map``) are
+    preferred. Without them the edges and cavities come from mesh pointiness,
+    which only Cycles computes.
+    """
+    masks = masks or {}
+    need(set(masks) <= {'edge', 'cavity', 'grime'}, 'masks are edge, cavity and grime')
+    need(0 <= wear <= 1 and 0 <= grime <= 1, 'wear and grime are 0..1')
+    made = _material(bpy, name, material)
+    tree = made.node_tree
+    coordinates = _node(tree, 'ShaderNodeTexCoord')
+    uv = _node(tree, 'ShaderNodeUVMap', uv_map=uv_map).outputs['UV']
+    pointiness = _node(tree, 'ShaderNodeNewGeometry').outputs['Pointiness']
+    noise = lambda scale: _node(tree, 'ShaderNodeTexNoise', {'Vector': coordinates.outputs['Object'],
+                                                            'Scale': scale, 'Detail': 8.0,
+                                                            'Roughness': .62}).outputs['Fac']
+    ramp = lambda source, low, high: _node(tree, 'ShaderNodeMapRange',
+                                           {'Value': source, 'From Min': low, 'From Max': high}).outputs[0]
+
+    def mask(key, fallback):
+        if key in masks:
+            return _image(bpy, tree, masks[key], data=True, vector=uv).outputs['Color']
+        return fallback()
+
+    edge = mask('edge', lambda: ramp(pointiness, .501, .535))
+    cavity = mask('cavity', lambda: ramp(pointiness, .498, .46))
+    dirt = mask('grime', lambda: ramp(noise(3.0), .48, .72))
+    chips = _maths(tree, 'MULTIPLY', _maths(tree, 'MULTIPLY', edge, ramp(noise(28.0), .38, .62)), wear)
+    scuffs = _maths(tree, 'MULTIPLY', ramp(noise(11.0), .66, .74), wear * .6)
+    worn = _node(tree, 'ShaderNodeClamp', {'Value': _maths(tree, 'ADD', chips, scuffs)}).outputs[0]
+    dirty = _node(tree, 'ShaderNodeClamp',
+                  {'Value': _maths(tree, 'MULTIPLY', _maths(tree, 'ADD', cavity, dirt), grime)}).outputs[0]
+    base = (*C.light_colour(base_color), 1.0)
+    colour = _mix_colour(tree, worn, base, (*C.light_colour(wear_color), 1.0))
+    colour = _mix_colour(tree, dirty, colour, (*C.light_colour(grime_color), 1.0))
+    rough = _node(tree, 'ShaderNodeMapRange', {'Value': dirty, 'To Min': roughness,
+                                               'To Max': min(1.0, roughness + .35)}).outputs[0]
+    rough = _maths(tree, 'SUBTRACT', rough, _maths(tree, 'MULTIPLY', worn, .12))
+    bump = _node(tree, 'ShaderNodeBump', {'Height': _maths(tree, 'SUBTRACT', noise(90.0), worn),
+                                          'Distance': .0006, 'Strength': .6})
+    _surface(tree, {'Base Color': colour, 'Roughness': rough, 'Metallic': metallic, 'Normal': bump.outputs[0]})
+    return made
+
+
+def melanin_colour(melanin, redness=0.3):
+    """Approximate linear hair colour for a melanin concentration, for engines without a hair BSDF."""
+    need(0 <= melanin <= 1 and 0 <= redness <= 1, 'melanin and redness are 0..1')
+    absorption = (0.84 - 0.34 * redness, 1.39 + 0.10 * redness, 2.74)
+    amount = -2.4 * math.log(max(1.0 - 0.96 * melanin, 0.04))
+    return tuple(round(0.72 * math.exp(-amount * k / 1.4), 5) for k in absorption)
+
+
+def build_hair_shader(bpy, name, melanin=.55, roughness=.3, *, redness=.3, random=.25, material=None):
+    """Melanin hair for Cycles, with an anisotropic fallback that EEVEE picks up by itself."""
+    need(0 <= roughness <= 1 and 0 <= random <= 1, 'roughness and random are 0..1')
+    colour = melanin_colour(melanin, redness)
+    made = _material(bpy, name, material)
+    tree = made.node_tree
+    info = _node(tree, 'ShaderNodeHairInfo')
+    centred = _maths(tree, 'SUBTRACT', info.outputs['Random'], .5)
+    strand = _node(tree, 'ShaderNodeClamp',
+                   {'Value': _maths(tree, 'ADD', melanin, _maths(tree, 'MULTIPLY', centred, random * .5))}).outputs[0]
+    hair = _node(tree, 'ShaderNodeBsdfHairPrincipled', parametrization='MELANIN')
+    for key, value in {'Melanin': strand, 'Melanin Redness': redness, 'Roughness': roughness,
+                       'Radial Roughness': min(1.0, roughness + .1), 'Coat': .15,
+                       'Random Color': random * .4, 'Random Roughness': random * .4,
+                       'Random': info.outputs['Random']}.items():
+        socket = next((s for s in hair.inputs if s.identifier == key or s.name == key), None)
+        if socket is None:
+            continue
+        if isinstance(value, (int, float)):
+            socket.default_value = value
+        else:
+            tree.links.new(value, socket)
+    cycles = _node(tree, 'ShaderNodeOutputMaterial', target='CYCLES')
+    tree.links.new(hair.outputs[0], cycles.inputs['Surface'])
+    # roots darker than tips, so the fallback keeps some depth
+    along = _mix_colour(tree, info.outputs['Intercept'], (*(c * .65 for c in colour), 1.0), (*colour, 1.0))
+    tangent = _node(tree, 'ShaderNodeNewGeometry').outputs['Tangent']
+    _surface(tree, {'Base Color': along, 'Roughness': roughness, 'Anisotropic': .85, 'Specular IOR Level': .6,
+                    'Tangent': tangent}, target='EEVEE')
+    made['studio_hair'] = True
+    return made
