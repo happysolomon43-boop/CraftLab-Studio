@@ -19,7 +19,7 @@ def run_smoke(out,cpu=False):
     out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True);frames=out/'frames';frames.mkdir(exist_ok=True)
     for p in frames.glob('*.png'):p.unlink()
     data=fixture().bake(30);data['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});write_json_atomic(out/'bake.json',data)
-    cmd=[exe,'-b','--python-exit-code','1','--python',str(ROOT/'bounce'/'render'/'blender_render.py'),'--',str(out/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
+    cmd=[exe,'-b','--python-exit-code','1','--python',str(ROOT/'roblox_adapter'/'render'/'blender_render.py'),'--',str(out/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
     with (out/'render.log').open('w') as log:run_native(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
     files=sorted(frames.glob('*.png'))
     if [int(f.stem) for f in files]!=list(range(1,len(data['frames'])+1)):raise RuntimeError('Incomplete render')

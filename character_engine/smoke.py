@@ -22,7 +22,7 @@ def run_smoke(out,cpu=False):
             S=anim.Scene('characters_smoke',duration=.3,set_name='baseplate');a=S.actor('hero',avatar=n);a.facial_keys=[{'at':0,'emotion':'happy','blink':0},{'at':.1,'emotion':'shock','blink':1,'viseme':'a'},{'at':.2,'emotion':'sad','blink':0,'viseme':'m'}];a.key(0,{'head.turn':0});a.key(.2,{'head.turn':20});S.cut(0,tx=0,ty=0,tz=3.3,dist=12,az=12,el=8,fov=48);b=S.bake(30);b['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});d=out/n;d.mkdir(exist_ok=True);frames=d/'frames';frames.mkdir(exist_ok=True)
             for x in frames.glob('*.png'):x.unlink()
             write_json_atomic(d/'bake.json',b)
-            cmd=[blender,'-b','--python-exit-code','1','--python',str(ROOT/'bounce'/'render'/'blender_render.py'),'--',str(d/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
+            cmd=[blender,'-b','--python-exit-code','1','--python',str(ROOT/'roblox_adapter'/'render'/'blender_render.py'),'--',str(d/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
             with (d/'render.log').open('w') as log:run_native(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
             files=sorted(frames.glob('*.png'));assert len(files)==9
             for f in files:

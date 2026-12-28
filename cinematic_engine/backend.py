@@ -1,6 +1,7 @@
 """Blender-only rendering integration. Required settings fail loudly; optional capabilities logged."""
-import math, json
-from pathlib import Path
+from look_engine import color as look_color
+from look_engine import lighting as look_lighting
+
 from .config import asset_path, legacy
 
 def eevee_engine(bpy):
@@ -50,8 +51,10 @@ def configure(bpy,scene,p,job,quality,report):
         for k,v in dict(use_shadows=True,shadow_ray_count=4,shadow_step_count=16,shadow_resolution_scale=1.,use_fast_gi=True,use_gtao=True,gi_diffuse_bounces=3,use_bokeh_jittered=quality=='final',use_overscan=True,overscan_size=5.).items(): optional(ee,k,v,report)
         optional(ee.ray_tracing_options,'resolution_scale','1' if quality=='final' else '2',report)
         report['device']='EEVEE graphics backend'
-    scene.view_settings.view_transform=p['view_transform'] or ('AgX' if p['profile']!='standard' else 'Standard')
-    scene.view_settings.look='None'; scene.view_settings.exposure=job['grade']['exposure']; scene.view_settings.gamma=1.
+    # The 'standard' profile is the legacy flat-colour look; cinematic profiles refuse Standard.
+    standard = p['profile'] == 'standard'
+    look_color.apply_color_management(scene, view_transform=p['view_transform'] or ('Standard' if standard else 'AgX'),
+                                      look='None', exposure=job['grade']['exposure'], allow_standard_2d=standard)
 
 def apply_look(look,p):
     if legacy(p): return look
@@ -60,88 +63,58 @@ def apply_look(look,p):
     return look
 
 def compositor(bpy,scene,p,job,look,report):
-    """Blender 4.x scene tree or Blender 5.x group. Linear-space subtle grading before AgX."""
-    if hasattr(scene,'compositing_node_group'):
-        tree=bpy.data.node_groups.new('cinematic_compositor','CompositorNodeTree'); tree.interface.new_socket(name='Image',in_out='OUTPUT',socket_type='NodeSocketColor'); scene.compositing_node_group=tree; output_type='NodeGroupOutput'
-    else:
-        scene.use_nodes=True; tree=scene.node_tree; tree.nodes.clear(); output_type='CompositorNodeComposite'
-    n=tree.nodes; link=tree.links.new; grade=job['grade']; rl=n.new('CompositorNodeRLayers'); cur=rl.outputs['Image']
-    def node(kind): return n.new(kind)
+    """Subtle scene-linear grade before the view transform, installed by ``look_engine``."""
+    grade = job['grade']
     # use the existing exposure as scene-specific compensation, not a second aggressive grade
-    scene.view_settings.exposure=look.get('exposure',0)+grade['exposure']
-    if grade['bloom']>0:
-        g=node('CompositorNodeGlare')
-        if g.inputs.get('Type') is not None:
-            g.inputs['Type'].default_value='Bloom'; g.inputs['Threshold'].default_value=1.2; g.inputs['Strength'].default_value=grade['bloom']; g.inputs['Size'].default_value=.35
-        else:
-            g.glare_type='FOG_GLOW'; g.threshold=1.2; g.size=7; g.mix=-1+grade['bloom']
-        link(cur,g.inputs['Image']); cur=g.outputs['Image']
-    hs=node('CompositorNodeHueSat'); hs.inputs['Saturation'].default_value=grade['saturation']; link(cur,hs.inputs['Image']); cur=hs.outputs['Image']
-    if grade['contrast']:
-        bc=node('CompositorNodeBrightContrast'); bc.inputs['Contrast'].default_value=grade['contrast']*100; link(cur,bc.inputs['Image']); cur=bc.outputs['Image']
-    if grade['warmth']:
-        # multiply RGB by channel gains; preserve alpha and avoid global hue rotation
-        gains = (1+grade['warmth'], 1., 1-grade['warmth'], 1.)
-        if output_type == 'CompositorNodeComposite':
-            mix = node('CompositorNodeMixRGB')
-            mix.blend_type = 'MULTIPLY'
-            mix.inputs[0].default_value = 1.
-            mix.inputs[2].default_value = gains
-            link(cur, mix.inputs[1])
-            cur = mix.outputs[0]
-        else:
-            mix = node('ShaderNodeMix')
-            mix.data_type = 'RGBA'
-            mix.blend_type = 'MULTIPLY'
-            mix.inputs[0].default_value = 1.
-            mix.inputs[7].default_value = gains
-            link(cur, mix.inputs[6])
-            cur = mix.outputs[2]
-    if grade['vignette']:
-        # vignette is a deterministic display-space post pass shared by both orchestration paths.
-        report['vignette']=grade['vignette']
-    output=node(output_type); link(cur,output.inputs[0]); scene.render.use_compositing=True
+    scene.view_settings.exposure = look.get('exposure', 0) + grade['exposure']
+    warmth = grade['warmth']
+    look_color.install_cdl_compositor(
+        scene, saturation=grade['saturation'], contrast=grade['contrast'], gains=(1 + warmth, 1.0, 1 - warmth),
+        bloom=grade['bloom'], vignette=grade['vignette'])
+    report['compositor'] = {'space': 'scene_linear', 'vignette': grade['vignette']}
 
 def lighting(bpy,scene,p,frames,report):
-    from mathutils import Vector
-    from .config import asset_path
-    from .light_track import samples, linear_rgb
-    l=p['lighting']; first=frames[0]['cam']; target=Vector(first['target']); front=Vector(first['pos'])-target; front.z=0
-    if front.length<.001: front=Vector((0,-1,0))
-    front.normalize(); right=Vector((-front.y,front.x,0)); up=Vector((0,0,1))
-    def add(name,kind,pos,tgt,power,col,size):
-        data=bpy.data.lights.new('cine_'+name,kind.upper()); data.energy=power; data.color=linear_rgb(col)
-        ob=bpy.data.objects.new(data.name,data); scene.collection.objects.link(ob); ob.location=pos
-        if kind=='area': data.shape='DISK'; data.size=size
-        elif kind in ('point','spot'): data.shadow_soft_size=size
-        if kind!='point':
-            direction=Vector(tgt)-Vector(pos)
-            if direction.length<1e-5: raise ValueError('Light target coincides with light')
-            ob.rotation_euler=direction.to_track_quat('-Z','Y').to_euler()
-        return ob
-    rigs={'portrait':(950,320,650),'soft':(650,440,350),'dramatic':(850,100,850),'rim':(0,0,700)}
-    if l['rig']!='none':
-        for (name,vec,col,size),power in zip([('key',front*7-right*5+up*6,'#fff0df',6),('fill',front*5+right*6+up*3,'#dce9ff',7),('rim',-front*6+right*2+up*6,'#fff4d9',4)],rigs[l['rig']]):
-            if power: add(name,'area',target+vec,target,power*l['strength'],col,size*l['softness'])
-    for i,x in enumerate(l['lights']):
-        track=samples(x,len(frames)); ob=add(x.get('name',str(i)),x['type'],x['position'],x.get('target',target),x['power'],x.get('color','#ffffff'),x.get('size',1)); data=ob.data
-        if x.get('keys'):
-            ob.rotation_mode='QUATERNION'; previous=None
-            for f,state in enumerate(track,1):
-                ob.location=state['position']; ob.keyframe_insert('location',frame=f); data.energy=state['power']; data.keyframe_insert('energy',frame=f); data.color=state['color']; data.keyframe_insert('color',frame=f)
-                channel='size' if x['type']=='area' else 'shadow_soft_size'; setattr(data,channel,state['size']); data.keyframe_insert(channel,frame=f)
-                if x['type']!='point':
-                    q=(Vector(state['target'])-ob.location).to_track_quat('-Z','Y')
-                    if previous is not None and q.dot(previous)<0: q.negate()
-                    previous=q.copy();ob.rotation_quaternion=q;ob.keyframe_insert('rotation_quaternion',frame=f)
-            ad=data.animation_data
-            try: curves=ad.action.fcurves
-            except AttributeError: curves=[fc for layer in ad.action.layers for strip in layer.strips for bag in strip.channelbags for fc in bag.fcurves]
-            for fc in curves:
-                for kp in fc.keyframe_points:kp.interpolation='LINEAR'
-    report['lighting']={'rig':l['rig'],'custom_lights':len(l['lights']),'animated_lights':sum(bool(x.get('keys')) for x in l['lights']),'hdri':l['hdri'],'volume_density':l['volume_density']}
+    """Camera-relative rig, custom animated lights, HDRI and atmosphere for one shot."""
+    l = p['lighting']
+    first = frames[0]['cam']
+    target = list(first['target'])
+    if l['rig'] != 'none':
+        rig = look_lighting.camera_relative_rig(first['pos'], target, l['rig'], strength=l['strength'],
+                                                softness=l['softness'])
+        if rig['lights']:
+            look_lighting.build_light_rig(scene, rig, prefix='cine_')
+    for index, spec in enumerate(l['lights']):
+        light = {'target': target, **spec}
+        kind = light['type']
+        track = look_lighting.sample_light_track(light, len(frames))
+        made = look_lighting.new_light(
+            scene, 'cine_' + light.get('name', str(index)), kind.upper(), light['position'],
+            target=None if kind == 'point' else light['target'], power=light['power'],
+            colour=track[0]['color'], size=light.get('size', 1))
+        if light.get('keys'):
+            look_lighting.animate_light(made, track)
+    report['lighting'] = {'rig': l['rig'], 'custom_lights': len(l['lights']),
+                          'animated_lights': sum(bool(x.get('keys')) for x in l['lights']),
+                          'hdri': l['hdri'], 'volume_density': l['volume_density']}
     if l['hdri']:
-        tree=scene.world.node_tree; n=tree.nodes; link=tree.links.new; out=next(x for x in n if x.type=='OUTPUT_WORLD'); old=out.inputs['Surface'].links[0].from_socket
-        tex=n.new('ShaderNodeTexEnvironment'); tex.image=bpy.data.images.load(str(asset_path(l['hdri'])),check_existing=True); coords=n.new('ShaderNodeTexCoord'); mapping=n.new('ShaderNodeMapping'); mapping.inputs['Rotation'].default_value[2]=math.radians(l['hdri_rotation']); link(coords.outputs['Normal'],mapping.inputs['Vector']); link(mapping.outputs['Vector'],tex.inputs['Vector']); bg=n.new('ShaderNodeBackground'); bg.inputs['Strength'].default_value=l['hdri_strength']; link(tex.outputs['Color'],bg.inputs['Color']); path=n.new('ShaderNodeLightPath'); mix=n.new('ShaderNodeMixShader'); link(path.outputs['Is Camera Ray'],mix.inputs[0]); link(bg.outputs[0],mix.inputs[1]); link(old,mix.inputs[2]); link(mix.outputs[0],out.inputs['Surface'])
+        # lights the scene only; the set's own sky stays behind it
+        look_lighting.apply_world_light(scene, {
+            'schema': look_lighting.WORLD_SCHEMA, 'kind': 'hdri', 'path': str(asset_path(l['hdri'])),
+            'strength': l['hdri_strength'], 'rotation_deg': l['hdri_rotation'], 'visible_to_camera': False})
     if l['volume_density']:
-        bounds=l['volume_bounds']; bpy.ops.mesh.primitive_cube_add(size=1,location=bounds['center']); ob=bpy.context.object; ob.name='cine_atmosphere'; ob.scale=bounds['size']; mat=bpy.data.materials.new('cine_atmosphere'); mat.use_nodes=True; tree=mat.node_tree; tree.nodes.clear(); v=tree.nodes.new('ShaderNodeVolumePrincipled'); v.inputs['Density'].default_value=l['volume_density']; v.inputs['Anisotropy'].default_value=.25; out=tree.nodes.new('ShaderNodeOutputMaterial'); tree.links.new(v.outputs['Volume'],out.inputs['Volume']); ob.data.materials.append(mat)
+        _atmosphere(bpy, l['volume_bounds'], l['volume_density'])
+
+def _atmosphere(bpy, bounds, density):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=bounds['center'])
+    cube = bpy.context.object
+    cube.name, cube.scale = 'cine_atmosphere', bounds['size']
+    material = bpy.data.materials.new('cine_atmosphere')
+    material.use_nodes = True
+    tree = material.node_tree
+    tree.nodes.clear()
+    volume = tree.nodes.new('ShaderNodeVolumePrincipled')
+    volume.inputs['Density'].default_value = density
+    volume.inputs['Anisotropy'].default_value = .25
+    output = tree.nodes.new('ShaderNodeOutputMaterial')
+    tree.links.new(volume.outputs['Volume'], output.inputs['Volume'])
+    cube.data.materials.append(material)

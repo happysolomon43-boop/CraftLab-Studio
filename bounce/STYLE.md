@@ -159,7 +159,7 @@ Render: `python bounce/run.py <scene> --fps 24 --res 1080x1920 --quality final` 
 | sitting/holds | `moves/sit.py` | sit (floor/box), stand_up, sit_idle, hold, attitude | collapse wQ f38-49, stand-up wQ f160-171 |
 | acting | `moves/act.py` | pose (≈20 named), point, wave, shock, slap, lift, weight, loop, nod, look | Mom arm swaps 6B f178-194, shock 6B f373-381, scrub/swat 0I |
 | camera | `camera/shots.py` | shot, punch, shout, kick, slap, jolt, whip, fly, shake, dutch, handheld, ots, on, check | per-frame zoom curves of 6B S1, wQ S3, wQ f117-130 |
-| look | `render/*.py`, `tools/post.py` | sets, lighting presets, DOF, haze, effects, captions | night/driveway/floor side-by-sides |
+| look | `../roblox_adapter/render/*.py`, `tools/post.py` | sets, lighting presets, DOF, haze, effects, captions | night/driveway/floor side-by-sides |
 
 For this expressive style, keys are targets (try 1.5–3 reference frames), springs make the bounce; record the key moment with `a.event(t, name)`. Face lead and living drift are optional accents; retain purposeful stillness. Call `walk.release` before jump/fall/sit and `fall.cancel` before other moves after a fall.
 

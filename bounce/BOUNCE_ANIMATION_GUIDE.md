@@ -527,7 +527,7 @@ Blender 5.2 (EEVEE) for rendering, using real Roblox R6 avatar meshes.
 | `moves/sit.py` | sit (floor/box), stand_up, sit_idle, hold (alive/dead), attitude |
 | `moves/act.py` | pose (~20 named poses), point, wave, shock, slap, lift, weight, loop, nod, look, overhead |
 | `camera/shots.py` | shot, punch, shout, kick, slap, jolt, crash, counter, dutch, handheld, shake, whip, fly, ots, on, check |
-| `render/blender_render.py`, `roblox_adapter/stages/sets.py` | Blender scene, sets, lighting presets, DOF, haze, effects |
+| `../roblox_adapter/render/blender_render.py`, `roblox_adapter/stages/sets.py` | Blender scene, sets, lighting presets, DOF, haze, effects |
 | `tools/post.py` | captions, flash, contact sheets, MP4 encode |
 | `tools/compare.py` | side-by-side strip: reference frames on top, ours below, same timing |
 | `run.py` | one command: scene → bake → render → captions → MP4 |

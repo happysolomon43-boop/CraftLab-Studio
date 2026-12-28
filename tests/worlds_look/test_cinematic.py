@@ -1,7 +1,7 @@
 import json, tempfile, unittest, copy, math, subprocess, sys
 from pathlib import Path
-from cinematic_engine import config as c, camera, materials, match, light_track
-from cinematic_engine.post import vignette
+from cinematic_engine import config as c, camera, match
+from look_engine import lighting, materials
 from reference_engine.common import B, ROOT, write, read, run
 from PIL import Image
 
@@ -38,7 +38,7 @@ class Profiles(unittest.TestCase):
         for grade in c.GRADES: self.assertEqual(c.plan(c.resolve({'grade':grade}),'final',24,.5)['grade'],c.GRADES[grade])
         with self.assertRaises(ValueError): c.resolve({'grade_adjust':{'saturation':9}})
     def test_explicit_material_rules_first(self):
-        p=c.resolve({'materials':{'auto':True,'rules':[{'match':'water*','kind':'glass'}]}})['materials'];self.assertEqual(materials.choose('water_01',p)['kind'],'glass');self.assertEqual(materials.choose('floor_wood',p)['kind'],'wood');self.assertIsNone(materials.choose('hero_head',p)); self.assertIsNone(materials.choose('window',p))
+        p=c.resolve({'materials':{'auto':True,'rules':[{'match':'water*','kind':'glass'}]}})['materials'];self.assertEqual(materials.choose_rule('water_01',p['rules'],auto=p['auto'])['kind'],'glass');self.assertEqual(materials.choose_rule('floor_wood',p['rules'],auto=p['auto'])['kind'],'wood');self.assertIsNone(materials.choose_rule('hero_head',p['rules'],auto=p['auto'])); self.assertIsNone(materials.choose_rule('window',p['rules'],auto=p['auto']))
 
 class Camera(unittest.TestCase):
     def test_preserve_reference(self):
@@ -63,16 +63,12 @@ class Camera(unittest.TestCase):
 class Lights(unittest.TestCase):
     def test_animated_light_track(self):
         p=c.resolve({'lighting':{'lights':[{'type':'area','position':[0,4,5],'target':[0,0,2],'power':100,'size':2,'keys':[{'frame':4,'power':500,'size':4},{'frame':6,'color':'#ff0000'}]}]}})['lighting']['lights'][0]
-        s=light_track.samples(p,7); self.assertEqual(len(s),7);self.assertEqual(s[2]['power'],300);self.assertEqual(s[2]['size'],3); self.assertEqual(s[6]['color'],(1.,0.,0.));self.assertRaises(ValueError,light_track.samples,p,6)
+        s=lighting.sample_light_track(p,7); self.assertEqual(len(s),7);self.assertEqual(s[2]['power'],300);self.assertEqual(s[2]['size'],3); self.assertEqual(s[6]['color'],(1.,0.,0.));self.assertRaises(ValueError,lighting.sample_light_track,p,6)
     def test_light_key_rejection(self):
         light={'type':'point','position':[0,0,0],'power':100,'keys':[{'frame':1,'target':[1,0,0]}]}
         with self.assertRaises(ValueError):c.resolve({'lighting':{'lights':[light]}})
 
 class Grading(unittest.TestCase):
-    def test_vignette_preserves_dimensions_center(self):
-        with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/'x.png';Image.new('RGB',(101,101),(200,180,160)).save(p);vignette(p,.25)
-            with Image.open(p) as i: self.assertEqual(i.size,(101,101));self.assertEqual(i.getpixel((50,50)),(200,180,160));self.assertEqual(i.getpixel((0,0)),(150,135,120))
     def test_grade_match_bounded_and_directional(self):
         with tempfile.TemporaryDirectory() as d:
             a,b=[Path(d)/n for n in ('a.png','b.png')];Image.new('RGB',(64,64),(180,140,120)).save(a);Image.new('RGB',(64,64),(80,80,80)).save(b); ref=match.stats(a); ren=match.stats(b); g=match.adjustment([ref],[ren],c.GRADES['neutral']); self.assertGreater(g['exposure'],0);self.assertLessEqual(g['exposure'],.35);self.assertGreater(g['warmth'],0)

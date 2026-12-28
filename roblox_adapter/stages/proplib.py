@@ -19,8 +19,6 @@ def _enforce_proplib_adapter_fence():
                 continue
             if "/roblox_adapter/" in filename:
                 return
-            if __name__ != "bounce.render.proplib" and "/bounce/render/" in filename:
-                return
             raise ImportError(
                 "bounce.render.proplib is restricted to roblox_adapter/ "
                 "(use native studio asset builders instead)"

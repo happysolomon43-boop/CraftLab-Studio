@@ -8,6 +8,7 @@ import re
 import shutil
 from pathlib import Path
 
+from look_engine.color import linear_to_srgb
 from visual_asset_engine.construction.contracts import require
 
 from . import rung_checks, rungs
@@ -87,9 +88,7 @@ def uv_report(objects, roles, resolution):
 
 
 def _srgb(value):
-    value = min(max(value, 0.0), 1.0)
-    value = value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
-    return int(round(value * 255))
+    return int(round(linear_to_srgb(min(max(value, 0.0), 1.0)) * 255))
 
 
 def swatches(objects):

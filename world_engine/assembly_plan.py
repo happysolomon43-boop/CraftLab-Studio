@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from fabrication_engine.contracts import color, identifier, number, require
+from look_engine.color import kelvin_to_linear_rgb, srgb_to_linear
 
 from . import grounding
 from .dressing import rotation
@@ -51,22 +52,14 @@ def short_name(name):
     return f'{head}~{sha256(name.encode())[:10]}'
 
 
-def linear(channel):
-    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-
-
-def hex_to_linear(value):
+def rgba_linear(value):
+    """A spec colour (``#rrggbb[aa]`` or bytes) as rounded scene-linear RGBA."""
     r, g, b, a = color(value)
-    return [round(linear(r / 255), 6), round(linear(g / 255), 6), round(linear(b / 255), 6), round(a / 255, 6)]
+    return [round(v, 6) for v in srgb_to_linear([r / 255, g / 255, b / 255])] + [round(a / 255, 6)]
 
 
-def kelvin_to_linear(kelvin):
-    """Black-body colour (Tanner Helland fit) in scene-linear RGB."""
-    t = kelvin / 100.0
-    r = 255.0 if t <= 66 else 329.698727446 * (t - 60) ** -0.1332047592
-    g = 99.4708025861 * math.log(t) - 161.1195681661 if t <= 66 else 288.1221695283 * (t - 60) ** -0.0755148492
-    b = 255.0 if t >= 66 else 0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307
-    return [round(linear(min(max(v, 0.0), 255.0) / 255), 6) for v in (r, g, b)]
+def kelvin_rgb(kelvin):
+    return [round(v, 6) for v in kelvin_to_linear_rgb(kelvin)]
 
 
 def matrix(position=(0.0, 0.0, 0.0), basis=None, scale=1.0):
@@ -201,7 +194,7 @@ class _Plan:
         palette = self.bible['palette_refs']
         if not tint_id or not palette:
             return (1.0, 1.0, 1.0, 1.0)
-        base = hex_to_linear(palette[(tint_id - 1) % len(palette)])
+        base = rgba_linear(palette[(tint_id - 1) % len(palette)])
         return tuple(round(1 - TINT_STRENGTH + TINT_STRENGTH * c, 6) for c in base[:3]) + (1.0,)
 
     def centroid(self, record):
@@ -400,7 +393,7 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         row = {'name': plan.name(f"L.{light['id']}"), 'kind': light['kind'], 'zone': zone,
                'collection': plan.collection('LIGHTS', zone),
                'matrix': _rows(matrix(light['position_m'], basis)), 'energy': float(light['power_w_or_irr']),
-               'color': colour if isinstance(colour, list) else kelvin_to_linear(colour),
+               'color': colour if isinstance(colour, list) else kelvin_rgb(colour),
                'size_m': float(light['size_m'])}
         for key in ('spot_deg', 'blend', 'ies_path'):
             if key in light:
@@ -430,7 +423,7 @@ def _linear_sky(sky):
     """Gradient skies are authored as hex colours; the backend works in scene-linear RGBA."""
     if not sky or sky['kind'] != 'stylized_gradient':
         return sky
-    return {**sky, 'horizon_linear': hex_to_linear(sky['horizon']), 'zenith_linear': hex_to_linear(sky['zenith'])}
+    return {**sky, 'horizon_linear': rgba_linear(sky['horizon']), 'zenith_linear': rgba_linear(sky['zenith'])}
 
 
 def _decal(key, seed):
@@ -460,12 +453,12 @@ def _bridge(ref, masks, seed, decal=None, base_dirt_m=0.0):
     require('color' in ref or 'base_color_tex' in record['textures'] or 'leaf_card' in record,
             f'Material {ref.get("id", preset)} needs a color or a base_color_tex')
     if 'color' in ref:
-        record['color'] = hex_to_linear(ref['color'])
+        record['color'] = rgba_linear(ref['color'])
     pattern = ref.get('pattern')
     if pattern and pattern.get('kind') != 'solid':
         record['pattern'] = {'kind': pattern['kind'],
                              'joint': float(pattern['joint_width_m']) / record['tile_size_m'][1],
-                             'joint_color': hex_to_linear(pattern.get('joint_color', '#8a8680'))}
+                             'joint_color': rgba_linear(pattern.get('joint_color', '#8a8680'))}
     if masks:
         record['weathering'] = {k: float(v) for k, v in sorted(masks.items())}
     if decal:

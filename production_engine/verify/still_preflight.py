@@ -111,7 +111,7 @@ def render(
                 if mode != "reference":
                     args += ["--blur", "0"]
                 run_managed(
-                    B / "render" / "blender_render.py",
+                    ROOT / "roblox_adapter" / "render" / "blender_render.py",
                     args,
                     project_dir=proj,
                     job_id=f"still_preflight_seg_{i:04d}",

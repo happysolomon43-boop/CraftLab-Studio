@@ -1,10 +1,10 @@
 """Blender side of the bounce engine: renders a baked scene (JSON from core/anim.py Scene.bake) to PNG frames.
 
-    blender -b --python bounce/render/blender_render.py -- <bake.json> <outdir> [--res 720x1280] [--samples 16]
+    blender -b --python roblox_adapter/render/blender_render.py -- <bake.json> <outdir> [--res 720x1280] [--samples 16]
             [--frames a-b] [--blur 0.5] [--dof 0] [--quality auto|preview|final] [--look day|night|interior]
 
 Uses the project's R6 avatars (assets/avatars/<name>, real Roblox meshes) through blender/rbx_import.py.
-EEVEE, Standard view transform, Roblox "Future"-like look (render/sets.py LOOKS): sun with a 2 deg penumbra,
+EEVEE, Standard view transform, Roblox "Future"-like look (roblox_adapter/stages/sets.py LOOKS): sun with a 2 deg penumbra,
 blue-violet ambient, compositor bloom + saturation/contrast grade, distance haze, auto depth of field.
 
 --dof   0 (default) = automatic from the look: background blur by shot size (framed height at the camera
@@ -23,8 +23,8 @@ import bpy
 from mathutils import Euler, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BOUNCE = os.path.dirname(HERE)
-ROOT = os.path.dirname(BOUNCE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
+BOUNCE = os.path.join(ROOT, "bounce")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
 sys.path.insert(0, os.path.join(ROOT, "blender"))
@@ -59,7 +59,8 @@ frames = data["frames"]
 # per-joint euler order (limbs "XZY" = Roblox CFrame.Angles(raise, twist, swing)); old bakes: all "XYZ"
 JOINT_ORDER = data.get("joint_order", {})
 SET_NAME = data.get("set", "baseplate")
-from cinematic_engine import config as cine_config, camera as cine_camera, backend as cine_backend, materials as cine_materials
+from cinematic_engine import config as cine_config, camera as cine_camera, backend as cine_backend
+from look_engine import color as look_color, materials as look_materials
 CINE = cine_config.resolve(data.get("cinematic"))
 CINE_JOB = cine_config.plan(CINE, QUALITY, SAMPLES, BLUR)
 CINE_REPORT = {"blender_runtime": {"executable": bpy.app.binary_path, "version": list(bpy.app.version), "build_hash": bpy.app.build_hash.decode(errors="replace")}}
@@ -97,9 +98,8 @@ try:
     ee.ray_tracing_options.resolution_scale = "2"
 except Exception:
     pass
-scene.view_settings.view_transform = "Standard"
-scene.view_settings.look = "None"
-scene.view_settings.exposure = 0.0
+# flat stud colours: the one look that wants the Standard transform
+look_color.apply_color_management(scene, view_transform="Standard", look="None", allow_standard_2d=True)
 scene.render.use_motion_blur = BLUR > 0
 if BLUR > 0:
     scene.render.motion_blur_shutter = BLUR
@@ -198,7 +198,7 @@ def _hand_item(kind, arm):
         return ob
     if kind not in ("phone", "camera"):           # prop library item, gripped per core/propinfo.py
         import proplib
-        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "core"))
+        sys.path.insert(0, os.path.join(BOUNCE, "core"))
         import propinfo
         loc, rot = propinfo.grip(kind)
         root = proplib.build(kind, parent=arm)
@@ -541,7 +541,7 @@ def build_compositor(lk):
 if LEGACY:
     build_compositor(LOOK)
 else:
-    cine_materials.apply(bpy, CINE["materials"], CINE_REPORT)
+    look_materials.apply_surface_rules(bpy, CINE["materials"], CINE_REPORT, resolve_path=cine_config.asset_path)
     cine_backend.compositor(bpy, scene, CINE, CINE_JOB, LOOK, CINE_REPORT)
 
 # ------------------------------------------------------------------ DOF

@@ -127,8 +127,8 @@ def validate(d, bake=True, verify_source=True):
             if not cine_config.legacy(cfg):
                 rw,rh=map(int,cine_config.production_resolution(cfg,'final').split('x'))
                 cf=cine_camera.prepare(data['frames'],cfg['camera']); cine_camera.framing(cf,cfg['camera'],rw/rh); cine_camera.focus(cf,cfg['camera'])
-                from cinematic_engine.light_track import samples
-                for light in cfg['lighting']['lights']: samples(light,len(cf))
+                from look_engine.lighting import sample_light_track
+                for light in cfg['lighting']['lights']: sample_light_track(light,len(cf))
             require((recut or len(s.cuts)==1) and abs(s.cuts[0][0])<1e-8,f'{n}: native camera clock mismatch')
             qc_scene=copy.copy(s);qc_scene.props=data['props']
             messages=list(data.get('motion_report',{}).get('issues',[]))+list(data.get('physics_report',{}).get('issues',[]))+[f'COLLISION {a} + {b} at {t:.2f}s ({ov:.2f} studs)' for t,a,b,ov in s.collisions()]+shot_check.check(qc_scene)

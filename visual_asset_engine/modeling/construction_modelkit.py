@@ -1057,18 +1057,9 @@ def studio(objs=None, azimuth=-35, elevation=18, lens=65, floor=True, floor_colo
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
 
-    # Power scales with radius^2 because the lights sit at 4x radius.
-    for name, az, el, power, size in (("Key", -50, 45, 250, 1.2), ("Fill", 65, 20, 70, 2.0),
-                                      ("Rim", 165, 55, 180, 0.8)):
-        ld = bpy.data.lights.new(f"_{name}", "AREA")
-        ld.energy = power * radius * radius
-        ld.size = size * radius
-        lo_ = bpy.data.objects.new(f"_{name}", ld)
-        coll.objects.link(lo_)
-        a, e = math.radians(az), math.radians(el)
-        dd = Vector((math.cos(e) * math.sin(a), -math.cos(e) * math.cos(a), math.sin(e)))
-        lo_.location = center + dd * radius * 4
-        lo_.rotation_euler = (-dd).to_track_quat("-Z", "Y").to_euler()
+    from look_engine.lighting import apply_turntable_rig
+
+    apply_turntable_rig(scene, tuple(center), radius, azimuth_deg=-50.0, collection=coll, prefix="_")
 
     if floor:
         f = box("_Floor", (radius * 40, radius * 40, 0.001), (center.x, center.y, lo.z - 0.0005), coll=coll)
@@ -1106,9 +1097,8 @@ def render_final(path, engine="CYCLES", samples=128, res=(1600, 1200), denoise=T
     r.film_transparent = False
     r.image_settings.file_format = "PNG"
     r.filepath = path
-    try:
-        scene.view_settings.view_transform = "AgX"
-    except TypeError:
-        pass
+    from look_engine.color import apply_color_management
+
+    apply_color_management(scene, look="None")
     bpy.ops.render.render(write_still=True)
     return path

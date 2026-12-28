@@ -9,7 +9,6 @@ from .common import *
 from .runtime import load_clip
 from .validate import validate,require
 from cinematic_engine import config as cine_config
-from cinematic_engine.post import vignette
 from production_engine import cache
 
 from studio_core.io import audio_stream, video_stream, stream_start, audio_hash
@@ -64,7 +63,7 @@ def signature(d):
                 if k in rule: files.append(cine_config.asset_path(rule[k]))
     for name in sorted(set(p['cast'].values()) | {a for c in p['characters'].values() for a in c.get('wardrobe',{}).values()}): files.extend(sorted((ROOT/'assets'/'avatars_classic'/name).rglob('*')))
     files.extend(sorted((ROOT/'roblox_adapter'/'stages').rglob('*.py'))); files.extend(sorted((ROOT/'roblox_adapter'/'stages'/'setlib').glob('*.json')))
-    files.extend(sorted(f for root in (B/'core',B/'moves',B/'camera',B/'render',ROOT/'reference_engine',ROOT/'blender') for f in root.glob('*.py')))
+    files.extend(sorted(f for root in (B/'core',B/'moves',B/'camera',ROOT/'roblox_adapter'/'render',ROOT/'look_engine',ROOT/'reference_engine',ROOT/'blender') for f in root.glob('*.py')))
     files.extend([B/'tools'/'plan_story.py',ROOT/'settings.py',ROOT/'recreate_video.py']); h=hashlib.sha256()
     for f in files:
         if f.is_file(): h.update(str(f.relative_to(ROOT) if f.is_relative_to(ROOT) else f.name).encode()); h.update(digest(f).encode())
@@ -114,7 +113,7 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
             env=dict(os.environ); env.pop('PAINTED',None)
             with (sd/'render.log').open('w',encoding='utf8') as log:
                 from blender_runtime import run_native
-                run_native([blender,'-b','--disable-autoexec','--python-exit-code','1','--python',B/'render'/'blender_render.py','--',sd/'bake.json',frames,'--res',res,'--samples',samples,'--quality',quality],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
+                run_native([blender,'-b','--disable-autoexec','--python-exit-code','1','--python',ROOT/'roblox_adapter'/'render'/'blender_render.py','--',sd/'bake.json',frames,'--res',res,'--samples',samples,'--quality',quality],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
         report=read(sd/'cinematic_render_report.json')
         baked=read(sd/'bake.json')
         from character_engine.facial_animation import verify_render
@@ -136,7 +135,7 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
         require([int(f.stem) for f in actual]==list(range(1,z-a+1)),f'{sd.name}: incomplete Blender frame sequence; see render.log')
         for i,f in enumerate(actual):
             with Image.open(f) as im: require(im.size==tuple(map(int,res.split('x'))),f'{f}: wrong resolution'); im.verify()
-            dest=all_frames/f'{a+i+1:08d}.png'; shutil.copyfile(f,dest); vignette(dest,report.get('vignette',0.))
+            dest=all_frames/f'{a+i+1:08d}.png'; shutil.copyfile(f,dest)
         if resume and not reused: cache.seal(sd,key,z-a)
         print(f'{sd.name}: {len(actual)} frames '+('reused' if reused else 'complete'),flush=True)
         return reused

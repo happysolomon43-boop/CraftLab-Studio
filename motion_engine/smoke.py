@@ -31,7 +31,7 @@ def run_smoke(out,cpu=False):
     data=fixture().bake(30)
     if not data['motion_report']['passed']:raise RuntimeError('Fixture motion QC failed: '+str(data['motion_report']))
     data['cinematic']=config.resolve({'profile':'cinematic',**({'backend':'cycles','device':'cpu'} if cpu else {})});write_json_atomic(out/'bake.json',data)
-    cmd=[blender,'-b','--python-exit-code','1','--python',str(ROOT/'bounce'/'render'/'blender_render.py'),'--',str(out/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
+    cmd=[blender,'-b','--python-exit-code','1','--python',str(ROOT/'roblox_adapter'/'render'/'blender_render.py'),'--',str(out/'bake.json'),str(frames),'--res','270x480','--samples','8','--quality','preview']
     with (out/'render.log').open('w') as log:run_native(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
     files=sorted(frames.glob('*.png'))
     if len(files)!=len(data['frames']):raise RuntimeError('Incomplete render')

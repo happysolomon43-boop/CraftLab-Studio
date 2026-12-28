@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P08.2` colour + lighting owners
-- **Next Active:** `P08.3` migration of cinematic/world/asset look owners
-- **Active Sub-Step:** migration
+- **Last Completed:** `P08.3` — legacy look/light owners migrated onto `look_engine/`
+- **Next Active:** `P08.2` — `look_engine/materials.py` (skin, layered wear, 5 textiles, hair, `delight()`) and `styles.py`; then `P08.1` faces/groom/`face_mode` gate
+- **Active Sub-Step:** materials
 - **Open Blockers:** none (Blender `5.3.1` installed at `/usr/local/bin/blender`, `verify doctor --offline-core --json` `ok:true`, 10/10 core deps + `ffmpeg 6.1.1`). Note: Path B real-footage accuracy benchmark, legacy stud-set avatar render, and P08 multi-view `delight()` remain honestly scoped out.
 - **Last Updated (UTC):** 2026-12-28
 
@@ -72,6 +72,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | After `P07` (optional) | `projects/m1_proof/m1_p07_world.mp4` | Real layered `W0–W6` world | — |
 | After `P10` (optional) | `projects/m1_proof/m1_p10_vfx.mp4` | Real composable `vfx_engine/` | — |
 | 2026-12-28 | `P08` | `look_engine/{color,lighting}.py`: single sRGB/hex/Kelvin converters, AgX-only colour management (Standard fail-closed), texture/alpha/ColorChecker audits, `color-script/v1`, scene-linear ASC-CDL compositor; `light-rig/v1`, `world-light/v1` (HDRI on `TexCoord.Generated`), one turntable rig, linear keys on object and data, relight proof | `look_engine/{__init__,color,lighting}.py`, `tests/worlds_look/{test_look_color,blender_p08_audit}.py` | `test_look_color` `14/14`; live `blender_p08_audit.py` (Blender `5.3.1` via `bpy`) `24/24` (0.18 grey = `0.463`) | Migrate legacy owners next |
+| 2026-12-28 | `P08` | `P08.3`: cinematic backend, shot renderer, review rigs, texture saving, workers and world colours now go through `look_engine/`; custom lights keyed linear on object and data; HDRI on `Generated`; vignette moved from a PIL post pass into the scene-linear compositor; `cinematic_engine/{materials,light_track,post}.py` deleted (surface rules → `look_engine/materials.py`); 5 duplicate sRGB converters and 2 private 3-point rigs removed; Roblox renderers moved to `roblox_adapter/render/`; new `tools.check_single_owner` | `look_engine/{color,materials}.py`, `cinematic_engine/*`, `roblox_adapter/render/*`, `tools/check_single_owner.py`, `tests/worlds_look/test_look_migration.py` | `check_single_owner` 0; affected suites 66 + 193 (1 skip) + 77 OK; live Blender `5.3.1`: P08 audit 24/24, cinematic CPU smoke renders inspected; `check_imports` 0 | EEVEE paths not rendered (no GPU here); RC2 A/B pixel comparison not run |
 
 ---
 

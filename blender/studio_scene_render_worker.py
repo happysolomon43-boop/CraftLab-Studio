@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from studio_core.io import EGLUnavailableError, read_json_strict, sha256_file, write_json_atomic
+from look_engine.color import apply_color_management
 from studio_core.types import need
 
 SCENE_RENDER_RECEIPT_SCHEMA = "scene-render-receipt/v1"
@@ -131,9 +132,9 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         scene.eevee.taa_render_samples = int(job.get("samples", 16))
 
     color = job.get("color") or {}
-    scene.view_settings.view_transform = str(color.get("view_transform") or "AgX")
-    scene.view_settings.look = str(color.get("look") or "None")
-    scene.view_settings.exposure = float(color.get("exposure", 0.0))
+    view = str(color.get("view_transform") or "AgX")
+    apply_color_management(scene, view_transform=view, look=str(color.get("look") or "None"),
+                           exposure=float(color.get("exposure", 0.0)), allow_standard_2d=view == "Standard")
 
     fmt = job.get("format") or {}
     if "width" in fmt and "height" in fmt:

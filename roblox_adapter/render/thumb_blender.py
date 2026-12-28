@@ -1,6 +1,6 @@
 """Blender side of bounce/tools/thumb.py: posed characters -> transparent high-res PNGs (or a lineup sheet).
 
-    blender -b --python bounce/tools/thumb_blender.py -- <job.json>
+    blender -b --python roblox_adapter/render/thumb_blender.py -- <job.json>
 """
 import json
 import math
@@ -16,6 +16,7 @@ ROOT = os.path.dirname(B)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
 import rbx_import  # noqa: E402
+from look_engine import color as look_color  # noqa: E402
 
 job = json.load(open(sys.argv[sys.argv.index("--") + 1]))
 FACES = os.path.join(ROOT, "assets", "generated", "faces")
@@ -62,8 +63,7 @@ R.image_settings.file_format = "PNG"
 R.image_settings.color_mode = "RGBA"
 R.image_settings.color_depth = "8"
 R.resolution_percentage = 100
-scene.view_settings.view_transform = "Standard"
-scene.view_settings.look = "None"
+look_color.apply_color_management(scene, view_transform="Standard", look="None", allow_standard_2d=True)
 
 # world: soft cool ambient (only lights the character; film is transparent)
 world = bpy.data.worlds.new("w")

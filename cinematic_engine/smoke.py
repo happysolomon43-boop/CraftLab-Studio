@@ -6,7 +6,6 @@ from . import config
 def run_smoke(out,profiles=('standard','cinematic','ultra'),cpu=False):
     import settings
     from PIL import Image
-    from .post import vignette
     root=config.ROOT; out=Path(out).resolve(); out.mkdir(parents=True,exist_ok=True)
     blender=settings.blender_exe(required=False)
     if not blender: raise RuntimeError('Blender not found. Install Blender 5.x or configure BLENDER; no render tests were run.')
@@ -24,14 +23,13 @@ def run_smoke(out,profiles=('standard','cinematic','ultra'),cpu=False):
             if cpu: overrides.update(backend='cycles',device='cpu')
             data['cinematic']=config.resolve(overrides); bake=folder/'bake.json'; anim.save(data,str(bake))
             from blender_runtime import run_managed
-            run_managed(root/'bounce'/'render'/'blender_render.py', [bake, fdir, '--res', '180x320', '--samples', '8', '--quality', quality, '--frames', '1-2'], project_dir=out, job_id=f'cinematic_smoke_{profile}_{quality}', executable=blender, cwd=root, log_path=folder/'render.log')
+            run_managed(root/'roblox_adapter'/'render'/'blender_render.py', [bake, fdir, '--res', '180x320', '--samples', '8', '--quality', quality, '--frames', '1-2'], project_dir=out, job_id=f'cinematic_smoke_{profile}_{quality}', executable=blender, cwd=root, log_path=folder/'render.log')
             report=json.loads((folder/'cinematic_render_report.json').read_text()); files=sorted(fdir.glob('*.png'))
             if [int(f.stem) for f in files]!=[1,2]: raise RuntimeError(f'{folder}: unexpected frame sequence')
             for f in files:
                 with Image.open(f) as image:
                     if image.size!=(180,320): raise RuntimeError('Unexpected render dimensions')
                     image.verify()
-                vignette(f,report.get('vignette',0))
             if profile!='standard' and not {'glass','water'}<=set(x['kind'] for x in report['materials']): raise RuntimeError('Expected material rules did not match')
             summary.append(dict(profile=profile,quality=quality,frames=2,report=report,visual_review='pending'))
             print(f'{profile} {quality}: rendered two frames; inspect {folder}',flush=True)

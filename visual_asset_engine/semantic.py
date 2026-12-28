@@ -4,6 +4,7 @@ import numpy as np
 import cv2
 from PIL import Image
 from reference_engine.common import digest
+from look_engine.color import srgb_to_linear
 
 
 def decode(logits,classes,minimum=.6):
@@ -90,5 +91,5 @@ def color_evidence(image):
         a=np.array(im.convert('RGBA'))
     p=a[:,:,:3][a[:,:,3]>=250]/255
     if len(p)<32:raise ValueError('Insufficient opaque material samples')
-    linear=np.where(p<=.04045,p/12.92,((p+.055)/1.055)**2.4)
+    linear=srgb_to_linear(p)
     return {'schema':'observed-material/v1','source_sha256':digest(image),'median_srgb':np.median(p,axis=0).tolist(),'median_linear_rgb':np.median(linear,axis=0).tolist(),'srgb_percentiles':np.percentile(p,[10,90],axis=0).tolist(),'roughness':None,'metallic':None,'requires_review':True,'limits':'Observed color includes lighting; roughness and metallic cannot be inferred uniquely from uncalibrated RGB.'}

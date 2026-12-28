@@ -343,9 +343,9 @@ def _socket(node, *names):
     raise KeyError(f'{node.bl_idname} has none of {names}')
 
 
-def install_cdl_compositor(scene, cdl_spec=None, *, saturation=1.0, contrast=0.0, bloom=0.0, vignette=0.0,
-                           alpha_over=None):
-    """Grade in scene-linear before the view transform: bloom, ASC CDL, saturation, contrast, vignette.
+def install_cdl_compositor(scene, cdl_spec=None, *, saturation=1.0, contrast=0.0, gains=None, bloom=0.0,
+                           vignette=0.0, alpha_over=None):
+    """Grade in scene-linear before the view transform: bloom, ASC CDL, saturation, contrast, gains, vignette.
 
     Replaces the scene's compositor. Returns the node group.
     """
@@ -385,6 +385,8 @@ def install_cdl_compositor(scene, cdl_spec=None, *, saturation=1.0, contrast=0.0
         _socket(bright, 'Contrast').default_value = contrast * 100
         link(current, _socket(bright, 'Image'))
         current = bright.outputs['Image']
+    if gains is not None and tuple(gains) != (1.0, 1.0, 1.0):
+        current = _multiply(tree, current, (*gains, 1.0))
     if vignette:
         current = _vignette(tree, current, vignette)
     if alpha_over is not None:
@@ -421,9 +423,17 @@ def _vignette(tree, image, strength):
     smooth = math_node('MULTIPLY', math_node('MULTIPLY', ramp, ramp),
                        math_node('SUBTRACT', 3.0, math_node('MULTIPLY', 2.0, ramp)))
     factor = math_node('SUBTRACT', 1.0, math_node('MULTIPLY', smooth, strength))
-    mix = nodes.new('ShaderNodeMix')
+    return _multiply(tree, image, factor)
+
+
+def _multiply(tree, image, factor):
+    """``image * factor`` where the factor is a socket or a constant RGBA; alpha is preserved."""
+    mix = tree.nodes.new('ShaderNodeMix')
     mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
     _socket(mix, 'Factor_Float').default_value = 1.0
-    link(image, _socket(mix, 'A_Color'))
-    link(factor, _socket(mix, 'B_Color'))
+    tree.links.new(image, _socket(mix, 'A_Color'))
+    if isinstance(factor, tuple):
+        _socket(mix, 'B_Color').default_value = factor
+    else:
+        tree.links.new(factor, _socket(mix, 'B_Color'))
     return next(o for o in mix.outputs if o.identifier == 'Result_Color')

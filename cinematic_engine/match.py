@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 from copy import deepcopy
+from look_engine.color import srgb_to_linear
 from . import config
 
 def stats(path):
@@ -12,7 +13,7 @@ def stats(path):
         with Image.open(path) as src: im=src.convert('RGB')
     im.thumbnail((320,320)); w,h=im.size; im=im.crop((int(w*.1),int(h*.1),max(int(w*.1)+1,int(w*.9)),max(int(h*.1)+1,int(h*.9))))
     rgb=np.asarray(im,dtype=float)/255.
-    rgb=np.where(rgb<=.04045,rgb/12.92,((rgb+.055)/1.055)**2.4)
+    rgb=srgb_to_linear(rgb)
     y=rgb@np.array([.2126,.7152,.0722]); valid=(y>.015)&(y<.90)
     sat=(rgb.max(-1)-rgb.min(-1))/(rgb.max(-1)+1e-6)
     warm=(rgb[...,0]-rgb[...,2])/(rgb.sum(-1)+1e-6)

@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RENDER_PATHS = [str(ROOT / p) for p in ('bounce/render', 'bounce/core', 'roblox_adapter/blender')]
+RENDER_PATHS = [str(ROOT / p) for p in ('roblox_adapter/render', 'bounce/core', 'roblox_adapter/blender', 'roblox_adapter/stages')]
 
 # (id, style, dog_rig, dog_face_rig)
 VARIANTS = [

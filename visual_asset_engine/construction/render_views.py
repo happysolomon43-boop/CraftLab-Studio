@@ -49,6 +49,8 @@ from mathutils import Quaternion, Vector
 
 import visual_asset_engine.construction.check_geometry as check_geometry
 import visual_asset_engine.modeling.construction_modelkit as modelkit
+from look_engine.color import linear_to_srgb, srgb_to_linear
+from look_engine.lighting import apply_turntable_rig
 
 CLAY_COLOR = (0.55, 0.55, 0.55)
 
@@ -163,22 +165,6 @@ def _place_camera(cam, center, radius, corners, az, el, ortho):
         cd.ortho_scale = max(max(xs) - min(xs), max(ys) - min(ys)) * 1.12
 
 
-def _temp_lights(center, radius):
-    made = []
-    for name, az, el, energy, size in (("key", -45, 40, 250, 1.0), ("fill", 60, 15, 80, 1.5),
-                                       ("rim", 170, 50, 160, 0.8)):
-        ld = bpy.data.lights.new(f"_review_{name}", "AREA")
-        ld.energy = energy * radius * radius
-        ld.size = size * radius
-        lo = bpy.data.objects.new(f"_review_{name}", ld)
-        bpy.context.scene.collection.objects.link(lo)
-        d = _direction(az, el)
-        lo.location = center + d * radius * 4
-        lo.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-        made.append(lo)
-    return made
-
-
 def _load_rgba(path):
     img = bpy.data.images.load(path, check_existing=False)
     w, h = img.size
@@ -188,26 +174,18 @@ def _load_rgba(path):
     return px.reshape(h, w, 4)
 
 
-def _to_linear(c):
-    return np.where(c <= 0.04045, c / 12.92, ((np.clip(c, 0, None) + 0.055) / 1.055) ** 2.4)
-
-
-def _to_srgb(c):
-    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
-
-
 def _composite(target_png, ghost_png=None, ghost_alpha=0.25):
     """Background, then the ghost layer at ghost_alpha, then the targets on top."""
     t = _load_rgba(target_png)
     out = np.empty(t.shape[:2] + (3,), dtype=np.float32)
-    out[:] = _to_linear(np.asarray(BG, dtype=np.float32))
+    out[:] = srgb_to_linear(np.asarray(BG, dtype=np.float32))
     if ghost_png:
         g = _load_rgba(ghost_png)
         a = g[..., 3:4] * ghost_alpha
-        out = out * (1 - a) + _to_linear(g[..., :3]) * a
+        out = out * (1 - a) + srgb_to_linear(g[..., :3]) * a
     a = t[..., 3:4]
-    out = out * (1 - a) + _to_linear(t[..., :3]) * a
-    return _to_srgb(out).astype(np.float32)
+    out = out * (1 - a) + srgb_to_linear(t[..., :3]) * a
+    return linear_to_srgb(out).astype(np.float32)
 
 
 def _save_rgb(arr, path):
@@ -387,7 +365,7 @@ def run(out_dir, mode="clay", res=512, collection=None, names=None, views=None,
                 pass
             has_lights = any(o.type == "LIGHT" and not o.hide_render for o in scene.objects)
             if not has_lights:
-                temp += _temp_lights(center, radius)
+                temp += apply_turntable_rig(scene, tuple(center), radius, prefix="_review")
             if scene.world is None or not has_lights:
                 w = bpy.data.worlds.new("_review_world")
                 w.use_nodes = True

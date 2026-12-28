@@ -77,7 +77,7 @@ def run_blender(job):
     from studio_core.io import write_json_atomic
     write_json_atomic(jp, job, indent=1)
     from blender_runtime import run_managed
-    r = run_managed(os.path.join(HERE, "thumb_blender.py"), [jp], project_dir=OUT, job_id="thumb_render", executable=blender_exe(), capture_output=True)
+    r = run_managed(os.path.join(os.path.dirname(os.path.dirname(HERE)), "roblox_adapter", "render", "thumb_blender.py"), [jp], project_dir=OUT, job_id="thumb_render", executable=blender_exe(), capture_output=True)
     out = r.get("stdout", "")
     if "THUMBS DONE" not in out:
         print(out[-5000:])

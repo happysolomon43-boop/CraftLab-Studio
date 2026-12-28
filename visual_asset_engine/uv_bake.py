@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from look_engine.color import data_encoding
 from visual_asset_engine.construction.contracts import require
 
 SEAM_ANGLE = {'hard_surface': 42.0, 'organic': 65.0}
@@ -202,18 +203,15 @@ def pack_atlas(obj, *, surface='hard_surface', resolution=1024, udim=False, tier
 def _save(bpy, image, path, *, exr=False, color=False):
     scene = bpy.context.scene
     settings, view = scene.render.image_settings, scene.view_settings
-    old = (settings.file_format, settings.color_mode, settings.color_depth, view.view_transform, view.look,
-           view.exposure, view.gamma)
+    old = (settings.file_format, settings.color_mode, settings.color_depth)
     try:
         settings.file_format = 'OPEN_EXR' if exr else 'PNG'
         settings.color_mode = 'RGB'
         settings.color_depth = '32' if exr else '16'
-        view.view_transform = 'Standard' if color else 'Raw'
-        view.look, view.exposure, view.gamma = 'None', 0.0, 1.0
-        image.save_render(str(path), scene=scene)
+        with data_encoding(scene, colour=color):
+            image.save_render(str(path), scene=scene)
     finally:
-        (settings.file_format, settings.color_mode, settings.color_depth, view.view_transform, view.look,
-         view.exposure, view.gamma) = old
+        settings.file_format, settings.color_mode, settings.color_depth = old
 
 
 def _principled(tree, output, material):

@@ -246,6 +246,15 @@ def _apply_object_transform_state(obj: Any, entry: dict[str, Any], frame: int | 
             pass
 
 
+def _apply_color(scene: Any, color: dict[str, Any]) -> None:
+    """The revision's display transform, set by its one owner. ``Standard`` must be asked for by name."""
+    from look_engine.color import apply_color_management
+
+    view = color.get("view_transform") or "AgX"
+    apply_color_management(scene, view_transform=view, look=color.get("look") or "None",
+                           exposure=float(color.get("exposure", 0.0)), allow_standard_2d=view == "Standard")
+
+
 def _set_eevee(render: Any) -> None:
     """EEVEE is ``BLENDER_EEVEE`` in Blender 5 and ``BLENDER_EEVEE_NEXT`` in 4.2 to 4.5."""
     try:
@@ -501,9 +510,7 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
     scene.render.resolution_x = int(fmt["width"])
     scene.render.resolution_y = int(fmt["height"])
     scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = revision["color"].get("view_transform", "AgX")
-    scene.view_settings.look = revision["color"].get("look", "None")
-    scene.view_settings.exposure = float(revision["color"].get("exposure", 0.0))
+    _apply_color(scene, revision["color"])
 
     render_profile_applied = _apply_render_profile(scene, revision)
     rel_base = Path(job["rel_base_dir"]).resolve()

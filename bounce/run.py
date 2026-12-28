@@ -95,7 +95,7 @@ def main():
     if os.path.isdir(fdir) and not args.frames:
         for f in glob.glob(os.path.join(fdir, "*.png")):
             os.remove(f)
-    cmd = [blender_exe(), "-b", "--disable-autoexec", "--python-exit-code", "1", "--python", os.path.join(HERE, "render", "blender_render.py"), "--", bake, fdir,
+    cmd = [blender_exe(), "-b", "--disable-autoexec", "--python-exit-code", "1", "--python", os.path.join(os.path.dirname(HERE), "roblox_adapter", "render", "blender_render.py"), "--", bake, fdir,
            "--res", args.res, "--samples", str(args.samples), "--blur", str(args.blur), "--dof", str(args.dof)]
     if args.frames:
         cmd += ["--frames", args.frames]
@@ -124,14 +124,6 @@ def main():
     if any('starter' in s for s in data.get('articulated',{}).values()):
         from rigging_engine.starter_profile import render_report
         with open(report_path,encoding='utf8') as file:render_report(data,json.load(file))
-    if args.cinematic_config:
-        from cinematic_engine.post import vignette
-        with open(report_path,encoding="utf8") as file: report=json.load(file)
-        for frame in glob.glob(os.path.join(fdir,"*.png")):
-            if args.frames:
-                a,z=map(int,args.frames.split("-"))
-                if not a<=int(os.path.basename(frame).split(".")[0])<=z: continue
-            vignette(frame,report.get("vignette",0.))
     # Even when the subprocess reports success, reject missing/extra frame numbers.
     requested=tuple(map(int,args.frames.split("-"))) if args.frames else (1,len(data["frames"]))
     expected=set(range(requested[0],requested[1]+1))
