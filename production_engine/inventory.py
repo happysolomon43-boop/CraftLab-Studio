@@ -6,12 +6,12 @@ Optional runtime plugins (e.g. roblox_adapter in P02) attach via ``register_prov
 
 from __future__ import annotations
 
-import ast
 from dataclasses import dataclass, field
 import importlib
 import os
 from pathlib import Path
 import re
+from studio_core.static_data import read_static_dict as _parse_static_dict
 from typing import Any, Callable, Sequence
 
 from studio_core.io import read_json_strict, sha256_file, studio_root
@@ -123,34 +123,6 @@ def register_provider(fn: ProviderFn) -> None:
 
 def clear_providers() -> None:
     _PROVIDERS.clear()
-
-
-def _static_value(node: ast.expr) -> Any:
-    """A literal, also allowing ``dict(key=literal)`` calls. Nothing is executed."""
-    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict"
-            and not node.args and all(k.arg for k in node.keywords)):
-        return {k.arg: _static_value(k.value) for k in node.keywords}
-    if isinstance(node, ast.Dict) and all(k is not None for k in node.keys):
-        return {ast.literal_eval(k): _static_value(v) for k, v in zip(node.keys, node.values)}
-    return ast.literal_eval(node)
-
-
-def _parse_static_dict(py_path: Path, var_name: str) -> dict[str, Any]:
-    """Safely read top-level literal dict assignments (e.g. SETS/PROPS) without importing."""
-    if not py_path.is_file():
-        return {}
-    try:
-        tree = ast.parse(py_path.read_text(encoding="utf-8"))
-        for node in tree.body:
-            if isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name) and target.id == var_name:
-                        val = _static_value(node.value)
-                        if isinstance(val, dict):
-                            return val
-    except (OSError, SyntaxError, ValueError):
-        return {}
-    return {}
 
 
 def _read_registry_rows(root: Path) -> list[dict[str, Any]]:

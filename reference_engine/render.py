@@ -46,8 +46,8 @@ def signature(d):
     files.extend(f for f in (d/'editorial_media').rglob('*') if f.is_file())
     files.extend(sorted((ROOT/'cinematic_engine').glob('*.py'))); files.extend(sorted((ROOT/'character_engine').glob('*.py'))); files.extend(sorted((ROOT/'motion_engine').glob('*.py')))
     files.extend(sorted((ROOT/'physics_engine').glob('*.py')))
-    from physics_engine.assets import get as get_premium_asset
-    from roblox_adapter.stages.propinfo import PROPS
+    from physics_engine.assets import get as get_premium_asset, native_props
+    PROPS=native_props()
     for beat in p['beats']:
         for prop in beat.get('props',[]):
             if prop.get('prop') and prop['prop'] not in PROPS:

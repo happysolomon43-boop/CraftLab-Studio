@@ -2,6 +2,7 @@
 import json,os,shutil,tempfile
 from pathlib import Path
 from reference_engine.common import ROOT,identifier,read,write,digest
+from studio_core.static_data import read_static_dict
 import math,re
 LIB=ROOT/'assets'/'premium_library'
 
@@ -85,12 +86,15 @@ def _validate_directory(d,name):
     if m['schema']==1 and 'behavior' in m:validate_behavior(m['behavior'],m['size'])
     return m
 
+def native_props():
+    """Built-in prop table of the legacy renderer, read as data so core never imports the adapter."""
+    return read_static_dict(ROOT/'roblox_adapter'/'stages'/'propinfo.py','PROPS')
+
 def register(obj,name,license,source,author,category='prop',scale=1.,texture=None,*,extras=(),behavior=None,model=None):
     identifier(name)
     if not all(isinstance(x,str) and x.strip() for x in (license,source,author,category)):raise ValueError('Asset rights/source/author/category are required')
     if type(scale) not in (int,float) or not math.isfinite(scale) or not 0<scale<=1000:raise ValueError('Invalid scale')
-    from roblox_adapter.stages.propinfo import PROPS
-    if name in PROPS:raise ValueError('Asset name conflicts with a native prop')
+    if name in native_props():raise ValueError('Asset name conflicts with a native prop')
     LIB.mkdir(parents=True,exist_ok=True);dest=LIB/name
     if dest.exists():raise ValueError('Asset already exists; use a versioned name')
     from studio_core.obj_import import load_obj_mesh
@@ -177,7 +181,7 @@ def placement(asset,name,pos,yaw=0.,scale=1.,color=None):
     return dict(kind='premium',asset=asset,prop=asset,name=name,pos=list(pos),yaw=yaw,scale=scale,color=color,size=[v*scale for v in m['size']])
 
 def resolve(name,instance,pos,yaw=0.,scale=1.):
-    from roblox_adapter.stages.propinfo import PROPS
+    PROPS=native_props()
     if name in PROPS:
         if not isinstance(instance,str) or not instance or not finite_vec(pos,3) or type(yaw) not in (int,float) or not math.isfinite(yaw) or type(scale) not in (int,float) or not math.isfinite(scale) or scale<=0:raise ValueError('Invalid native prop placement')
         return dict(kind='lib',prop=name,name=instance,pos=pos,yaw=yaw,scale=scale,size=tuple(v*scale for v in PROPS[name]['size']))
