@@ -211,6 +211,8 @@ def _trees(bpy):
 
 
 def check_master(bpy, gate, directory, manifest):
+    from mathutils import Vector
+
     scene = bpy.context.scene
     root = scene.collection.children.get('WORLD_ROOT')
     gate.check('WORLD_ROOT collection exists', root is not None)
@@ -274,6 +276,27 @@ def check_master(bpy, gate, directory, manifest):
         if not hit or not found.name.startswith(('W6.', 'W0.')):
             gaps.append(step)
     gate.check('ground continues from the terrain edge to the horizon', not gaps, f'{len(gaps)} of 48 rays miss')
+
+    floor = min(manifest['levels'], key=lambda v: v['z_base_m'])
+    ground = [o for o in bpy.data.objects if o.name.startswith('W0.terrain') and o.type == 'MESH']
+    xs, ys = [p[0] for p in floor['outline_m']], [p[1] for p in floor['outline_m']]
+    rim = [(x, y) for t in (i / 24 for i in range(25)) for x, y in (
+        (min(xs) + t * (max(xs) - min(xs)), min(ys) - 0.05), (min(xs) + t * (max(xs) - min(xs)), max(ys) + 0.05),
+        (min(xs) - 0.05, min(ys) + t * (max(ys) - min(ys))), (max(xs) + 0.05, min(ys) + t * (max(ys) - min(ys))))]
+    drops = []
+    for x, y in rim:
+        hits = []
+        for obj in ground:
+            inverse = obj.matrix_world.inverted()
+            hit, at, _, _ = obj.ray_cast(inverse @ Vector((x, y, floor['z_base_m'] + 20)),
+                                         inverse.to_3x3() @ Vector((0, 0, -1)))
+            if hit:
+                hits.append((obj.matrix_world @ at).z)
+        drops.append(floor['z_base_m'] - max(hits) if hits else math.inf)
+    gate.check('the lowest floor meets the ground all the way round',
+               bool(ground) and -0.05 < min(drops) and max(drops) < 0.22
+               and any(g['graded'] for g in manifest['grading']),
+               f'ground {min(drops):.3f} to {max(drops):.3f} m below the floor')
 
     empty = [o.name for o in bpy.data.objects if o.type == 'MESH' and not o.data.polygons
              and not o.modifiers and o.name != 'NAV_COLLISION']

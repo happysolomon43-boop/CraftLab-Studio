@@ -65,6 +65,13 @@ class DressingTests(unittest.TestCase):
             for p in self.by_rule[rule]:
                 self.assertLess(abs(p['pos_m'][2] - height), 0.001, p['id'])
 
+    def test_only_resting_items_cast_a_contact_card(self):
+        radius = {D.HUNG_GRAMMARS.__contains__(r['grammar']): set() for r in run()['rules']}
+        grammar = {r['id']: r['grammar'] for r in run()['rules']}
+        for p in run()['placements']:
+            radius[grammar[p['rule']] in D.HUNG_GRAMMARS].add(p['grounding']['contact_shadow_radius_m'] > 0)
+        self.assertEqual(radius, {True: {False}, False: {True}})
+
     def test_nothing_intersects_anything(self):
         items = self.result['placements']
         bvh = room()

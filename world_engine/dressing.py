@@ -16,6 +16,7 @@ from fabrication_engine.contracts import fields, identifier, integer, number, re
 KIT_SCHEMA = 'dressing-kit/v1'
 RESULT_SCHEMA = 'dressing-result/v1'
 GRAMMARS = ('shelf_row', 'table_cluster', 'edge_accumulate', 'wall_grid', 'beam_hang', 'biome_scatter')
+HUNG_GRAMMARS = ('wall_grid', 'beam_hang')
 GROUND_TOLERANCE_M = 0.001
 CONTACT_SLACK_M = 0.0005       # surfaces may touch; this much overlap is not a collision
 EYE_BAND_M = (1.2, 1.8)
@@ -352,13 +353,15 @@ class _Rule:
         return scale, [round(v * scale, 6) for v in item['size_m']]
 
     def record(self, item, scale, size, pos, yaw, support, zone, tilt=(0.0, 0.0)):
+        # A hung or wall-mounted item rests on nothing below it, so it casts no contact card there.
+        shadow = 0.0 if self.raw['grammar'] in HUNG_GRAMMARS else round(math.hypot(size[0], size[1]) * 0.6, 4)
         return {'id': f'{self.id}.{self.made:04d}', 'rule': self.id, 'item': item['id'],
                 'pos_m': [round(float(v), 6) for v in pos], 'yaw_rad': round(float(yaw), 6),
                 'tilt_rad': [round(float(v), 6) for v in tilt], 'scale': round(scale, 6), 'size_m': size,
                 'support': support, 'zone_id': zone, 'layer': 'W4', 'tier': 'AMBIENT',
                 'variant_idx': int(self.rng.integers(item['variants'])),
                 'tint_id': int(self.rng.integers(item['tints'])),
-                'grounding': {'contact_shadow_radius_m': round(math.hypot(size[0], size[1]) * 0.6, 4),
+                'grounding': {'contact_shadow_radius_m': shadow,
                               'dirt_blend_m': round(min(size[2] * 0.15, 0.08), 4)}}
 
     def place(self, record, context, state):

@@ -53,7 +53,8 @@ def build_inputs(path):
 
     terrain = None
     if 'terrain' in data:
-        block = fields(load(data['terrain']), ('spec',), ('splines',), 'terrain block')
+        block = fields(load(data['terrain']), ('spec',), ('splines', 'building_pads'), 'terrain block')
+        require(isinstance(block.get('building_pads', True), bool), 'terrain.building_pads is true or false')
         terrain = terrain_env.build_heightmap(block['spec'], seed, project.root)
         if block.get('splines'):
             terrain = terrain_env.carve_splines(terrain, block['splines'])
@@ -62,9 +63,12 @@ def build_inputs(path):
     kit_meshes = {name: load(mesh) for name, mesh in data.get('kit_meshes', {}).items()}
     shell = compile_shell(load(data['shell']), kits) if 'shell' in data else None
 
-    if terrain is not None:           # nothing may be scattered through a floor, wall or kit piece
-        terrain = terrain.reserve(terrain_env.building_footprints(
-            shell, _placed_kits(shell, kits, kit_meshes), ground=terrain))
+    if terrain is not None:
+        placed = _placed_kits(shell, kits, kit_meshes)
+        if block.get('building_pads', True):     # floors meet the ground before anything is placed on it
+            terrain = terrain_env.grade_building_pads(terrain, shell, placed)
+        # nothing may be scattered through a floor, wall or kit piece
+        terrain = terrain.reserve(terrain_env.building_footprints(shell, placed, ground=terrain))
 
     scatters = []
     for kind, build in (('rocks', terrain_env.build_rock_family), ('foliage', terrain_env.build_foliage_family)):

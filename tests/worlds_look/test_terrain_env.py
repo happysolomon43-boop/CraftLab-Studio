@@ -263,6 +263,59 @@ class Vistas(unittest.TestCase):
                 T.build_vista_layer({**self.SPEC, 'sky': sky})
 
 
+class BuildingPadTest(unittest.TestCase):
+    """W0 meets W1: the lowest floor stands on the ground and can be walked into."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.shell = architecture.compile_shell(house())
+        cls.natural = T.build_heightmap(spec(width=121, height=121, cell_size_m=0.5, z_scale_m=1.2, base_z_m=-1.6,
+                                             origin_xy_m=[-25, -27],
+                                             source={'kind': 'procedural', 'feature_m': 18}), 11)
+        cls.floor = min(level['z_base_m'] for level in cls.shell['levels'])
+        ring = np.asarray(min(cls.shell['levels'], key=lambda v: v['z_base_m'])['outline_m'], float)
+        (x0, y0), (x1, y1) = ring.min(0), ring.max(0)
+        cls.rim = np.array([p for t in np.linspace(0, 1, 40) for p in (
+            (x0 + (x1 - x0) * t, y0), (x0 + (x1 - x0) * t, y1), (x0, y0 + (y1 - y0) * t), (x1, y0 + (y1 - y0) * t))])
+
+    def test_the_floor_meets_the_ground_and_the_source_is_untouched(self):
+        before = self.natural.heights.copy()
+        graded = T.grade_building_pads(self.natural, self.shell)
+        self.assertGreater(float((self.floor - self.natural.sample(self.rim)).max()), 0.3)   # it floated before
+        np.testing.assert_allclose(self.floor - graded.sample(self.rim), T.PAD_SEAT_M, atol=1e-5)
+        np.testing.assert_array_equal(self.natural.heights, before)
+        self.assertEqual([p['kind'] for p in graded.pads], ['building'])
+        self.assertGreater(graded.pads[0]['fill_m'], 0.3)
+        self.assertEqual(graded.reserve([]).pads, graded.pads)
+
+    def test_far_ground_keeps_its_shape_and_the_bank_is_walkable(self):
+        graded = T.grade_building_pads(self.natural, self.shell)
+        x, y = graded.nodes_xy()
+        far = (x < -20) | (y < -20)
+        np.testing.assert_array_equal(graded.heights[far], self.natural.heights[far])
+        for axis in (0, 1):                             # the navmesh walks slopes up to 38 degrees
+            steepest = np.abs(np.diff(graded.heights, axis=axis)).max() / graded.cell
+            self.assertLess(float(steepest), np.tan(np.radians(38.0)))
+
+    def test_cellars_upper_floors_and_impossible_heights(self):
+        def level(name, z):
+            return {'id': name, 'z_base_m': z, 'clear_height_m': 2.6, 'outline_m': [[0, 0], [8, 0], [8, 6], [0, 6]]}
+        stacked = {'levels': [level('cellar', -4.0), level('ground', 0.0), level('upper', 2.9)]}
+        self.assertEqual([p['id'] for p in T.grade_building_pads(self.natural, stacked).pads], ['ground'])
+        with self.assertRaisesRegex(ValueError, 'building_pads'):
+            T.grade_building_pads(self.natural, {'levels': [level('sky', 12.0)]})
+        road = T.carve_splines(self.natural, [{'id': 'lane', 'kind': 'road', 'points_m': [[-10, 3], [20, 3]],
+                                               'width_m': 2.0}])
+        with self.assertRaisesRegex(ValueError, 'through the building'):
+            T.grade_building_pads(road, stacked)
+
+    def test_grading_survives_a_save(self):
+        graded = T.grade_building_pads(self.natural, self.shell)
+        with tempfile.TemporaryDirectory() as folder:
+            graded.save(Path(folder) / 'terrain')
+            self.assertEqual(T.load_field(Path(folder) / 'terrain').pads, graded.pads)
+
+
 class BuildingKeepOutTest(unittest.TestCase):
     """Scattered rocks and plants must never grow through anything built."""
 

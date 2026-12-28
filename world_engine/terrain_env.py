@@ -52,6 +52,7 @@ class TerrainField:
     spec_sha256: str = ''
     seed: int = 0
     masks: dict = field(default_factory=dict)
+    pads: list = field(default_factory=list)    # what grade_building_pads did, one row per pad
 
     def __post_init__(self):
         self.heights = np.asarray(self.heights, np.float32)
@@ -116,7 +117,7 @@ class TerrainField:
     def reserve(self, volumes):
         """A copy of the terrain with extra keep-out volumes; heights are shared, not reshaped."""
         return TerrainField(self.heights, self.cell, self.origin, list(self.keep_out) + list(volumes), self.water,
-                            list(self.splines), self.spec_sha256, self.seed, dict(self.masks))
+                            list(self.splines), self.spec_sha256, self.seed, dict(self.masks), list(self.pads))
 
     def water_depth(self):
         return np.where(np.isnan(self.water), 0.0, np.maximum(self.water - self.heights, 0.0))
@@ -189,7 +190,8 @@ class TerrainField:
             path = directory / f'{name}.npy'
             np.save(path, np.ascontiguousarray(array, np.float32), allow_pickle=False)
             files[path.name] = _sha(path.read_bytes())
-        manifest = {**self.evidence(), 'keep_out': self.keep_out, 'splines': self.splines, 'files': files}
+        manifest = {**self.evidence(), 'keep_out': self.keep_out, 'splines': self.splines, 'pads': self.pads,
+                    'files': files}
         (directory / 'terrain.json').write_bytes(_canonical(manifest) + b'\n')
         return manifest
 
@@ -206,7 +208,7 @@ def load_field(directory):
         arrays[name[:-4]] = np.load(directory / name, allow_pickle=False)
     result = TerrainField(arrays['heights'], manifest['cell_size_m'], tuple(manifest['origin_xy_m']),
                           manifest['keep_out'], arrays['water'], manifest['splines'], manifest['spec_sha256'],
-                          manifest['seed'], {k: arrays[k] for k in MASKS})
+                          manifest['seed'], {k: arrays[k] for k in MASKS}, manifest.get('pads', []))
     require(result.evidence()['keep_out_sha256'] == manifest['keep_out_sha256'], 'Terrain keep-out changed')
     return result
 
@@ -603,6 +605,101 @@ def building_footprints(shell=None, kit_instances=(), margin_m=0.3, ground=None)
         volumes.append({'id': f'kit.{index:04d}', 'kind': 'building',
                         'polygon_m': [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'radius_m': margin})
     return volumes
+PAD_SEAT_M = 0.02          # ground sits this far under a floor, so the two never z-fight
+PAD_MIN_MARGIN_M = 0.6     # flat apron outside a building; never less than one and a half cells
+PAD_BANK_DEG = 35.0        # steepest bank from a pad back to the natural ground
+PAD_MAX_GRADE_M = 6.0      # beyond this the floor is not meant to meet the ground
+KIT_SEAT_REACH_M = 0.75    # kit pieces based this close to the ground are seated on it
+
+
+def _points_under(ring, spacing):
+    lo, hi = ring.min(0), ring.max(0)
+    steps = np.minimum(np.maximum(((hi - lo) / spacing).astype(int) + 2, 3), 64)
+    x, y = np.meshgrid(np.linspace(lo[0], hi[0], steps[0]), np.linspace(lo[1], hi[1], steps[1]))
+    points = np.stack([x.ravel(), y.ravel()], 1)
+    return np.vstack([points[_in_polygon(points, ring)], ring])
+
+
+def _ground_levels(field_, levels):
+    """The floors that belong on the ground: where outlines stack, only the one nearest the natural surface."""
+    rows = []
+    for level in levels:
+        ring = np.asarray(level['outline_m'], float)
+        under = _points_under(ring, field_.cell)
+        median = float(np.median(field_.sample(under)))
+        if level['z_base_m'] + level['clear_height_m'] <= median:
+            continue                                   # wholly buried: a cellar never digs a pit
+        rows.append((abs(level['z_base_m'] - median), level['z_base_m'], level['id'], ring, under))
+    chosen = []
+    for row in sorted(rows, key=lambda r: r[:3]):
+        stacked = any(_in_polygon(row[4], other[3]).mean() > 0.25 or _in_polygon(other[4], row[3]).mean() > 0.25
+                      for other in chosen)
+        if not stacked:
+            chosen.append(row)
+    return [(row[2], row[3], float(row[1])) for row in chosen]
+
+
+def grade_building_pads(field_, shell=None, kit_instances=()):
+    """A copy of the terrain cut and filled so that ground floors and kit pieces stand on it.
+
+    Each pad is flat to ``floor - PAD_SEAT_M`` across the footprint and a small
+    apron, then banks back to the natural surface no steeper than
+    ``PAD_BANK_DEG``. Buildings are graded after kit pieces, so a floor always wins.
+    """
+    result = TerrainField(field_.heights.copy(), field_.cell, field_.origin, list(field_.keep_out),
+                          field_.water.copy(), list(field_.splines), field_.spec_sha256, field_.seed,
+                          dict(field_.masks), list(field_.pads))
+    x, y = result.nodes_xy()
+    nodes = np.stack([x.ravel(), y.ravel()], 1)
+    x0, y0, x1, y1 = result.extent_m
+    margin = max(PAD_MIN_MARGIN_M, 1.5 * result.cell)
+    grade = math.tan(math.radians(PAD_BANK_DEG))
+
+    pads = []
+    for index, mesh in enumerate(kit_instances):
+        v = np.asarray(mesh['vertices'], float)
+        (ax, ay), (bx, by) = v[:, :2].min(0), v[:, :2].max(0)
+        ring = np.array([(ax, ay), (bx, ay), (bx, by), (ax, by)])
+        base = float(v[:, 2].min())
+        if abs(base - float(np.median(field_.sample(_points_under(ring, field_.cell))))) <= KIT_SEAT_REACH_M:
+            pads.append((f'kit.{index:04d}', 'kit', ring, base))
+    buildings = _ground_levels(field_, (shell or {}).get('levels', ()))
+    pads += [(name, 'building', ring, floor) for name, ring, floor in buildings]
+
+    locked = np.zeros(len(nodes), bool)               # building aprons already graded stay flat
+    for name, kind, ring, floor in pads:
+        if ring[:, 0].max() < x0 or ring[:, 0].min() > x1 or ring[:, 1].max() < y0 or ring[:, 1].min() > y1:
+            continue                                   # built off the terrain: nothing to grade
+        distance, _ = _to_polyline(nodes, np.vstack([ring, ring[:1]]))
+        distance = np.where(_in_polygon(nodes, ring), 0.0, distance)
+        flat = distance <= margin
+        old = result.heights.ravel().astype(float)
+        target = floor - PAD_SEAT_M
+        moved = old[flat] - target
+        deepest = float(np.abs(moved).max()) if moved.size else 0.0
+        require(deepest <= PAD_MAX_GRADE_M,
+                f'{name}: floor is {deepest:.1f} m from the ground; move it, or set terrain.building_pads to false')
+        if kind == 'building':
+            for spline in result.splines:
+                line = np.asarray(spline['samples_m'], float)[:, :2]
+                near, _ = _to_polyline(line, np.vstack([ring, ring[:1]]))
+                require(not ((near <= spline['width_m'] / 2) | _in_polygon(line, ring)).any(),
+                        f"{name}: the {spline['kind']} {spline['id']} runs through the building")
+        blend = np.maximum(2.0 if kind == 'building' else 1.0, np.abs(old - target) * 1.5 / grade)
+        weight = _smooth((distance - margin) / blend)        # smoothstep peaks at 1.5x its mean slope
+        new = np.where(locked, old, target * (1 - weight) + old * weight)
+        result.heights = new.reshape(result.shape).astype(np.float32)
+        if kind == 'building':
+            locked |= flat
+        result.pads.append({'id': name, 'kind': kind, 'floor_z_m': round(floor, 4), 'graded': True,
+                            'cut_m': round(float(max(moved.max(), 0.0)), 4) if moved.size else 0.0,
+                            'fill_m': round(float(max(-moved.min(), 0.0)), 4) if moved.size else 0.0})
+    if pads:
+        result.water[result.heights >= result.water] = np.nan     # filled ground is no longer wet
+        result.update_masks()
+    return result
+
+
 def family_radius(family):
     """How far the widest variant of a mesh family reaches from its origin, in metres."""
     return round(max(float(np.linalg.norm(np.asarray(m['vertices'], float)[:, :2], axis=1).max())
