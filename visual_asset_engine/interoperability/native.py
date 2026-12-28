@@ -57,7 +57,7 @@ NODE_PROPS={
  'VECTOR_MATH':('operation',), 'MIX_RGB':('blend_type','use_alpha','use_clamp'),
  'MIX':('data_type','factor_mode','blend_type','clamp_factor','clamp_result'),
  'SEPARATE_COLOR':('mode',),'COMBINE_COLOR':('mode',),'SEPRGB':(),'COMBRGB':(),
- 'SEPARATE_XYZ':(),'COMBINE_XYZ':(),'EMISSION':(),'BSDF_TRANSPARENT':(),
+ 'SEPARATE_XYZ':(),'COMBINE_XYZ':(),'SEPXYZ':(),'COMBXYZ':(),'EMISSION':(),'BSDF_TRANSPARENT':(),
  'MIX_SHADER':(),'ADD_SHADER':(),'REROUTE':(), 'GAMMA':(), 'INVERT':(),
  'PRINCIPLED_VOLUME':(), 'VOLUME_SCATTER':('phase',), 'VOLUME_ABSORPTION':(), 'VOLUME_INFO':(),
  'BLACKBODY':(), 'FRESNEL':(), 'LAYER_WEIGHT':(), 'AMBIENT_OCCLUSION':('samples','inside','only_local'),

@@ -264,5 +264,5 @@ def install(bpy,scene,rigs,data,report=None):
         for role,objects in result.items():
             visible=fr['actors'][role].get('vis',True)
             for o in rigs[role]['collection'].objects:o.hide_render=True
-            for o in objects:o.hide_render=not visible
+            for o in objects:o.hide_render=not visible or bool(o.get('studio_hidden_helper'))
     return update

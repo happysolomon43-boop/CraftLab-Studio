@@ -348,6 +348,23 @@ def _rig_controls(rig):
         _drive(lid, 'rotation_quaternion', pitch, f'sin(p * {LID_FOLLOW / 2})', index=1)
 
 
+def prepare_for_publication(face):
+    """Drop the live gaze-target constraints, which native publication refuses.
+
+    Performances do not use them: ``rigging_engine.facial.bake`` keys the eye
+    bones directly. Call this once authoring is done; returns how many were removed.
+    """
+    removed = 0
+    for bone in face.rig.pose.bones:
+        for constraint in list(bone.constraints):
+            constraint.driver_remove('influence')
+            bone.constraints.remove(constraint)
+            removed += 1
+    if 'gaze_follow' in face.rig:
+        del face.rig['gaze_follow']
+    return removed
+
+
 @dataclass
 class EyeAssembly:
     eye_id: str
@@ -783,6 +800,7 @@ def build_scalp(face, region='scalp', *, prefix=''):
         _follow_shape(ob, face.skin, shape)
     ob.add_rest_position_attribute = True
     ob.hide_render = True
+    ob['studio_hidden_helper'] = True
     ob['studio_hair_region'] = region
     bpy.context.view_layer.update()
     return ob
@@ -1033,6 +1051,7 @@ def _normal_proxy(bpy, scalp_obj, p, name):
                         _link_like(scalp_obj), {'skin': scalp_obj.data.materials[0]})
     proxy.parent = scalp_obj.parent
     proxy.hide_render = True
+    proxy['studio_hidden_helper'] = True
     proxy.hide_set(True)
     return proxy
 
