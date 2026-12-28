@@ -14,6 +14,7 @@ import numpy as np
 
 from fabrication_engine.contracts import color, identifier, number, require
 
+from . import grounding
 from .dressing import rotation
 
 PLAN_SCHEMA = 'world-assembly-plan/v1'
@@ -24,6 +25,10 @@ ZONED = ('W1_SHELL', 'W2_KITS', 'W3_HERO', 'W4_DRESSING', 'W5_WEATHERING', 'LIGH
 WEATHERED_LAYERS = ('W0_TERRAIN', 'W1_SHELL')
 WEATHERED_SUFFIX = '+weathered'
 DECAL_SUFFIX, DECAL_BASE_SUFFIX = '+decal', '+decal_base'
+BASE_DIRT_SUFFIX = '+base_dirt_'              # followed by the height in millimetres
+# Fallback MaterialRefs for grounding cards; a shell may define the same names to restyle them.
+GROUNDING_MATERIALS = {'contact': {'color': '#050403', 'roughness': 1.0}, 'dirt': {'color': '#3b2f21', 'roughness': 0.95},
+                       'footprint': {'color': '#30271d', 'roughness': 0.9}, 'wear': {'color': '#4b4337', 'roughness': 0.8}}
 NAV_DRESSING_MIN_HEIGHT_M = 0.2
 TINT_STRENGTH = 0.35
 NAME_LIMIT = 63
@@ -125,17 +130,22 @@ class _Plan:
         self.names.add(name)
         return name
 
-    def material(self, name, layer, decal_kind=None):
+    def material(self, name, layer, decal_kind=None, base_dirt_m=0.0):
         identifier(name)
         require(name in self.materials, f'No MaterialRef for material {name}')
         if layer == 'W5_WEATHERING':       # decals share a palette entry but need a soft-edged variant
-            key = name + (DECAL_BASE_SUFFIX if decal_kind == 'wall_base' else DECAL_SUFFIX)
+            if decal_kind in grounding.KINDS:
+                key = f'{name}+{decal_kind}'
+            else:
+                key = name + (DECAL_BASE_SUFFIX if decal_kind == 'wall_base' else DECAL_SUFFIX)
         else:
             key = name + WEATHERED_SUFFIX if self.masks and layer in WEATHERED_LAYERS else name
+            if base_dirt_m > 0:
+                key += f'{BASE_DIRT_SUFFIX}{round(base_dirt_m * 1000)}'
         self.used[key] = name
         return key
 
-    def mesh(self, record, layer, unique=None):
+    def mesh(self, record, layer, unique=None, base_dirt_m=0.0):
         """Store a mesh once; identical geometry and materials share one datablock."""
         vertices = np.asarray(record['vertices'], float)
         triangles = np.asarray(record['triangles'], int)
@@ -151,7 +161,8 @@ class _Plan:
         require(len(slots) == len(triangles) and all(0 <= v < len(names) for v in slots),
                 f'{label}: material_index must name a slot for every triangle')
         mesh = {'vertices': (np.round(vertices, 6) + 0.0).tolist(), 'triangles': triangles.tolist(),
-                'materials': [self.material(n, layer, record.get('decal_kind')) for n in names], 'material_index': slots}
+                'materials': [self.material(n, layer, record.get('decal_kind'), base_dirt_m) for n in names],
+                'material_index': slots}
         if record.get('uvs') is not None:
             uvs = np.asarray(record['uvs'], float)
             require(uvs.shape == (len(triangles), 3, 2) and np.isfinite(uvs).all(),
@@ -242,6 +253,9 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         require(palette.get(name, value) == value, f'Material {name} is defined twice with different values')
         palette[name] = value
     masks = dict((weathering or {}).get('masks') or {})
+    cards = list((dressing or {}).get('grounding_cards', ()))
+    for kind in sorted({card['kind'] for card in cards}):
+        palette.setdefault(f'grounding_{kind}', {'id': f'grounding_{kind}', **GROUNDING_MATERIALS[kind]})
     zones = list((shell or {}).get('zones', []))
     require(len({z['id'] for z in zones}) == len(zones), 'Duplicate zone id')
     require(all(z['id'] != SHARED for z in zones), f'{SHARED} is a reserved zone id')
@@ -310,8 +324,10 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         transform = matrix(p['pos_m'], rotation(p['yaw_rad'], *tilt), p['scale'])
         if p['size_m'][2] >= NAV_DRESSING_MIN_HEIGHT_M:
             plan.collide(family[variant]['vertices'], family[variant]['triangles'], transform)
+        # Millimetres of grime follow the item, not each placement's scale, so meshes stay shared.
+        dirt = round(min(unscaled[2] * 0.15, 0.08), 3) if p.get('grounding', {}).get('dirt_blend_m') else 0.0
         if p.get('instanced') and p['layer'] == 'W4':
-            grouped.setdefault((p['rule'], p['item'], zone), []).append(p)
+            grouped.setdefault((p['rule'], p['item'], zone, dirt), []).append(p)
             continue
         layer = 'W3_HERO' if p['layer'] == 'W3' else 'W4_DRESSING'
         unique = p['id'] if p['tier'] == 'HERO' else None
@@ -319,67 +335,11 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         if p['layer'] == 'W3':
             extra_props['studio_dedicated_uv'] = bool(p.get('dedicated_uv', True))
             extra_props['studio_bevel_m'] = float(p.get('bevel_m', 0.006 if p['tier'] == 'HERO' else 0.004))
-        plan.add(f"{p['layer']}.{p['id']}", layer, zone, plan.mesh(family[variant], layer, unique), transform,
+        plan.add(f"{p['layer']}.{p['id']}", layer, zone, plan.mesh(family[variant], layer, unique, dirt), transform,
                  tint=plan.tint(p['tint_id']), source=p['id'], studio_tier=p['tier'], **extra_props)
 
-    # Emit grounded contact-shadow / base-dirt / footprint cards into W5_WEATHERING (+2 mm, no shadow).
-    def _quad_decal(name, pos, yaw, half_w, half_l, mat_name, zone, source):
-        if mat_name not in plan.materials:
-            return
-        c, s = math.cos(yaw), math.sin(yaw)
-        z = float(pos[2]) + 0.002
-        corners = [(-half_w, -half_l), (half_w, -half_l), (half_w, half_l), (-half_w, half_l)]
-        verts = [[round(float(pos[0]) + c * x - s * y, 6), round(float(pos[1]) + s * x + c * y, 6), round(z, 6)]
-                 for x, y in corners]
-        tris = [[0, 1, 2], [0, 2, 3]]
-        uvs = [[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]], [[0.0, 0.0], [1.0, 1.0], [0.0, 1.0]]]
-        plan.add(name, 'W5_WEATHERING', zone,
-                 plan.mesh({'vertices': verts, 'triangles': tris, 'uvs': uvs, 'material': mat_name},
-                           'W5_WEATHERING'),
-                 shadow=False, source=source, studio_offset_m=0.002)
-
-    decal_mat = next((k for k in ('grime', 'dirt', 'decal_grime') if k in plan.materials), None)
-    if decal_mat is not None:
-        for p in (dressing or {}).get('placements', ()):
-            if p.get('instanced') and p['layer'] == 'W4':
-                continue
-            if str(p.get('grammar', '')) in ('beam_hang', 'wall_grid'):
-                continue
-            sup = p.get('support') or {}
-            sup_layer = str(sup.get('layer', ''))
-            # Flat horizontal contact-shadow quads match upward-facing flat W1 slabs to exact 0.002 m.
-            if sup_layer not in ('W1', 'W1_SHELL'):
-                continue
-            sup_normal = sup.get('normal')
-            if sup_normal is not None and float(sup_normal[2]) < 0.9:
-                continue
-            g = p.get('grounding') or {}
-            rad = float(g.get('contact_shadow_radius_m', 0.0))
-            if rad > 0.005:
-                size = p.get('size_m') or [rad * 2, rad * 2, 0.1]
-                hw = max(0.01, min(rad, float(size[0]) * 0.45))
-                hl = max(0.01, min(rad, float(size[1]) * 0.45))
-                zone = plan.zone_at(p['pos_m'], p.get('zone_id'))
-                pos_z = float(p['pos_m'][2])
-                zone_match = [z for z in plan.zones if z['id'] == zone]
-                if zone_match and not any(abs(pos_z - float(z.get('z_min_m', 0.0))) < 0.01 for z in zone_match):
-                    continue
-                if not zone_match and abs(pos_z) > 0.01:
-                    continue
-                _quad_decal(f"W5.cs.{p['id']}", p['pos_m'], p['yaw_rad'], hw, hl, decal_mat, zone, p['id'])
-        for idx, mark in enumerate((dressing or {}).get('contact_marks', ())):
-            pos = mark['pos_m']
-            # Only emit flat footprint decals when strictly inside a zone slab (not on terrain/door threshold).
-            zone = plan.zone_at(pos)
-            if zone == SHARED or abs(float(pos[2])) > 0.01 and not any(
-                abs(float(pos[2]) - float(z.get('z_min_m', 0.0))) < 0.01 for z in plan.zones if z['id'] == zone
-            ):
-                continue
-            _quad_decal(f"W5.fp.{idx:04d}", pos, mark['yaw_rad'], 0.05, 0.10, decal_mat, zone,
-                        f"footprint_{idx:04d}")
-
-    def carrier(name, layer, zone, family, points, collides):
-        prototypes = [plan.mesh(m, layer) for m in family]
+    def carrier(name, layer, zone, family, points, collides, base_dirt_m=0.0):
+        prototypes = [plan.mesh(m, layer, base_dirt_m=base_dirt_m) for m in family]
         table = {'positions': [], 'rotations': [], 'scales': [], 'variants': [], 'colors': []}
         for point in points:
             tilt = point.get('tilt_rad', (0.0, 0.0))
@@ -398,8 +358,9 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
                               'collection': plan.collection(layer, zone), 'prototypes': prototypes,
                               'points': table})
 
-    for (rule, item, zone), points in sorted(grouped.items()):
-        carrier(f'W4.scatter.{rule}.{item}.{zone}', 'W4_DRESSING', zone, item_meshes[item], points, False)
+    for (rule, item, zone, dirt), points in sorted(grouped.items()):
+        suffix = f'.{round(dirt * 1000)}' if dirt else ''
+        carrier(f'W4.scatter.{rule}.{item}.{zone}{suffix}', 'W4_DRESSING', zone, item_meshes[item], points, False, dirt)
     for scatter in scatters:
         name = identifier(scatter['id'])
         family = scatter['family']
@@ -412,6 +373,21 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         zone = plan.zone_at(plan.centroid(decal))
         plan.add(f"W5.{decal['id']}", 'W5_WEATHERING', zone, plan.mesh(decal, 'W5_WEATHERING'), shadow=False,
                  source=decal['id'], studio_offset_m=decal.get('offset_m', 0.002))
+
+    # One mesh per kind and zone keeps hundreds of prop cards from costing hundreds of datablocks.
+    merged = {}
+    for card in cards:
+        zone = (plan.zone_at(None, card['zone_id']) if card.get('zone_id')
+                else plan.zone_at(plan.centroid(card)))
+        target = merged.setdefault((card['kind'], zone), {'vertices': [], 'triangles': [], 'uvs': []})
+        start = len(target['vertices'])
+        target['vertices'] += card['vertices']
+        target['triangles'] += [[start + i for i in t] for t in card['triangles']]
+        target['uvs'] += card['uvs']
+    for (kind, zone), mesh in sorted(merged.items()):
+        record = {**mesh, 'id': f'grounding_{kind}', 'material': f'grounding_{kind}', 'decal_kind': kind}
+        plan.add(f'W5.grounding.{kind}.{zone}', 'W5_WEATHERING', zone, plan.mesh(record, 'W5_WEATHERING'),
+                 shadow=False, source=f'grounding_{kind}', studio_offset_m=grounding.LIFT_M[kind])
 
     for record in (vistas or {}).get('objects', ()):
         plan.add(f"W6.{record['id']}", 'W6_VISTAS', SHARED, plan.mesh(record, 'W6_VISTAS'), source=record['id'])
@@ -437,12 +413,13 @@ def build_plan(bible, *, terrain=None, shell=None, kits=None, kit_meshes=None, d
         'collections': [{'layer': a, 'zone': b, 'name': c}
                         for a, b, c in sorted(plan.collections, key=lambda e: (LAYERS.index(e[0]), e[1]))],
         'meshes': plan.meshes, 'objects': plan.objects, 'carriers': plan.carriers, 'lights': plan.lights,
-        'materials': {key: _bridge(palette[name], masks if key.endswith(WEATHERED_SUFFIX) else None, bible['seed'],
-                                   _decal(key, bible['seed']))
+        'materials': {key: _bridge(palette[name], masks if WEATHERED_SUFFIX in key else None, bible['seed'],
+                                   _decal(key, bible['seed']), _base_dirt(key))
                       for key, name in sorted(plan.used.items())},
         'nav': {'vertices': plan.nav_vertices, 'triangles': plan.nav_triangles},
         'sky': _linear_sky((vistas or {}).get('sky')), 'mist': (vistas or {}).get('mist'),
         'zones': zones, 'kit_instances': instances, 'mounts': mounts,
+        'footfall_cues': list((dressing or {}).get('footfall_cues', ())),
         'stats': statistics(plan.meshes, plan.objects, plan.carriers),
     }
     check_budgets(result['stats'], bible['residency_budgets'])
@@ -457,12 +434,20 @@ def _linear_sky(sky):
 
 
 def _decal(key, seed):
+    kind = key.rsplit('+', 1)[-1]
+    if kind in grounding.KINDS:
+        return {'shape': kind, 'floor_contact': False, 'seed': seed % 1000}
     if key.endswith(DECAL_BASE_SUFFIX):
         return {'floor_contact': True, 'seed': seed % 1000}
     return {'floor_contact': False, 'seed': seed % 1000} if key.endswith(DECAL_SUFFIX) else None
 
 
-def _bridge(ref, masks, seed, decal=None):
+def _base_dirt(key):
+    head, found, millimetres = key.partition(BASE_DIRT_SUFFIX)
+    return int(millimetres) / 1000 if found else 0.0
+
+
+def _bridge(ref, masks, seed, decal=None, base_dirt_m=0.0):
     """The P07 MaterialRef as the thin look bridge needs it (P08 replaces the bridge, not this record)."""
     preset = ref.get('preset_or_shader_graph', '')
     record = {'preset': preset, 'tile_size_m': [float(v) for v in ref.get('tile_size_m', [1.0, 1.0])],
@@ -485,6 +470,8 @@ def _bridge(ref, masks, seed, decal=None):
         record['weathering'] = {k: float(v) for k, v in sorted(masks.items())}
     if decal:
         record['decal'] = decal
+    if base_dirt_m:
+        record['base_dirt_m'], record['dirt_seed'] = base_dirt_m, seed % 1000
     return record
 
 

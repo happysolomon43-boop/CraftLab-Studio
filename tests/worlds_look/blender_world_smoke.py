@@ -106,7 +106,8 @@ def _dressing(shell):
         {'id': 'meadow', 'grammar': 'biome_scatter', 'items': ['tuft'], 'count': 480, 'min_count': 440,
          'scatter': {'min_spacing_m': 0.45}}]
     camera = {'position_m': [6.0, 0.6, 1.6], 'target_m': [7.5, 3.0, 0.8], 'fov_v_deg': 45}
-    return {'kit': kit, 'rules': rules, 'item_meshes': meshes, 'camera': camera}
+    walk = [[[0.8, 1.0, FLOOR_TOP], [3.0, 2.4, FLOOR_TOP], [4.4, 4.2, FLOOR_TOP]]]
+    return {'kit': kit, 'rules': rules, 'item_meshes': meshes, 'camera': camera, 'actor_paths': walk}
 
 
 def publish(out):
@@ -267,6 +268,15 @@ def check_master(bpy, gate, directory, manifest):
             opaque.append(ob.name)
     gate.check('decal cards are soft-edged, not painted rectangles', not opaque, ','.join(opaque[:4]))
 
+    cards = {o.name.split('.')[2] for o in decals if o.name.startswith('W5.grounding.')}
+    gate.check('props and footfalls are rooted with contact, grime, print and wear cards',
+               cards == {'contact', 'dirt', 'footprint', 'wear'}, ','.join(sorted(cards)))
+    grimed = [m.name for m in bpy.data.materials if '+base_dirt_' in m.name
+              and any(n.bl_idname == 'ShaderNodeTexCoord' for n in m.node_tree.nodes)]
+    gate.check('dressed props carry base grime in their own coordinates', bool(grimed), f'{len(grimed)} materials')
+    gate.check('footfall dust cues are recorded for the effects stage',
+               bool(manifest['footfall_cues']), f"{len(manifest['footfall_cues'])} cues")
+
     depsgraph = bpy.context.evaluated_depsgraph_get()
     gaps = []
     for step in range(48):                       # just beyond the terrain, before the horizon rings
@@ -310,7 +320,7 @@ def _decal_offsets(bpy, decals):
 
     vertices, faces = [], []
     for ob in bpy.data.objects:
-        if ob.type != 'MESH' or not ob.name.startswith(('W0.terrain', 'W1.', 'W2.')):
+        if ob.type != 'MESH' or not (ob.name.startswith(('W0.terrain', 'W1.', 'W2.')) or ob.name in ('W3.table', 'W3.shelf')):
             continue
         start = len(vertices)
         vertices += [ob.matrix_world @ v.co for v in ob.data.vertices]

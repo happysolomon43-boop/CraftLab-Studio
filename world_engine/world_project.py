@@ -88,12 +88,13 @@ def build_inputs(path):
     dressing, item_meshes = None, None
     if 'dressing' in data:
         block = fields(load(data['dressing']), ('kit', 'rules', 'item_meshes'),
-                       ('camera', 'hero_faces', 'actor_paths', 'hand_overrides', 'story_overrides', 'framing'), 'dressing block')
+                       ('camera', 'hero_faces', 'actor_paths', 'hand_overrides', 'story_overrides', 'framing',
+                        'grounding'), 'dressing block')
         item_meshes = {name: [load(m) for m in family] for name, family in block['item_meshes'].items()}
         world = NavBVH.from_world(terrain=terrain, shell=shell, kits=_placed_kits(shell, kits, kit_meshes),
                                   hero_props=[_placed(h) for h in heroes])
         options = {k: block[k] for k in ('camera', 'hero_faces', 'actor_paths', 'hand_overrides',
-                                         'story_overrides', 'framing') if k in block}
+                                         'story_overrides', 'framing', 'grounding') if k in block}
         dressing = dressing_engine.dress(block['kit'], block['rules'], world, seed=seed, terrain=terrain, shell=shell,
                                        **options)
 

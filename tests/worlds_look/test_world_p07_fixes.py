@@ -234,8 +234,8 @@ class P07FixesTests(unittest.TestCase):
         self.assertTrue(w3[0]['properties'].get('studio_dedicated_uv'))
         self.assertGreater(w3[0]['properties'].get('studio_bevel_m', 0.0), 0.0)
         names = np.array([o['name'] for o in w5])
-        self.assertTrue(np.char.startswith(names, 'W5.cs.').any())
-        self.assertTrue(np.char.startswith(names, 'W5.fp.').any())
+        self.assertTrue(np.char.startswith(names, 'W5.grounding.contact.').any())
+        self.assertTrue(np.char.startswith(names, 'W5.grounding.footprint.').any())
         np.testing.assert_array_equal([o['visible_shadow'] for o in w5], False)
 
     def test_adjacent_kit_wall_bays_join_cleanly(self):

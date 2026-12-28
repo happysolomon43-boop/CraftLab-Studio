@@ -1112,8 +1112,8 @@ def _clip(polygon, limit, axis, sign):
     return out
 
 
-def _conform(triangles, normals, centre, u_axis, v_axis, half_u, half_v):
-    """Cut the window out of real triangles and lift the pieces DECAL_OFFSET_M along each face.
+def conform_card(triangles, normals, centre, u_axis, v_axis, half_u, half_v, lift=DECAL_OFFSET_M):
+    """Cut the window out of real triangles and lift the pieces ``lift`` metres along each face.
 
     Because every piece lies on the triangle it came from, a decal can never
     float over an opening or sink through a crease in the terrain.
@@ -1131,7 +1131,7 @@ def _conform(triangles, normals, centre, u_axis, v_axis, half_u, half_v):
             continue
         ids, coords = [], []
         for p in polygon:
-            world = centre + u_axis * p[0] + v_axis * p[1] + plane * p[2] + normal * DECAL_OFFSET_M
+            world = centre + u_axis * p[0] + v_axis * p[1] + plane * p[2] + normal * lift
             key = tuple(np.round(world, 5))
             if key not in index:
                 index[key] = len(vertices)
@@ -1245,7 +1245,7 @@ def build_weathering_spec(spec, field_=None, shell=None, kit_instances=(), seed=
         for tris, normals, centre, u_axis, v_axis, width, high in maker(rule, source[0], source[1], rng):
             if any(np.linalg.norm(centre - other) < 0.6 * width for other in centres):
                 continue
-            vertices, faces, uvs, area = _conform(tris, normals, centre, u_axis, v_axis, width / 2, high / 2)
+            vertices, faces, uvs, area = conform_card(tris, normals, centre, u_axis, v_axis, width / 2, high / 2)
             if area < cover * width * high:
                 continue
             decals.append({'id': f'{name}_{placed:03d}', 'kind': 'mesh', 'layer': 'W5', 'role': 'decal',

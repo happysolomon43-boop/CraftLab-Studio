@@ -21,6 +21,7 @@ CLAY_MATERIAL = 'StudioProxyClay'
 UV_NAME = 'UVMap'
 TINT = 'studio_tint'
 DUST = (0.23, 0.19, 0.14, 1.0)
+BASE_DIRT_TONE = (0.045, 0.031, 0.018, 1.0)
 CLAY = (0.5, 0.5, 0.5, 1.0)
 
 
@@ -123,6 +124,62 @@ def _weathering(tree, masks, color, roughness):
     return color, roughness
 
 
+def _noise(tree, scale, seed):
+    """World-space noise, offset by the world seed."""
+    position = _node(tree, 'ShaderNodeNewGeometry').outputs['Position']
+    offset = _node(tree, 'ShaderNodeVectorMath', operation='ADD')
+    tree.links.new(position, offset.inputs[0])
+    offset.inputs[1].default_value = (seed * 0.137, seed * 0.291, 0.0)
+    noise = _node(tree, 'ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = scale
+    noise.inputs['Detail'].default_value = 5.0
+    tree.links.new(offset.outputs['Vector'], noise.inputs['Vector'])
+    return noise.outputs['Fac']
+
+
+def _ellipse(tree, u, v, centre, radius):
+    """1 inside a soft-edged ellipse in card UVs, 0 outside."""
+    du = _math(tree, 'DIVIDE', _math(tree, 'SUBTRACT', u, centre[0]), radius[0])
+    dv = _math(tree, 'DIVIDE', _math(tree, 'SUBTRACT', v, centre[1]), radius[1])
+    distance = _math(tree, 'SQRT', _math(tree, 'ADD', _math(tree, 'MULTIPLY', du, du),
+                                         _math(tree, 'MULTIPLY', dv, dv)))
+    return _map_range(tree, distance, 0.75, 1.0, 1.0, 0.0)
+
+
+def _ground_alpha(tree, u, v, decal):
+    """Coverage of the cards under props and feet. ``u`` runs across the card, ``v`` along it."""
+    shape = decal['shape']
+    if shape == 'footprint':
+        sole = _math(tree, 'MAXIMUM', _ellipse(tree, u, v, (0.5, 0.67), (0.42, 0.3)),
+                     _ellipse(tree, u, v, (0.5, 0.2), (0.34, 0.18)))
+        sole = _math(tree, 'MAXIMUM', sole, _ellipse(tree, u, v, (0.57, 0.42), (0.24, 0.26)))    # outer arch
+        tread = _map_range(tree, _noise(tree, 38.0, decal['seed']), 0.35, 0.6, 0.45, 1.0)
+        return _math(tree, 'MULTIPLY', _math(tree, 'MULTIPLY', sole, tread), 0.55, clamp=True)
+    du = _math(tree, 'SUBTRACT', _math(tree, 'MULTIPLY', u, 2.0), 1.0)
+    dv = _math(tree, 'SUBTRACT', _math(tree, 'MULTIPLY', v, 2.0), 1.0)
+    distance = _math(tree, 'SQRT', _math(tree, 'ADD', _math(tree, 'MULTIPLY', du, du),
+                                         _math(tree, 'MULTIPLY', dv, dv)))
+    if shape == 'contact':          # smooth: an occlusion shadow has no grain
+        falloff = _map_range(tree, distance, 0.45, 1.05, 1.0, 0.0)
+        return _math(tree, 'MULTIPLY', _math(tree, 'MULTIPLY', falloff, falloff), 0.62, clamp=True)
+    falloff = _map_range(tree, distance, 0.35, 1.0, 1.0, 0.0)
+    scale, low, strength = (11.0, 0.42, 0.5) if shape == 'dirt' else (5.0, 0.46, 0.28)
+    patch = _map_range(tree, _noise(tree, scale, decal['seed']), low, 0.66)
+    return _math(tree, 'MULTIPLY', _math(tree, 'MULTIPLY', falloff, patch), strength, clamp=True)
+
+
+def _base_dirt(tree, height_m, seed, color, roughness):
+    """Splash grime on the lowest few centimetres of a prop, in its own coordinates so instances share it."""
+    local = _node(tree, 'ShaderNodeSeparateXYZ')
+    tree.links.new(_node(tree, 'ShaderNodeTexCoord').outputs['Object'], local.inputs[0])
+    low = _map_range(tree, local.outputs['Z'], 0.0, height_m, 1.0, 0.0)
+    broken = _map_range(tree, _noise(tree, 24.0, seed), 0.35, 0.65, 0.35, 1.0)
+    amount = _math(tree, 'MULTIPLY', low, broken, clamp=True)
+    color = _mix(tree, color, BASE_DIRT_TONE, _math(tree, 'MULTIPLY', amount, 0.7))
+    roughness = _math(tree, 'ADD', roughness, _math(tree, 'MULTIPLY', amount, 0.15), clamp=True)
+    return color, roughness
+
+
 def _decal_alpha(tree, uv, decal):
     """Soft, broken-up coverage so a card reads as a stain rather than a painted rectangle.
 
@@ -132,6 +189,8 @@ def _decal_alpha(tree, uv, decal):
     split = _node(tree, 'ShaderNodeSeparateXYZ')
     tree.links.new(uv, split.inputs[0])
     u, v = split.outputs['X'], split.outputs['Y']
+    if 'shape' in decal:
+        return _ground_alpha(tree, u, v, decal)
     side = _map_range(tree, _math(tree, 'MINIMUM', u, _math(tree, 'SUBTRACT', 1.0, u)), 0.0, 0.3)
     top = _math(tree, 'SUBTRACT', 1.0, v)
     if decal['floor_contact']:
@@ -204,6 +263,8 @@ def _world_look_bridge(bpy, key, record, base, cache):
 
     if record.get('weathering'):
         color, roughness = _weathering(tree, record['weathering'], color, roughness)
+    if record.get('base_dirt_m'):
+        color, roughness = _base_dirt(tree, record['base_dirt_m'], record['dirt_seed'], color, roughness)
     _wire(tree, color, shader.inputs['Base Color'])
     _wire(tree, roughness, shader.inputs['Roughness'])
     if record.get('decal'):

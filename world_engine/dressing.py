@@ -13,6 +13,8 @@ import numpy as np
 
 from fabrication_engine.contracts import fields, identifier, integer, number, require, vector
 
+from . import grounding as grounding_cards
+
 KIT_SCHEMA = 'dressing-kit/v1'
 RESULT_SCHEMA = 'dressing-result/v1'
 GRAMMARS = ('shelf_row', 'table_cluster', 'edge_accumulate', 'wall_grid', 'beam_hang', 'biome_scatter')
@@ -678,6 +680,7 @@ def footprints(paths, bvh):
                 hit = bvh.surface_z_at(float(p[0]), float(p[1]), z_hint=float(p[2]))
                 if hit:
                     marks.append({'path': number_, 'pos_m': hit['hit_pos_m'],
+                                  'layer': hit['layer'], 'zone_id': hit['zone_id'],
                                   'yaw_rad': round(math.atan2(along[1], along[0]), 6),
                                   'foot': 'left' if side > 0 else 'right',
                                   'distance_m': round(travelled + step, 4)})
@@ -711,17 +714,23 @@ def _fill_target(raw, targets):
 
 def dress(kit, rules, bvh, *, seed=0, terrain=None, keep_out=(), obstacles=(), actor_paths=(), path_clearance_m=0.35,
           camera=None, hero_faces=(), extra_cameras=(), hero_distance_m=2.5, actor_contacts=(), story_overrides=(),
-          hand_overrides=(), shell=None, framing=None):
+          hand_overrides=(), shell=None, framing=None, grounding=None):
     """Run every rule in order and return the replayable dressing result.
 
     ``bvh`` is the collision world (``navmesh.NavBVH``). ``hand_overrides`` are
     the director's persistent edits to placement ids: move, turn or remove.
     With ``shell``, rules that name no target use discovered ones. ``framing``
     (``{'item': id}``) adds foreground props for ``camera``.
+    ``grounding`` switches ``contact_shadows``, ``base_dirt``, ``footprints`` and
+    ``wear`` on or off; all are on unless the director turns one off.
     """
     kit = validate_kit(kit)
     seed = integer(seed, 0, 2**63 - 1, 'seed')
     require(isinstance(rules, list) and 1 <= len(rules) <= 256, 'Give 1..256 dressing rules')
+    switches = dict.fromkeys(('contact_shadows', 'base_dirt', 'footprints', 'wear'), True)
+    given = fields(grounding or {}, (), tuple(switches), 'grounding switches')
+    require(all(isinstance(v, bool) for v in given.values()), 'Grounding switches are true or false')
+    switches.update(given)
     context = _Context(bvh, keep_out, obstacles, actor_paths, path_clearance_m, camera, hero_faces)
     state = DressingState()
     seen, report = set(), []
@@ -784,8 +793,23 @@ def dress(kit, rules, bvh, *, seed=0, terrain=None, keep_out=(), obstacles=(), a
     require(not unknown, 'Contact or story override names unknown placements: ' + ', '.join(unknown))
     placements = [promotion(p, cameras, hero_distance_m, p['id'] in contacts, p['id'] in overrides)
                   for p in state.ordered()]
+    marks = footprints(context.paths, bvh)
+    cards = []
+    for index, placement in enumerate(placements):
+        grounded, own = grounding_cards.prop_cards(bvh, placement, switches['contact_shadows'], switches['base_dirt'])
+        cards += own
+        # Base grime sits on the lowest part of a prop, never on one that hangs or is wall mounted.
+        dirt = placement['grounding']['dirt_blend_m'] if grounded and switches['base_dirt'] else 0.0
+        placements[index] = {**placement, 'grounding': {**placement['grounding'], 'grounded': grounded,
+                                                        'dirt_blend_m': dirt}}
+    if switches['footprints']:
+        cards += grounding_cards.print_cards(bvh, marks)
+    if switches['wear']:
+        cards += grounding_cards.wear_cards(bvh, context.paths)
+    require(len(cards) <= grounding_cards.MAX_CARDS, 'Grounding card budget exceeded')
     result = {'schema': RESULT_SCHEMA, 'kit_id': kit['id'], 'seed': seed, 'placements': placements,
-              'contact_marks': footprints(context.paths, bvh), 'rules': report}
+              'contact_marks': marks, 'footfall_cues': grounding_cards.footfall_cues(marks),
+              'grounding_cards': cards, 'rules': report}
     result['sha256'] = _sha(result)
     return result
 
