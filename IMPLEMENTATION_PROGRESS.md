@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P07` — Layered World Building (`W0–W6`), Metric Architecture, Grounding, Dressing Grammars, `StateDelta` & Path B Place Reconstruction (live Blender `5.3.1` `23/23` smoke + all unit/import/leak gates green)
-- **Next Active:** `P08` — Anatomical 3D/`planar_2d` Faces, Grooming & Unified `look_engine/`
-- **Active Sub-Step:** none (stop before starting `P08`)
+- **Last Completed:** `P08.2` colour + lighting owners
+- **Next Active:** `P08.3` migration of cinematic/world/asset look owners
+- **Active Sub-Step:** migration
 - **Open Blockers:** none (Blender `5.3.1` installed at `/usr/local/bin/blender`, `verify doctor --offline-core --json` `ok:true`, 10/10 core deps + `ffmpeg 6.1.1`). Note: Path B real-footage accuracy benchmark, legacy stud-set avatar render, and P08 multi-view `delight()` remain honestly scoped out.
 - **Last Updated (UTC):** 2026-12-28
 
@@ -26,7 +26,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | `P05` | Sandboxed `bpy`, `S0–S5` Sculpt, Donor Repair & UV Bake | `done` | 8 suites green (`core` 305/2s, `docs_contracts` 10, `editorial_audio` 117, `rig_motion_fx` 78/2s, `worlds_look` 153/2s, `tests_contact_craft` 41, `tests_starter` 26, `tests/assets` 559 pass/0 fail); live `bpy` in Blender `5.3.1`: 74/74 P05 tests OK; `scan-leaks rrs` 0 hits / 2,940 files; Forma `rg` 0 hits | Full live Blender `5.3.1` verification complete; ready for `P06` | 2026-12-27 |
 | `P06` | Hard-Surface, 3-Tier Props, Garments & Stylized Mediums | `done` | 8 suites green (`core` 305/3s, `docs_contracts` 10, `editorial_audio` 117, `rig_motion_fx` 78/2s, `worlds_look` 145/2s, `tests_contact_craft` 41, `tests_starter` 26, `tests/assets` 582/73s); `P06` targeted `59/59`; `test_layer_dag` `8/8`; `scan-leaks rrs` `0` hits / `2,998` files | Hard-surface, tier gate, multi-panel drape, stylized builders & PBR wiring complete | 2026-12-28 |
 | `P07` | Layered World Building (`W0–W6`), Path B & `StateDelta` | `done` | `blender_world_smoke.py` `23/23` (live Blender `5.3.1`, decals `0.00182..0.00212 m`, floor gap `0.020 m`, `0` horizon misses); `P07`+`physics` `177/177`; `test_layer_dag` `8/8`; `check_imports` `0` hits; `scan-leaks rrs` `0` hits / `2,998` files | Full live Blender `5.3.1` verification complete; ready for `P08` | 2026-12-28 |
-| `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `todo` | — | Keep `world_engine/blender_backend.py` | — |
+| `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `in_progress` | — | Keep `world_engine/blender_backend.py` | — |
 | `P09` | Universal Rigging, IK/Contact, Acting & Adapter Isolation | `todo` | — | Verify `P06.3` garment caps; delete `dog.py` | — |
 | `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `todo` | — | Optional `M1` VFX refresh after exit | — |
 | `P11` | Cinematography, `edl.py`, Streaming Audio & Render Bundles | `todo` | — | `-14 LUFS`, 0-sample PCM drift | — |
@@ -71,6 +71,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | After `P02` (required) | `projects/m1_proof/m1_proxy.mp4` | Baseline shared-world + reverse-angle + effect proof | done 2026-12-26 |
 | After `P07` (optional) | `projects/m1_proof/m1_p07_world.mp4` | Real layered `W0–W6` world | — |
 | After `P10` (optional) | `projects/m1_proof/m1_p10_vfx.mp4` | Real composable `vfx_engine/` | — |
+| 2026-12-28 | `P08` | `look_engine/{color,lighting}.py`: single sRGB/hex/Kelvin converters, AgX-only colour management (Standard fail-closed), texture/alpha/ColorChecker audits, `color-script/v1`, scene-linear ASC-CDL compositor; `light-rig/v1`, `world-light/v1` (HDRI on `TexCoord.Generated`), one turntable rig, linear keys on object and data, relight proof | `look_engine/{__init__,color,lighting}.py`, `tests/worlds_look/{test_look_color,blender_p08_audit}.py` | `test_look_color` `14/14`; live `blender_p08_audit.py` (Blender `5.3.1` via `bpy`) `24/24` (0.18 grey = `0.463`) | Migrate legacy owners next |
 
 ---
 
