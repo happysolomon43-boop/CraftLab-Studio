@@ -21,6 +21,7 @@ from typing import Any
 
 from studio_core.actor_contract import validate_face_mode
 from studio_core.io import SchemaError
+from studio_core.sealed import optional_sha256
 from studio_core.types import finite, need
 
 SUBJECT_GRAPH_SCHEMA = "studio-subject-graph/v1"
@@ -180,7 +181,7 @@ def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph
     subject_id = doc.get("subject_id")
     need(isinstance(subject_id, str) and bool(subject_id.strip()), "SubjectGraph subject_id required")
     bible_sha = doc.get("identity_bible_sha256", "")
-    need(isinstance(bible_sha, str), "identity_bible_sha256 must be a string")
+    bible_sha = optional_sha256(bible_sha, "identity_bible_sha256")
 
     sym_plane = doc.get("sym_plane") or {"axis": "X", "offset_m": 0.0}
     need(isinstance(sym_plane, dict), "sym_plane must be an object")
@@ -219,7 +220,7 @@ def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph
             need(isinstance(axis_role, str), f"Invalid axis_role on {pid}.{sname}")
             sockets_clean[sname] = {"matrix_4x4": mat, "radius_m": float(rad), "axis_role": axis_role}
         anchor_hash = row.get("retopo_anchor_hash", "")
-        need(isinstance(anchor_hash, str), f"Invalid retopo_anchor_hash on {pid}")
+        anchor_hash = optional_sha256(anchor_hash, f"retopo_anchor_hash on {pid}")
         parent_id = row.get("parent_id")
         need(parent_id is None or isinstance(parent_id, str), f"Invalid parent_id on {pid}")
         node = SubjectNode(

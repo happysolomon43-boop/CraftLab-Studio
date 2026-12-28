@@ -15,8 +15,12 @@ import dataclasses
 import math
 from typing import Any, Sequence
 
+from production_engine.time_contracts import clock_sha256
 from studio_core.io import SchemaError
+from studio_core.sealed import digest_of, freeze, is_sha256, thaw
 from studio_core.types import finite, need, parse_fps, token
+
+from .narrative import narrative_graph_sha256, validate_narrative_graph
 
 INTENT_SCHEMA = "studio-intent/v1"
 BREAKDOWN_SCHEMA = "studio-breakdown/v1"
@@ -563,31 +567,36 @@ class ProductionBreakdown:
     sw_source: str = "prior"
     screen_time_s: dict[str, float] = dataclasses.field(default_factory=dict)
     sharpness_peaks: dict[str, float] = dataclasses.field(default_factory=dict)
+    style_profile: dict[str, Any] = dataclasses.field(default_factory=dict)
+    shot_styles: dict[str, Any] = dataclasses.field(default_factory=dict)
+    asset_styles: dict[str, Any] = dataclasses.field(default_factory=dict)
+    sw_sources: dict[str, str] = dataclasses.field(default_factory=dict)
+    narrative_graph_sha256: str | None = None
     schema: str = BREAKDOWN_SCHEMA
     sha256: str = ""
 
+    _NESTED = ("timebase_ref", "sequences", "shots", "assets", "environments", "vfx_briefs", "hero_tiers",
+               "screen_weights", "screen_time_s", "sharpness_peaks", "style_profile", "shot_styles",
+               "asset_styles", "sw_sources")
+
     def __post_init__(self) -> None:
         need(self.sw_source in SW_SOURCES, f"Invalid sw_source: {self.sw_source!r}")
-        if not self.sha256:
-            body = self._body_dict()
-            object.__setattr__(self, "sha256", token(body))
+        need(set(self.sw_sources.values()) <= SW_SOURCES, "Invalid per-asset sw_source")
+        for name in self._NESTED:                    # sealed: nothing may drift after the digest is taken
+            object.__setattr__(self, name, freeze(getattr(self, name)))
+        actual = digest_of(self._body_dict())
+        need(not self.sha256 or self.sha256 == actual,
+             "ProductionBreakdown digest does not match its content; it was edited or forged")
+        object.__setattr__(self, "sha256", actual)
 
     def _body_dict(self) -> dict[str, Any]:
         return {
             "schema": self.schema,
             "intent_sha256": self.intent_sha256,
             "style_profile_id": self.style_profile_id,
-            "timebase_ref": copy.deepcopy(self.timebase_ref),
-            "sequences": copy.deepcopy(list(self.sequences)),
-            "shots": copy.deepcopy(list(self.shots)),
-            "assets": copy.deepcopy(list(self.assets)),
-            "environments": copy.deepcopy(list(self.environments)),
-            "vfx_briefs": copy.deepcopy(list(self.vfx_briefs)),
-            "hero_tiers": dict(sorted(self.hero_tiers.items())),
-            "screen_weights": dict(sorted(self.screen_weights.items())),
             "sw_source": self.sw_source,
-            "screen_time_s": dict(sorted(self.screen_time_s.items())),
-            "sharpness_peaks": dict(sorted(self.sharpness_peaks.items())),
+            "narrative_graph_sha256": self.narrative_graph_sha256,
+            **{name: thaw(getattr(self, name)) for name in self._NESTED},
         }
 
     def to_dict(self) -> dict[str, Any]:
@@ -613,80 +622,117 @@ class ProductionBreakdown:
             sw_source=str(doc.get("sw_source", "prior")),
             screen_time_s={k: float(v) for k, v in (doc.get("screen_time_s") or {}).items()},
             sharpness_peaks={k: float(v) for k, v in (doc.get("sharpness_peaks") or {}).items()},
+            style_profile=dict(doc.get("style_profile") or {}),
+            shot_styles=dict(doc.get("shot_styles") or {}),
+            asset_styles=dict(doc.get("asset_styles") or {}),
+            sw_sources=dict(doc.get("sw_sources") or {}),
+            narrative_graph_sha256=doc.get("narrative_graph_sha256"),
             schema=str(doc.get("schema", BREAKDOWN_SCHEMA)),
             sha256=str(doc.get("sha256", "")),
         )
 
 
+def _timebase_ref(intent: "ProductionIntent", shots: list, clock: dict[str, Any] | None) -> dict[str, Any]:
+    """The clock a breakdown is bound to. With an authoritative ``clock``, the intent may only agree with it."""
+    tb = intent.timebase
+    declared = None
+    if "fps_num" in tb and "fps_den" in tb:
+        declared = parse_fps(f"{tb['fps_num']}/{tb['fps_den']}")
+    elif tb.get("fps") is not None:
+        declared = parse_fps(tb["fps"])
+    supplied = tb.get("time_contract_sha256")
+    need(supplied is None or is_sha256(supplied), "timebase.time_contract_sha256 must be a SHA-256")
+    if clock is not None:
+        rate = parse_fps(clock["fps"])
+        need(declared is None or declared == rate, "Intent frame rate disagrees with the production clock")
+        need(not tb.get("total_frames") or int(tb["total_frames"]) == clock["total_frames"],
+             "Intent length disagrees with the production clock")
+        digest = clock_sha256(clock)
+        need(supplied is None or supplied == digest, "Intent time contract is not the production clock")
+        total = clock["total_frames"]
+    else:
+        rate = declared or parse_fps("24/1")
+        total = int(tb.get("total_frames") or max((int(s.get("end_frame", 0)) for s in shots), default=0)
+                    or max(1, round(intent.target_runtime_s * rate.to_float())))
+        digest = supplied or token({"fps_num": rate.num, "fps_den": rate.den, "total_frames": total})
+    return {"fps_num": rate.num, "fps_den": rate.den, "total_frames": total, "time_contract_sha256": digest}
+
+
 def compile_breakdown(
     intent: ProductionIntent | dict[str, Any],
-    narrative_graph: dict[str, Any],
+    narrative_graph: dict[str, Any] | None = None,
     observations: dict[str, Any] | None = None,
     animatic_stats: dict[str, Any] | None = None,
+    *,
+    clock: dict[str, Any] | None = None,
+    outline: dict[str, Any] | None = None,
 ) -> ProductionBreakdown:
-    """Compile a deterministic ``ProductionBreakdown`` from intent, narrative graph, and optional proxy stats."""
+    """Compile a sealed, deterministic ``ProductionBreakdown``.
+
+    ``narrative_graph`` is a ``studio-narrative-graph/v1`` causal graph and is
+    validated before anything is read from it. Productions without one pass the
+    plain ``outline`` (``shots``, ``assets``, ``environments``, ``sequences``,
+    ``vfx_briefs``). ``clock`` is the authoritative production clock.
+    """
     if isinstance(intent, dict):
         intent = ProductionIntent.from_dict(intent)
-    style = resolve_style(intent.project_style)
+    graph = None if narrative_graph is None else validate_narrative_graph(narrative_graph)
+    source = {**(outline or {}), **(graph or {})}
 
-    tb = intent.timebase
-    if "fps_num" in tb and "fps_den" in tb:
-        fps_obj = parse_fps(f"{tb['fps_num']}/{tb['fps_den']}")
-    else:
-        fps_obj = parse_fps(tb.get("fps", "24/1"))
+    beats = list(source.get("beats") or [])
+    shots = list(source.get("shots") or [])
+    if not shots:
+        shots = [{"shot_id": b.get("beat_id", f"sh{i:03d}"), "start_frame": int(b.get("start_frame", 0)),
+                  "end_frame": int(b.get("end_frame", 1))} for i, b in enumerate(beats)]
+    timebase_ref = _timebase_ref(intent, shots, clock)
+    need(all(int(x.get("end_frame", 0)) <= timebase_ref["total_frames"] for x in [*beats, *shots]),
+         "A beat or shot runs past the end of the production clock")
 
-    beats = list(narrative_graph.get("beats") or [])
-    shots = list(narrative_graph.get("shots") or [])
-    if not shots and beats:
-        shots = [
-            {
-                "shot_id": b.get("beat_id", f"sh{idx:03d}"),
-                "start_frame": int(b.get("start_frame", 0)),
-                "end_frame": int(b.get("end_frame", 1)),
-            }
-            for idx, b in enumerate(beats)
-        ]
-
-    total_frames = int(tb.get("total_frames") or (max((int(s.get("end_frame", 0)) for s in shots), default=0)) or max(1, round(intent.target_runtime_s * fps_obj.to_float())))
-    timebase_ref = {
-        "fps_num": fps_obj.num,
-        "fps_den": fps_obj.den,
-        "total_frames": total_frames,
-        "time_contract_sha256": str(tb.get("time_contract_sha256") or token({"fps_num": fps_obj.num, "fps_den": fps_obj.den, "total_frames": total_frames})),
-    }
-
-    proxy_bboxes = (animatic_stats or {}).get("proxy_bboxes") if isinstance(animatic_stats, dict) else None
-    sw_source = "prior"
-    if proxy_bboxes:
-        sw_source = str((animatic_stats or {}).get("sw_source") or "animatic_proxy")
-        if sw_source not in SW_SOURCES:
-            sw_source = "animatic_proxy"
-
-    assets = list(narrative_graph.get("assets") or [])
+    assets = list(source.get("assets") or [])
     if not assets and isinstance(observations, dict):
         assets = list(observations.get("assets") or [])
-    environments = list(narrative_graph.get("environments") or [])
-    sequences = list(narrative_graph.get("sequences") or [{"sequence_id": "seq_001", "shots": [s.get("shot_id", s.get("id")) for s in shots]}])
-    vfx_briefs = list(narrative_graph.get("vfx_briefs") or [])
+    environments = list(source.get("environments") or [])
+    sequences = list(source.get("sequences")
+                     or [{"sequence_id": "seq_001", "shots": [s.get("shot_id", s.get("id")) for s in shots]}])
+    vfx_briefs = list(source.get("vfx_briefs") or [])
 
-    hero_tiers: dict[str, str] = {}
-    screen_weights: dict[str, float] = {}
-    screen_time_s: dict[str, float] = {}
-    sharpness_peaks: dict[str, float] = {}
+    # Style inherits project -> sequence -> shot, and project -> asset.
+    style = resolve_style(intent.project_style)
+    sequence_style = {shot_id: row.get("style") for row in sequences if row.get("style")
+                      for shot_id in row.get("shots", [])}
+    shot_styles = {}
+    for shot in shots:
+        shot_id = shot.get("shot_id", shot.get("id"))
+        above, own = sequence_style.get(shot_id), shot.get("style")
+        if above or own:
+            shot_styles[str(shot_id)] = resolve_style(intent.project_style, above, own).to_dict()
+
+    proxy_bboxes = (animatic_stats or {}).get("proxy_bboxes") if isinstance(animatic_stats, dict) else None
+    measured_source = "animatic_proxy"
+    if proxy_bboxes and (animatic_stats or {}).get("sw_source") in SW_SOURCES - {"prior"}:
+        measured_source = str(animatic_stats["sw_source"])
+
+    fps = parse_fps(f"{timebase_ref['fps_num']}/{timebase_ref['fps_den']}")
+    hero_tiers, screen_weights, screen_time_s, sharpness_peaks, sw_sources, asset_styles = {}, {}, {}, {}, {}, {}
     for entry in assets:
         aid = str(entry.get("asset_id") or entry.get("id") or "")
         if not aid:
             continue
-        stats = screen_weight_stats(entry, shots, proxy_bboxes, fps_num=fps_obj.num, fps_den=fps_obj.den)
-        sw = stats["sw"]
-        screen_weights[aid] = sw
+        stats = screen_weight_stats(entry, shots, proxy_bboxes, fps_num=fps.num, fps_den=fps.den)
+        screen_weights[aid] = stats["sw"]
         screen_time_s[aid] = stats["screen_time_s"]
         sharpness_peaks[aid] = stats["sharpness_peak"]
-        hero_tiers[aid] = _hero_tier_from_sw(sw, entry.get("hero_tier"))
+        sw_sources[aid] = measured_source if stats["sw_source"] != "prior" else "prior"
+        hero_tiers[aid] = _hero_tier_from_sw(stats["sw"], entry.get("hero_tier"))
+        if entry.get("style"):
+            asset_styles[aid] = resolve_style(intent.project_style, asset_style=entry["style"]).to_dict()
 
     return ProductionBreakdown(
         intent_sha256=intent.sha256(),
         style_profile_id=style.profile_id,
+        style_profile=style.to_dict(),
+        shot_styles=shot_styles,
+        asset_styles=asset_styles,
         timebase_ref=timebase_ref,
         sequences=tuple(sequences),
         shots=tuple(shots),
@@ -695,7 +741,9 @@ def compile_breakdown(
         vfx_briefs=tuple(vfx_briefs),
         hero_tiers=hero_tiers,
         screen_weights=screen_weights,
-        sw_source=sw_source,
+        sw_source=measured_source if any(v != "prior" for v in sw_sources.values()) else "prior",
         screen_time_s=screen_time_s,
         sharpness_peaks=sharpness_peaks,
+        sw_sources=sw_sources,
+        narrative_graph_sha256=None if graph is None else narrative_graph_sha256(graph),
     )

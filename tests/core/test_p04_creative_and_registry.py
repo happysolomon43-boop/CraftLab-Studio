@@ -208,11 +208,11 @@ class TestBreakdownAndStyleProfile(unittest.TestCase):
             timebase={"fps_num": 24, "fps_den": 1, "total_frames": 120},
             project_style={"medium": "realistic_3d"},
         )
-        ng = {"beats": [], "shots": shots, "assets": [hero, distant]}
-        bd_prior = breakdown.compile_breakdown(intent, ng)
+        outline = {"shots": shots, "assets": [hero, distant]}
+        bd_prior = breakdown.compile_breakdown(intent, outline=outline)
         self.assertEqual(bd_prior.sw_source, "prior")
         stats = progressive_previs.compute_animatic_stats(bd_prior, proxy_bboxes=proxy_bboxes)
-        bd_proxy = breakdown.compile_breakdown(intent, ng, animatic_stats=stats)
+        bd_proxy = breakdown.compile_breakdown(intent, outline=outline, animatic_stats=stats)
         self.assertEqual(bd_proxy.sw_source, "animatic_proxy")
         self.assertEqual(bd_proxy.hero_tiers["cup"], "H3")
 

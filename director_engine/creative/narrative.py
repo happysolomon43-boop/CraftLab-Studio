@@ -100,7 +100,10 @@ def validate_narrative_graph(graph):
         number(arc['arousal'], 0.0, 1.0, 'emotional_arc.arousal')
         need(isinstance(arc['turn'], str) and bool(arc['turn'].strip()), 'emotional_arc.turn required')
         need(isinstance(b['world_state'], dict), 'world_state must be a dict')
-        need(isinstance(b['audience_knowledge'], list), 'audience_knowledge must be a list')
+        need(isinstance(b['audience_knowledge'], list)
+             and all(isinstance(f, str) and f.strip() for f in b['audience_knowledge']),
+             'audience_knowledge must be a list of fact ids')
+        need(all(isinstance(f, str) and f.strip() for f in b['world_state']), 'world_state keys must be fact ids')
         need(isinstance(b['motifs'], list) and all(isinstance(m, str) for m in b['motifs']), 'motifs must be list[str]')
         need(b['importance'] in _IMPORTANCE_KINDS, 'invalid beat importance: ' + str(b['importance']))
         # audience_knowledge must remain distinct from world_state container
@@ -129,7 +132,10 @@ def validate_narrative_graph(graph):
             need(to_bid in by_id, 'dangling causal_link to_beat: ' + str(to_bid))
             need(kind in _CAUSAL_KINDS, 'invalid causal_link kind: ' + str(kind))
             need(isinstance(fid, str) and bool(fid.strip()), 'causal_link fact_id required')
+            need(fid in fact_birth, 'causal_link names a fact no beat or facts table establishes: ' + fid)
             if kind in _ACYCLIC_CAUSAL:
+                need(fact_birth[fid] < b['end_frame'],
+                     f"{b['beat_id']} cannot cause anything with fact {fid}: it is established only later")
                 need(to_bid != b['beat_id'], 'self-loop causal edge on ' + b['beat_id'])
                 adj[b['beat_id']].append(to_bid)
                 indeg[to_bid] += 1

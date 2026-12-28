@@ -25,7 +25,7 @@ from studio_core.io import (
     safe_file,
     sha256_file,
 )
-from studio_core.types import RationalFPS, fields, need, nonempty_text, parse_fps
+from studio_core.types import RationalFPS, fields, need, nonempty_text, parse_fps, token
 
 MAX_CLOCK_FRAME = 1_000_000
 MAX_CUTS = 1024
@@ -412,6 +412,13 @@ def verify_decoded_pcm(
         "pcm_sha256": hashlib.sha256(raw).hexdigest(),
         "passed": passed,
     }
+
+
+def clock_sha256(value: dict[str, Any]) -> str:
+    """The identity of an authoritative clock: rate, length and every segment boundary."""
+    rate = parse_fps(value["fps"])
+    return token({"fps": rate.as_str(), "total_frames": value["total_frames"],
+                  "segments": [[s["shot_id"], s["start_frame"], s["end_frame"]] for s in value["segments"]]})
 
 
 def clock(d: Path | str, mode: str) -> dict[str, Any]:

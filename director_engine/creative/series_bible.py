@@ -11,6 +11,7 @@ import dataclasses
 from typing import Any
 
 from studio_core.io import SchemaError
+from studio_core.sealed import freeze, optional_sha256, thaw
 from studio_core.types import need
 
 
@@ -27,7 +28,9 @@ class CastWardrobeManifest:
 
     def __post_init__(self) -> None:
         need(isinstance(self.actor_id, str) and bool(self.actor_id.strip()), "actor_id required")
-        need(isinstance(self.identity_bible_sha256, str), "identity_bible_sha256 must be string")
+        optional_sha256(self.identity_bible_sha256, "identity_bible_sha256")
+        for name in ("outfit_variants", "hair_variants", "damage_states"):
+            object.__setattr__(self, name, freeze(getattr(self, name)))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -61,11 +64,15 @@ class WorldBible:
     lighting_presets: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
     canonical_layouts: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        for name in ("sites", "lighting_presets", "canonical_layouts"):
+            object.__setattr__(self, name, freeze(getattr(self, name)))
+
     def to_dict(self) -> dict[str, Any]:
         return {
-            "sites": copy.deepcopy(self.sites),
-            "lighting_presets": copy.deepcopy(self.lighting_presets),
-            "canonical_layouts": copy.deepcopy(self.canonical_layouts),
+            "sites": thaw(self.sites),
+            "lighting_presets": thaw(self.lighting_presets),
+            "canonical_layouts": thaw(self.canonical_layouts),
         }
 
     @classmethod
@@ -87,6 +94,9 @@ class SeriesBible:
     cast: dict[str, CastWardrobeManifest]
     world_bible: WorldBible
     schema: str = "studio-series-bible/v1"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "cast", freeze(self.cast))
 
     def to_dict(self) -> dict[str, Any]:
         return {
