@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P09.3` `motion_engine/acting.py` (`acting-stack/v1`)
-- **Next Active:** `P09.3` — `physics_engine/state_delta.py` and metric physics
-- **Active Sub-Step:** `P09.3` state delta + metric physics
+- **Last Completed:** `P09.3` `physics_engine/state_delta.py` (capture/apply across a cut, scene-worker wiring)
+- **Next Active:** `P09.3` — metric physics (SI, `Fraction(1,240)`, rational FPS)
+- **Active Sub-Step:** metric physics solvers
 - **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
 - **Last Updated (UTC):** 2026-12-28
 
@@ -101,3 +101,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P09` | `bind_weights` (bone heat / geodesic voxel / proximity / rigid mask), part-confined smoothing, joint falloff, twist redistribution, PSD driver, `audit_deformation_volume` | `rigging_engine/weights.py`, `tests/rig_motion_fx/test_rig_weights.py` | `test_rig_weights` `9/9` live (DQS sweep passes, LBS 180 twist rejected); `test_rig_profiles`+`test_reliability`+`test_authoring` with it `70/70` | none |
 | 2026-12-28 | `P09` | New `rigging_engine/ik_contact.py`: soft two-bone, DLS/CCD/FABRIK, spline IK, terrain foot lock with heel-off and body pitch, gaits, blends, root extraction, retargeting; shared `chain_effector` and wider quadruped limits in `profiles.py` | `rigging_engine/{ik_contact,profiles}.py`, `tests/rig_motion_fx/test_rig_ik.py` | `test_rig_{ik,profiles,bounds,weights}` live bpy `5.3.1` -> PASS; biped/quadruped/hexapod on +-15 deg ramps and 8-15 cm stairs within slide/hover/residual/joint limits | Cut stances need `stance_phases`; hexapod crawl reaches 4.4 of the 5 deg joint tolerance |
 | 2026-12-28 | `P09` | New `motion_engine/acting.py`: 8 quaternion layers, rational-clock cadence, contact lock as L4, mouth priority, eyes-head-chest gaze, spring overlap at 1/240 s, prop handoff/release, `perf-capture` intake, FCurve and per-layer NLA bake | `motion_engine/acting.py`, `tests/rig_motion_fx/test_acting_stack.py` | `test_acting_stack` `13/13` live bpy `5.3.1`; adapter-blocked import PASS; `test_layer_dag` PASS | With foot locking on, layers above L4 are masked from legs, pelvis and root |
+| 2026-12-28 | `P09` | New `physics_engine/state_delta.py`: `capture_shot_end_state()` / `apply_incoming_deltas()` over the canonical `state-delta/v1` (transforms with cadence-aware velocities, hinges, prop variants, lights, decals, SHA-256 residues and pose/cloth deformations, spawned/removed), read-back verification; scene worker routes full deltas through it (it previously dropped decals, lights, residues) | `physics_engine/state_delta.py`, `blender/studio_scene_worker.py`, `tests/rig_motion_fx/test_state_delta.py` | `test_state_delta` `13/13` live `bpy` `5.3.1`; `test_scene_compiler` `6` (1 skip); `test_layer_dag` `8/8`; adapter-blocked import PASS | Tracked lights must declare `studio_full_energy` |

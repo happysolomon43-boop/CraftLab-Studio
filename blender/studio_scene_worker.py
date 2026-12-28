@@ -420,6 +420,27 @@ def _apply_master_override_deltas(bpy_mod: Any, master_spec: dict[str, Any]) -> 
     return applied
 
 
+def _apply_state_delta(bpy_mod: Any, delta: dict[str, Any], rel_base: Path) -> list[str]:
+    """Carry every channel of a full ``state-delta/v1`` onto the shot's first frame, verified."""
+    from physics_engine.state_delta import apply_incoming_deltas
+
+    reshaped = {row["id"] for channel in ("sim_residues", "deformations") for row in delta.get(channel) or ()}
+    tags = ("studio_residue_id", "studio_deform_id")
+
+    def prepare(obj: Any) -> None:
+        _ensure_editable_override(obj, create_anim=True)
+        if obj.type == "LIGHT" or (obj.type == "MESH" and any(obj.get(tag) in reshaped for tag in tags)):
+            _ensure_editable_data(obj, create_anim=True)
+
+    scene = bpy_mod.context.scene
+    apply_incoming_deltas(scene, None, delta, int(scene.frame_start), artifact_root=rel_base, prepare=prepare)
+    keys = [row.get("entity_id", row.get("id")) for channel in
+            ("transforms", "joints_and_doors", "prop_states", "lights", "decals", "sim_residues", "deformations")
+            for row in delta.get(channel) or ()]
+    return [str(key) for key in dict.fromkeys(keys + list(delta.get("spawned") or ())
+                                              + list(delta.get("removed") or ()))]
+
+
 def _apply_revision_tracks_and_overrides(
     bpy_mod: Any,
     revision: dict[str, Any],
@@ -465,6 +486,9 @@ def _apply_revision_tracks_and_overrides(
     applied_deltas: list[str] = []
     for delta in overrides.get("state_deltas") or ():
         need(isinstance(delta, dict), "overrides.state_deltas entry must be an object")
+        if delta.get("schema") == "state-delta/v1":
+            applied_deltas.extend(_apply_state_delta(bpy_mod, delta, rel_base))
+            continue
         entries: list[dict[str, Any]] = []
         if "transforms" in delta or "joints_and_doors" in delta or "prop_states" in delta:
             for item in delta.get("transforms") or ():
