@@ -8,9 +8,16 @@
                      "placements": {"cup": {"position_m": [0,0,0], "yaw_deg": 0, "scale": 1}}}}}
 
 Each part's proxy is the box around its sockets grown by their radii. An asset
-counts in a shot only where it is placed; anything behind the camera or outside
-the frame counts as zero. Occlusion by other objects is not modelled, so the
-result is an upper bound on what is visible.
+counts in a shot only where it is placed; anything behind the camera, outside
+the frame or hidden behind something else counts as zero.
+
+Occlusion is found by casting rays from the camera. Other assets block with
+their proxies shrunk to 1/sqrt(2) about each centre (the square inside a round
+part), so a loose proxy box does not hide more than the object would; mark
+see-through or open-frame assets ``"occludes": false``. Set pieces that are not
+assets (walls, counters) go in the shot as ``"occluders": [{"min_m": [...],
+"max_m": [...]}]``, world axis-aligned and used at full size. Proxies are still
+approximations of the real meshes, so this is an estimate, not a render.
 """
 from __future__ import annotations
 
@@ -26,6 +33,8 @@ from .subject_graph import SubjectGraph, validate_subject_graph
 VIEWS_SCHEMA = "screen-views/v1"
 STATS_SCHEMA = "studio-animatic-stats/v1"
 NEAR_M = 0.1
+OCCLUDER_INSET = math.sqrt(0.5)
+SAMPLE_COLUMNS, SAMPLE_ROWS = 64, 128      # spread over each asset's own outline, so small assets stay sharp
 _EDGES = tuple((a, a | bit) for bit in (1, 2, 4) for a in range(8) if not a & bit)
 
 
@@ -166,6 +175,72 @@ def project_asset(boxes, placement: dict[str, Any], camera: _Camera) -> tuple[li
     return bbox, round(nearest, 4)
 
 
+def _solid(boxes, placement: dict[str, Any], camera: _Camera):
+    """``(ray origin, direction map, boxes)`` in the space the boxes are defined in."""
+    position = _vec(placement.get("position_m", (0, 0, 0)), "placement.position_m")
+    yaw, scale = placement.get("yaw_deg", 0.0), placement.get("scale", 1.0)
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+
+    def into(v):
+        return ((c * v[0] + s * v[1]) / scale, (-s * v[0] + c * v[1]) / scale, v[2] / scale)
+
+    return into(_sub(camera.position, position)), into, boxes
+
+
+def _depth(solid, ray) -> float:
+    """Camera depth at which the ray first meets the solid, or infinity."""
+    origin, into, boxes = solid
+    direction = into(ray)
+    best = math.inf
+    for low, high in boxes:
+        enter, leave = NEAR_M, best
+        for i in range(3):
+            if abs(direction[i]) < 1e-12:
+                if not low[i] <= origin[i] <= high[i]:
+                    break
+                continue
+            a, b = (low[i] - origin[i]) / direction[i], (high[i] - origin[i]) / direction[i]
+            enter, leave = max(enter, min(a, b)), min(leave, max(a, b))
+            if enter > leave:
+                break
+        else:
+            best = enter
+    return best
+
+
+def _inset(boxes):
+    out = []
+    for low, high in boxes:
+        centre = [(a + b) / 2 for a, b in zip(low, high)]
+        half = [(b - a) / 2 * OCCLUDER_INSET for a, b in zip(low, high)]
+        out.append((tuple(m - h for m, h in zip(centre, half)), tuple(m + h for m, h in zip(centre, half))))
+    return out
+
+
+def _visibility(bbox, target, blockers, camera: _Camera) -> tuple[float, float]:
+    """``(share of the outline height still seen, share of the asset's area still seen)``."""
+    right, up, forward = camera.basis
+    x0, y0, x1, y1 = bbox
+    covered, seen = [], []
+    total = visible = 0
+    for row in range(SAMPLE_ROWS):
+        y = (y0 + (y1 - y0) * (row + 0.5) / SAMPLE_ROWS) * camera.tan_y
+        for column in range(SAMPLE_COLUMNS):
+            x = (x0 + (x1 - x0) * (column + 0.5) / SAMPLE_COLUMNS) * camera.tan_x
+            ray = tuple(forward[i] + x * right[i] + y * up[i] for i in range(3))
+            depth = _depth(target, ray)
+            if depth == math.inf:
+                continue
+            total += 1
+            covered.append(row)
+            if all(_depth(blocker, ray) >= depth - 1e-6 for blocker in blockers):
+                visible += 1
+                seen.append(row)
+    if not total or not visible:
+        return (1.0, 1.0) if not total else (0.0, 0.0)      # thinner than the sampling: nothing can be claimed hidden
+    return (seen[-1] - seen[0] + 1) / (covered[-1] - covered[0] + 1), visible / total
+
+
 def measure(views: dict[str, Any], root: Path | str) -> dict[str, Any]:
     """``studio-animatic-stats/v1`` for every asset in ``screen-views/v1``; graphs are read and validated."""
     need(isinstance(views, dict) and views.get("schema") == VIEWS_SCHEMA, f"Expected schema {VIEWS_SCHEMA}")
@@ -188,14 +263,38 @@ def measure(views: dict[str, Any], root: Path | str) -> dict[str, Any]:
     summary = {asset_id: {"sw": 0.0, "min_cam_dist_m": None} for asset_id in boxes}
     for shot_id, shot in sorted(shots.items()):
         camera = _Camera(shot.get("camera"), size[0] / size[1])
-        for asset_id, placement in sorted((shot.get("placements") or {}).items()):
+        placed = shot.get("placements") or {}
+        projected, blocking = {}, {}
+        for asset_id, placement in sorted(placed.items()):
             need(asset_id in boxes, f"shot {shot_id} places unknown asset {asset_id}")
-            bbox, distance = project_asset(boxes[asset_id], placement, camera)
+            projected[asset_id] = project_asset(boxes[asset_id], placement, camera)
+            occludes = assets[asset_id].get("occludes", True)
+            need(type(occludes) is bool, f"{asset_id}: occludes must be true or false")
+            if occludes and projected[asset_id][0] is not None:
+                blocking[asset_id] = _solid(_inset(boxes[asset_id]), placement, camera)
+        scenery = []
+        for index, row in enumerate(shot.get("occluders") or ()):
+            low = _vec(row.get("min_m"), f"shot {shot_id} occluder {index} min_m")
+            high = _vec(row.get("max_m"), f"shot {shot_id} occluder {index} max_m")
+            need(all(a <= b for a, b in zip(low, high)), f"shot {shot_id} occluder {index}: min_m exceeds max_m")
+            scenery.append(_solid([(low, high)], {}, camera))
+        for asset_id, (bbox, distance) in projected.items():
             if bbox is None:
                 continue
-            height = max(0.0, min(1.0, (bbox[3] - bbox[1]) / 2))
+            full = max(0.0, min(1.0, (bbox[3] - bbox[1]) / 2))
+            # Only things whose outline overlaps this one can hide it.
+            blockers = scenery + [solid for other, solid in blocking.items() if other != asset_id
+                                  and projected[other][0][0] < bbox[2] and projected[other][0][2] > bbox[0]
+                                  and projected[other][0][1] < bbox[3] and projected[other][0][3] > bbox[1]]
+            tall, area = (1.0, 1.0) if not blockers else _visibility(
+                bbox, _solid(boxes[asset_id], placed[asset_id], camera), blockers, camera)
+            if area == 0.0:
+                continue
+            height = full * tall
             proxy_bboxes[asset_id][str(shot_id)] = {"frame_w": size[0], "frame_h": size[1], "ndc_bbox": bbox,
-                                                    "height_frac": round(height, 6), "min_cam_dist_m": distance}
+                                                    "height_frac": round(height, 6), "min_cam_dist_m": distance,
+                                                    "unoccluded_height_frac": round(full, 6),
+                                                    "visible_fraction": round(area, 4)}
             row = summary[asset_id]
             row["sw"] = max(row["sw"], round(height, 6))
             row["min_cam_dist_m"] = distance if row["min_cam_dist_m"] is None \

@@ -98,6 +98,59 @@ class Projection(unittest.TestCase):
             W.measure(views(), self.root)
 
 
+class Occlusion(unittest.TestCase):
+    """The target stands 5 m from the camera; other things are put in front of it or behind it."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "thing.json").write_text(json.dumps(graph()))
+        (self.root / "block.json").write_text(json.dumps(graph(height=4.0, half_width=2.0, name="block")))
+
+    def measured(self, *occluders, block=None, **flags):
+        spec = views(5.0)
+        spec["shots"]["0"]["occluders"] = list(occluders)
+        if block is not None:
+            spec["assets"]["block"] = {"subject_graph": "block.json", **flags}
+            spec["shots"]["0"]["placements"]["block"] = {"position_m": list(block)}
+        stats = W.measure(spec, self.root)
+        return stats["assets"]["thing"], stats["proxy_bboxes"]["thing"].get("0")
+
+    @staticmethod
+    def wall(top, y=-2.0):
+        return {"min_m": [-3, y, -3], "max_m": [3, y + 0.05, top]}
+
+    def test_a_full_wall_hides_the_asset_and_its_distance(self):
+        row, shot = self.measured(self.wall(3.0))
+        self.assertEqual((row["sw"], row["min_cam_dist_m"], shot), (0.0, None, None))
+
+    def test_a_low_wall_leaves_only_what_shows_above_it(self):
+        clear = self.measured()[0]["sw"]
+        # the camera is level at z=0.5, so a wall topping out there hides the lower half
+        row, shot = self.measured(self.wall(0.5))
+        self.assertAlmostEqual(row["sw"], clear / 2, delta=0.01)
+        self.assertAlmostEqual(shot["unoccluded_height_frac"], clear, places=5)
+        self.assertLess(shot["visible_fraction"], 0.6)
+
+    def test_things_behind_or_beside_hide_nothing(self):
+        clear = self.measured()[0]
+        self.assertEqual(self.measured(self.wall(3.0, y=2.0))[0], clear)
+        self.assertEqual(self.measured({"min_m": [2, -2, -1], "max_m": [3, -1.9, 2]})[0], clear)
+        self.assertEqual(self.measured(block=(0, 6, 0))[0], clear)
+
+    def test_another_asset_occludes_unless_declared_see_through(self):
+        clear = self.measured()[0]
+        self.assertEqual(self.measured(block=(0, -2.5, -1))[0]["sw"], 0.0)
+        self.assertEqual(self.measured(block=(0, -2.5, -1), occludes=False)[0], clear)
+
+    def test_bad_occluders_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            self.measured({"min_m": [1, 0, 0], "max_m": [0, 1, 1]})
+        with self.assertRaisesRegex(ValueError, "true or false"):
+            self.measured(block=(0, -2.5, -1), occludes="no")
+
+
 class Command(unittest.TestCase):
     def test_breakdown_build_measures_and_persists_what_the_director_then_binds(self):
         import shutil
