@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P08.1` — `face_mode` gate
-- **Next Active:** `P08.1` — `rigging_engine/facial.py` FACS rig and performance
-- **Active Sub-Step:** facial performance core
+- **Last Completed:** `P08.1` — FACS and performance core (`rigging_engine/facial.py`)
+- **Next Active:** `P08.1` — anatomical face builders, rig authoring and `verify_face_anatomy()`
+- **Active Sub-Step:** face geometry (`character_craft.py`)
 - **Open Blockers:** none (Blender `5.3.1` installed at `/usr/local/bin/blender`, `verify doctor --offline-core --json` `ok:true`, 10/10 core deps + `ffmpeg 6.1.1`). Note: Path B real-footage accuracy benchmark, legacy stud-set avatar render, and P08 multi-view `delight()` remain honestly scoped out.
 - **Last Updated (UTC):** 2026-12-28
 
@@ -76,6 +76,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P08` | `P08.2` materials: flag-guarded builders (triplanar Principled, cotton/denim/silk/wool/leather in UV space, skin, layered wear from baked masks or pointiness, melanin hair with its own EEVEE output); `delight()` matches exposure, takes the per-texel median, removes chroma-guarded shading and probed colour cast, never overwrites, and reads `delight-handoff/v1` | `look_engine/{materials,delight}.py`, `tests/worlds_look/{test_look_materials,blender_p08_audit}.py` | materials, migration and layer tests 22 OK; live audit `materials` 6/6, swatch sheet and wear close-up reviewed; `check_single_owner` 0 | `delight()` tested on synthetic views only; EEVEE hair fallback not rendered |
 | 2026-12-28 | `P08` | `P08.2` styles: `look_engine/styles.py` with a static graph validator (no screen/camera/live-position patterns on deforming actors), EEVEE `ShaderToRGB` cel + Cycles `N.L`/Toon fallback, inverted hull with constant pixel width that follows a body bone on skinned actors, GPv3 Line Art, `StyleProfile` mapping matched to the real medium profiles, 24-frame motion-vector flicker proof | `look_engine/styles.py`, `tests/worlds_look/{test_look_styles,test_look_color,blender_p08_audit}.py` | `test_look_*` `35/35`; `test_layer_dag` `8/8`; `check_single_owner` 0; live audit `styles` `18/18` (hull adds 2.71/2.52 px for 2.5 px; hatching rms `0.0093`, screen-space control `0.046`), full audit green | Not yet applied automatically by the scene compiler; `stylized_mediums.build_stylized_shader` (P06, rigid props) still has its own cel graph |
 | 2026-12-28 | `P08` | `P08.1` `face_mode` gate: new `actor-control/v1` contract (`studio_core/actor_contract.py`), optional `SubjectGraph.face_mode` (old hashes unchanged), every planar composer (`portrait`, `portrait_collection`, `facial_animation`, `atelier`, library face design) fails closed outside `planar_2d`; anatomical/faceless records refuse flat face art | `studio_core/actor_contract.py`, `character_engine/*`, `director_engine/creative/subject_graph.py`, `tests_characters/test_face_mode_gate.py` | `test_face_mode_gate` 7/7, `test_layer_dag` + facial/portrait/P04 tests 42 OK (17 skip); `check_imports` 0 | Records with no `face_mode` stay planar unless they carry a 3D face rig |
+| 2026-12-28 | `P08` | `P08.1` performance core: 26 FACS controls on ARKit shape names with optional `DEF_*` bone channels (never both), coarticulated visemes with bilabial priority and `lip_clamp`, asymmetric blinks, seeded saccades/drift, eye-leads-head gaze (clamped `±32°`, `-25..+20°`), lid-follows-eye, 9 vocal channels, correctives, `bake()` into `skeletal-action/v1`, CLI `rig-face`; `apply()` unchanged | `rigging_engine/facial.py`, `studio_tools.py`, `ADVANCED_AUTHORING.md`, `tests/assets/test_character_craft_performance.py` | `test_character_craft_performance` + `test_authoring` `46/46` OK | Blender rig graph and live control audit next |
 
 ---
 

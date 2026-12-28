@@ -216,6 +216,7 @@ def main(argv=None):
     p=s.add_parser('crowd-route',help='Schedule planar actor routes with swept-distance checks');p.add_argument('world');p.add_argument('spec');p.add_argument('output');p.add_argument('--duration',type=float,required=True)
     p=s.add_parser('apply-crowd',help='Apply reviewed crowd schedule to native beat');p.add_argument('name');p.add_argument('beat',type=int);p.add_argument('schedule')
     p=s.add_parser('rig-phonemes',help='Generate articulated facial shape tracks from reviewed phonemes');p.add_argument('action');p.add_argument('phonemes');p.add_argument('mapping');p.add_argument('output');p.add_argument('--object',required=True);p.add_argument('--transition',type=float,default=.045)
+    p=s.add_parser('rig-face',help='Bake a face-performance/v1 (visemes, expressions, gaze, blinks, vocals) into a skeletal action');p.add_argument('action');p.add_argument('performance');p.add_argument('mesh',help='JSON: {"object": name, "shapes": [...], "bone_channels": [...]}');p.add_argument('output')
     p=s.add_parser('soft-body',help='Simulate tetrahedral soft body and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('infer-rig',help='Infer fifteen-part rigid T-pose skeleton from disconnected mesh components');p.add_argument('mesh');p.add_argument('output');p.add_argument('report')
     p=s.add_parser('convex-bodies',help='Simulate convex mesh contact and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
@@ -493,6 +494,13 @@ def main(argv=None):
             else:
                 fps,segs=workflow.script_clock(d);seg=segs[x.beat];dur=(seg['end_frame']-seg['start_frame'])/fps
             tracks=motion_tracks(rebuilt,x.actor,dur,x.gait);b.setdefault('motion',{}).setdefault('tracks',[]).extend(tracks);b['review']={'visual':False,'notes':''};write(p,doc);result={'plan':str(p),'review_required':True,'distance':rebuilt['distance']}
+    elif c=='rig-face':
+        from rigging_engine import facial
+        out=Path(x.output).resolve()
+        if out.exists():raise ValueError('Choose unused action output')
+        mesh=read(x.mesh)
+        if not isinstance(mesh,dict) or set(mesh)-{'object','shapes','bone_channels'} or not isinstance(mesh.get('shapes'),list):raise ValueError('mesh JSON is {"object", "shapes", "bone_channels"}')
+        curves=facial.perform(read(x.performance));doc=facial.bake(read(x.action),curves,mesh.get('object'),mesh['shapes'],mesh.get('bone_channels',()));write(out,doc);result={'output':str(out),'shape_tracks':len(doc.get('shape_tracks',[])),'frames':len(doc['frames']),'review_required':True}
     elif c=='rig-phonemes':
         from rigging_engine.facial import apply
         out=Path(x.output).resolve()
