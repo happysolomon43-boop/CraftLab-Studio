@@ -33,6 +33,8 @@ WALL_THICKNESS = 0.2
 CEILING_FROM = 1.9
 KIT_REVEAL = 0.005             # keeps sockets of adjacent bays from meeting at right angles
 PLANE_REACH = 0.02             # a stamped vertex sits on its measured plane
+FRAME_CELLS = 2                # auto-detected holes need this thick a border of evidence...
+FRAME_FILL = 0.9               # ...this well filled, or a thin scan would read as doors
 
 
 def _seed(text):
@@ -494,9 +496,17 @@ def segment_openings_and_props(points, walls, used_indices, tol=0.05, *,
                 width = (s_hi - s_lo + 1) * cell_m
                 height = (z_hi - z_lo + 1) * cell_m
                 bottom = z0 + z_lo * cell_m
-                center = s0 + (s_lo + s_hi + 1) * 0.5 * cell_m - s0
+                # Openings are measured from the built wall's start, which a corner trim moves past ``s0``.
+                center = (s_lo + s_hi + 1) * 0.5 * cell_m + float(wall.get('trim', (0.0, 0.0))[0])
                 fill_ratio = len(comp) / float((z_hi - z_lo + 1) * (s_hi - s_lo + 1))
                 if fill_ratio < 0.7:
+                    continue
+                # Sides, top and (under a window) sill; nothing is required below a door.
+                top, left = max(0, z_lo - FRAME_CELLS), max(0, s_lo - FRAME_CELLS)
+                frame = occ[top:z_hi + FRAME_CELLS + 1, left:s_hi + FRAME_CELLS + 1].copy()
+                border = np.ones_like(frame)
+                border[z_lo - top:z_hi - top + 1, s_lo - left:s_hi - left + 1] = False
+                if frame[border].mean() < FRAME_FILL:
                     continue
                 if bottom <= 0.15 + 1e-6 and 0.6 <= width <= 2.4 and 1.7 <= height <= 2.6:
                     kind = 'door'
@@ -626,10 +636,16 @@ def inventory(job, views, solved, frame, coverage):
     if job.get('auto_segment', False):
         used_idx = np.concatenate(used)
         auto_open, auto_props = segment_openings_and_props(points, walls, used_idx, tol)
-        manual_walls = {(o['wall'], round(o['center_m'], 1)) for o in base['openings']}
-        for o in auto_open:
-            if (o['wall'], round(o['center_m'], 1)) not in manual_walls:
-                base['openings'].append(o)
+        marked_open, marked_props = list(base['openings']), list(base['props'])
+
+        def repeats(o):
+            return any(m['wall'] == o['wall'] and abs(m['center_m'] - o['center_m'])
+                       < (m['width_m'] + o['width_m']) / 2 + CLEARANCE for m in marked_open)
+
+        auto_open = [o for o in auto_open if not repeats(o)]
+        auto_props = [p for p in auto_props if not any(
+            math.dist(p['pos_m'][:2], m['pos_m'][:2]) < (p['width_m'] + m['width_m']) / 2 for m in marked_props)]
+        base['openings'].extend(auto_open)
         if auto_open or auto_props:
             notes.append(f'Auto-segmented {len(auto_open)} candidate opening(s) and {len(auto_props)} prop cluster(s) as inferred.')
         base['props'].extend(auto_props)
@@ -663,7 +679,26 @@ def _blockout(job, solved):
     return -2.0, -2.5, 2.0, 2.5, 2.7, 'authored', 'studio_default_no_geometric_evidence'
 
 
-def _fit_openings(rows, wall_id, length, height, notes):
+def _blocked_spans(wall, normal, others):
+    """``(s0, s1, top)`` along ``wall`` where another wall stands against its visible face."""
+    start, end = np.array(wall['start_m']), np.array(wall['end_m'])
+    u = (end - start) / np.linalg.norm(end - start)
+    face = start + normal * wall['thickness_m'] / 2
+    spans = []
+    for other, top in others:
+        if other is wall:
+            continue
+        a, b = np.array(other['start_m']), np.array(other['end_m'])
+        along = (b - a) / np.linalg.norm(b - a)
+        side = np.array([-along[1], along[0]]) * other['thickness_m'] / 2
+        corners = np.array([a + side, a - side, b + side, b - side])
+        depth, s = (corners - face) @ normal, (corners - face) @ u
+        if depth.max() > 0.01 and depth.min() <= 0.05:
+            spans.append((float(s.min()), float(s.max()), top))
+    return spans
+
+
+def _fit_openings(rows, wall_id, length, height, notes, blocked=()):
     """Clamp marked openings into the wall; drop (and say so) any that would need a real change."""
     placed, out = [], []
     for row in sorted((r for r in rows if r['wall'] == wall_id), key=lambda r: r['center_m']):
@@ -676,7 +711,15 @@ def _fit_openings(rows, wall_id, length, height, notes):
             continue
         else:
             z0 = 0.0
-        fit = (max(x0, CLEARANCE), min(x1, length - CLEARANCE), z0, min(z1, height - CLEARANCE))
+        low, high = CLEARANCE, length - CLEARANCE
+        for b0, b1, top in blocked:                        # pull in from a wall meeting this face
+            if top <= z0 or b1 <= x0 - CLEARANCE or b0 >= x1 + CLEARANCE:
+                continue
+            if (b0 + b1) / 2 < row['center_m']:
+                low = max(low, b1 + CLEARANCE)
+            else:
+                high = min(high, b0 - CLEARANCE)
+        fit = (max(x0, low), min(x1, high), z0, min(z1, height - CLEARANCE))
         lost = max(fit[0] - x0, x1 - fit[1], z1 - fit[3])
         if lost > 0.1 or fit[1] - fit[0] < 0.2 or fit[3] - fit[2] < 0.2:
             notes.append(f"Opening {row['id']}: does not fit {wall_id}; not cut.")
@@ -773,7 +816,7 @@ def rebuild(job, inventory_record, solved):
             level_height = float(np.clip(ceiling['plane']['offset_m'], 1.8, 30))
         else:
             level_height = float(np.clip(max(tops, default=2.4), 1.8, 30))
-        footprint = []
+        footprint, built = [], []
         for row in inventory_record['walls']:
             face_a, face_b = np.array(row['start_m']), np.array(row['end_m'])
             n = np.array(row['plane']['normal'][:2])
@@ -786,13 +829,17 @@ def rebuild(job, inventory_record, solved):
                 else max(0.6, row['top_m'])
             if height < level_height:
                 wall['height_m'] = round(height, 4)
-            openings = _fit_openings(inventory_record['openings'], name, float(np.linalg.norm(b - a)), height, notes)
-            if openings:
-                wall['openings'] = openings
             walls.append(wall)
+            built.append((wall, height, n, float(np.linalg.norm(b - a))))
             faces.append({'id': name, 'start_m': row['start_m'], 'end_m': row['end_m'], 'tag': row['tag']})
             materials[name] = _material(row['colour'] or '#9a9a9a', 'observed_surface')
             footprint += [a, b, a - n * thickness, b - n * thickness]
+        others = [(wall, height) for wall, height, _, _ in built]
+        for wall, height, n, length in built:              # openings need every wall in place first
+            openings = _fit_openings(inventory_record['openings'], wall['id'], length, height, notes,
+                                     _blocked_spans(wall, n, others))
+            if openings:
+                wall['openings'] = openings
         floor = inventory_record['floor']
         ground = solved.points[floor['point_index'], :2] if floor['point_index'] else np.zeros((0, 2))
         cameras = np.array([c.centre[:2] for c in solved.cameras.values()])

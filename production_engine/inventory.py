@@ -11,7 +11,7 @@ import importlib
 import os
 from pathlib import Path
 import re
-from studio_core.static_data import read_static_dict as _parse_static_dict
+from studio_core.static_data import read_static_dict
 from typing import Any, Callable, Sequence
 
 from studio_core.io import read_json_strict, sha256_file, studio_root
@@ -196,11 +196,11 @@ def _read_avatar_rows(root: Path) -> list[dict[str, Any]]:
 def _read_prop_and_set_rows(root: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     # Read legacy set/prop metadata statically without importing the adapter or reference_engine.
-    props = _parse_static_dict(root / "roblox_adapter" / "stages" / "propinfo.py", "PROPS")
+    props = read_static_dict(root / "roblox_adapter" / "stages" / "propinfo.py", "PROPS")
     for name, meta in props.items():
         rows.append({"kind": "prop", "id": name, "metadata": meta})
 
-    sets = _parse_static_dict(root / "roblox_adapter" / "stages" / "setinfo.py", "SETS")
+    sets = read_static_dict(root / "roblox_adapter" / "stages" / "setinfo.py", "SETS")
     setlib = root / "roblox_adapter" / "stages" / "setlib"
     seen_sets: set[str] = set()
     for name, meta in sets.items():

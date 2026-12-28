@@ -34,7 +34,7 @@ MIN_INLIERS = 35
 MIN_DENSITY_PER_M2 = 0.5
 CALIBRATED_METHODS = ('solve_pnp_ransac', 'multiview_essential', 'vanishing_lines', 'supplied_focal')
 JOB_OPTIONAL = ('solver', 'focal_px', 'dynamic_actors', 'keep_unknown', 'gravity', 'annotations', 'blockout',
-                'kits', 'kit_walls', 'wall_thickness_m', 'holdout_deg', 'light_hints')
+                'kits', 'kit_walls', 'wall_thickness_m', 'holdout_deg', 'light_hints', 'auto_segment')
 _SFM_UNSOLVABLE = ('Insufficient static visual features', 'No supported multi-view solution',
                    'Too few supported points', 'Feature support is too localized', 'Degenerate measured span')
 
@@ -142,6 +142,7 @@ def validate_job(job):
         integer(row['frame_idx'], 0, 10_000_000, 'frame_idx')
         require(row['frame_idx'] not in seen, 'Duplicate view frame_idx')
         seen.add(row['frame_idx'])
+    require(isinstance(job.get('auto_segment', False), bool), 'auto_segment is true or false')
     if 'focal_px' in job:
         number(job['focal_px'], 16, 100_000, 'focal_px')
     return job

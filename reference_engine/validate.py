@@ -26,7 +26,7 @@ def validate(d, bake=True, verify_source=True):
     from character_engine.library import validate_asset,consistent
     from production_engine import inventory
     sets_fn=inventory.ADAPTER_REGISTRY.get_hook('sets_map')
-    known_sets=sets_fn() if callable(sets_fn) else inventory._parse_static_dict(B.parent/'roblox_adapter'/'stages'/'setinfo.py','SETS')
+    known_sets=sets_fn() if callable(sets_fn) else inventory.read_static_dict(B.parent/'roblox_adapter'/'stages'/'setinfo.py','SETS')
     cast=p['cast']; chars=p['characters']
     require(isinstance(cast,dict) and isinstance(chars,dict),'cast and characters must be mappings')
     require(set(cast)==set(chars),'Every cast role needs an appearance/identity record')

@@ -44,6 +44,74 @@ KIT = {'schema': 'kit-asset/v1', 'kit_id': 'panel', 'grid_pitch_m': 1.0, 'height
        'collider_mesh': 'kit/panel.json', 'mesh_uri': 'kit/panel.json'}
 
 
+class AutoSegment(unittest.TestCase):
+    """The opt-in detector, through the same job the command line reads."""
+
+    @staticmethod
+    def doorway():
+        """The fixture room, scanned densely, with a real 1 x 2 m doorway in the back wall."""
+        back = [(x, 4.0, z) for x in np.arange(-2.97, 2.0, 0.11) for z in np.arange(0.08, 2.4, 0.11)
+                if not (-1.5 < x < -0.5 and z < 2.0)]
+        return np.vstack([survey()[survey()[:, 1] < 3.99], back])
+
+    def test_the_job_can_turn_it_on_and_the_door_lands_where_it_is(self):
+        with tempfile.TemporaryDirectory() as temp:
+            job, _, solved, _, inventory = run(Path(temp), F.job(auto_segment=True), points=self.doorway())
+        doors = [o for o in inventory['openings'] if o.get('source') == 'auto_segment' and o['kind'] == 'door']
+        self.assertEqual(len(doors), 1)
+        spec = S.rebuild(job, inventory, solved)[0]
+        wall = next(w for w in spec['walls'] if w['id'] == doors[0]['wall'])
+        start, end = np.array(wall['start_m']), np.array(wall['end_m'])
+        centre = start + (end - start) / np.linalg.norm(end - start) * doors[0]['center_m']
+        # The solve frame is centred on the points, so measure from the other wall's face.
+        side = next(w for w in inventory['walls'] if w['id'] != wall['id'])
+        along = abs(float(centre @ side['plane']['normal'][:2]) - side['plane']['offset_m'])
+        self.assertAlmostEqual(along, 2.0, delta=0.12)
+
+    def test_openings_are_measured_from_the_built_start_at_a_corner(self):
+        points = np.array([(s, 0.0, z) for s in np.arange(0.02, 4, 0.05) for z in np.arange(0.02, 2.6, 0.05)
+                           if not (1.5 < s < 2.55 and z < 2.1)])
+        wall = {'u': np.array([1.0, 0.0]), 's': [0.0, 4.0], 'top': 2.6, 'members': np.arange(len(points))}
+        centres = {}
+        for trim in (0.0, 0.2, -0.2):                      # free end, runs through, stops behind
+            found = S.segment_openings_and_props(points, [{**wall, 'trim': [trim, 0.0]}], np.arange(len(points)))[0]
+            centres[trim] = found[0]['center_m']
+        self.assertAlmostEqual(centres[0.2] - centres[0.0], 0.2, places=3)
+        self.assertAlmostEqual(centres[-0.2] - centres[0.0], -0.2, places=3)
+
+    def test_the_flag_is_a_boolean(self):
+        with self.assertRaisesRegex(ValueError, 'auto_segment'):
+            P.validate_job(F.job(auto_segment='yes'))
+
+    def test_a_thinly_scanned_solid_wall_gets_no_invented_openings(self):
+        rng = np.random.default_rng(1)
+        for count in (150, 300, 450, 600, 900):
+            for _ in range(60):
+                points = np.c_[rng.uniform(0, 4, count), np.zeros(count), rng.uniform(0, 2.6, count)]
+                wall = {'u': np.array([1.0, 0.0]), 's': [0.0, 4.0], 'top': 2.6, 'members': np.arange(count)}
+                found = S.segment_openings_and_props(points, [wall], np.arange(count))[0]
+                self.assertEqual(found, [], f'{count} points')
+
+
+class OpeningsAtCorners(unittest.TestCase):
+    def fit(self, centre):
+        wall = {'start_m': [-0.2, -0.1], 'end_m': [4.0, -0.1], 'thickness_m': 0.2}
+        side = {'start_m': [-0.1, 3.0], 'end_m': [-0.1, 0.0], 'thickness_m': 0.2}
+        spans = S._blocked_spans(wall, np.array([0.0, 1.0]), [(wall, 2.6), (side, 2.6)])
+        row = {'id': 'd', 'wall': 'w', 'kind': 'door', 'center_m': centre, 'width_m': 0.9,
+               'bottom_m': 0.0, 'height_m': 2.0}
+        notes = []
+        return S._fit_openings([row], 'w', 4.2, 2.6, notes, spans), notes
+
+    def test_a_door_never_runs_behind_the_wall_that_meets_it(self):
+        cut, notes = self.fit(0.6)                       # 5 cm into the corner: pulled clear
+        self.assertGreaterEqual(cut[0]['center_m'] - cut[0]['width_m'] / 2, 0.2)
+        self.assertEqual(notes, [])
+        cut, notes = self.fit(0.5)                       # 15 cm: the mark is wrong, so say so
+        self.assertEqual(cut, [])
+        self.assertIn('does not fit', notes[0])
+
+
 class MeasuredCorner(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
