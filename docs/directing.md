@@ -10,7 +10,7 @@ Read [CINEMATIC_ATELIER.md](../CINEMATIC_ATELIER.md) (`577L`, 10 chapters) in fu
 
 ## 2. Three-Pass Source Reading (Scanner)
 
-Read every source (script, reference video, or hybrid brief) three distinct ways before planning:
+Read every source (script, reference video, hybrid brief, or series outline) three distinct ways before planning:
 
 1. **Establish the record.** Work clause by clause or shot by shot. Identify people, actions, places, time, stated claims, rights, and protected elements. Quote exact source spans. Separate what happened from what someone *says* happened; preserve unknowns and disagreements (`observed`, `stated`, `inferred`, `authored`).
 2. **Follow the change.** Locate the initial condition, pressure, choice, resistance, and consequence. Identify the decisive moment where a viewer distinguishes this event from its nearest alternative. Track who can know what, by what means, and at which exact frame.
