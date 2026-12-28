@@ -334,16 +334,16 @@ def _quadruped(b: _Builder):
         x = 0.14 * k
         sc = b.bone(f"scapula.{side}", "chest", (0.10 * k, -0.30, 0.86), (x, -0.36, 0.66), flex=_FWD, x=(-25, 25))
         ua = b.bone(f"front_upper.{side}", sc, (x, -0.36, 0.66), (x, -0.27, 0.45),
-                    flex=_FWD, x=(-40, 70), y=(-10, 10), z=(-20, 20))
+                    flex=_FWD, x=(-90, 90), y=(-10, 10), z=(-20, 20))
         la = b.bone(f"front_lower.{side}", ua, (x, -0.27, 0.45), (x, -0.34, 0.10),
-                    flex=_FWD, x=(-5, 120), z=(-5, 5))
+                    flex=_FWD, x=(-35, 120), z=(-5, 5))
         pw = b.bone(f"front_paw.{side}", la, (x, -0.34, 0.10), (x, -0.45, 0.015), flex=_BACK, x=(-40, 90))
         roll = b.foot_helpers("f" + side, pw, x, -0.42, -0.33, 0.05)
         b.chain(f"leg_front_{side.lower()}", "leg", [ua, la, pw], pole=(0, 1, 0), roll=roll)
         th = b.bone(f"thigh.{side}", "pelvis", (x, 0.46, 0.84), (x, 0.32, 0.55),
-                    flex=_FWD, x=(-40, 70), y=(-10, 10), z=(-20, 20))
+                    flex=_FWD, x=(-60, 90), y=(-10, 10), z=(-20, 20))
         sk = b.bone(f"shank.{side}", th, (x, 0.32, 0.55), (x, 0.52, 0.28),
-                    flex=_BACK, x=(-10, 120), z=(-5, 5))
+                    flex=_BACK, x=(-55, 100), z=(-5, 5))
         mt = b.bone(f"metatarsus.{side}", sk, (x, 0.52, 0.28), (x, 0.48, 0.07),
                     flex=_FWD, x=(-60, 60), z=(-5, 5))
         rp = b.bone(f"rear_paw.{side}", mt, (x, 0.48, 0.07), (x, 0.37, 0.015), flex=_BACK, x=(-60, 90))
@@ -489,6 +489,18 @@ def limb_chain(profile: dict[str, Any], chain_id: str) -> dict[str, Any]:
     return copy.deepcopy(found[0])
 
 
+def chain_effector(chain: dict[str, Any]) -> tuple[list[str], str, str]:
+    """``(solved_bones, effector_bone, "head_m"|"tail_m")`` for a limb chain.
+
+    A hand or a rolling foot is carried by the chain, not solved: the target is its
+    head (wrist, ankle). Every other limb solves all bones to the last tip.
+    """
+    bones = list(chain["bones"])
+    if len(bones) >= 3 and (chain["kind"] == "arm" or "foot_roll" in chain):
+        return bones[:-1], bones[-1], "head_m"
+    return bones, bones[-1], "tail_m"
+
+
 def deform_bones(profile: dict[str, Any]) -> list[str]:
     return [b["name"] for b in profile["bones"] if b["deform"]]
 
@@ -562,9 +574,8 @@ def build_armature(profile: dict[str, Any], collection: Any, *, name: str | None
         for chain in profile.get("limb_chains", []):
             if chain["kind"] not in ("arm", "leg", "wing") or len(chain["bones"]) < 2:
                 continue
-            end = bones[chain["bones"][-1]]
-            target = end["head_m"] if len(chain["bones"]) > 2 else end["tail_m"]
-            solved = chain["bones"][:-1] if len(chain["bones"]) > 2 else chain["bones"]
+            solved, end_name, point = chain_effector(chain)
+            target = bones[end_name][point]
             ctrl = "CTRL_ik_" + chain["id"]
             add(ctrl, target, Vector(target) + Vector((0, 0, 0.05 * size)), 0.0)
             pole = None

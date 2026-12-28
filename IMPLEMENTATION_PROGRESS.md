@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P09.2` `rigging_engine/weights.py` binding, correctives and volume audit
-- **Next Active:** `P09.2` `rigging_engine/ik_contact.py`
-- **Active Sub-Step:** `P09.2` IK/contact
+- **Last Completed:** `P09.2` `rigging_engine/ik_contact.py` (solvers, terrain foot lock, gaits, retargeting)
+- **Next Active:** `P09.3` — `motion_engine/acting.py`
+- **Active Sub-Step:** `P09.3` acting stack
 - **Open Blockers:** none (live `bpy` `5.3.1` available). Baseline suites intentionally not run this session (owner request).
 - **Last Updated (UTC):** 2026-12-28
 
@@ -99,3 +99,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-28 | `P09` | New `rigging_engine/profiles.py` with live Blender tests | `rigging_engine/profiles.py`, `tests/rig_motion_fx/{rig_fixtures,test_rig_profiles}.py` | `python -m unittest tests.rig_motion_fx.test_rig_profiles` (bpy `5.3.1`) -> PASS `10/10` (GLB+FBX x 4 archetypes) | Bounds, anchors, adapter moves |
 | 2026-12-28 | `P09` | Generalized `bounds`/`anchors`/`blender_bounds`; pure quaternion helpers; fixed `measure-rig` NTSC crash and `install()` rational FPS | `rigging_engine/{bounds,anchors,blender_bounds,native_armature}.py`, `studio_core/types.py`, `studio_tools.py` | `test_rig_bounds` `8/8` (incl. live register+measure, bpy `5.3.1`); `test_simulation.Grounding`+`test_reliability` `28/28` | 8 adapter-file relocations still pending |
 | 2026-12-28 | `P09` | `bind_weights` (bone heat / geodesic voxel / proximity / rigid mask), part-confined smoothing, joint falloff, twist redistribution, PSD driver, `audit_deformation_volume` | `rigging_engine/weights.py`, `tests/rig_motion_fx/test_rig_weights.py` | `test_rig_weights` `9/9` live (DQS sweep passes, LBS 180 twist rejected); `test_rig_profiles`+`test_reliability`+`test_authoring` with it `70/70` | none |
+| 2026-12-28 | `P09` | New `rigging_engine/ik_contact.py`: soft two-bone, DLS/CCD/FABRIK, spline IK, terrain foot lock with heel-off and body pitch, gaits, blends, root extraction, retargeting; shared `chain_effector` and wider quadruped limits in `profiles.py` | `rigging_engine/{ik_contact,profiles}.py`, `tests/rig_motion_fx/test_rig_ik.py` | `test_rig_{ik,profiles,bounds,weights}` live bpy `5.3.1` -> PASS; biped/quadruped/hexapod on +-15 deg ramps and 8-15 cm stairs within slide/hover/residual/joint limits | Cut stances need `stance_phases`; hexapod crawl reaches 4.4 of the 5 deg joint tolerance |
