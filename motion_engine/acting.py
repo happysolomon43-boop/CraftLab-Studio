@@ -653,8 +653,8 @@ def layer_deltas(samples: list) -> dict[str, list]:
     return out
 
 
-def bake(armature, profile: dict, actor_result: dict, fps, *, mode: str = "fcurves",
-         start_frame: int = 0) -> dict[str, Any]:
+def _bake_body(armature, profile: dict, actor_result: dict, fps, *, mode: str = "fcurves",
+               start_frame: int = 0) -> dict[str, Any]:
     """Write one actor's performance onto a ``build_armature(..., controls=False)`` rig.
 
     ``fcurves`` locks a single flattened action (production). ``nla`` writes one
@@ -732,3 +732,102 @@ def bake(armature, profile: dict, actor_result: dict, fps, *, mode: str = "fcurv
         strip.frame_end = max(strip.frame_end, frames[-1] + 1)
         made.append(layer)
     return {"mode": mode, "tracks": made, "keys": len(samples)}
+
+
+# ---------------------------------------------------------------------------
+# Face and gaze
+# ---------------------------------------------------------------------------
+
+def face_tracks(actor_result: dict, available_shapes, *, jaw_bone: bool = False,
+                eye_bones: bool = False) -> dict[str, Any]:
+    """Shape weights and eye angles per sample, on the actor's own held frames.
+
+    A rig with a jaw bone already opens it in layer L7, so ``jawOpen`` is then
+    left alone. Eyes turn by bone where the rig has eye bones, otherwise through
+    the ARKit ``eyeLook*`` shapes. ``skipped`` lists controls this mesh lacks.
+    """
+    samples = actor_result["samples"]
+    seconds = [s["seconds"] for s in samples]
+    names = sorted({n for s in samples for n in s["face"].get("controls", {})})
+    shapes: dict[str, list] = {}
+    skipped: list[str] = []
+    if names:
+        curves = {n: [[t, s["face"].get("controls", {}).get(n, 0.0)] for t, s in zip(seconds, samples)]
+                  for n in names}
+        routed = facial.route(curves, available_shapes, ("jaw",) if jaw_bone else (), strict=False)
+        skipped = routed["skipped"]
+        shapes = {name: [float(v) for v in np.interp(seconds, routed["times"], values)]
+                  for name, values in routed["shapes"].items()}
+    gaze = [s["face"].get("gaze") for s in samples]
+    eyes = None
+    if any(gaze):
+        yaw = [g["yaw"] if g else 0.0 for g in gaze]
+        pitch = [g["pitch"] if g else 0.0 for g in gaze]
+        if eye_bones:
+            eyes = list(zip(yaw, pitch))
+        else:
+            for name, values in facial.gaze_shape_curves(yaw, pitch).items():
+                if name in available_shapes and float(np.max(values)) > 1e-4:
+                    shapes[name] = [float(v) for v in values]
+    return {"frames": [s["frame"] for s in samples], "shapes": shapes, "eyes": eyes, "skipped": skipped}
+
+
+def _hold_keys(owner) -> None:
+    data = owner.animation_data
+    if data and data.action:
+        for layer in data.action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for curve in bag.fcurves:
+                        for point in curve.keyframe_points:
+                            point.interpolation = "CONSTANT"
+
+
+def bake_face(mesh_obj, actor_result: dict, *, armature=None, jaw_bone: bool = False,
+              start_frame: int = 0) -> dict[str, Any]:
+    """Key the face onto ``mesh_obj`` (and eye bones). Run after :func:`bake`."""
+    keys = mesh_obj.data.shape_keys
+    need(keys is not None, f"{mesh_obj.name}: a face bake needs shape keys")
+    bones = {} if armature is None else armature.pose.bones
+    eye_names = [n for n in ("DEF_eye.L", "DEF_eye.R") if n in bones]
+    available = {k.name for k in keys.key_blocks if k != keys.reference_key}
+    tracks = face_tracks(actor_result, available, jaw_bone=jaw_bone, eye_bones=bool(eye_names))
+    spoke = any(s["face"].get("controls") or s["face"].get("gaze") for s in actor_result["samples"])
+    need(not spoke or tracks["shapes"] or tracks["eyes"],
+         f"{mesh_obj.name}: none of this performance's face controls exist on the mesh")
+    frames = [start_frame + f for f in tracks["frames"]]
+    for name, values in tracks["shapes"].items():
+        block = keys.key_blocks[name]
+        for frame, value in zip(frames, values):
+            block.value = value
+            block.keyframe_insert("value", frame=frame)
+    if tracks["shapes"]:
+        _hold_keys(keys)
+    if tracks["eyes"]:
+        for name in eye_names:
+            bone = armature.pose.bones[name]
+            bone.rotation_mode = "QUATERNION"
+            for frame, (yaw, pitch) in zip(frames, tracks["eyes"]):
+                # Eye bones face forward with local X to the character's left.
+                bone.rotation_quaternion = quat_mul(quat_axis_angle((0, 0, 1), math.radians(-yaw)),
+                                                    quat_axis_angle((1, 0, 0), math.radians(-pitch)))
+                bone.keyframe_insert("rotation_quaternion", frame=frame)
+        _hold_keys(armature)
+    return {"mesh": mesh_obj.name, "shapes": sorted(tracks["shapes"]), "eye_bones": eye_names if tracks["eyes"] else [],
+            "skipped": tracks["skipped"]}
+
+
+def bake(armature, profile: dict, actor_result: dict, fps, *, mode: str = "fcurves",
+         start_frame: int = 0, face_meshes=()) -> dict[str, Any]:
+    """Bake the body onto ``armature`` and the face onto ``face_meshes``.
+
+    ``face_unbaked`` is true in the report when the performance has face or gaze
+    data but no mesh was given to receive it.
+    """
+    report = _bake_body(armature, profile, actor_result, fps, mode=mode, start_frame=start_frame)
+    jaw = any(b["name"] == "jaw" for b in profile["bones"])
+    report["face"] = [bake_face(m, actor_result, armature=armature, jaw_bone=jaw, start_frame=start_frame)
+                      for m in face_meshes]
+    report["face_unbaked"] = not face_meshes and any(
+        s["face"].get("controls") or s["face"].get("gaze") for s in actor_result["samples"])
+    return report
