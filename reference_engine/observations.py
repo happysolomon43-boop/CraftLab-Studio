@@ -426,10 +426,47 @@ def run_colmap_optional(images_dir: Path | str, out_dir: Path | str) -> dict[str
         return {"status": "skipped", "reason": "colmap_unavailable"}
     return {
         "status": "skipped",
-        "reason": "colmap_execution_not_requested",
+        "reason": "colmap_execution_not_implemented",
         "images_dir": str(images_dir),
         "out_dir": str(out_dir),
     }
+
+
+def match_correspondences(image0: Path, image1: Path, *, max_matches: int = 600) -> tuple[np.ndarray, np.ndarray]:
+    """Mutual nearest-neighbour SIFT matches between two full-resolution frames."""
+    sift = cv2.SIFT_create(nfeatures=4000)
+    (k0, d0), (k1, d1) = (sift.detectAndCompute(cv2.imread(str(p), cv2.IMREAD_GRAYSCALE), None)
+                          for p in (image0, image1))
+    if d0 is None or d1 is None:
+        return np.zeros((0, 2)), np.zeros((0, 2))
+    matches = sorted(cv2.BFMatcher(cv2.NORM_L2, crossCheck=True).match(d0, d1), key=lambda m: m.distance)[:max_matches]
+    return (np.array([k0[m.queryIdx].pt for m in matches]).reshape(-1, 2),
+            np.array([k1[m.trainIdx].pt for m in matches]).reshape(-1, 2))
+
+
+def solve_cameras_from_frames(paths: list[Path], intrinsics: dict[str, Any], *,
+                              max_pairs: int = 24) -> tuple[dict[str, Any] | None, str]:
+    """Find a frame pair with real parallax and recover both cameras. Returns (result, note)."""
+    pairs = [(i, i + gap) for gap in (1, 2, 4) for i in range(len(paths) - gap)][:max_pairs]
+    best, chosen = None, None
+    for i, j in pairs:
+        p0, p1 = match_correspondences(paths[i], paths[j])
+        if len(p0) < 30:
+            continue
+        # A homography explaining nearly everything means no parallax (pure rotation or a flat view).
+        _, h_in = cv2.findHomography(p0, p1, cv2.RANSAC, 2.0)
+        if h_in is None or float(h_in.mean()) > 0.9:
+            continue
+        try:
+            result = solve_multiview_cameras(p0, p1, intrinsics)
+        except (IntegrityError, cv2.error):
+            continue
+        if result["median_reproj_error_px"] <= 1.5 and (best is None or result["inliers"] > best["inliers"]):
+            best, chosen = result, (i, j)
+    if best is None:
+        return None, "no frame pair had enough matched parallax"
+    best["frame_pair"] = list(chosen)
+    return best, "multiview_essential"
 
 
 def assert_diagnostic_cameras_isolated(diag_cameras: list[dict[str, Any]], prod_cameras: list[dict[str, Any]]) -> None:
@@ -445,8 +482,76 @@ def assert_diagnostic_cameras_isolated(diag_cameras: list[dict[str, Any]], prod_
             raise IntegrityError(f"Diagnostic camera {cid!r} collides with production camera id")
 
 
-def validate_observation_set(doc: dict[str, Any]) -> dict[str, Any]:
-    """Strictly validate an observation-set/v1 document (epistemic tags, crop matrix, CAM_DIAG_*)."""
+def _resolve_artifact(root: Path, rel: str) -> Path | None:
+    """A project-relative file (video intake) or intake-relative file (still intake), never outside root."""
+    root = Path(root).resolve()
+    for base in (root, root / "intake"):
+        path = (base / rel).resolve()
+        if path.is_relative_to(root) and path.is_file():
+            return path
+    return None
+
+
+def _check_artifact(row: dict[str, Any], field: str, root: Path | None) -> None:
+    rel, digest = row.get("path"), row.get("sha256")
+    if not isinstance(rel, str) or not rel:
+        raise SchemaError(f"{field}.path is required")
+    if not isinstance(digest, str) or len(digest) != 64 or set(digest) - set("0123456789abcdef"):
+        raise SchemaError(f"{field}.sha256 must be a 64-character hex digest")
+    if root is None:
+        return
+    path = _resolve_artifact(root, rel)
+    if path is None:
+        raise IntegrityError(f"{field} file is missing or outside the project: {rel}")
+    if sha256_file(path) != digest:
+        raise IntegrityError(f"{field} SHA-256 mismatch: {rel}")
+
+
+def _check_matrix(value: Any, shape: tuple[int, int], field: str) -> None:
+    try:
+        arr = np.asarray(value, dtype=float)
+    except (TypeError, ValueError):
+        raise SchemaError(f"{field} must be numeric") from None
+    if arr.shape != shape or not np.isfinite(arr).all():
+        raise SchemaError(f"{field} must be a finite {shape[0]}x{shape[1]} matrix")
+
+
+def _check_records(doc: dict[str, Any], root: Path | None) -> None:
+    for key in ("frames", "masks", "cameras", "depth_maps", "tracks"):
+        if not isinstance(doc[key], list) or not all(isinstance(r, dict) for r in doc[key]):
+            raise SchemaError(f"ObservationSet.{key} must be a list of objects")
+    indices = [f.get("frame_idx") for f in doc["frames"]]
+    if any(type(i) is not int or i < 0 for i in indices) or indices != sorted(set(indices)):
+        raise IntegrityError("Frame indices must be unique, non-negative and increasing")
+    for n, frame in enumerate(doc["frames"]):
+        _check_artifact(frame, f"frames[{n}]", root)
+    for n, mask in enumerate(doc["masks"]):
+        if mask.get("frame_idx") not in indices:
+            raise IntegrityError(f"masks[{n}] refers to an unknown frame")
+        if not mask.get("subject_id"):
+            raise SchemaError(f"masks[{n}].subject_id is required")
+        _check_artifact(mask, f"masks[{n}]", root)
+    ids = [c.get("id") for c in doc["cameras"]]
+    if len(ids) != len(set(ids)):
+        raise IntegrityError("Camera ids must be unique")
+    for n, cam in enumerate(doc["cameras"]):
+        intr = cam.get("intrinsics")
+        if not isinstance(intr, dict):
+            raise SchemaError(f"cameras[{n}].intrinsics is required")
+        values = [intr.get(k) for k in ("fx", "fy", "cx", "cy")]
+        if not all(type(v) in (int, float) and math.isfinite(v) for v in values) or min(values[:2]) <= 0:
+            raise SchemaError(f"cameras[{n}].intrinsics must be finite with positive focal lengths")
+        if cam.get("extrinsics_c2w") is not None:
+            _check_matrix(cam["extrinsics_c2w"], (4, 4), f"cameras[{n}].extrinsics_c2w")
+    for n, depth in enumerate(doc["depth_maps"]):
+        _check_artifact(depth, f"depth_maps[{n}]", root)
+    for n, track in enumerate(doc["tracks"]):
+        if not track.get("id") or not isinstance(track.get("frames"), list):
+            raise SchemaError(f"tracks[{n}] needs an id and a frames list")
+
+
+def validate_observation_set(doc: dict[str, Any], root: Path | str | None = None) -> dict[str, Any]:
+    """Strictly validate an observation-set/v1 document. With ``root``, referenced files and hashes too."""
     if not isinstance(doc, dict):
         raise SchemaError("ObservationSet must be a dict")
     if doc.get("schema") != OBSERVATION_SCHEMA:
@@ -498,11 +603,14 @@ def validate_observation_set(doc: dict[str, Any]) -> dict[str, Any]:
     ftags = doc["field_tags"]
     if not isinstance(ftags, dict) or not ftags:
         raise SchemaError("ObservationSet.field_tags must be a non-empty dict")
-    for req_tag in ("source_sha256", "vfr_pts", "cameras"):
+    for req_tag in ("source_sha256", "fps", "is_vfr", "vfr_pts", "exif_applied", "crop_transform", "frames",
+                    "masks", "cameras", "depth_maps", "tracks", "audio", "perf_capture_ref"):
         if req_tag not in ftags:
             raise SchemaError(f"ObservationSet.field_tags missing required key: {req_tag!r}")
     for k, v in ftags.items():
         _check_epistemic_tag(v, field=f"field_tags.{k}")
+
+    _check_records(doc, Path(root) if root is not None else None)
 
     # Validate masks.
     for m in doc["masks"]:
@@ -589,6 +697,14 @@ def build_observation_set(
             first_frame = proj / "intake" / rel_f
         if first_frame.is_file():
             cam_list = [calibrate_single_frame(first_frame, camera_id=f"{DIAG_CAMERA_PREFIX}00")]
+            paths = [_resolve_artifact(proj, str(f["path"])) for f in manifest["frames"]]
+            if len(paths) > 1 and all(paths):
+                solved, _ = solve_cameras_from_frames(paths, cam_list[0]["intrinsics"])
+                if solved is not None:
+                    cam_list = solved["cameras"]
+                    for cam, k in zip(cam_list, solved["frame_pair"]):
+                        cam["frame_idx"] = int(manifest["frames"][k]["frame_idx"])
+                        cam["translation_scale"] = "arbitrary"
 
     doc = {
         "schema": OBSERVATION_SCHEMA,
@@ -619,6 +735,7 @@ def build_observation_set(
             "fps": EpistemicTag.OBSERVED.value,
             "is_vfr": EpistemicTag.OBSERVED.value,
             "vfr_pts": EpistemicTag.OBSERVED.value,
+            "exif_applied": EpistemicTag.OBSERVED.value,
             "crop_transform": EpistemicTag.OBSERVED.value,
             "frames": EpistemicTag.OBSERVED.value,
             "masks": EpistemicTag.INFERRED.value,
@@ -629,7 +746,7 @@ def build_observation_set(
             "perf_capture_ref": EpistemicTag.INFERRED.value,
         },
     }
-    validate_observation_set(doc)
+    validate_observation_set(doc, root=proj)
     if write_file:
         out_path = proj / "intake" / "observation_set.json"
         write_json_atomic(out_path, doc)
@@ -647,6 +764,8 @@ __all__ = [
     "solve_pnp_camera",
     "pose_conditioned_triangulation",
     "run_colmap_optional",
+    "match_correspondences",
+    "solve_cameras_from_frames",
     "assert_diagnostic_cameras_isolated",
     "validate_observation_set",
     "export_diag_cameras",

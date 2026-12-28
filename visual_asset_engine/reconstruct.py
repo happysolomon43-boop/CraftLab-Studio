@@ -387,10 +387,10 @@ def run_sam2_subprocess(
             "elapsed_s": elapsed,
         }
     receipt = read_json_strict(receipt_path)
-    return validate_sam2_receipt(receipt)
+    return validate_sam2_receipt(receipt, root=out_dir)
 
 
-def validate_sam2_receipt(receipt):
+def validate_sam2_receipt(receipt, root=None):
     """Strictly validate a sam2-mask-receipt/v1 payload and every referenced 4-value mask PNG."""
     from studio_core.io import SchemaError, IntegrityError
 
@@ -409,10 +409,17 @@ def validate_sam2_receipt(receipt):
             if not isinstance(entry, dict) or "path" not in entry:
                 raise SchemaError(f"Invalid SAM 2 mask entry: {entry!r}")
             mp = Path(entry["path"])
+            sha = entry.get("sha256")
+            if not isinstance(sha, str) or len(sha) != 64:
+                raise SchemaError(f"SAM 2 mask entry needs a SHA-256: {mp}")
+            if type(entry.get("frame_idx")) is not int:
+                raise SchemaError(f"SAM 2 mask entry needs an integer frame_idx: {mp}")
+            if mp.is_symlink() or (root is not None and not mp.resolve().is_relative_to(Path(root).resolve())):
+                raise IntegrityError(f"SAM 2 mask path is unsafe: {mp}")
             if not mp.is_file():
                 raise IntegrityError(f"SAM 2 mask file missing: {mp}")
             validate_mask4(mp)
-            if "sha256" in entry and entry["sha256"] != digest(mp):
+            if sha != digest(mp):
                 raise IntegrityError(f"SAM 2 mask SHA-256 mismatch for {mp}")
     return receipt
 
@@ -496,12 +503,23 @@ def segment_subject_mask4(
         method = "grabcut"
 
     saved = save_mask4(mask, output_path)
-    _, protected_reasons = build_protected_mask(rgba, mask4=mask)
+    # Enclosed transparent holes are what repair() exists to fill, so they are not protected themselves.
+    # Their colour is filled first so a hole's rim is not mistaken for a marking.
+    holes = (rgba[:, :, 3] == 0).astype(np.uint8)
+    probe = rgba.copy()
+    probe[:, :, :3] = cv2.inpaint(np.ascontiguousarray(rgba[:, :, :3]), holes, 3, cv2.INPAINT_TELEA)
+    probe[:, :, 3] = 255
+    protected, protected_reasons = build_protected_mask(probe, mask4=mask)
+    protected[holes > 0] = 0
+    # Kept beside the source so that semantic.repair() enforces it without being told.
+    protected_path = src.with_name(src.stem + ".protected.png")
+    Image.fromarray((np.asarray(protected) > 0).astype(np.uint8) * 255).save(protected_path)
     saved.update(
         {
             "method": method,
             "sam2_status": sam2_status,
             "protected_regions": protected_reasons,
+            "protected_mask": str(protected_path),
             "epistemic_tag": epistemic,
         }
     )

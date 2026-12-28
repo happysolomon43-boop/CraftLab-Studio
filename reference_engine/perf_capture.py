@@ -195,6 +195,7 @@ def capture_performance(
             "schema": PERF_CAPTURE_SCHEMA,
             "status": "skipped",
             "reason": "perf_capture_unavailable",
+            "capability": "deferred",
             "subject_id": str(subject_id),
             "keypoint_names": list(keypoint_names),
             "bone_graph": [list(e) for e in (bone_graph or [])],
@@ -204,6 +205,7 @@ def capture_performance(
         "schema": PERF_CAPTURE_SCHEMA,
         "status": "skipped",
         "reason": "perf_capture_weights_not_configured",
+        "capability": "deferred",  # no built-in detector: supply backend_fn
         "subject_id": str(subject_id),
         "keypoint_names": list(keypoint_names),
         "bone_graph": [list(e) for e in (bone_graph or [])],

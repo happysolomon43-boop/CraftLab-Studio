@@ -38,19 +38,23 @@ from studio_core.types import EpistemicTag, RationalFPS, ident, parse_fps
 ROOT = studio_root()
 REA_DIR = ROOT / "vendor" / "rea-video"
 
-_SECRET_ENV_SUBSTRINGS = (
-    "API_KEY",
-    "SECRET",
-    "TOKEN",
-    "PASSWORD",
-    "CREDENTIAL",
-    "AUTH",
-    "OPENAI",
-    "ANTHROPIC",
-    "GEMINI",
-    "GOOGLE_",
-    "AWS_",
-)
+# Subprocesses get only these variables. Everything else, secrets included, stays in the parent.
+_ENV_ALLOWLIST = frozenset((
+    "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+    "LANG", "LC_ALL", "LC_CTYPE", "TZ", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "NUMBER_OF_PROCESSORS",
+))
+_VLM_ENV = ("STUDIO_ALLOW_EGRESS", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE")
+
+# Refuses network connections inside the REA Python process when running offline.
+_OFFLINE_BOOTSTRAP = """
+import runpy, socket, sys
+def _blocked(*a, **k):
+    raise OSError('network access is blocked for offline intake')
+socket.socket.connect = socket.socket.connect_ex = socket.socket.sendto = _blocked
+socket.create_connection = socket.getaddrinfo = _blocked
+sys.argv = ['rea_video'] + sys.argv[1:]
+runpy.run_module('rea_video', run_name='__main__', alter_sys=True)
+"""
 
 _STANDARD_RATIONAL_FPS: tuple[RationalFPS, ...] = (
     RationalFPS(24000, 1001),
@@ -71,17 +75,22 @@ def _add_rea() -> None:
         sys.path.insert(0, str(REA_DIR))
 
 
-def _sanitized_env(*, extra: dict[str, str] | None = None, keep_secrets: bool = False) -> dict[str, str]:
-    """Build subprocess environment with secret-like variables redacted by default."""
-    env: dict[str, str] = {}
-    for k, v in os.environ.items():
-        if not keep_secrets and any(tok in k.upper() for tok in _SECRET_ENV_SUBSTRINGS):
-            continue
-        env[k] = v
+def _sanitized_env(*, extra: dict[str, str] | None = None, allow: tuple[str, ...] = ()) -> dict[str, str]:
+    """Build a subprocess environment from an explicit allowlist. ``allow`` adds named variables."""
+    wanted = _ENV_ALLOWLIST | {name.upper() for name in allow}
+    env = {k: v for k, v in os.environ.items() if k.upper() in wanted}
     env["PYTHONNOUSERSITE"] = "1"
     if extra:
         env.update(extra)
     return env
+
+
+def _network_isolation_prefix() -> list[str]:
+    """OS-level network namespace for offline runs, where the system permits one (Linux)."""
+    tool = shutil.which("unshare")
+    if tool and subprocess.run([tool, "-rn", "true"], capture_output=True).returncode == 0:
+        return [tool, "-rn"]
+    return []
 
 
 def _parse_fraction(raw: str | None) -> Fraction | None:
@@ -503,6 +512,45 @@ def pair(a: np.ndarray, b: np.ndarray) -> dict[str, Any]:
     }
 
 
+def detect_evidence_frames(source: Path | str, shots: list[Any], *, width: int = 320) -> dict[str, Any]:
+    """Heuristic motion evidence from optical flow on small analysis copies (never used as geometry).
+
+    Action boundaries: where median flow starts or stops. Occlusion transitions: where the share
+    of tracked corners that fail a forward-backward check jumps. Motion: median flow per frame.
+    """
+    cap = cv2.VideoCapture(str(source))
+    motion, lost, prev = [], [], None
+    while True:
+        ok, bgr = cap.read()
+        if not ok:
+            break
+        gray = cv2.cvtColor(cv2.resize(bgr, (width, max(2, round(bgr.shape[0] * width / bgr.shape[1])))),
+                            cv2.COLOR_BGR2GRAY)
+        flow_px, lost_share = 0.0, 0.0
+        if prev is not None:
+            pts = cv2.goodFeaturesToTrack(prev, maxCorners=200, qualityLevel=0.01, minDistance=5)
+            if pts is not None:
+                nxt, st, _ = cv2.calcOpticalFlowPyrLK(prev, gray, pts, None)
+                back, st2, _ = cv2.calcOpticalFlowPyrLK(gray, prev, nxt, None)
+                good = (st.ravel() == 1) & (st2.ravel() == 1) & (np.linalg.norm(pts - back, axis=2).ravel() < 1.0)
+                lost_share = 1.0 - float(good.mean())
+                if good.any():
+                    flow_px = float(np.median(np.linalg.norm(nxt - pts, axis=2).ravel()[good]))
+        motion.append(flow_px)
+        lost.append(lost_share)
+        prev = gray
+    cap.release()
+    motion_a, lost_a = np.asarray(motion), np.asarray(lost)
+    cut = np.zeros(len(motion_a), bool)
+    starts = np.array([int(s.start_frame) for s in shots], int)
+    cut[starts[starts < len(cut)]] = True
+    motion_a[cut], lost_a[cut] = 0.0, 0.0      # flow across a cut is meaningless
+    moving = motion_a > 0.5
+    action = np.flatnonzero((np.diff(moving.astype(int), prepend=moving[:1].astype(int)) != 0) & ~cut)
+    occlusion = np.flatnonzero((np.diff(lost_a, prepend=lost_a[:1]) > 0.2) & ~cut)
+    return {"action_frames": action.tolist(), "occlusion_frames": occlusion.tolist(), "motion": motion_a}
+
+
 def select_keyframes(
     shots: list[Any],
     track: Any | None = None,
@@ -510,6 +558,7 @@ def select_keyframes(
     action_frames: list[int] | None = None,
     occlusion_frames: list[int] | None = None,
     max_keyframes: int = 64,
+    motion: Any | None = None,
 ) -> list[tuple[int, str]]:
     """Select deduplicated keyframes: cut ±1, action boundaries, motion peaks, occlusion transitions."""
     if max_keyframes < 1:
@@ -542,8 +591,9 @@ def select_keyframes(
         _add(int(idx), "occlusion_transition")
 
     # 4. Optical-flow / frame-difference motion peaks per shot.
-    if track is not None and hasattr(track, "pix_diff") and len(track.pix_diff) == total_n:
-        diff = np.asarray(track.pix_diff, dtype=float)
+    signal = motion if motion is not None and len(motion) == total_n else getattr(track, "pix_diff", None)
+    if signal is not None and len(signal) == total_n:
+        diff = np.asarray(signal, dtype=float)
         peaks: list[tuple[float, int]] = []
         for s in shots:
             a, z = int(s.start_frame), int(s.end_frame)
@@ -567,12 +617,46 @@ def select_keyframes(
     return sorted(items, key=lambda kv: kv[0])
 
 
+def _align_words(wav: Path, transcript: str | None, model_dir: Path | str | None,
+                 speech_energy: bool, requested: bool) -> dict[str, Any]:
+    """Run real word alignment on a mono 48 kHz copy of the extracted PCM (same sample clock)."""
+    model_dir = model_dir or os.environ.get("STUDIO_WHISPER_MODEL_DIR")
+    reason = None
+    if not (requested or speech_energy):
+        reason = "no_speech_energy"
+    elif not transcript:
+        reason = "transcript_not_supplied"
+    elif not model_dir:
+        reason = "model_dir_not_supplied"
+    if reason:
+        if requested:
+            raise SchemaError(f"Word alignment was requested but cannot run: {reason}")
+        return {"status": "skipped", "reason": reason}
+    mono = wav.with_name(wav.stem + "_mono.wav")
+    run_checked(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-ac", "1", "-ar", "48000",
+                 "-c:a", "pcm_s16le", str(mono)], capture_output=True)
+    try:
+        from audio_tools import word_alignment
+
+        report = word_alignment.align(mono, transcript, model_dir)
+    except Exception as exc:
+        if requested:
+            raise
+        return {"status": "error", "reason": f"{type(exc).__name__}: {exc}"}
+    path = wav.with_name("word_alignment.json")
+    write_json_atomic(path, report)
+    return {"status": "aligned" if report["ready"] else "needs_review", "report": path.name,
+            "report_sha256": sha256_file(path), "audio": mono.name, "matched_words": report["matched_words"]}
+
+
 def extract_audio_pcm(
     source: Path | str,
     out_wav: Path | str,
     *,
     sr: int = 48000,
     transcribe: bool = False,
+    transcript: str | None = None,
+    model_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Extract 48 kHz mono/stereo PCM WAV, hash samples, and optionally trigger word alignment."""
     src = Path(source).resolve(strict=True)
@@ -618,23 +702,7 @@ def extract_audio_pcm(
     rms_dbfs = round(20.0 * math.log10(max(1e-8, rms)), 2)
     speech_energy = rms_dbfs > -42.0
 
-    alignment: dict[str, Any] = {"status": "skipped", "reason": "no_speech_energy"}
-    if transcribe or speech_energy:
-        try:
-            import importlib.util
-
-            if importlib.util.find_spec("faster_whisper") is None:
-                alignment = {"status": "skipped", "reason": "faster_whisper_unavailable"}
-            else:
-                from audio_tools import word_alignment  # noqa: F401
-
-                alignment = {
-                    "status": "pending",
-                    "reason": "word_alignment_hook_ready",
-                    "speech_energy": speech_energy,
-                }
-        except Exception as exc:
-            alignment = {"status": "skipped", "reason": f"alignment_unavailable: {exc}"}
+    alignment = _align_words(out, transcript, model_dir, speech_energy, transcribe)
 
     import wave
 
@@ -668,6 +736,7 @@ def run_rea_decompose(
     *,
     vlm: bool = False,
     timeout_s: float = 300.0,
+    vlm_env: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Run upstream rea_video decompose strictly offline (--full) or egress-gated (--vlm)."""
     if vlm and os.environ.get("STUDIO_ALLOW_EGRESS") != "1":
@@ -682,22 +751,20 @@ def run_rea_decompose(
     out.mkdir(parents=True, exist_ok=True)
     models_dir = mem / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
-    prev_pp = os.environ.get("PYTHONPATH", "")
-    py_path = f"{REA_DIR}{os.pathsep}{prev_pp}" if prev_pp else str(REA_DIR)
     env = _sanitized_env(
         extra={
-            "PYTHONPATH": py_path,
+            "PYTHONPATH": str(REA_DIR),
             "REA_VIDEO_HOME": str(mem),
             "REA_VIDEO_MODELS": str(models_dir),
             "XDG_CACHE_HOME": str(mem / "cache"),
             "HOME": str(mem),
         },
-        keep_secrets=vlm,
+        # VLM mode passes only the credential variables the caller names (STUDIO_VLM_ENV).
+        allow=(*_VLM_ENV, *vlm_env, *os.environ.get("STUDIO_VLM_ENV", "").split(",")) if vlm else (),
     )
     cmd = [
         sys.executable,
-        "-m",
-        "rea_video",
+        *(["-m", "rea_video"] if vlm else ["-c", _OFFLINE_BOOTSTRAP]),
         "decompose",
         str(src),
         "-o",
@@ -712,10 +779,12 @@ def run_rea_decompose(
         "--no-moments",
         "--vlm" if vlm else "--no-vlm",
     ]
-    run_checked(cmd, cwd=ROOT, env=env, capture_output=True, timeout=float(timeout_s))
+    isolation = [] if vlm else _network_isolation_prefix()
+    run_checked(isolation + cmd, cwd=ROOT, env=env, capture_output=True, timeout=float(timeout_s))
     return {
         "status": "ok",
         "mode": "vlm" if vlm else "offline_full",
+        "network_isolation": "none" if vlm else ("os_namespace" if isolation else "python_socket_guard"),
         "out_dir": str(out),
         "rea_video_home": str(mem),
         "epistemic_tag": EpistemicTag.INFERRED.value,
@@ -789,6 +858,8 @@ def analyze(
     project_root: Path | str | None = None,
     transcribe: bool = False,
     max_keyframes: int = 64,
+    transcript: str | None = None,
+    model_dir: Path | str | None = None,
 ) -> Path:
     """Full-resolution video intake: lossless PNG keyframes, VFR/PTS table, contact sheets, offline REA.
 
@@ -899,7 +970,9 @@ def analyze(
             )
         )
 
-    keyframes = select_keyframes(shots, track, max_keyframes=max_keyframes)
+    found = detect_evidence_frames(src, shots)
+    keyframes = select_keyframes(shots, track, max_keyframes=max_keyframes, motion=found["motion"],
+                                 action_frames=found["action_frames"], occlusion_frames=found["occlusion_frames"])
     for idx, reason in keyframes:
         frame_reasons.setdefault(idx, reason)
     kf_picks = [(idx, frames_dir / f"frame_{idx:06d}.png") for idx, _ in keyframes]
@@ -1006,7 +1079,8 @@ def analyze(
     audio_meta: dict[str, Any] | None = None
     if info.has_audio:
         run_checked(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0", "-vn", "-c:a", "copy", str(d / "original_audio.mka")])
-        audio_meta = extract_audio_pcm(src, intake_dir / "audio_48k.wav", sr=48000, transcribe=transcribe)
+        audio_meta = extract_audio_pcm(src, intake_dir / "audio_48k.wav", sr=48000, transcribe=transcribe,
+                                       transcript=transcript, model_dir=model_dir)
         audio_meta["path"] = "intake/audio_48k.wav"
 
     rea_meta: dict[str, Any] | None = None
@@ -1094,6 +1168,7 @@ __all__ = [
     "verify_no_downscaled_geometry_frames",
     "pair",
     "select_keyframes",
+    "detect_evidence_frames",
     "extract_audio_pcm",
     "run_rea_decompose",
     "analyze_still",

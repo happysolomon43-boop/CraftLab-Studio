@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -510,6 +511,133 @@ class TestObservationsAndPerfCapture(unittest.TestCase):
 
         with self.assertRaises(SchemaError):
             extract_frames_lossless("unused.mp4", [(0, "out.png")], preserve_full_res=False)
+
+
+class TestP03Hardening(unittest.TestCase):
+    def test_subprocess_env_is_an_allowlist(self) -> None:
+        from reference_engine.intake import _sanitized_env
+
+        fake = {"PATH": "x", "DATABASE_URL": "s", "MY_KEY": "s", "OPENAI_API_KEY": "s"}
+        with patch.dict(os.environ, fake, clear=True):
+            self.assertEqual(sorted(_sanitized_env()), ["PATH", "PYTHONNOUSERSITE"])
+            self.assertIn("MY_KEY", _sanitized_env(allow=("MY_KEY",)))
+            self.assertNotIn("DATABASE_URL", _sanitized_env(allow=("MY_KEY",)))
+
+    def test_offline_bootstrap_blocks_the_network(self) -> None:
+        from reference_engine.intake import _OFFLINE_BOOTSTRAP
+
+        code = _OFFLINE_BOOTSTRAP.split("sys.argv =")[0] + "socket.create_connection(('example.com', 80))"
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertIn("network access is blocked", done.stderr)
+
+    def test_alignment_is_called_on_mono_audio(self) -> None:
+        from audio_tools import word_alignment
+        from reference_engine.intake import extract_audio_pcm
+
+        seen = {}
+
+        def fake(wav, text, model_dir):
+            seen.update(word_alignment.audio_contract(wav), text=text)
+            return {"ready": True, "matched_words": 2}
+
+        with tempfile.TemporaryDirectory() as td, patch.object(word_alignment, "align", fake):
+            out = Path(td) / "a.wav"
+            got = extract_audio_pcm(ROOT / "fixtures" / "vfr_clip.mp4", out, transcribe=True,
+                                    transcript="hello there", model_dir=td)
+        self.assertEqual(got["word_alignment"]["status"], "aligned")
+        self.assertEqual((seen["sample_rate"], seen["text"]), (48000, "hello there"))
+        self.assertEqual(seen["samples"], got["sample_count"])
+
+    def test_vanishing_line_calibration_succeeds(self) -> None:
+        from reference_engine.observations import calibrate_single_frame
+
+        k = np.array([[900.0, 0, 640], [0, 900.0, 360], [0, 0, 1]])
+        rot, _ = cv2.Rodrigues(np.array([0.35, 0.6, 0.0]))
+        img = np.full((720, 1280), 255, np.uint8)
+        ticks = np.linspace(-2, 2, 7)
+        for axis in range(3):
+            other = [i for i in range(3) if i != axis]
+            for a in ticks:
+                ends = np.zeros((2, 3))
+                ends[:, axis], ends[:, other[0]], ends[:, other[1]] = (-2, 2), a, 2 if axis != 2 else -2
+                cam = ends @ rot.T + [0, 0, 9]
+                uv = cam @ k.T
+                p, q = (uv[:, :2] / uv[:, 2:]).round().astype(int)
+                cv2.line(img, p.tolist(), q.tolist(), 0, 2, cv2.LINE_AA)
+        cam = calibrate_single_frame(img)
+        self.assertNotEqual(cam["calibration_method"], "fallback_prior")
+        np.testing.assert_allclose(cam["intrinsics"]["fx"], 900.0, rtol=0.1)
+
+    def test_cameras_recovered_from_images_alone(self) -> None:
+        from reference_engine.observations import solve_cameras_from_frames
+
+        rng = np.random.default_rng(3)
+        k = np.array([[700.0, 0, 320], [0, 700.0, 240], [0, 0, 1]])
+        pts = rng.uniform([-3, -2, 5], [3, 2, 11], (260, 3))
+        patches = rng.integers(0, 255, (260, 7, 7), np.uint8)
+        intr = {"fx": 700.0, "fy": 700.0, "cx": 320.0, "cy": 240.0, "width": 640, "height": 480}
+        with tempfile.TemporaryDirectory() as td:
+            paths = []
+            for n, shift in enumerate((0.0, -0.6)):
+                img = np.full((480, 640), 128, np.uint8)
+                uv = (pts + [shift, 0, 0]) @ k.T
+                xy = (uv[:, :2] / uv[:, 2:]).round().astype(int)
+                for (x, y), tile in zip(xy, patches):
+                    if 15 < x < 625 and 15 < y < 465:
+                        img[y - 10:y + 11, x - 10:x + 11] = np.kron(tile, np.ones((3, 3), np.uint8))
+                paths.append(Path(td) / f"{n}.png")
+                cv2.imwrite(str(paths[-1]), img)
+            result, note = solve_cameras_from_frames(paths, intr)
+        self.assertIsNotNone(result, note)
+        centre = np.array(result["cameras"][1]["extrinsics_c2w"])[:3, 3]
+        np.testing.assert_allclose(np.abs(centre / np.linalg.norm(centre)), [1, 0, 0], atol=0.1)
+
+    def test_video_intake_to_validated_cameras_and_tamper_detection(self) -> None:
+        from reference_engine.intake import analyze
+        from reference_engine.observations import build_observation_set, export_diag_cameras, validate_observation_set
+
+        with tempfile.TemporaryDirectory() as td:
+            proj = analyze(ROOT / "fixtures" / "vfr_clip.mp4", "p03e2e", project_root=td)
+            doc = build_observation_set(proj)
+            self.assertGreaterEqual(len(export_diag_cameras(doc)), 1)
+            validate_observation_set(doc, root=proj)
+            (proj / doc["frames"][0]["path"]).write_bytes(b"tampered")
+            with self.assertRaises(IntegrityError):
+                validate_observation_set(doc, root=proj)
+
+    def test_protection_carries_from_segmentation_to_repair(self) -> None:
+        from visual_asset_engine import semantic
+        from visual_asset_engine.reconstruct import segment_subject_mask4
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td)
+            arr = np.full((40, 40, 4), (200, 200, 200, 255), np.uint8)
+            arr[18:22, 18:22] = (0, 0, 0, 0)      # plain hole: repairable
+            arr[8:12, 6:34, :3] = 20              # marking
+            arr[12:15, 10:13] = (0, 0, 0, 0)      # hole touching the marking: protected
+            Image.fromarray(arr).save(p / "s.png")
+            seg = segment_subject_mask4(p / "s.png", p / "m.png")
+            protected = np.array(Image.open(seg["protected_mask"]))
+            res = semantic.repair(p / "s.png", p / "out.png", p / "fill.png")
+            filled = np.array(Image.open(p / "fill.png")) > 0
+        np.testing.assert_array_equal(filled & (protected > 0), False)
+        self.assertGreater(res["refused_protected_pixels"], 0)
+        np.testing.assert_array_equal(filled[18:22, 18:22], True)
+        np.testing.assert_array_equal(filled[12:15, 10:13], False)
+
+    def test_sam2_receipt_requires_hash_and_safe_path(self) -> None:
+        from visual_asset_engine.reconstruct import save_mask4, validate_sam2_receipt
+
+        with tempfile.TemporaryDirectory() as td:
+            mp = Path(td) / "m.png"
+            sha = save_mask4(np.zeros((8, 8), np.uint8), mp)["sha256"]
+            receipt = {"schema": "sam2-mask-receipt/v1", "status": "ok",
+                       "masks": [{"frame_idx": 0, "path": str(mp)}]}
+            with self.assertRaises(SchemaError):
+                validate_sam2_receipt(receipt)
+            receipt["masks"][0]["sha256"] = sha
+            with self.assertRaises(IntegrityError):
+                validate_sam2_receipt(receipt, root=Path(td) / "elsewhere")
 
 
 if __name__ == "__main__":

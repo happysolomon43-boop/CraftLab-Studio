@@ -51,6 +51,12 @@ def repair(image,output,mask_output,maximum_fraction=.05,radius=3,*,protected_ma
         pm=np.asarray(protected_mask)
         if pm.shape!=(h,w):raise ValueError(f'protected_mask shape {pm.shape} does not match image ({h},{w})')
         prot|=pm>0
+    sidecar=Path(image).with_name(Path(image).stem+'.protected.png')
+    if sidecar.is_file():
+        with Image.open(sidecar) as sm:
+            saved=np.array(sm.convert('L'))
+        if saved.shape!=(h,w):raise ValueError(f'Stale protection mask {sidecar.name}: size differs from the image')
+        prot|=saved>0
     skipped_protected=[]
     for region in (protected_regions or ()):
         if not isinstance(region,dict):continue

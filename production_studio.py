@@ -250,7 +250,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vlm", action="store_true", help="Run VLM-enabled rea_video decompose (requires STUDIO_ALLOW_EGRESS=1).")
     p.add_argument("--fps", help="Optional rational output FPS (e.g. 24000/1001, 24, 30).")
     p.add_argument("--cuts", help="Optional JSON file with reviewed source-frame cut indices.")
-    p.add_argument("--transcribe", action="store_true", help="Trigger word alignment hook when audio is present.")
+    p.add_argument("--transcribe", action="store_true", help="Require word alignment (needs --transcript and a model).")
+    p.add_argument("--transcript", help="UTF-8 text file with the words spoken in the source.")
+    p.add_argument("--whisper-model", help="Local Faster Whisper model directory.")
     p = isub.add_parser("frames", help="Inspect frame count/stream metadata of a source video.")
     p.add_argument("media")
     p = isub.add_parser("track", help="Track a role bounding box in a shot.")
@@ -530,6 +532,8 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                     fps=args.fps,
                     project_root=ROOT / "projects",
                     transcribe=bool(args.transcribe),
+                    transcript=Path(args.transcript).read_text(encoding="utf-8") if args.transcript else None,
+                    model_dir=args.whisper_model,
                 )
                 with workflow.lock(d):
                     e = evidence.build(d)
@@ -569,9 +573,9 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             obs_path = d / "intake" / "observation_set.json"
             if (d / "intake" / "intake_manifest.json").is_file() or (d / "reference.json").is_file():
                 doc = build_observation_set(d, write_file=True)
-                return True, validate_observation_set(doc), warnings
+                return True, validate_observation_set(doc, root=d), warnings
             if obs_path.is_file():
-                return True, validate_observation_set(read_json_strict(obs_path)), warnings
+                return True, validate_observation_set(read_json_strict(obs_path), root=d), warnings
             ep = d / "production_evidence/evidence.json"
             if ep.is_file():
                 return True, read_json_strict(ep), warnings
