@@ -125,11 +125,16 @@ class LiveMeasurementTests(unittest.TestCase):
             native_armature.register(name, tmp / "model.blend", tmp / "action.json", rig.name, arm.name,
                                      "CC0", "test", "test")
             out = tmp / "bounds.json"
-            run = subprocess.run(
-                [sys.executable, str(ROOT / "rigging_engine/blender_bounds.py"), "--", name, "-", "24000/1001",
-                 str(out), "tool:DEF_wrist:socket", "--primary-root", "DEF_turret", "--extremity", "DEF_wrist"],
-                capture_output=True, text=True)
-            self.assertEqual(run.returncode, 0, run.stderr[-3000:])
+            from blender_runtime import run_managed
+
+            run = run_managed(
+                ROOT / "rigging_engine/blender_bounds.py",
+                [name, "-", "24000/1001", str(out), "tool:DEF_wrist:socket",
+                 "--primary-root", "DEF_turret", "--extremity", "DEF_wrist"],
+                cwd=ROOT,
+                capture_output=True,
+            )
+            self.assertEqual(run["returncode"], 0, (run.get("stderr") or "")[-3000:])
             report = json.loads(out.read_text())
             _, manifest, _ = native_armature.get(name)
             samples = bounds.validate(report, name, manifest["files"], 0.5)
