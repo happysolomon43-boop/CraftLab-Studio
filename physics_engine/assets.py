@@ -79,7 +79,7 @@ def _validate_directory(d,name):
         from visual_asset_engine.modeling.sculpt_pipeline.native_edit import validate_publication
         validate_publication(d,m)
     from fabrication_engine.publication import ATTACHMENTS
-    if set(ATTACHMENTS)&set(actual) or any(n.startswith('fabrication_display_') for n in actual):
+    if set(ATTACHMENTS)&set(actual) or any(n.startswith(('fabrication_display_','fabrication_map_')) for n in actual):
         from fabrication_engine.publication import validate_publication
         validate_publication(d,m)
     elif m['schema']==1 and 'behavior' in m:raise ValueError('Rigid behavior requires a fabricated attachment contract')
@@ -110,7 +110,7 @@ def register(obj,name,license,source,author,category='prop',scale=1.,texture=Non
                 im.convert('RGBA').save(stage/'texture.png')
         for extra in extras:
             extra=Path(extra)
-            if extra.name not in ('model.glb','preview.png','recipe.json','geometry.json','sculpt_source.obj','sculpt_recipe.json','sculpt_geometry.json','sculpt_evidence.json','sculpt_source.blend','native_edit.json','native_evidence.json','sculpt_assembly_recipe.json','sculpt_assembly_evidence.json','fabrication_recipe.json','fabrication_evidence.json','fabrication_inputs.zip','fabrication_source.obj') and not re.fullmatch(r'fabrication_display_[0-9]{3}\.png',extra.name) or not extra.is_file() or extra.is_symlink():raise ValueError('Invalid asset attachment')
+            if extra.name not in ('model.glb','preview.png','recipe.json','geometry.json','sculpt_source.obj','sculpt_recipe.json','sculpt_geometry.json','sculpt_evidence.json','sculpt_source.blend','native_edit.json','native_evidence.json','sculpt_assembly_recipe.json','sculpt_assembly_evidence.json','fabrication_recipe.json','fabrication_evidence.json','fabrication_inputs.zip','fabrication_source.obj') and not re.fullmatch(r'fabrication_display_[0-9]{3}\.png',extra.name) and not re.fullmatch(r'fabrication_map_[a-zA-Z0-9_-]+_(normal|metallic|roughness)_map\.png',extra.name) or not extra.is_file() or extra.is_symlink():raise ValueError('Invalid asset attachment')
             shutil.copyfile(extra,stage/extra.name)
         m=dict(schema=1,asset=name,license=license,source=source,author=author,category=category,size=[(hi[i]-lo[i])*scale for i in (0,2,1)],files={p.name:digest(p) for p in stage.iterdir()})
         if model is not None:

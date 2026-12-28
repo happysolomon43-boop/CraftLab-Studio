@@ -4,13 +4,14 @@ from pathlib import Path
 MAP_SOCKETS={'metallic_map':'Metallic','roughness_map':'Roughness','normal_map':'Normal'}
 
 
-def surface_maps(d,surfaces):
+def surface_maps(d,surfaces,packaged_maps=None):
     """Resolve every referenced map file, or fail before any material is touched."""
     paths={};problems=[]
     for name,s in sorted(surfaces.items()):
         for key in MAP_SOCKETS:
             if key not in s:continue
-            ref=str(s[key]);path=Path(d)/ref
+            entry=(packaged_maps or {}).get(name,{}).get(key)
+            ref=str(entry['file'] if isinstance(entry,dict) and 'file' in entry else s[key]);path=Path(d)/ref
             if ref in ('','.','..') or '/' in ref or '\\' in ref or ':' in ref:problems.append(f'{name}.{key}: {ref!r} is not a plain file name')
             elif path.is_symlink() or not path.is_file():problems.append(f'{name}.{key}: {ref!r} is missing')
             else:paths[name,key]=path
@@ -27,7 +28,7 @@ def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
     for loop in ob.data.loops:
         u,v=mesh['uvs'][loop.vertex_index];actual=uv.data[loop.index].uv
         if abs(actual[0]-u)>1e-5 or abs(actual[1]-(1-v))>1e-5:raise ValueError('Loaded fabricated UV differs from registry')
-    maps=surface_maps(d,e['surfaces'])
+    maps=surface_maps(d,e['surfaces'],e.get('surface_maps'))
     ob.data.materials.clear();indices={}
     for name,s in sorted(e['surfaces'].items()):
         mat=rbx_import.accessory_material('fabricated_'+ob.name+'_'+name,str(d/'texture.png'),[1,1,1]);bs=mat.node_tree.nodes.get('Principled BSDF')

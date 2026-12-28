@@ -86,13 +86,38 @@ def _build(spec,blobs,stage):
     spec,schedules=compile_recipe(spec)
     from .streaming import build as build_streams
     streams,used=build_streams(authored,blobs)
-    art,reports=_compose(spec,blobs,used);surfaces=surface_specs(spec['surfaces'],art)
-    # A published prop carries only its colour atlas, so a map would be silently lost.
-    mapped=[f'{n}.{k}' for n,s in sorted(surfaces.items()) for k in ('normal_map','metallic_map','roughness_map') if k in s]
-    require(not mapped,'Surface maps are not packaged with fabricated props yet; remove '+', '.join(mapped))
+    from .composition import image_bytes
+    map_used=set();map_entries={}
+    for sname,s in sorted(spec['surfaces'].items()):
+        for mkey in ('normal_map','metallic_map','roughness_map'):
+            if mkey not in s:continue
+            ref=s[mkey]
+            if ref in authored['artworks']:
+                map_used.add(ref)
+            elif ref in authored['resources']:
+                require(authored['resources'][ref]['kind']=='image',f'Surface map {sname}.{mkey} must reference an image resource or artwork')
+                map_used.add(ref)
+            else:
+                raise ValueError(f'Surface map {sname}.{mkey} references unknown artwork or image resource: {ref!r}')
+    art,reports=_compose(spec,blobs,set(used)|{r for r in map_used if r in authored['resources']});surfaces=surface_specs(spec['surfaces'],art)
+    for sname,s in sorted(surfaces.items()):
+        row_maps={}
+        for mkey in ('normal_map','metallic_map','roughness_map'):
+            if mkey not in s:continue
+            ref=s[mkey];fname=f'fabrication_map_{sname}_{mkey}.png'
+            if ref in art:
+                im=art[ref];data=png(im);source='artwork'
+            else:
+                im=image_bytes(blobs[ref]);data=png(im);source='resource'
+            (stage/fname).write_bytes(data)
+            entry={'ref':ref,'source':source,'file':fname,'sha256':hashlib.sha256(data).hexdigest(),'size':list(im.size)}
+            if source=='resource':entry['resource_sha256']=hashlib.sha256(blobs[ref]).hexdigest()
+            row_maps[mkey]=entry
+        if row_maps:map_entries[sname]=row_maps
     from .displays import definitions, build_atlases
     displays=definitions(spec)
-    require(set(art)=={s['artwork'] for s in surfaces.values() if 'artwork' in s}|{a for states in displays.values() for a in states['states'].values()},'Every composed artwork must be mapped onto a physical surface or display state')
+    art_mapped={s['artwork'] for s in surfaces.values() if 'artwork' in s}|{a for states in displays.values() for a in states['states'].values()}|{row['ref'] for rm in map_entries.values() for row in rm.values() if row['source']=='artwork'}
+    require(set(art)==art_mapped,'Every composed artwork must be mapped onto a physical surface, surface map, or display state')
     texture,positions=atlas(surfaces,art);obj,face_surfaces,maps=geometry(spec['components'],surfaces,positions,texture.size)
     (stage/'fabrication_source.obj').write_text(obj,encoding='utf8');(stage/'texture.png').write_bytes(png(texture));write(stage/'fabrication_recipe.json',authored);_pack(stage/'fabrication_inputs.zip',blobs)
     # The existing registry normalizes position and re-encodes textures as RGBA.
@@ -100,6 +125,7 @@ def _build(spec,blobs,stage):
     mesh=_mesh_normalized(stage/'fabrication_source.obj');mesh_hash=token(mesh)
     hashes={k:hashlib.sha256(v).hexdigest() for k,v in blobs.items()}
     e={'schema':SCHEMA,'asset':spec['asset'],'recipe_sha256':digest(stage/'fabrication_recipe.json'),'source_sha256':digest(stage/'fabrication_source.obj'),'resource_hashes':hashes,'resource_archive_sha256':digest(stage/'fabrication_inputs.zip'),'mesh_sha256':mesh_hash,'atlas_size':list(texture.size),'atlas_pixel_sha256':hashlib.sha256(texture.convert('RGBA').tobytes()).hexdigest(),'surfaces':surfaces,'tiles':positions,'face_surfaces':face_surfaces,'mappings':maps,'artworks':reports,'content_sha256':content_fingerprint(reports)}
+    if map_entries:e['surface_maps']=map_entries
     if 'prop_tier' in authored:
         from .prop_tiers import gate_recipe
         e['prop_tier']=gate_recipe(authored,len(mesh['faces']),list(texture.size),positions)
@@ -147,7 +173,7 @@ def publish(recipe):
     with tempfile.TemporaryDirectory(prefix='studio-fabrication-') as tmp:
         d=Path(tmp);_build(spec,blobs,d)
         from .displays import attachment
-        return register(d/'fabrication_source.obj',spec['asset'],spec['license'],spec['source'],spec['author'],spec['category'],texture=d/'texture.png',extras=[d/n for n in ATTACHMENTS]+sorted(d.glob('fabrication_display_*.png')),behavior=attachment(spec))
+        return register(d/'fabrication_source.obj',spec['asset'],spec['license'],spec['source'],spec['author'],spec['category'],texture=d/'texture.png',extras=[d/n for n in ATTACHMENTS]+sorted(d.glob('fabrication_display_*.png'))+sorted(d.glob('fabrication_map_*.png')),behavior=attachment(spec))
 
 
 def validate_publication(d,m):
@@ -206,6 +232,26 @@ def validate_publication(d,m):
                 receipt(layer,row,e['resource_hashes'])
             if layer['kind']=='image':require(layer['resource']==row['resource'] and e['resource_hashes'][layer['resource']]==row['resource_sha256'],'Authored image report mismatch')
     require(e['content_sha256']==(token({'artworks':content_fingerprint(e['artworks']),'streams':e['streams']}) if e.get('streams') else content_fingerprint(e['artworks'])),'Content fingerprint mismatch')
+    expected_maps={}
+    for sname,s in sorted(surfaces.items()):
+        rm={}
+        for mkey in ('normal_map','metallic_map','roughness_map'):
+            if mkey not in s:continue
+            ref=s[mkey];source='artwork' if ref in spec['artworks'] else 'resource'
+            require(source=='artwork' or (ref in spec['resources'] and spec['resources'][ref]['kind']=='image'),f'Invalid surface map reference: {sname}.{mkey}')
+            rm[mkey]=(ref,source,f'fabrication_map_{sname}_{mkey}.png')
+        if rm:expected_maps[sname]=rm
+    actual_maps=e.get('surface_maps',{})
+    require(isinstance(actual_maps,dict) and set(actual_maps)==set(expected_maps),'Fabricated surface map evidence mismatch')
+    for sname,rm in expected_maps.items():
+        am=actual_maps[sname]
+        require(isinstance(am,dict) and set(am)==set(rm),'Fabricated surface map entry mismatch')
+        for mkey,(ref,source,fname) in rm.items():
+            row=am[mkey]
+            require(isinstance(row,dict) and row.get('ref')==ref and row.get('source')==source and row.get('file')==fname,'Fabricated surface map metadata mismatch')
+            require(fname in m['files'] and m['files'][fname]==row.get('sha256'),'Fabricated surface map file mismatch')
+            require(isinstance(row.get('size'),list) and len(row['size'])==2 and all(type(v) is int and 0<v<=8192 for v in row['size']),'Invalid surface map dimensions')
+            if source=='resource':require(row.get('resource_sha256')==e['resource_hashes'][ref],'Fabricated surface map resource hash mismatch')
     from .displays import validate_atlases,attachment
     validate_atlases(spec,e,m)
     require(attachment(spec)==m.get('behavior'),'Fabricated attachment contract mismatch')
@@ -237,6 +283,9 @@ def inspect(asset,replay=False):
             for states in e.get('displays',{}).values():
                 for row in states['states'].values():
                     require(digest(Path(tmp)/row['file'])==digest(d/row['file']),'Display atlas replay differs')
+            for rm in e.get('surface_maps',{}).values():
+                for row in rm.values():
+                    require(digest(Path(tmp)/row['file'])==digest(d/row['file']),'Surface map replay differs')
         with Image.open(d/'texture.png') as im:require(list(im.size)==e['atlas_size'] and hashlib.sha256(im.convert('RGBA').tobytes()).hexdigest()==e['atlas_pixel_sha256'],'Registered texture pixels mismatch')
         result['replayed']=True
     return result

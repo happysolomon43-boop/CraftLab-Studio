@@ -98,9 +98,33 @@ class FabricationTests(unittest.TestCase):
     def test_publication_enforces_the_declared_prop_tier(self):
         self.spec['prop_tier']={'tier':'HERO_INTERACTIVE'}
         with self.assertRaisesRegex(ValueError,'tier budget'):self.publish()
-    def test_publication_refuses_maps_it_cannot_ship(self):
+    def test_publication_refuses_undeclared_surface_maps(self):
         name=sorted(self.spec['surfaces'])[0];self.spec['surfaces'][name]['normal_map']='normal.png'
-        with self.assertRaisesRegex(ValueError,'not packaged'):self.publish()
+        with self.assertRaisesRegex(ValueError,'unknown artwork or image resource'):self.publish()
+    def test_publication_packages_and_replays_surface_maps(self):
+        from fabrication_engine.blender_backend import surface_maps
+        Image.new('RGB',(16,16),(128,128,255)).save(self.root/'norm.png')
+        Image.new('RGB',(16,16),(200,200,200)).save(self.root/'rough.png')
+        self.spec['resources']['norm']={'kind':'image','path':'norm.png','license':'CC0','source':'Test-authored normal','author':'Test'}
+        self.spec['resources']['rough']={'kind':'image','path':'rough.png','license':'CC0','source':'Test-authored roughness','author':'Test'}
+        name=sorted(self.spec['surfaces'])[0]
+        self.spec['surfaces'][name]['normal_map']='norm'
+        self.spec['surfaces'][name]['roughness_map']='rough'
+        m=self.publish()
+        (self.root/'norm.png').unlink();(self.root/'rough.png').unlink()
+        d,_=assets.get(m['asset'])
+        e=publication.inspect(m['asset'],True)
+        self.assertTrue(e['replayed'])
+        smaps=e['evidence']['surface_maps'][name]
+        self.assertEqual(smaps['normal_map']['file'],f'fabrication_map_{name}_normal_map.png')
+        self.assertEqual(smaps['roughness_map']['file'],f'fabrication_map_{name}_roughness_map.png')
+        self.assertIn(smaps['normal_map']['file'],m['files'])
+        self.assertIn(smaps['roughness_map']['file'],m['files'])
+        resolved=surface_maps(d,e['evidence']['surfaces'],e['evidence']['surface_maps'])
+        self.assertEqual(resolved[(name,'normal_map')],d/smaps['normal_map']['file'])
+        self.assertEqual(resolved[(name,'roughness_map')],d/smaps['roughness_map']['file'])
+        (d/smaps['normal_map']['file']).write_bytes(b'corrupted')
+        with self.assertRaises(ValueError):assets.get(m['asset'])
     def test_clipped_text_rejected(self):
         self.spec['artworks']['poster']['layers'][4]['clip']=[0,0,32,32]
         with self.assertRaisesRegex(ValueError,'Clip'):self.publish()
