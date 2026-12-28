@@ -27,6 +27,8 @@ from studio_core.types import (
     resolve_format_profile,
 )
 
+from studio_core.shot_style import check_block, color_for, project_style
+
 SCENE_REVISION_SCHEMA = "scene-revision/v1"
 SCENE_BUILD_JOB_SCHEMA = "scene-build-job/v1"
 SCENE_BUILD_RECEIPT_SCHEMA = "scene-build-receipt/v1"
@@ -179,6 +181,7 @@ class SceneRevision:
             "allow_cpu_fallback": False,
         }
     )
+    style: dict[str, Any] | None = None
     schema: str = SCENE_REVISION_SCHEMA
     revision_sha256: str = ""
 
@@ -210,6 +213,7 @@ class SceneRevision:
                 "state_deltas": list(self.overrides.get("state_deltas", [])),
             },
             "render_settings": dict(self.render_settings),
+            **({} if self.style is None else {"style": dict(self.style)}),
         }
 
     def compute_sha256(self) -> str:
@@ -238,6 +242,8 @@ class SceneRevision:
             norm_masters.append(norm)
         self.masters = norm_masters
         self.world = _validate_world(self.world)
+        if self.style is not None:
+            check_block(self.style)
         need(isinstance(self.cameras, list), "cameras must be a list")
         norm_cams: list[dict[str, Any]] = []
         for idx, cam in enumerate(self.cameras):
@@ -335,6 +341,7 @@ class SceneRevision:
             tracks_ref=self.tracks_ref,
             overrides=dict(self.overrides),
             render_settings=dict(self.render_settings),
+            style=self.style,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -347,7 +354,7 @@ class SceneRevision:
         fields(
             doc,
             ("schema", "project_id", "shot_id", "tier", "fps", "frame_range", "format", "color", "masters", "cameras", "render_settings"),
-            ("revision_sha256", "world", "audio", "tracks_ref", "overrides"),
+            ("revision_sha256", "world", "audio", "tracks_ref", "overrides", "style"),
             label="SceneRevision",
         )
         rev = cls(
@@ -366,6 +373,7 @@ class SceneRevision:
             tracks_ref=doc.get("tracks_ref"),
             overrides=dict(doc["overrides"]) if doc.get("overrides") is not None else {"actions": [], "state_deltas": []},
             render_settings=dict(doc["render_settings"]),
+            style=doc.get("style"),
             revision_sha256=str(doc.get("revision_sha256") or ""),
         )
         expected = doc.get("revision_sha256")
@@ -445,7 +453,15 @@ def compile_scene_revision(
     if render_settings:
         rs.update(render_settings)
 
+    # The sealed breakdown, when the project has one, decides how this shot looks.
+    style = project_style(proj, shot_key)
+    styled: dict[str, Any] = {}
+    if style is not None:
+        styled = {"style": style, "color": color_for(style["profile"], {
+            "view_transform": "AgX", "look": "None", "exposure": 0.0, "ocio_config": None})}
+
     rev = SceneRevision(
+        **styled,
         project_id=project_id,
         shot_id=shot_key,
         tier=tier,
@@ -546,6 +562,7 @@ def build_render_job(
         "samples": revision.render_settings["samples"],
         "denoiser": revision.render_settings["denoiser"],
         "color": dict(revision.color),
+        **({} if revision.style is None else {"style": {**revision.style, "hold_anchor": revision.frame_range[0]}}),
     }
 
 

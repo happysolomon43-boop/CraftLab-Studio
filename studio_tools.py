@@ -166,6 +166,7 @@ def main(argv=None):
     p=s.add_parser('editorial-media',help='Register authorized local visual handles or supplementary audio stems');p.add_argument('name');p.add_argument('asset');p.add_argument('file');p.add_argument('--kind',choices=('video','audio'),required=True);p.add_argument('--authorization',required=True)
     p=s.add_parser('editorial-policy',help='Record explicit user authorization for reference visual recutting');p.add_argument('name');p.add_argument('--authorization',required=True)
     p=s.add_parser('creative-group',help='Group contiguous source sentences before narration or timing');p.add_argument('name');p.add_argument('groups',nargs='+',type=int)
+    p=s.add_parser('breakdown-build',help='Compile the sealed production breakdown, measuring screen weight when views are given');p.add_argument('name');p.add_argument('--views',help='screen-views/v1 JSON: cameras, placements and SubjectGraphs')
     p=s.add_parser('creative-context',help='Prepare source-bound creative direction context');p.add_argument('name');p.add_argument('output');p.add_argument('--brief',default='')
     p=s.add_parser('creative-direct',help='Compile one Cinematic Atelier score through native direction');p.add_argument('name');p.add_argument('--score');p.add_argument('--brief',default='');p.add_argument('--endpoint');p.add_argument('--model');p.add_argument('--key-env');p.add_argument('--allow-external',action='store_true');p.add_argument('--images',action='store_true');p.add_argument('--revise',nargs='+',type=int)
     p=s.add_parser('creative-inspect',help='Verify source-bound creative direction');p.add_argument('name')
@@ -273,16 +274,28 @@ def main(argv=None):
     elif c=='creative-group':
         from director_engine.creative.atelier import group_beats
         result=group_beats(project(x.name),x.groups)
+    elif c=='breakdown-build':
+        from director_engine.creative import binding
+        from director_engine.creative.screen_weight import measure
+        from production_engine import workflow
+        from production_engine.time_contracts import clock as production_clock
+        from studio_core.io import write_json_atomic
+        d=project(x.name);mode=workflow.mode(d)
+        with workflow.lock(d):
+            if x.views:
+                write_json_atomic(d/binding.STATS_NAME,measure(read(x.views),d),sort_keys=True)
+            record=binding.compiled(d,mode,production_clock(d,mode));binding.write(d,record)
+        result={'breakdown':str(d/binding.BREAKDOWN_NAME),**binding.references(record),'sw_source':record.sw_source,'screen_weights':dict(record.screen_weights),'hero_tiers':dict(record.hero_tiers)}
     elif c=='creative-context':
         from director_engine.creative.atelier import source_context
         ctx=source_context(project(x.name),brief=x.brief);write(x.output,ctx);result={'output':x.output,'source_token':ctx['source_token'],'clock':ctx['clock']}
     elif c=='creative-direct':
         from production_engine import kernel
-        from director_engine.creative.atelier import source_context, model_score, apply as atelier_apply
+        from director_engine.creative.atelier import apply as atelier_apply
         d=project(x.name);kernel.require_production(d)
         if bool(x.score)==bool(x.endpoint):raise ValueError('Choose one authored score or authorized model endpoint')
-        score=read(x.score) if x.score else model_score(d,source_context(d,brief=x.brief),x.endpoint,x.model,x.key_env,x.allow_external,x.images)
-        result=atelier_apply(d,score=score,revise=x.revise)
+        # apply() asks the model itself, so the authoritative breakdown references are attached by the system.
+        result=atelier_apply(d,score=read(x.score) if x.score else None,brief=x.brief,endpoint=x.endpoint,model=x.model,key_env=x.key_env,allow_external=x.allow_external,images=x.images,revise=x.revise)
     elif c=='creative-inspect':
         from director_engine.creative.atelier import verify
         result=verify(project(x.name))

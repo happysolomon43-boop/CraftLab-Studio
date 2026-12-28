@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import math
 from typing import Any
 
+from studio_core.sealed import verify_seal
+
 TIER_ORDER: tuple[str, ...] = ("BACKGROUND", "MIDGROUND", "HERO_INTERACTIVE")
 _TIER_RANK = {name: idx for idx, name in enumerate(TIER_ORDER)}
 
@@ -172,6 +174,8 @@ def evaluate_tier(
     """
     aid = _asset_id(asset)
     meta = asset if isinstance(asset, dict) else {}
+    if isinstance(breakdown, dict) and breakdown.get("schema") == "studio-breakdown/v1":
+        verify_seal(breakdown, "ProductionBreakdown")          # never tier from an edited breakdown
     from_tier = _normalize_tier(meta.get("tier") or meta.get("base_tier") or "BACKGROUND")
 
     # Gather animatic stats for this asset if supplied.

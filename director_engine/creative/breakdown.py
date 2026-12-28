@@ -707,6 +707,9 @@ def compile_breakdown(
         if above or own:
             shot_styles[str(shot_id)] = resolve_style(intent.project_style, above, own).to_dict()
 
+    measured_ids = set((animatic_stats or {}).get("shot_ids") or ())
+    need(not shots or measured_ids <= {str(s.get("shot_id", s.get("id"))) for s in shots},
+         "Screen views name shots the production does not have")
     proxy_bboxes = (animatic_stats or {}).get("proxy_bboxes") if isinstance(animatic_stats, dict) else None
     measured_source = "animatic_proxy"
     if proxy_bboxes and (animatic_stats or {}).get("sw_source") in SW_SOURCES - {"prior"}:

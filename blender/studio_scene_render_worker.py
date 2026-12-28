@@ -21,6 +21,8 @@ if str(ROOT) not in sys.path:
 from studio_core.io import EGLUnavailableError, read_json_strict, sha256_file, write_json_atomic
 from look_engine.color import apply_color_management
 from studio_core.types import need
+from studio_core.shot_style import check_block, held_frame
+from look_engine.shot_style import apply_to_scene
 
 SCENE_RENDER_RECEIPT_SCHEMA = "scene-render-receipt/v1"
 
@@ -148,6 +150,10 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         need(cam_obj is not None, f"Requested camera not found in scene: {cam_id!r}")
         scene.camera = cam_obj
 
+    style = job.get("style")
+    applied = apply_to_scene(bpy_mod, scene, check_block(style)) if style else None
+    step = applied["exposure_step"] if applied else 1
+
     scene.render.image_settings.file_format = "PNG"
     out_dir = Path(job["out_dir"]).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -157,7 +163,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     sha256_manifest: dict[str, str] = {}
     for frame in range(start, end):
         tmp_path, final_path = _atomic_frame_path(out_dir, pattern, frame)
-        scene.frame_set(frame)
+        scene.frame_set(held_frame(frame, style["hold_anchor"] if style else frame, step))
         scene.render.filepath = str(tmp_path)
         try:
             bpy_mod.ops.render.render(write_still=True)
@@ -175,6 +181,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         "actual_engine": actual_engine,
         "actual_device": actual_device,
         "view_transform": scene.view_settings.view_transform,
+        "style": applied,
         "frames_written": frames_written,
         "sha256_manifest": sha256_manifest,
         "peak_rss_bytes": peak_rss,

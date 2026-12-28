@@ -14,7 +14,6 @@ from PIL import Image
 
 from cinematic_engine import config as cine_config
 from director_engine.creative import atelier, breakdown, narrative, review, screenplay, series_bible, subject_graph
-from production_engine.runtime import progressive_previs
 from studio_registry import catalog
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -213,7 +212,7 @@ class TestBreakdownAndStyleProfile(unittest.TestCase):
         outline = {"shots": shots, "assets": [hero, distant]}
         bd_prior = breakdown.compile_breakdown(intent, outline=outline)
         self.assertEqual(bd_prior.sw_source, "prior")
-        stats = progressive_previs.compute_animatic_stats(bd_prior, proxy_bboxes=proxy_bboxes)
+        stats = {"proxy_bboxes": proxy_bboxes, "sw_source": "animatic_proxy"}
         bd_proxy = breakdown.compile_breakdown(intent, outline=outline, animatic_stats=stats)
         self.assertEqual(bd_proxy.sw_source, "animatic_proxy")
         self.assertEqual(bd_proxy.hero_tiers["cup"], "H3")
