@@ -30,8 +30,14 @@ class CacheAndWorkspaceTests(unittest.TestCase):
                 cache.fingerprint([a, missing], root=root, strict_missing=True)
 
     def test_shared_inputs_cover_story_creature_art(self):
-        cache.clear_caches()
-        names = {p.as_posix() for p in cache.shared_inputs()}
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"STUDIO_ADAPTERS": "roblox_adapter"}):
+            cache.clear_caches()
+            try:
+                names = {p.as_posix() for p in cache.shared_inputs()}
+            finally:
+                cache.clear_caches()
         for path in ("roblox_adapter/creatures.py", "roblox_adapter/blender/creature_rig.py"):
             self.assertIn((studio_root() / path).as_posix(), names)
 

@@ -314,7 +314,7 @@ def verify_actor_cache(bpy,scene,objects,cache,data,role,scale):
     from studio_core.types import parse_fps
     fps=cache['fps'];first,last=cache['first'],cache['last'];frames=data.get('frames',[])
     need(parse_fps(data['fps'])==parse_fps(fps) and len(frames)==last-first+1,'Wardrobe cache requires its exact local frame clock')
-    if cache['mode']=='cloth' and not cache.get('world_space_alembic', True):
+    if cache['mode']=='cloth' and not cache.get('world_space_alembic', False):
         root=[(f['actors'][role].get('loc'),f['actors'][role].get('yaw')) for f in frames]
         need(all(a==root[0] for a in root),'Legacy local cloth cache requires stationary production root; bake moving actors in world space via Alembic (.abc)')
     by={o.get('studio_rebind_part'):o for o in objects if o.type=='MESH'};garment=by[cache['garment']];colliders=[by[n] for n in cache['colliders']];need(garment.get('studio_wardrobe_cache')==True,'Missing verified wardrobe cache mesh')
