@@ -22,6 +22,8 @@ def fixture(mode='script'):
         score['reference_characters']={'mira':{'appearance':'Synthetic test identity','evidence':[0,1]}}
         for b in score['beats']:b['description']='Synthetic reference evidence; not actual reconstruction.'
     else:score['beats'][1]['shots'].append(sh(16,transition={'kind':'reaction_cut','reason':'Hold attention after the look'}));score['beats'][1]['shots'][1]['requires']=['chair']
+    # compile_score accepts only the references its context was built with
+    ctx['bindings']={k:copy.deepcopy(score[k]) for k in ('breakdown_sha256','style_profile_id','timebase_ref')}
     return orig,ctx,score
 
 
@@ -82,6 +84,11 @@ class ContractTests(unittest.TestCase):
     def test_clock_rejects_gaps(self):self.ctx['clock']['segments'][1]['start_frame']=49;self.assertRaises(ValueError,clock_check,self.ctx['clock'])
 
 
+def bind(score,context):
+    """Author a score against a real project: its source token and authoritative references."""
+    score['source_token']=context['source_token'];score.update(copy.deepcopy(context['bindings']))
+
+
 class NativeTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.d=Path(self.tmp.name);(self.d/'audio').mkdir()
@@ -92,12 +99,12 @@ class NativeTests(unittest.TestCase):
     def test_actual_native_bake_reference(self):
         a,c,s=fixture('reference');p,r=atelier.compile_score(s,c,a);report=atelier.native_bake(self.d,p,c);self.assertEqual([x['frames'] for x in report],[60,60])
     def test_apply_and_verify_protects_cuts(self):
-        ctx=atelier.source_context(self.d,self.ctx['clock'],catalog=self.ctx['catalog']);self.score['source_token']=ctx['source_token']
+        bind(self.score,atelier.source_context(self.d,self.ctx['clock'],catalog=self.ctx['catalog']))
         with patch.object(atelier.inventory,'catalog',return_value=self.ctx['catalog']):atelier.apply(self.d,score=self.score,clock=self.ctx['clock'])
         self.assertEqual(len(atelier.verify(self.d,self.ctx['clock'])['shots']),3);p=read(self.d/'plan.json');p['beats'][1]['shots'][1]['at']=.2;write(self.d/'plan.json',p)
         with self.assertRaisesRegex(ValueError,'creative shots changed'):atelier.verify(self.d,self.ctx['clock'])
     def test_failed_native_bake_preserves_plan(self):
-        self.score['source_token']=atelier.source_context(self.d,self.ctx['clock'],catalog=self.ctx['catalog'])['source_token'];h=digest(self.d/'plan.json')
+        bind(self.score,atelier.source_context(self.d,self.ctx['clock'],catalog=self.ctx['catalog']));h=digest(self.d/'plan.json')
         with patch.object(atelier.inventory,'catalog',return_value=self.ctx['catalog']),patch.object(atelier,'native_bake',side_effect=ValueError('fixture native rejection')):
             with self.assertRaises(ValueError):atelier.apply(self.d,score=self.score,clock=self.ctx['clock'])
         self.assertEqual(digest(self.d/'plan.json'),h);self.assertFalse((self.d/'creative_direction.json').exists())
@@ -107,7 +114,7 @@ class NativeTests(unittest.TestCase):
         with patch('studio_core.model_client.request_model',return_value=self.score) as req:
             result=atelier.model_score(self.d,self.ctx,'https://example.invalid','test',allow_external=True);self.assertEqual(result,self.score);self.assertIn('Cinematic',req.call_args.args[3][0]['content'].replace('native Roblox Reference Studio','Cinematic Atelier'))
     def test_scoped_revision(self):
-        self.score['source_token']=atelier.source_context(self.d,self.ctx['clock'],catalog=self.ctx['catalog'])['source_token']
+        bind(self.score,atelier.source_context(self.d,self.ctx['clock'],catalog=self.ctx['catalog']))
         with patch.object(atelier.inventory,'catalog',return_value=self.ctx['catalog']):
             atelier.apply(self.d,score=self.score,clock=self.ctx['clock']);s=copy.deepcopy(self.score);s['beats'][1]['performance']='A deliberate slower head turn.';atelier.apply(self.d,score=s,clock=self.ctx['clock'],revise=[1]);self.assertEqual(atelier.verify(self.d,self.ctx['clock'])['revision']['beats'],[1]);s['beats'][0]['intent']='Unapproved change'
             with self.assertRaisesRegex(ValueError,'outside its scope'):atelier.apply(self.d,score=s,clock=self.ctx['clock'],revise=[1])
@@ -158,7 +165,7 @@ print('RENDERED')
             run(['ffmpeg','-v','error','-y','-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=4',d/'audio/vo.wav'])
             write(d/'timings.json',{'words':['Mira','waits.','She','sees','the','chair.'],'times':[[0,.6],[.7,1.3],[2,2.3],[2.4,2.7],[2.8,3],[3.1,3.8]],'duration':4})
             write(d/'cinematic.json',{'version':1,'defaults':{'profile':'standard','preview_resolution':'90x160','final_resolution':'90x160'},'shots':{}})
-            orig,ctx,score=fixture();score['source_token']=atelier.source_context(d,catalog=ctx['catalog'])['source_token'];score['beats'][1]['shots'][0]['transition']={'kind':'fade_black','reason':'Synthetic time passage','out_frames':4,'in_frames':4}
+            orig,ctx,score=fixture();bind(score,atelier.source_context(d,catalog=ctx['catalog']));score['beats'][1]['shots'][0]['transition']={'kind':'fade_black','reason':'Synthetic time passage','out_frames':4,'in_frames':4}
             score['beats'][1]['native']['props']=[{'name':'chair','pos':[3,0,0],'size':[1,1,1]}];score['beats'][1]['shots'][1]['camera']['on']='prop:chair';score['sound_design']={'music':'none','foley':'authored_only','ambience':False,'captions':'none'}
             score['beats'][1]['native']['sound_cues']=[{'frame':7,'name':'wood_knock','gain':.1,'reason':'Synthetic cue'}]
             with patch.object(atelier.inventory,'catalog',return_value=ctx['catalog']):atelier.apply(d,score=score)

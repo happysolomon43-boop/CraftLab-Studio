@@ -105,11 +105,12 @@ class TestAtelierV2(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "migrate v1"):
             atelier.compile_score(score_v1, ctx, orig)
 
-        migrated = atelier.migrate_atelier_v1_to_v2(
-            score_v1,
-            {"sha256": "c" * 64, "style_profile_id": "style_cel"},
-            {"fps_num": 24, "fps_den": 1, "total_frames": 96, "time_contract_sha256": "d" * 64},
-        )
+        real = {"sha256": "c" * 64, "style_profile_id": "style_cel"}
+        clock_ref = {"fps_num": 24, "fps_den": 1, "total_frames": 96, "time_contract_sha256": "d" * 64}
+        migrated = atelier.migrate_atelier_v1_to_v2(score_v1, real, clock_ref)
+        with self.assertRaisesRegex(ValueError, "does not identify"):
+            atelier.compile_score(migrated, ctx, orig)          # well-formed references are not proof
+        ctx["bindings"] = {"breakdown_sha256": "c" * 64, "style_profile_id": "style_cel", "timebase_ref": clock_ref}
         plan, report = atelier.compile_score(migrated, ctx, orig)
         self.assertEqual(report["schema"], "cinematic-atelier/v2")
         self.assertEqual(report["style_profile_id"], "style_cel")
@@ -129,6 +130,7 @@ class TestAtelierV2(unittest.TestCase):
             silent_ctx = atelier.source_context(d, clock=ctx["clock"], catalog=ctx["catalog"])
             self.assertEqual(silent_ctx["source"]["audio_mode"], "silent")
             score["source_token"] = silent_ctx["source_token"]
+            score.update(copy.deepcopy(silent_ctx["bindings"]))
             _, report = atelier.compile_score(score, silent_ctx, orig)
             self.assertEqual(report["schema"], "cinematic-atelier/v2")
 

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from studio_core.io import studio_root
+from studio_core.types import need
 
 REGISTRY_SCHEMA = "studio-registry/v1"
 KNOWLEDGE_JSON = studio_root() / "director_engine" / "creative" / "knowledge.json"
@@ -650,6 +651,25 @@ _ROLE_ACTION_OVERRIDES: dict[str, dict[str, tuple[str, ...]]] = {
         "close": ("part",),
     },
 }
+
+
+def action_ports(record: dict[str, Any] | None) -> dict[str, tuple[str, ...]]:
+    """The verbs one bound subject can actually perform, from its capability record.
+
+    An explicit ``actions`` map wins; otherwise ``action_class`` or ``rig_class``
+    selects a class schema; otherwise the humanoid default. The director prompt and
+    the score compiler both call this, so they cannot disagree.
+    """
+    record = record or {}
+    declared = record.get("actions")
+    if isinstance(declared, dict) and declared:
+        need(all(isinstance(v, str) and isinstance(a, (list, tuple)) and all(isinstance(x, str) for x in a)
+                 for v, a in declared.items()), f"Malformed actions on capability record {record.get('id')!r}")
+        return {verb: tuple(args) for verb, args in declared.items()}
+    for key in ("action_class", "rig_class"):
+        if record.get(key) in _ROLE_ACTION_OVERRIDES:
+            return dict(_ROLE_ACTION_OVERRIDES[record[key]])
+    return dict(_DEFAULT_ACTION_SCHEMA)
 
 
 def action_schema(role: str | None = None) -> dict[str, tuple[str, ...]]:

@@ -30,7 +30,7 @@ from studio_core.types import (
 )
 from studio_registry import catalog as registry_catalog
 
-from . import audio_edit, media, narrative, policy, sequence
+from . import audio_edit, binding, media, narrative, policy, sequence
 from .knowledge import retrieve
 
 SCHEMA = "cinematic-atelier/v2"
@@ -104,6 +104,12 @@ def _get_action_fields(role=None):
     return registry_catalog.action_schema(role=role)
 
 
+def _ports_for(cast, catalog):
+    """Each cast role's own action schema, resolved from the bound character's capability record."""
+    records = {r["id"]: r for r in catalog if r.get("kind") == "character"}
+    return {role: registry_catalog.action_ports(records.get(asset)) for role, asset in cast.items()}
+
+
 def path(d, mode):
     return Path(d) / ("reference_plan.json" if mode == "reference" else "plan.json")
 
@@ -114,7 +120,7 @@ def _validate_timebase_ref(tb):
     integer(tb["fps_den"], 1, 1_000_000, "timebase_ref.fps_den")
     parse_fps(f"{tb['fps_num']}/{tb['fps_den']}")
     integer(tb["total_frames"], 1, 10_000_000, "timebase_ref.total_frames")
-    need(isinstance(tb["time_contract_sha256"], str) and bool(tb["time_contract_sha256"].strip()), "invalid time_contract_sha256")
+    need(isinstance(tb["time_contract_sha256"], str) and bool(_SHA256_RE.fullmatch(tb["time_contract_sha256"])), "time_contract_sha256 must be 64-hex SHA-256")
     return tb
 
 
@@ -347,11 +353,13 @@ def source_context(d, clock=None, brief="", catalog=None, role=None):
     registry_payload = registry_catalog.for_stage("direction", role=role, max_bytes=4096)
     registry_sha = hashlib.sha256(registry_payload.encode("utf-8")).hexdigest()
     action_schemas = _get_action_fields(role=role)
+    bindings = binding.references(binding.current(d, mode, clock))
     query = brief + " " + " ".join(b.get("text", b.get("source_description", "")) for b in beats)
     return {
         **bound,
         "beats": beats,
         "source_token": base,
+        "bindings": bindings,
         "brief": brief,
         "catalog": relevant,
         "registry_payload": registry_payload,
@@ -363,6 +371,8 @@ def source_context(d, clock=None, brief="", catalog=None, role=None):
         },
         "native_contract": {
             "actions": action_schemas,
+            "actions_by_character": {r["id"]: registry_catalog.action_ports(r) for r in relevant if r.get("kind") == "character"},
+            "action_rule": "Validate each action against actions_by_character[cast[who]]. Copy bindings.breakdown_sha256, bindings.style_profile_id and bindings.timebase_ref into the score unchanged.",
             "camera_fields": CAM_FIELDS,
             "motion_clips": list(LIBRARY),
             "moods": list(MOODS),
@@ -380,12 +390,13 @@ def vector(v, n, limit=720, label="vector"):
     return [number(x, -limit, limit, label) for x in v]
 
 
-def action(a, roles, duration, fps, props, mode):
-    action_map = _get_action_fields()
-    need(isinstance(a, dict) and a.get("do") in action_map, "unsupported action")
+def action(a, roles, duration, fps, props, mode, ports=None):
+    need(isinstance(a, dict) and isinstance(a.get("do"), str), "unsupported action")
+    need(a.get("who") in roles, "action targets unplaced actor")
+    action_map = (ports or {}).get(a["who"]) or _get_action_fields()
+    need(a["do"] in action_map, f"unsupported action {a['do']!r} for role {a['who']!r}")
     verb = a["do"]
     fields(a, ("frame", "who", "do"), (*action_map[verb], "until_frame") if verb in ("alive", "hold", "give", "eat", "sit", "hug") else action_map[verb], label="action")
-    need(a["who"] in roles, "action targets unplaced actor")
     frame = integer(a["frame"], 0, duration - 1, "action frame")
     r = {k: copy.deepcopy(v) for k, v in a.items() if k not in ("frame", "until_frame")}
     r["at"] = frame / fps
@@ -717,6 +728,12 @@ def compile_score(score, ctx, original):
     text(score["style_profile_id"], "style_profile_id", 128)
     timebase_ref = copy.deepcopy(_validate_timebase_ref(score["timebase_ref"]))
     vfx_briefs = _validate_vfx_briefs(score["vfx_briefs"])
+    bound = ctx.get("bindings")
+    need(isinstance(bound, dict), "the context carries no authoritative bindings; build it with source_context()")
+    need(score["breakdown_sha256"] == bound["breakdown_sha256"], "breakdown_sha256 does not identify this production's breakdown")
+    need(score["style_profile_id"] == bound["style_profile_id"], "style_profile_id is not this production's resolved style")
+    need(timebase_ref == bound["timebase_ref"], "timebase_ref differs from the authoritative production clock")
+    need(all(b["style_profile_id"] == bound["style_profile_id"] for b in vfx_briefs), "vfx brief names a different style profile")
 
     need(score["approach"] in ("literal", "interpretive", "visual_retelling"), "unsupported approach; script rewriting is not authorized")
     if ctx["mode"] == "reference" and not sequence.recut_allowed(ctx):
@@ -753,6 +770,7 @@ def compile_score(score, ctx, original):
     plan["cast"] = copy.deepcopy(cast)
     mode = ctx["mode"]
     fps = ctx["clock"]["fps"]
+    ports = _ports_for(cast, ctx["catalog"])
     overrides = {}
     if mode == "reference":
         chars = score.get("reference_characters")
@@ -777,7 +795,7 @@ def compile_score(score, ctx, original):
             vector(coords, 3, label="actor placement")
         props, names = props_compile(n.get("props", []), cat["prop"], duration, fps)
         need(place or names, "scene needs a visible subject")
-        acts = [action(x, set(place), duration, fps, names, mode) for x in array(n["do"], 256, "actions")]
+        acts = [action(x, set(place), duration, fps, names, mode, ports) for x in array(n["do"], 256, "actions")]
         need([x["at"] for x in acts] == sorted(x["at"] for x in acts), "actions must be ordered")
         native = copy.deepcopy(n)
         cues = native.pop("sound_cues", [])
@@ -1004,6 +1022,9 @@ def apply(d, score=None, brief="", endpoint=None, model=None, key_env=None, allo
             need(allowed, "approved direction cannot be silently replaced; create a revised production")
         if score is None:
             score = model_score(d, ctx, endpoint, model, key_env, allow_external, images)
+            if isinstance(score, dict):
+                # The system binds the artifacts; a model is never asked to be trusted with digests.
+                score.update(copy.deepcopy(ctx["bindings"]))
         plan, report = compile_score(score, ctx, original)
         if report["sound_design"]["music"] == "provided":
             need(any(f.is_file() for f in (d / "audio").glob("music.*")), "provided music is not installed in project audio folder")
@@ -1014,7 +1035,8 @@ def apply(d, score=None, brief="", endpoint=None, model=None, key_env=None, allo
                     need(not old.get(k) or k in expected, "revision would discard separately authored " + k + "; create a revised job")
             indices = set(revise)
             need(indices and all(type(i) is int and 0 <= i < len(plan["beats"]) for i in indices), "invalid revision scope")
-            for k in ("source_token", "cast", "canon", "dossiers", "initial_knowledge", "initial_states", "approach", "treatment", "reference_characters", "sound_design", "retimes", "audio_bridges", "visual_edits", "breakdown_sha256", "style_profile_id", "timebase_ref"):
+            rebinding = "binding" not in prev                      # recorded before references were authoritative
+            for k in ("source_token", "cast", "canon", "dossiers", "initial_knowledge", "initial_states", "approach", "treatment", "reference_characters", "sound_design", "retimes", "audio_bridges", "visual_edits") + (() if rebinding else ("breakdown_sha256", "style_profile_id", "timebase_ref")):
                 need(prev["score"].get(k) == score.get(k), "revision changed protected " + k)
             previous = {r["id"]: r for r in prev.get("requirement_bindings", [])}
             current = {r["id"]: r for r in report.get("requirement_bindings", [])}
@@ -1031,6 +1053,7 @@ def apply(d, score=None, brief="", endpoint=None, model=None, key_env=None, allo
             need(not any(any(b.get(k) for k in ("motion", "physics", "articulated", "articulation", "actor_keys", "wardrobe", "outfit_assets", "props")) for b in original["beats"]), "merge existing advanced authoring explicitly before creative direction")
         if _precommit is not None:
             _precommit(plan, report)
+        report["binding"] = copy.deepcopy(ctx["bindings"])
         report["native_bake"] = native_bake(d, plan, ctx)
         report["provider"] = "authorized_model" if endpoint else "authored_score"
         report["knowledge_ids"] = [c["id"] for c in ctx["knowledge"]]
@@ -1048,11 +1071,13 @@ def apply(d, score=None, brief="", endpoint=None, model=None, key_env=None, allo
             cine["shots"][sid] = merge(cine["shots"].get(sid, {}), patch)
             resolve(cine["defaults"], cine["shots"][sid])
         invalidated = [d / n for n in ("approval.json", "script_approval.json")] if revise is not None else []
-        prior = {f: f.read_bytes() if f.exists() else None for f in (p, record, cp, *invalidated)}
+        sealed = d / binding.BREAKDOWN_NAME
+        prior = {f: f.read_bytes() if f.exists() else None for f in (p, record, cp, sealed, *invalidated)}
         try:
             if report["cinematic_overrides"] or revise is not None and prev["cinematic_overrides"]:
                 write(cp, cine)
             write(p, plan)
+            binding.write(d, binding.current(d, mode, ctx["clock"]))
             write(record, report)
             for f in invalidated:
                 f.unlink(missing_ok=True)
@@ -1074,6 +1099,7 @@ def verify(d, clock=None):
     doc = read(record)
     ctx = source_context(d, clock, catalog=[])
     need(doc["source_token"] == ctx["source_token"] and doc["clock"] == ctx["clock"], "creative source/clock changed")
+    need(doc.get("binding") == ctx["bindings"], "the breakdown, style or clock this direction was bound to has changed; revise the direction to rebind it")
     plan = read(path(d, ctx["mode"]))
     need(plan["cast"] == doc["cast"], "creative cast changed")
     if ctx["mode"] == "reference":
