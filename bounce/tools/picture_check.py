@@ -14,6 +14,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VOCAB = json.load(open(os.path.join(HERE, "..", "core", "picture_words.json"), encoding="utf8"))["entries"]
 import sys  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "core"))
+import os
+import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "roblox_adapter", "stages"))
 import propinfo  # noqa: E402
 RENDERABLE_HELD = set(propinfo.HAND)            # hand items the renderer builds (proplib + phone/camera)
 

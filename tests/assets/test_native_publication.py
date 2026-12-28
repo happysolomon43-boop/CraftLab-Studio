@@ -1,7 +1,7 @@
 """Native fixture tests: actual Blender construction, publication, and consumers.
 These use temporary registries and never create film acceptance evidence.
 """
-import json, shutil, subprocess, tempfile, unittest
+import json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 from production_engine import kernel as K
@@ -11,7 +11,7 @@ from visual_asset_engine.construction import service, publication as P
 from physics_engine import assets
 from rigging_engine import native_armature
 from roblox_adapter.worlds import set_builder
-from bounce.core import setinfo
+from roblox_adapter.stages import setinfo
 
 
 class NativePublicationTests(unittest.TestCase):
@@ -24,6 +24,8 @@ class NativePublicationTests(unittest.TestCase):
     def setUp(self):
         t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.root=Path(t.name)
         self.props=self.root/'props';self.actors=self.root/'actors';self.sets=self.root/'sets'
+        # Stud sets are a legacy format: they only publish with the adapter switched on.
+        p=patch.dict(os.environ,{'STUDIO_ADAPTERS':'roblox_adapter'});p.start();self.addCleanup(p.stop)
         for owner,key,value in ((assets,'LIB',self.props),(native_armature,'LIB',self.actors),(set_builder,'LIB',self.sets),(setinfo,'SETLIB',str(self.sets)),(setinfo,'SETS',dict(setinfo.SETS))):
             p=patch.object(owner,key,value);p.start();self.addCleanup(p.stop)
 

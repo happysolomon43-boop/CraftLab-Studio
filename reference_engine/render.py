@@ -47,7 +47,7 @@ def signature(d):
     files.extend(sorted((ROOT/'cinematic_engine').glob('*.py'))); files.extend(sorted((ROOT/'character_engine').glob('*.py'))); files.extend(sorted((ROOT/'motion_engine').glob('*.py')))
     files.extend(sorted((ROOT/'physics_engine').glob('*.py')))
     from physics_engine.assets import get as get_premium_asset
-    from bounce.core.propinfo import PROPS
+    from roblox_adapter.stages.propinfo import PROPS
     for beat in p['beats']:
         for prop in beat.get('props',[]):
             if prop.get('prop') and prop['prop'] not in PROPS:
@@ -63,7 +63,7 @@ def signature(d):
             for k in ('normal','roughness_map'):
                 if k in rule: files.append(cine_config.asset_path(rule[k]))
     for name in sorted(set(p['cast'].values()) | {a for c in p['characters'].values() for a in c.get('wardrobe',{}).values()}): files.extend(sorted((ROOT/'assets'/'avatars_classic'/name).rglob('*')))
-    files.extend(sorted((B/'render'/'setlib').glob('*.*')))
+    files.extend(sorted((ROOT/'roblox_adapter'/'stages').rglob('*.py'))); files.extend(sorted((ROOT/'roblox_adapter'/'stages'/'setlib').glob('*.json')))
     files.extend(sorted(f for root in (B/'core',B/'moves',B/'camera',B/'render',ROOT/'reference_engine',ROOT/'blender') for f in root.glob('*.py')))
     files.extend([B/'tools'/'plan_story.py',ROOT/'settings.py',ROOT/'recreate_video.py']); h=hashlib.sha256()
     for f in files:

@@ -1,8 +1,8 @@
 """Stud sets and built-in props, served to core readers through ``legacy_library``."""
 from pathlib import Path
 
-from bounce.core import setinfo
-from bounce.core.propinfo import PROPS
+from roblox_adapter.stages import setinfo
+from roblox_adapter.stages.propinfo import PROPS
 from studio_core.types import need, token
 from reference_engine.common import ROOT, digest, read
 
@@ -10,13 +10,14 @@ from . import recipes, set_builder, studs, studs_layout
 
 __all__ = ['recipes', 'set_builder', 'studs', 'studs_layout']
 
-SHARED_SET_SOURCES = ('bounce/render/sets.py', 'bounce/render/sets_school.py', 'bounce/core/setinfo.py')
+SHARED_SET_SOURCES = ('roblox_adapter/stages/sets.py', 'roblox_adapter/stages/sets_school.py',
+                      'roblox_adapter/stages/setinfo.py')
 
 
 def prop_revision(asset):
     need(asset in PROPS, 'unknown prop ' + asset)
-    return {'revision': token([PROPS[asset], digest(ROOT / 'bounce/core/propinfo.py'),
-                               digest(ROOT / 'bounce/render/proplib.py')]), 'files': {}, 'capabilities': []}
+    return {'revision': token([PROPS[asset], digest(ROOT / 'roblox_adapter/stages/propinfo.py'),
+                               digest(ROOT / 'roblox_adapter/stages/proplib.py')]), 'files': {}, 'capabilities': []}
 
 
 def set_meta(name):

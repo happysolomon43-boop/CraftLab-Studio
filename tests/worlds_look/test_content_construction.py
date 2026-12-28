@@ -14,7 +14,7 @@ from roblox_adapter.worlds import recipes as generate
 from roblox_adapter.worlds import studs_layout as layout
 from roblox_adapter.worlds import studs as architecture
 from roblox_adapter.worlds import set_builder
-from bounce.core import setinfo
+from roblox_adapter.stages import setinfo
 from tests.worlds_look.test_architecture import simple
 
 _ADAPTER_SNAP = None
@@ -101,7 +101,7 @@ class ExactContent(unittest.TestCase):
     def test_mount_exact_content_and_inventory(self):
         s=read(ROOT/'examples/world/event_venue.json');asset,rev=self.publish(read(ROOT/'examples/fabrication/event_poster.json'));s['assets']=[{'id':'event_identity','prop':asset,'revision':rev,'wall_mount':{'wall':'back','side':'right','center':20,'bottom':4,'surface':'print'}}];path=generate.publish(s);meta=read(path)
         with patch.object(content,'ROOT',self.root):
-            target=self.root/'bounce/render/setlib';target.mkdir(parents=True);write(target/(s['name']+'.json'),meta)
+            target=self.root/'roblox_adapter/stages/setlib';target.mkdir(parents=True);write(target/(s['name']+'.json'),meta)
             rows=content.bind('set',s['name'],s['name'],{},[{'mount':'event_identity','surface':'print','text':{'name':'LYRA'}}],0,24);self.assertEqual(rows[0]['instance'],s['name']+'_event_identity')
             with self.assertRaises(ValueError):content.bind('set',s['name'],s['name'],{},[{'mount':'event_identity','surface':'print','text':{'name':'LUNA'}}],0,24)
     def test_angled_wall_and_thin_wall(self):

@@ -125,6 +125,16 @@ def clear_providers() -> None:
     _PROVIDERS.clear()
 
 
+def _static_value(node: ast.expr) -> Any:
+    """A literal, also allowing ``dict(key=literal)`` calls. Nothing is executed."""
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict"
+            and not node.args and all(k.arg for k in node.keywords)):
+        return {k.arg: _static_value(k.value) for k in node.keywords}
+    if isinstance(node, ast.Dict) and all(k is not None for k in node.keys):
+        return {ast.literal_eval(k): _static_value(v) for k, v in zip(node.keys, node.values)}
+    return ast.literal_eval(node)
+
+
 def _parse_static_dict(py_path: Path, var_name: str) -> dict[str, Any]:
     """Safely read top-level literal dict assignments (e.g. SETS/PROPS) without importing."""
     if not py_path.is_file():
@@ -135,7 +145,7 @@ def _parse_static_dict(py_path: Path, var_name: str) -> dict[str, Any]:
             if isinstance(node, ast.Assign):
                 for target in node.targets:
                     if isinstance(target, ast.Name) and target.id == var_name:
-                        val = ast.literal_eval(node.value)
+                        val = _static_value(node.value)
                         if isinstance(val, dict):
                             return val
     except (OSError, SyntaxError, ValueError):
@@ -213,13 +223,13 @@ def _read_avatar_rows(root: Path) -> list[dict[str, Any]]:
 
 def _read_prop_and_set_rows(root: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    # Read legacy set/prop metadata statically without importing bounce or reference_engine.
-    props = _parse_static_dict(root / "bounce" / "core" / "propinfo.py", "PROPS")
+    # Read legacy set/prop metadata statically without importing the adapter or reference_engine.
+    props = _parse_static_dict(root / "roblox_adapter" / "stages" / "propinfo.py", "PROPS")
     for name, meta in props.items():
         rows.append({"kind": "prop", "id": name, "metadata": meta})
 
-    sets = _parse_static_dict(root / "bounce" / "render" / "setinfo.py", "SETS")
-    setlib = root / "bounce" / "render" / "setlib"
+    sets = _parse_static_dict(root / "roblox_adapter" / "stages" / "setinfo.py", "SETS")
+    setlib = root / "roblox_adapter" / "stages" / "setlib"
     seen_sets: set[str] = set()
     for name, meta in sets.items():
         seen_sets.add(name)

@@ -51,6 +51,7 @@ import sit as SI  # noqa: E402
 import act as A  # noqa: E402
 import shots as C  # noqa: E402
 import crowd  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "roblox_adapter", "stages"))
 import setinfo  # noqa: E402
 import propinfo  # noqa: E402
 import use as U  # noqa: E402

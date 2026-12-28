@@ -128,7 +128,8 @@ def cmd_check(a):
     """Build every beat without rendering. Problems: collisions, a hook with no motion in its first second,
     shots longer than 3 s, unknown sets."""
     d = clip_dir(a.name)
-    sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera")]
+    sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera"),
+                    os.path.join(os.path.dirname(B), "roblox_adapter", "stages")]
     import setinfo
     st = _story(d)
     bad = 0

@@ -1,5 +1,5 @@
 """Prop library (Blender side): chunky, bevelled, Roblox-style props built from code. Sizes and hand grips:
-core/propinfo.py. Every builder makes its parts around a root empty: base at z = 0, front facing +y, 1 unit = 1 stud.
+roblox_adapter/stages/propinfo.py. Every builder makes its parts around a root empty: base at z = 0, front facing +y, 1 unit = 1 stud.
 
     root = build("cookie_jar")            # -> empty with the parts parented to it
 """
@@ -14,7 +14,7 @@ def _enforce_proplib_adapter_fence():
         caller = frame.f_back
         while caller is not None:
             filename = caller.f_code.co_filename.replace("\\", "/")
-            if filename.endswith("/bounce/render/proplib.py") or "/importlib/" in filename or filename.startswith("<frozen importlib"):
+            if filename.endswith("/roblox_adapter/stages/proplib.py") or "/importlib/" in filename or filename.startswith("<frozen importlib"):
                 caller = caller.f_back
                 continue
             if "/roblox_adapter/" in filename:

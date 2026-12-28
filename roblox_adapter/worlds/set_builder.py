@@ -4,7 +4,7 @@ import os, tempfile
 from reference_engine.common import *
 from reference_engine.validate import require
 
-LIB=B/'render'/'setlib'
+LIB=B.parent/'roblox_adapter'/'stages'/'setlib'
 def vec(v,n,positive=False): return isinstance(v,list) and len(v)==n and all(finite(x) and (not positive or x>0) for x in v)
 def create_set(recipe):
     from production_engine.workspace import reservation
@@ -20,7 +20,7 @@ def _create_set(recipe,expected_name):
         from .studs import validate
         require(meta['architecture']['recipe']['name']==name,'Architectural set identity mismatch')
         validate(meta,objects)
-        from bounce.core.setinfo import SETS
+        from roblox_adapter.stages.setinfo import SETS
         require(name not in SETS,'Set name conflicts with an installed set')
     require(not (LIB/f'{name}.json').exists() and not (LIB/f'{name}.py').exists(),f'Set {name} already exists')
     require(isinstance(meta.get('use'),str) and bool(meta['use'].strip()),'Set use required')

@@ -1,4 +1,4 @@
-"""Background life: extras walking the set's lanes and idle groups chatting (core/setinfo.py lanes / spots).
+"""Background life: extras walking the set's lanes and idle groups chatting (roblox_adapter/stages/setinfo.py lanes / spots).
 
     import crowd
     crowd.walkers(S, t0, t1, n=6, seed=1)                 # extras walk the set's lanes, both directions
@@ -9,8 +9,11 @@ Times are scene-local seconds. Extras are named x0, x1 ... (never collide with s
 along the lane so some are in frame on the first frame, walk at their own pace, and keep walking past the end of
 the segment (lanes are long). Main actors stay inside info["stage"]; lanes sit outside the acting line.
 """
+import os
 import random
+import sys
 
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "roblox_adapter", "stages"))
 import setinfo
 import walk as W
 import act as A

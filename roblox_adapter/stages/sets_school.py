@@ -1,7 +1,7 @@
 """Story sets for everyday kid life (Blender side): school hallway, cafeteria, bedroom, park, school front.
 
 Built by sets.build(name, ...) for names in sets.SCHOOL_SETS. Metadata (lanes, spots, surfaces, ambience) lives
-in core/setinfo.py. Conventions as in sets.py: studs, actors around the origin, the default camera on +y.
+in roblox_adapter/stages/setinfo.py. Conventions as in sets.py: studs, actors around the origin, the default camera on +y.
 
 Indoor rooms: every wall (with everything mounted on it) and the ceiling are separate cutaway groups
 (sets.cutaway): a group is hidden on frames where the camera is behind it, so any shot angle sees into the room.

@@ -89,7 +89,7 @@ def register(obj,name,license,source,author,category='prop',scale=1.,texture=Non
     identifier(name)
     if not all(isinstance(x,str) and x.strip() for x in (license,source,author,category)):raise ValueError('Asset rights/source/author/category are required')
     if type(scale) not in (int,float) or not math.isfinite(scale) or not 0<scale<=1000:raise ValueError('Invalid scale')
-    from bounce.core.propinfo import PROPS
+    from roblox_adapter.stages.propinfo import PROPS
     if name in PROPS:raise ValueError('Asset name conflicts with a native prop')
     LIB.mkdir(parents=True,exist_ok=True);dest=LIB/name
     if dest.exists():raise ValueError('Asset already exists; use a versioned name')
@@ -177,7 +177,7 @@ def placement(asset,name,pos,yaw=0.,scale=1.,color=None):
     return dict(kind='premium',asset=asset,prop=asset,name=name,pos=list(pos),yaw=yaw,scale=scale,color=color,size=[v*scale for v in m['size']])
 
 def resolve(name,instance,pos,yaw=0.,scale=1.):
-    from bounce.core.propinfo import PROPS
+    from roblox_adapter.stages.propinfo import PROPS
     if name in PROPS:
         if not isinstance(instance,str) or not instance or not finite_vec(pos,3) or type(yaw) not in (int,float) or not math.isfinite(yaw) or type(scale) not in (int,float) or not math.isfinite(scale) or scale<=0:raise ValueError('Invalid native prop placement')
         return dict(kind='lib',prop=name,name=instance,pos=pos,yaw=yaw,scale=scale,size=tuple(v*scale for v in PROPS[name]['size']))

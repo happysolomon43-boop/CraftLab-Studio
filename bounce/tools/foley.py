@@ -6,7 +6,7 @@
     amb -> [t0, t1, name, db_under_voice]
 
 Rules (what makes it feel produced, not sloppy):
-- every foot contact of a VISIBLE actor makes a step on the surface under it (core/setinfo.py surface map):
+- every foot contact of a VISIBLE actor makes a step on the surface under it (roblox_adapter/stages/setinfo.py surface map):
   grass / concrete / tile / wood / carpet. Runs louder, scurries softer, extras quieter.
 - loudness falls off with distance to the camera (9 studs = full, never below 0.15 x), so the hero in a
   close-up is crisp and a crowd far back is a texture.
@@ -22,6 +22,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "core"))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "roblox_adapter", "stages"))
 import setinfo  # noqa: E402
 
 STEP_GAIN = {"walk": 0.14, "carry": 0.14, "stagger": 0.16, "run": 0.22, "scurry": 0.11}

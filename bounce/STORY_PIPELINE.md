@@ -8,15 +8,15 @@ Use [Production Workflow](../STUDIO_PROGRESSIVE_WORKFLOW.md) and the creative sc
 
 Design the place against the source and actual cast first. Compare the catalog with original construction or adaptation; select only a matching set. For measured built locations, author `kind: architecture` with the [Environment Atelier](../docs/worlds.md), compile using `studio_tools.py world-inspect --recipe RECIPE.json` and publish with `tools world RECIPE.json`. Fit the openings, trims, materials, support assemblies, managed graphics and routes before staging; static mounts carry exact revisions. Moving items and changing screens remain named beat props. For specialized geometry not covered by declarative recipes, trusted native set builders also support the following construction path:
 
-1. Create `render/setlib/<name>.py` with `build(rng, lk)`. Use the helpers from `sets.py` and `sets_school.py`:
+1. Create `roblox_adapter/stages/setlib/<name>.py` with `build(rng, lk)`. Use the helpers from `sets.py` and `sets_school.py`:
    - `Batch` boxes;
    - `grass_mat` / `concrete_mat` / `asphalt_mat` and `checker_mat`;
    - `text`, `place(model_id, ..., occ=True)` for free-standing props;
    - `cutaway(...)` for indoor walls;
    - `school_bus`.
-   Model `render/setlib/north_pole.py` on these. Actors stand around the origin and the camera comes from +y: keep
+   Model `roblox_adapter/stages/setlib/north_pole.py` on these. Actors stand around the origin and the camera comes from +y: keep
    that side clear.
-2. Write `render/setlib/<name>.json` with use, look, surface, stage, lanes and spots (copy `north_pole.json`).
+2. Write `roblox_adapter/stages/setlib/<name>.json` with use, look, surface, stage, lanes and spots (copy `north_pole.json`).
 3. Check every catalogue model with `tools/model_preview.py` before using it, since many are broken.
 4. Run `SET=<name> python bounce/run.py bounce/scenes/settest.py --sheet-only --out <tmp>` and look at the 6
    stills: full background, no camera inside props, no empty sky or void.
@@ -56,7 +56,7 @@ The registered creative score compiles the native `plan.json` payload with beats
 `SEGMENTS = [(name, t0, t1, set_name, builder), ...]`. Each segment is one place and one beat group (0.9-8 s),
 built fresh: actors, moves, shots and extras. Times in builders are absolute video seconds; `L(t)` makes them local.
 
-### Sets (render/sets.py + render/sets_school.py; metadata in core/setinfo.py)
+### Sets (roblox_adapter/stages/sets.py + roblox_adapter/stages/sets_school.py; metadata in roblox_adapter/stages/setinfo.py)
 
 | set | use it for | surface | ambience |
 |---|---|---|---|
@@ -89,7 +89,7 @@ crowd.walkers(S, 0, S.duration, n=8, gait="scurry", speed=7.0)     # fire drill
 
 ### Prop library
 
-Choose an installed or manufactured prop by actual geometry, function and content. Native physical stock props live in `render/proplib.py` and `core/propinfo.py`; authored content-bearing props use the managed registry and `VISUAL_FABRICATION.md`. A rectangle or decorative color is not a substitute for a written document, recognizable photograph, map, ticket or display.
+Choose an installed or manufactured prop by actual geometry, function and content. Native physical stock props live in `roblox_adapter/stages/proplib.py` and `roblox_adapter/stages/propinfo.py`; authored content-bearing props use the managed registry and `VISUAL_FABRICATION.md`. A rectangle or decorative color is not a substitute for a written document, recognizable photograph, map, ticket or display.
 
 - Place: `"props": [{"prop": "cookie_jar", "on": "dining_table", "x": 2}]` (sits on the table top) or
   `{"prop": "lamp_broken", "name": "lamp", "pos": [x, y, z], "yaw": 25}`. `name` is the word the line uses.
@@ -109,7 +109,7 @@ Characters use the furniture and do the thing the line says, instead of standing
 
 | verb | plan.json | notes |
 |---|---|---|
-| sit | `{"do": "sit", "on": "chair3"}` | seats in `core/propinfo.py` SEATS: dining_room chair1-5 (behind the table), park bench1-4, school_front bench, bedroom bed (edge); `"floor"`; `"swing1"`/`"swing2"` on a swing_set prop in the beat (hands go up on the chains) |
+| sit | `{"do": "sit", "on": "chair3"}` | seats in `roblox_adapter/stages/propinfo.py` SEATS: dining_room chair1-5 (behind the table), park bench1-4, school_front bench, bedroom bed (edge); `"floor"`; `"swing1"`/`"swing2"` on a swing_set prop in the beat (hands go up on the chains) |
 | stand | `{"do": "stand"}` | gets up from sitting |
 | lie / sleep | `{"do": "sleep", "on": "bed"}` or `{"do": "lie", "x", "y", "z", "yaw"}` | on the back; sleep adds the closed-eye `sleep` face and breathing |
 | eat | `{"do": "eat", "item": "cookie", "until": "w9"}` | hand to mouth, repeated |
@@ -238,9 +238,9 @@ Built for the "cooties" video; reusable for any creature or transformation premi
 
 ### Maze kit: maze sets, the Gatekeeper, moving walls
 
-Built for "the maze". Shared pieces live in `render/maze_kit.py` (36-stud block-stone
+Built for "the maze". Shared pieces live in `roblox_adapter/stages/maze_kit.py` (36-stud block-stone
 walls with ivy, a real random grid maze, lanterns, moon fills, houses, the tiny door wall).
-- **Sets** (all saved in `render/setlib/`):
+- **Sets** (all saved in `roblox_adapter/stages/setlib/`):
   - `maze_gate`: the town plaza at the great gate. Start line at y -6. Looks day, `dusk`, night.
   - `maze_hall`: a long hall along y, 20 wide, with corners at left y -36..-24 and right y 20..32. Night by default.
     The side walls are cutaways.

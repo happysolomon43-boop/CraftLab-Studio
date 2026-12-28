@@ -8,11 +8,11 @@
     info["lanes"]             background walking lanes for extras: (x0, y0, x1, y1); extras walk either way
     info["spots"]             places for idle extras (chatting groups): (x, y, yaw)
     info["stage"]             the clear acting area around the origin: (x0, y0, x1, y1). Keep main actors inside.
-    info["look"]              default look name (render/sets.py LOOKS)
+    info["look"]              default look name (roblox_adapter/stages/sets.py LOOKS)
     info["use"]               when to pick this set (for the auto-stager / script breakdown)
 
 Coordinates: studs, actors near the origin, the default camera (az 0) on the +y side looking toward -y.
-Indoor sets cut away any wall the camera is behind (render/sets.py cutaways), so every shot angle works.
+Indoor sets cut away any wall the camera is behind (roblox_adapter/stages/sets.py cutaways), so every shot angle works.
 """
 import json
 import os
@@ -64,11 +64,11 @@ SETS = {
 }
 
 
-SETLIB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "render", "setlib")
+SETLIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setlib")
 
 
 def _load_setlib():
-    """Saved sets (render/setlib/<name>.json) join the catalogue, so a set built once is reused forever."""
+    """Saved sets (roblox_adapter/stages/setlib/<name>.json) join the catalogue, so a set built once is reused forever."""
     if not os.path.isdir(SETLIB):
         return
     for f in os.listdir(SETLIB):

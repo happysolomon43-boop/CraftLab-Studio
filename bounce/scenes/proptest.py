@@ -1,7 +1,7 @@
 """Prop library check: python bounce/run.py bounce/scenes/proptest.py --fps 24 --sheet-only -> one still per prop."""
 import os, sys
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera")]
+sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera"), os.path.join(os.path.dirname(B), "roblox_adapter", "stages")]
 import anim, shots as C, sit as SI, act as A, propinfo  # noqa
 
 FLOOR = [n for n, v in propinfo.PROPS.items() if not v.get("hand")]

@@ -213,7 +213,7 @@ def register(work,asset,kind,rights):
     from production_engine.workspace import reservation
     work=Path(work);dest=registry_dir(kind,asset);dest.parent.mkdir(parents=True,exist_ok=True)
     from production_engine.inventory import _parse_static_dict
-    reserved=_parse_static_dict(Path(__file__).resolve().parents[2]/'bounce/core/propinfo.py','PROPS')  # read, never imported
+    reserved=_parse_static_dict(Path(__file__).resolve().parents[2]/'roblox_adapter/stages/propinfo.py','PROPS')  # read, never imported
     K.need(asset not in reserved,'Native publication conflicts with built-in prop')
     with reservation(dest.parent/('.'+asset+('.lock' if kind=='articulated_rig' else '.asset_lock'))):
         K.need(not dest.exists(),'Asset revision already exists');stage=Path(tempfile.mkdtemp(prefix='.native-',dir=dest.parent))

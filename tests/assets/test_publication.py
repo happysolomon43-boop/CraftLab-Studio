@@ -11,7 +11,7 @@ from physics_engine import assets,native_relations as R
 from rigging_engine import native_armature
 from director_engine.creative import requirements as Q
 from fabrication_engine import content
-from bounce.core import setinfo
+from roblox_adapter.stages import setinfo
 from roblox_adapter.worlds import set_builder
 
 

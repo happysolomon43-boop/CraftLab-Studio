@@ -29,10 +29,11 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "blender"))
 sys.path.insert(0, os.path.join(ROOT, "blender"))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "roblox_adapter", "stages"))
 from blender_runtime import require_version
 require_version(bpy.app.version)
 import rbx_import  # noqa: E402
-import sets as bsets  # noqa: E402  (bounce/render/sets.py)
+import sets as bsets  # noqa: E402  (roblox_adapter/stages/sets.py)
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 bake_path, outdir = os.path.abspath(argv[0]), os.path.abspath(argv[1])
@@ -138,7 +139,7 @@ SET = bsets.build(SET_NAME, scene, LOOK)
 set_objects=list(set(scene.objects)-set_before)
 from reference_engine.common import B as STUDIO_B, read as read_set_metadata
 from roblox_adapter.worlds.studs import loaded_receipt
-arch_path=STUDIO_B/'render/setlib'/(SET_NAME+'.json')
+arch_path=STUDIO_B.parent/'roblox_adapter/stages/setlib'/(SET_NAME+'.json')
 if arch_path.is_file():
     arch_meta=read_set_metadata(arch_path)
     if 'architecture' in arch_meta:CINE_REPORT['architecture_loaded']=loaded_receipt(arch_meta,set_objects)

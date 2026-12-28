@@ -69,7 +69,7 @@ class Physics(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td,patch.object(assets,'LIB',Path(td)/'assets'):
             d=Path(td)/'project';d.mkdir();assets.register(ROOT/'examples/physics/planter.obj','signature_asset','CC0','local example','test');write(d/'reference.json',{'shots':[]});write(d/'reference_plan.json',{'cast':{},'characters':{},'beats':[{'shot_id':'shot_001','physics':{'assets':[{'asset':'signature_asset','name':'pot','pos':[0,0,0]}]}}]});a=signature(d);ad,m=assets.get('signature_asset');m['license']='CC0-1.0';write(ad/'manifest.json',m);self.assertNotEqual(a,signature(d));(ad/'mesh.json').write_text('{}');self.assertRaises(ValueError,signature,d)
     def test_reusable_shelter_set_registered(self):
-        self.assertIn('shelter_corridor_v1',self.p.setinfo.SETS);m=read(ROOT/'bounce/render/setlib/shelter_corridor_v1.json');r=read(ROOT/'examples/physics/shelter_set_recipe.json');self.assertEqual(m['reference_geometry'],r['objects']);self.assertGreater(len(m['reference_geometry']),60);self.assertEqual(m['stage'],[-8,-6,8,7]);self.S.set='shelter_corridor_v1';self.assertEqual(self.S.bake()['set'],'shelter_corridor_v1')
+        self.assertIn('shelter_corridor_v1',self.p.setinfo.SETS);m=read(ROOT/'roblox_adapter/stages/setlib/shelter_corridor_v1.json');r=read(ROOT/'examples/physics/shelter_set_recipe.json');self.assertEqual(m['reference_geometry'],r['objects']);self.assertGreater(len(m['reference_geometry']),60);self.assertEqual(m['stage'],[-8,-6,8,7]);self.S.set='shelter_corridor_v1';self.assertEqual(self.S.bake()['set'],'shelter_corridor_v1')
 
 _ADAPTER_SNAP = None
 
