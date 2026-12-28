@@ -1,12 +1,14 @@
 """Frame-locked damped spring response and anchored mesh deformation helpers."""
 import math
 
+from .metric import clock
+
 def spring_track(frames,actor,part,fps,spec,wind_tracks=()):
     from .effects import envelope
     # Local bend response to root/part movement, plus deterministic wind. Explicitly stylized, not cloth FEM.
-    dt=1/fps;steps=max(1,math.ceil(dt*240));h=dt/steps;pos=[0.,0.];vel=[0.,0.];prev=None;last_v=[0.,0.];last_angles=None;last_cut=None;out=[]
+    timing=clock(fps);dt=1/timing.fps;steps=timing.substeps;h=timing.step;pos=[0.,0.];vel=[0.,0.];prev=None;last_v=[0.,0.];last_angles=None;last_cut=None;out=[]
     for i,fr in enumerate(frames):
-        st=fr['actors'][actor];yaw=st['yaw'];world=st['loc'];ang=st['joints'].get(part,(0,0,0));t=i/fps
+        st=fr['actors'][actor];yaw=st['yaw'];world=st['loc'];ang=st['joints'].get(part,(0,0,0));t=timing.time(i)
         cut=fr.get('cut',0);reset=prev is None or cut!=last_cut or not st.get('vis',True)
         v=[0.,0.] if reset else [(world[j]-prev[j])/dt for j in (0,1)]
         acc=[0.,0.] if reset else [(v[j]-last_v[j])/dt for j in (0,1)];prev=world;last_v=v

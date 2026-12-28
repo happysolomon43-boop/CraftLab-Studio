@@ -5,11 +5,14 @@ import hashlib,json,math,os,sys
 from pathlib import Path
 import bpy
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from physics_engine.metric import clock,fps_value
+
 
 def main():
     output,recipe=sys.argv[sys.argv.index('--')+1:];out=Path(output);spec=json.loads(Path(recipe).read_text(encoding='utf8'));scene=bpy.context.scene
     start=spec['start'];end=spec['end'];names=spec['objects'];fps=spec['fps']
-    if type(start) is not int or type(end) is not int or not scene.frame_start<=start<=end<=scene.frame_end or end-start>=3600 or type(fps) is not int or not 1<=fps<=120 or abs(scene.render.fps/scene.render.fps_base-fps)>1e-6 or not isinstance(names,list) or not 1<=len(names)<=64 or len(set(names))!=len(names):raise ValueError('Invalid mesh export timeline or object selection')
+    if type(start) is not int or type(end) is not int or not scene.frame_start<=start<=end<=scene.frame_end or end-start>=3600 or abs(scene.render.fps/scene.render.fps_base-clock(fps).fps)>1e-5 or not isinstance(names,list) or not 1<=len(names)<=64 or len(set(names))!=len(names):raise ValueError('Invalid mesh export timeline or object selection')
     if out.exists():raise ValueError('Choose unused output directory')
     objects=[]
     for n in names:
@@ -37,7 +40,7 @@ def main():
             if total>512*1024*1024:raise ValueError('Export exceeds 512 MiB budget')
             name=f'{frame-start+1:06d}.json';(out/name).write_bytes(data);records.append({'file':name,'sha256':hashlib.sha256(data).hexdigest()})
         evidence={'blend_sha256':hashlib.sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),'objects':names,'source_start':start,'source_end':end,'blender':bpy.app.version_string,'review_required':True,'limits':'Evaluated geometry only. Author must verify simulation/cache, topology, and materials. No guarantee source simulation was physically valid.'}
-        (out/'sequence.json').write_text(json.dumps({'schema':'evaluated-mesh-sequence/v1','fps':fps,'frames':records,'source_evidence':evidence},indent=2),encoding='utf8')
+        (out/'sequence.json').write_text(json.dumps({'schema':'evaluated-mesh-sequence/v1','fps':fps_value(fps),'frames':records,'source_evidence':evidence},indent=2),encoding='utf8')
     except BaseException:
         import shutil;shutil.rmtree(out);raise
 

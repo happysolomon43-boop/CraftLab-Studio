@@ -2,9 +2,12 @@
 import math
 import numpy as np
 
+from .metric import STANDARD_GRAVITY,clock
 
-def simulate(bodies,frames,fps,gravity=9.81,floor=0.,restitution=.4,friction=.2):
-    if not isinstance(bodies,list) or not 2<=len(bodies)<=32 or type(frames) is not int or not 1<=frames<=18000 or type(fps) is not int or not 1<=fps<=120:raise ValueError('Invalid collision simulation size')
+
+def simulate(bodies,frames,fps,gravity=STANDARD_GRAVITY,floor=0.,restitution=.4,friction=.2):
+    if not isinstance(bodies,list) or not 2<=len(bodies)<=32 or type(frames) is not int or not 1<=frames<=18000 :raise ValueError('Invalid collision simulation size')
+    timing=clock(fps,minimum=4)
     if not all(type(x) in (int,float) and math.isfinite(x) for x in (gravity,floor,restitution,friction)) or not 0<=gravity<=100 or not 0<=restitution<=1 or not 0<=friction<=1:raise ValueError('Invalid collision coefficients')
     p=np.asarray([b['pos'] for b in bodies],float);v=np.asarray([b['velocity'] for b in bodies],float);r=np.asarray([b['radius'] for b in bodies],float);m=np.asarray([b['mass'] for b in bodies],float)
     if p.shape!=(len(bodies),3) or v.shape!=p.shape or not all(np.isfinite(a).all() for a in (p,v,r,m)) or np.any(r<=0) or np.any(m<=0) or np.any(p[:,2]<floor+r-1e-8):raise ValueError('Invalid body state')
@@ -12,7 +15,7 @@ def simulate(bodies,frames,fps,gravity=9.81,floor=0.,restitution=.4,friction=.2)
     for i in range(len(bodies)):
         for j in range(i+1,len(bodies)):
             if np.linalg.norm(p[i]-p[j])<r[i]+r[j]-1e-6:raise ValueError('Collision proxies overlap at initial placement')
-    inv=1/m;sub=max(4,math.ceil(1/fps*max(240,4*np.max(np.linalg.norm(v,axis=1))/r.min())));dt=1/(fps*sub);out=[];hits=0
+    inv=1/m;sub=max(timing.substeps,math.ceil(4*np.max(np.linalg.norm(v,axis=1))/r.min()/timing.fps));dt=1/(timing.fps*sub);out=[];hits=0
     if sub>256:raise ValueError('Simulation requires smaller speed or larger proxies')
     for _ in range(frames):
         out.append(p.copy().tolist())

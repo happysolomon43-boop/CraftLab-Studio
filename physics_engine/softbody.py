@@ -7,6 +7,7 @@ import itertools
 import math
 
 import numpy as np
+from .metric import STANDARD_GRAVITY,clock,retention
 from .sequence_writer import publish as publish_sequence
 
 
@@ -61,10 +62,10 @@ def prepare(doc):
     pins=doc.get('pins',[])
     if not isinstance(pins,list) or any(type(i) is not int or not 0<=i<len(v) for i in pins) or len(set(pins))!=len(pins) or len(pins)==len(v):raise ValueError('Invalid soft-body pins')
     mass=np.zeros(len(v));np.add.at(mass,t.ravel(),np.repeat(vol/4,4));inv=1/mass;inv[pins]=0
-    fps=_integer(doc,'fps',30,1,120);frames=_integer(doc,'frames',60,2,3600);substeps=_integer(doc,'substeps',6,1,32);iterations=_integer(doc,'iterations',8,1,32)
+    timing=clock(doc.get('fps',30));frames=_integer(doc,'frames',60,2,3600);requested=_integer(doc,'substeps',6,1,32);substeps=max(requested,timing.substeps);iterations=_integer(doc,'iterations',8,1,32)
     if frames*substeps*iterations*(len(edges)+len(t))>30_000_000:raise ValueError('Soft-body simulation budget exceeded')
     floor=_number(doc,'floor',0,-1000,1000)
-    gravity=_number(doc,'gravity',9.81,0,100);damping=_number(doc,'damping',.04,0,1)
+    gravity=_number(doc,'gravity',STANDARD_GRAVITY,0,100);damping=_number(doc,'damping',.04,0,1)
     edge=_number(doc,'edge_stiffness',.9,.01,1);volume=_number(doc,'volume_stiffness',.95,.01,1)
     vel=np.asarray(doc.get('velocity',[0,0,0]),float)
     if vel.shape!=(3,) or not np.isfinite(vel).all() or np.linalg.norm(vel)>100 or np.any(v[:,2]<floor-1e-8):raise ValueError('Invalid soft-body initial state')
@@ -80,7 +81,7 @@ def prepare(doc):
 
 def simulate(doc):
     s=prepare(doc);v=s['v'];t=s['t'];edges=s['edges'];rest=s['rest'];target=s['vol'];inv=s['inv'];pins=s['pins'];p=v.copy();velocity=np.broadcast_to(s['vel'],v.shape).copy();velocity[pins]=0
-    dt=1/(s['fps']*s['substeps']);a,b=edges.T;weight=inv[a]+inv[b];active=weight>0
+    dt=1/(s['timing'].fps*s['substeps']);keep=retention(s['damping'],s['substeps'],s['requested']);a,b=edges.T;weight=inv[a]+inv[b];active=weight>0
     # Jacobi averaging by the number of constraints incident on each vertex.
     edge_degree=np.maximum(1,np.bincount(edges.ravel(),minlength=len(v)))[:,None]
     tet_degree=np.maximum(1,np.bincount(t.ravel(),minlength=len(v)))[:,None]
@@ -107,7 +108,7 @@ def simulate(doc):
                     d=p-center;length=np.linalg.norm(d,axis=1);hit=(length<radius)&(inv>0);contacts+=int(hit.sum());normal=d[hit]/np.maximum(length[hit,None],1e-12);normal[length[hit]<1e-12]=[0,0,1];p[hit]=center+normal*radius
                 p[pins]=v[pins]
             if np.any(volumes(p,t)/target<=.02):raise ValueError('Soft-body inversion during substep')
-            velocity=(p-old)/dt*(1-s['damping']);velocity[pins]=0
+            velocity=(p-old)/dt*keep;velocity[pins]=0
             if not np.isfinite(p).all() or np.max(abs(p))>10000:raise ValueError('Soft-body solver diverged')
 
 

@@ -9,6 +9,7 @@ import math
 import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 from scipy.spatial.transform import Rotation
+from .metric import STANDARD_GRAVITY,clock,fps_value
 from .sequence_writer import publish as publish_sequence
 
 
@@ -79,8 +80,8 @@ def prepare(doc):
     if not isinstance(doc,dict) or set(doc)-allowed:raise ValueError('Unknown convex simulation field')
     bodies=doc['bodies']
     if not isinstance(bodies,list) or not 1<=len(bodies)<=12:raise ValueError('Convex solver supports 1..12 bodies')
-    fps=integer(doc.get('fps',30),1,120,'fps');frames=integer(doc.get('frames',60),2,1800,'frames');sub=integer(doc.get('substeps',8),2,32,'substeps');iterations=integer(doc.get('iterations',4),1,12,'iterations')
-    gravity=number(doc.get('gravity',9.81),0,100,'gravity');floor=number(doc.get('floor',0),-1000,1000,'floor');restitution=number(doc.get('restitution',.2),0,1,'restitution');friction=number(doc.get('friction',.4),0,1,'friction')
+    timing=clock(doc.get('fps',30));frames=integer(doc.get('frames',60),2,1800,'frames');sub=max(integer(doc.get('substeps',8),2,32,'substeps'),timing.substeps);iterations=integer(doc.get('iterations',4),1,12,'iterations')
+    gravity=number(doc.get('gravity',STANDARD_GRAVITY),0,100,'gravity');floor=number(doc.get('floor',0),-1000,1000,'floor');restitution=number(doc.get('restitution',.2),0,1,'restitution');friction=number(doc.get('friction',.4),0,1,'friction')
     gs=[];positions=[];velocities=[];angular=[];quats=[];inverse=[]
     for body in bodies:
         if not isinstance(body,dict) or set(body)-{'vertices','mass','position','velocity','angular_velocity','quaternion','fixed'}:raise ValueError('Unknown convex body field')
@@ -90,7 +91,7 @@ def prepare(doc):
         if q.shape!=(4,) or not np.isfinite(q).all() or not np.isclose(np.linalg.norm(q),1,atol=1e-6) or fixed and (np.linalg.norm(v)+np.linalg.norm(w)>0):raise ValueError('Invalid orientation or moving fixed body')
         gs.append(g);positions.append(p);velocities.append(v);angular.append(w);quats.append(q[[1,2,3,0]]);inverse.append(0. if fixed else 1/m)
     if not any(inverse):raise ValueError('Require at least one dynamic body')
-    p=np.asarray(positions);v=np.asarray(velocities);w=np.asarray(angular);rotation=Rotation.from_quat(np.asarray(quats));inv=np.asarray(inverse);rs=rotation.as_matrix();dt=1/(fps*sub)
+    p=np.asarray(positions);v=np.asarray(velocities);w=np.asarray(angular);rotation=Rotation.from_quat(np.asarray(quats));inv=np.asarray(inverse);rs=rotation.as_matrix();dt=1/(timing.fps*sub)
     # Bound pair complexity, even when bodies overlap repeatedly.
     pair_axes=sum(len(gs[i]['edges'])*len(gs[j]['edges'])+len(gs[i]['normals'])+len(gs[j]['normals']) for i in range(len(gs)) for j in range(i) if inv[i]+inv[j]>0)
     if frames*sub*iterations*max(1,pair_axes)>60_000_000:raise ValueError('Convex simulation computation budget exceeded')

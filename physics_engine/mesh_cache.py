@@ -4,6 +4,7 @@ Each frame may have different topology. Publication is independent of live simul
 import math, os, shutil, tempfile
 from pathlib import Path
 from reference_engine.common import ROOT,identifier,read,write,digest
+from .metric import clock,fps_value
 LIB=ROOT/'assets'/'simulation_library'
 MAX_VERTICES=150000
 MAX_TRIANGLES=300000
@@ -19,12 +20,18 @@ def validate_frame(frame):
     return frame
 
 
+def _stored_fps(value):
+    """Caches keep whole rates as ints and NTSC rates as ``"num/den"`` strings."""
+    if type(value) not in (int,str) or value!=fps_value(value) or clock(value).rate>120:raise ValueError('Invalid simulation frame rate')
+    return value
+
+
 def register(name,directory,license,author,source):
     from production_engine.workspace import reservation
     identifier(name);src=Path(directory).resolve();manifest_path=src/'sequence.json'
     if manifest_path.is_symlink():raise ValueError('Simulation sequence manifest cannot be a symlink')
-    manifest_hash=digest(manifest_path);doc=read(manifest_path);fps=doc['fps'];files=doc['frames']
-    if doc.get('schema')!='evaluated-mesh-sequence/v1' or type(fps) is not int or not 1<=fps<=120 or not isinstance(files,list) or not 1<=len(files)<=3600 or not all(isinstance(x,str) and x.strip() for x in (license,author,source)):raise ValueError('Invalid simulation sequence or rights metadata')
+    manifest_hash=digest(manifest_path);doc=read(manifest_path);fps=_stored_fps(doc['fps']);files=doc['frames']
+    if doc.get('schema')!='evaluated-mesh-sequence/v1' or not isinstance(files,list) or not 1<=len(files)<=3600 or not all(isinstance(x,str) and x.strip() for x in (license,author,source)):raise ValueError('Invalid simulation sequence or rights metadata')
     LIB.mkdir(parents=True,exist_ok=True);dest=LIB/name
     with reservation(LIB/('.'+name+'.lock')):
         if dest.exists():raise ValueError('Use unused versioned simulation asset ID')
@@ -47,7 +54,7 @@ def register(name,directory,license,author,source):
 
 def get(name,verify=True):
     identifier(name);d=LIB/name;m=read(d/'manifest.json')
-    if d.is_symlink() or m.get('schema')!='simulation-cache/v1' or m['id']!=name or type(m['fps']) is not int or not 1<=m['fps']<=120 or type(m['frame_count']) is not int or not 1<=m['frame_count']<=3600:raise ValueError('Invalid simulation asset')
+    if d.is_symlink() or m.get('schema')!='simulation-cache/v1' or m['id']!=name or _stored_fps(m['fps'])!=m['fps'] or type(m['frame_count']) is not int or not 1<=m['frame_count']<=3600:raise ValueError('Invalid simulation asset')
     expected={f'{i+1:06d}.json' for i in range(m['frame_count'])}
     if set(m['files'])!=expected or set(p.name for p in d.iterdir())!=expected|{'manifest.json'}:raise ValueError('Simulation sequence file inventory changed')
     if verify:
@@ -67,7 +74,7 @@ def compile_entry(spec,frames,fps):
     d,m=get(spec['asset'])
     # Exact clock: do not silently interpolate changing topology or loop a short simulation.
     start=spec.get('start_frame',0)
-    if type(start) is not int or start<0 or type(frames) is not int or frames<1 or m['fps']!=fps or m['frame_count']<start+frames:raise ValueError('Simulation cache must cover the requested source range at the exact beat frame rate')
+    if type(start) is not int or start<0 or type(frames) is not int or frames<1 or clock(m['fps']).rate!=clock(fps).rate or m['frame_count']<start+frames:raise ValueError('Simulation cache must cover the requested source range at the exact beat frame rate')
     return {**spec,'manifest_sha256':digest(d/'manifest.json'),'frame_count':frames}
 
 

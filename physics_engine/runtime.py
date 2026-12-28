@@ -2,6 +2,7 @@
 import copy,math
 from reference_engine.common import ROOT,read
 from . import effects,secondary,rigid,assets,collisions
+from .metric import STANDARD_GRAVITY
 
 def need(ok,msg):
     if not ok:raise ValueError('Physics: '+msg)
@@ -38,7 +39,7 @@ def validate(raw,d):
     seen=set()
     for r in raw.get('rigid',[]):
         fields(r,'prop at velocity gravity restitution friction floor bounds',('prop','at'));name=r['prop'];need(isinstance(name,str) and name and name not in seen,'duplicate rigid prop');seen.add(name)
-        s=dict(prop=name,at=r['at'],velocity=r.get('velocity',[0,0,0]),gravity=r.get('gravity',9.81),restitution=r.get('restitution',.25),friction=r.get('friction',.45),floor=r.get('floor',0.),bounds=r.get('bounds'));need(number(s['at'],0,d) and s['at']<d and vec(s['velocity'],a=-100,b=100) and number(s['gravity'],0,100) and number(s['restitution'],0,1) and number(s['friction'],0,1) and number(s['floor'],-1000,1000),'invalid rigid options');q=s['bounds'];need(q is None or (vec(q,4) and q[0]<q[2] and q[1]<q[3]),'invalid wall bounds');out['rigid'].append(s)
+        s=dict(prop=name,at=r['at'],velocity=r.get('velocity',[0,0,0]),gravity=r.get('gravity',STANDARD_GRAVITY),restitution=r.get('restitution',.25),friction=r.get('friction',.45),floor=r.get('floor',0.),bounds=r.get('bounds'));need(number(s['at'],0,d) and s['at']<d and vec(s['velocity'],a=-100,b=100) and number(s['gravity'],0,100) and number(s['restitution'],0,1) and number(s['friction'],0,1) and number(s['floor'],-1000,1000),'invalid rigid options');q=s['bounds'];need(q is None or (vec(q,4) and q[0]<q[2] and q[1]<q[3]),'invalid wall bounds');out['rigid'].append(s)
     seen=set()
     for r in raw.get('assets',[]):
         fields(r,'asset name pos yaw scale color',('asset','name','pos'));need(isinstance(r['name'],str) and r['name'] and r['name'] not in seen,'duplicate asset placement');seen.add(r['name']);dpath,m=assets.get(r['asset']);s=dict(asset=r['asset'],name=r['name'],pos=r['pos'],yaw=r.get('yaw',0.),scale=r.get('scale',1.),color=r.get('color',[.55,.55,.55]));need(vec(s['pos']) and number(s['yaw'],-3600,3600) and number(s['scale'],.001,100) and vec(s['color'],a=0,b=1),'invalid asset placement');out['assets'].append(s)
@@ -49,14 +50,14 @@ def validate(raw,d):
         for body in bodies:
             fields(body,'prop radius mass velocity',('prop','radius','mass','velocity'))
             need(isinstance(body['prop'],str) and body['prop'] not in occupied and number(body['radius'],.05,20) and number(body['mass'],.001,10000) and vec(body['velocity'],a=-100,b=100),'invalid or conflicting collision body');occupied.add(body['prop'])
-        for k,default,lo,hi in [('gravity',9.81,0,100),('floor',0,-1000,1000),('restitution',.4,0,1),('friction',.2,0,1)]:need(number(group.get(k,default),lo,hi),'invalid collision '+k)
+        for k,default,lo,hi in [('gravity',STANDARD_GRAVITY,0,100),('floor',0,-1000,1000),('restitution',.4,0,1),('friction',.2,0,1)]:need(number(group.get(k,default),lo,hi),'invalid collision '+k)
         out['collisions'].append(copy.deepcopy(group))
     for group in raw.get('rotating',[]):
         fields(group,'bodies gravity floor restitution friction static_meshes',('bodies',));bodies=group['bodies'];need(isinstance(bodies,list) and 1<=len(bodies)<=32,'rotating group needs 1..32 bodies')
         for body in bodies:
             fields(body,'prop radius mass velocity angular_velocity',('prop','radius','mass','velocity'))
             need(isinstance(body['prop'],str) and body['prop'] not in occupied and number(body['radius'],.05,20) and number(body['mass'],.001,10000) and vec(body['velocity'],a=-100,b=100) and vec(body.get('angular_velocity',[0,0,0]),a=-100,b=100),'invalid or conflicting rotating body');occupied.add(body['prop'])
-        for k,default,lo,hi in [('gravity',9.81,0,100),('floor',0,-1000,1000),('restitution',.3,0,1),('friction',.35,0,1)]:need(number(group.get(k,default),lo,hi),'invalid rotating '+k)
+        for k,default,lo,hi in [('gravity',STANDARD_GRAVITY,0,100),('floor',0,-1000,1000),('restitution',.3,0,1),('friction',.35,0,1)]:need(number(group.get(k,default),lo,hi),'invalid rotating '+k)
         out['rotating'].append(copy.deepcopy(group))
     cache_names=set()
     for c in raw.get('mesh_caches',[]):
@@ -67,7 +68,7 @@ def validate(raw,d):
         need(vec(entry['pos']) and number(entry['scale'],.001,100) and number(entry['yaw'],-3600,3600) and vec(entry['color'],a=0,b=1) and number(entry['roughness'],0,1),'invalid simulation placement');need(number(entry.get('transmission',0),0,1) and number(entry.get('ior',1.45),1,3) and type(entry.get('smooth',False)) is bool,'invalid simulation material');need(type(entry.get('start_frame',0)) is int and 0<=entry.get('start_frame',0)<3600,'invalid simulation source frame');out['mesh_caches'].append(entry)
     cloth_names=set()
     for c in raw.get('cloth',[]):
-        fields(c,'name origin size rows cols gravity damping floor wind stiffness pin spheres color self_collision_distance mesh_colliders',('name','origin','size'))
+        fields(c,'name origin size rows cols gravity damping floor wind stiffness pin spheres color self_collision_distance mesh_colliders root_keys cadence initial_state',('name','origin','size'))
         from reference_engine.common import identifier
         identifier(c['name']);need(c['name'] not in cloth_names,'duplicate cloth name');cloth_names.add(c['name'])
         need(vec(c.get('color',[.6,.2,.15]),a=0,b=1),'invalid cloth color');out['cloth'].append(copy.deepcopy(c))

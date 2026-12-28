@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from reference_engine.common import write
 from .mesh_cache import validate_frame,MAX_BYTES
+from .metric import fps_value
 
 
 def publish(doc, output, generator, solver, limits):
@@ -24,7 +25,7 @@ def publish(doc, output, generator, solver, limits):
                 name=f'{i:06d}.json';(stage/name).write_bytes(data);records.append({'file':name,'sha256':hashlib.sha256(data).hexdigest()})
             if not records or len(records)!=doc.get('frames',60):raise ValueError('Simulation frame sequence incomplete')
             evidence={'solver':solver,'recipe_sha256':hashlib.sha256(json.dumps(doc,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest(),**stats,'requires_review':True,'limits':limits}
-            result={'schema':'evaluated-mesh-sequence/v1','fps':doc.get('fps',30),'frames':records,'source_evidence':evidence};write(stage/'sequence.json',result);os.rename(stage,out)
+            result={'schema':'evaluated-mesh-sequence/v1','fps':fps_value(doc.get('fps',30)),'frames':records,'source_evidence':evidence};write(stage/'sequence.json',result);os.rename(stage,out)
         finally:
             if stage.exists():shutil.rmtree(stage)
     return result

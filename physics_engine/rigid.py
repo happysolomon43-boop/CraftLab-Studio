@@ -1,8 +1,10 @@
 """Bounded deterministic translation-only prop physics (floor + optional rectangular walls)."""
 import math
 
-def simulate(pos,velocity,frames,fps,gravity,restitution,friction,floor,bounds=None):
-    p=list(map(float,pos));v=list(map(float,velocity));dt=1/fps;sub=max(1,math.ceil(dt*240));h=dt/sub;out=[];hits=0
+from .metric import STANDARD_GRAVITY,clock
+
+def simulate(pos,velocity,frames,fps,gravity=STANDARD_GRAVITY,restitution=.25,friction=.45,floor=0.,bounds=None):
+    timing=clock(fps);p=list(map(float,pos));v=list(map(float,velocity));sub=timing.substeps;h=timing.step;out=[];hits=0
     if p[2]<floor-1e-8:raise ValueError('Physics prop starts below its support plane')
     if bounds and not all(bounds[j]<=p[j]<=bounds[j+2] for j in (0,1)):raise ValueError('Physics prop starts outside bounds')
     for _ in range(frames):
