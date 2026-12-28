@@ -8,6 +8,7 @@ content carriers always override framing.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any
 
 TIER_ORDER: tuple[str, ...] = ("BACKGROUND", "MIDGROUND", "HERO_INTERACTIVE")
@@ -298,8 +299,17 @@ def enforce_tier_budget(
 
     if type(tri_count) is not int or tri_count < 0:
         raise ValueError("tri_count must be a non-negative integer")
+    if texture_size is not None and (type(texture_size) is not int or texture_size <= 0):
+        raise ValueError("texture_size must be a positive integer")
+    if uv_fill is not None and (
+        isinstance(uv_fill, bool) or not isinstance(uv_fill, (int, float))
+        or not math.isfinite(uv_fill) or not 0 <= uv_fill <= 1
+    ):
+        raise ValueError("uv_fill must be a finite number from 0 to 1")
     if tri_count > budget.max_tris:
         violations.append(f"tri_count {tri_count} exceeds {norm} max {budget.max_tris}")
+    if texture_size is not None and texture_size < budget.texture_min:
+        violations.append(f"texture_size {texture_size} below {norm} min {budget.texture_min}")
     if texture_size is not None and texture_size > budget.texture_max:
         violations.append(f"texture_size {texture_size} exceeds {norm} max {budget.texture_max}")
     if uv_fill is not None and budget.min_uv_fill > 0 and uv_fill < budget.min_uv_fill:

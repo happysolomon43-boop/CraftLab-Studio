@@ -95,6 +95,9 @@ class FabricationTests(unittest.TestCase):
     def test_world_asset_placement(self):
         from roblox_adapter.worlds.recipes import add_assets
         m=self.publish();recipe={'objects':[]};out=add_assets(recipe,[{'prop':m['asset'],'pos':[2,0,0],'yaw':90,'scale':1}]);self.assertEqual(out['objects'][0]['kind'],'library');self.assertEqual(out['objects'][0]['prop'],m['asset'])
+    def test_publication_refuses_maps_it_cannot_ship(self):
+        name=sorted(self.spec['surfaces'])[0];self.spec['surfaces'][name]['normal_map']='normal.png'
+        with self.assertRaisesRegex(ValueError,'not packaged'):self.publish()
     def test_clipped_text_rejected(self):
         self.spec['artworks']['poster']['layers'][4]['clip']=[0,0,32,32]
         with self.assertRaisesRegex(ValueError,'Clip'):self.publish()

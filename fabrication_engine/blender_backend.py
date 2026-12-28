@@ -1,4 +1,22 @@
 """Apply named fabricated surfaces on the native managed mesh, inside Blender."""
+from pathlib import Path
+
+MAP_SOCKETS={'metallic_map':'Metallic','roughness_map':'Roughness','normal_map':'Normal'}
+
+
+def surface_maps(d,surfaces):
+    """Resolve every referenced map file, or fail before any material is touched."""
+    paths={};problems=[]
+    for name,s in sorted(surfaces.items()):
+        for key in MAP_SOCKETS:
+            if key not in s:continue
+            ref=str(s[key]);path=Path(d)/ref
+            if ref in ('','.','..') or '/' in ref or '\\' in ref or ':' in ref:problems.append(f'{name}.{key}: {ref!r} is not a plain file name')
+            elif path.is_symlink() or not path.is_file():problems.append(f'{name}.{key}: {ref!r} is missing')
+            else:paths[name,key]=path
+    if problems:raise ValueError('Fabricated surface maps cannot be installed: '+'; '.join(problems))
+    return paths
+
 
 def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
     if len(ob.data.polygons)!=len(e['face_surfaces']):raise ValueError('Fabricated triangle assignment differs from registered geometry')
@@ -9,6 +27,7 @@ def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
     for loop in ob.data.loops:
         u,v=mesh['uvs'][loop.vertex_index];actual=uv.data[loop.index].uv
         if abs(actual[0]-u)>1e-5 or abs(actual[1]-(1-v))>1e-5:raise ValueError('Loaded fabricated UV differs from registry')
+    maps=surface_maps(d,e['surfaces'])
     ob.data.materials.clear();indices={}
     for name,s in sorted(e['surfaces'].items()):
         mat=rbx_import.accessory_material('fabricated_'+ob.name+'_'+name,str(d/'texture.png'),[1,1,1]);bs=mat.node_tree.nodes.get('Principled BSDF')
@@ -38,23 +57,18 @@ def install_surfaces(bpy,rbx_import,ob,d,e,mesh):
                     mat.node_tree.links.new(thresh.outputs['Value'],bs.inputs['Alpha'])
                 else:
                     mat.node_tree.links.new(tex_node.outputs['Alpha'],bs.inputs['Alpha'])
-        for mkey,socket in (('metallic_map','Metallic'),('roughness_map','Roughness')):
-            if mkey in s and socket in bs.inputs:
-                mpath=d/str(s[mkey])
-                if mpath.is_file():
-                    mtex=mat.node_tree.nodes.new('ShaderNodeTexImage')
-                    mtex.image=bpy.data.images.load(str(mpath),check_existing=True)
-                    mtex.image.colorspace_settings.name='Non-Color'
-                    mat.node_tree.links.new(mtex.outputs['Color'],bs.inputs[socket])
-        if 'normal_map' in s and 'Normal' in bs.inputs:
-            nmap_path=d/str(s['normal_map'])
-            if nmap_path.is_file():
-                ntex=mat.node_tree.nodes.new('ShaderNodeTexImage')
-                ntex.image=bpy.data.images.load(str(nmap_path),check_existing=True)
-                ntex.image.colorspace_settings.name='Non-Color'
-                nnode=mat.node_tree.nodes.new('ShaderNodeNormalMap')
-                mat.node_tree.links.new(ntex.outputs['Color'],nnode.inputs['Color'])
-                mat.node_tree.links.new(nnode.outputs['Normal'],bs.inputs['Normal'])
+        for mkey,socket in MAP_SOCKETS.items():
+            if mkey not in s:continue
+            if socket not in bs.inputs:raise ValueError('Native shader lacks a socket for authored '+mkey)
+            node=mat.node_tree.nodes.new('ShaderNodeTexImage')
+            node.image=bpy.data.images.load(str(maps[name,mkey]),check_existing=True)
+            node.image.colorspace_settings.name='Non-Color'
+            out=node.outputs['Color']
+            if mkey=='normal_map':
+                convert=mat.node_tree.nodes.new('ShaderNodeNormalMap')
+                mat.node_tree.links.new(out,convert.inputs['Color'])
+                out=convert.outputs['Normal']
+            mat.node_tree.links.new(out,bs.inputs[socket])
         mat['studio_fabricated_surface']=True;mat['studio_fabricated_artwork']='artwork' in s;mat['studio_surface_id']=name;mat['studio_alpha_mode']=alpha_mode
         indices[name]=len(ob.data.materials);ob.data.materials.append(mat)
     smooth_flags=e.get('smooth_flags')

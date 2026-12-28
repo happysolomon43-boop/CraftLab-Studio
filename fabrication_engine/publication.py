@@ -87,6 +87,9 @@ def _build(spec,blobs,stage):
     from .streaming import build as build_streams
     streams,used=build_streams(authored,blobs)
     art,reports=_compose(spec,blobs,used);surfaces=surface_specs(spec['surfaces'],art)
+    # A published prop carries only its colour atlas, so a map would be silently lost.
+    mapped=[f'{n}.{k}' for n,s in sorted(surfaces.items()) for k in ('normal_map','metallic_map','roughness_map') if k in s]
+    require(not mapped,'Surface maps are not packaged with fabricated props yet; remove '+', '.join(mapped))
     from .displays import definitions, build_atlases
     displays=definitions(spec)
     require(set(art)=={s['artwork'] for s in surfaces.values() if 'artwork' in s}|{a for states in displays.values() for a in states['states'].values()},'Every composed artwork must be mapped onto a physical surface or display state')
