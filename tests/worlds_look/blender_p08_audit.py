@@ -1,6 +1,8 @@
 """Live P08 gate: render and measure inside Blender.
 
-    blender --background --python tests/worlds_look/blender_p08_audit.py -- --out /tmp/p08_audit [--only color,lights]
+    blender --background --python tests/worlds_look/blender_p08_audit.py -- --out /tmp/p08_audit [--only color,lights,face,groom]
+
+Also runs as ``python tests/worlds_look/blender_p08_audit.py -- --out ...`` with the ``bpy`` module.
 
 Prints one PASS/FAIL line per check, writes ``p08_audit.json`` and exits non-zero on any failure.
 """
@@ -576,8 +578,68 @@ def style_checks(out):
     _stability_checks(out)
 
 
+# ---- faces and grooming ---------------------------------------------------------------
+def _face_scene(samples=24, size=384):
+    from visual_asset_engine.modeling import character_craft as CC
+
+    scene = fresh(size, size, samples)
+    scene.cycles.use_denoising = True
+    C.apply_color_management(scene)
+    face = CC.build_face()
+    L.apply_turntable_rig(scene, (0, -0.04, 0), 0.14, azimuth_deg=-30.0, key_power=45.0)
+    cam = camera(scene, (0, -1.0, 0), (0, -0.04, 0), ortho=0.26)
+    return CC, scene, face, cam
+
+
+def face_checks(out):
+    CC, scene, face, cam = _face_scene()
+    report = CC.verify_face_anatomy(face.skin, face.eye_objects(), face.oral_objects(), face.rig)
+    check('face', 'anatomy passes every pose', report.passed,
+          report.failures[:3] or f'{len(report.checks)} checks')
+    moved = CC.verify_facs_controls(face)
+    check('face', 'every FACS control moves the face', len(moved) >= 26, f'{len(moved)} controls')
+    for ob in face.eyes['L'].objects():
+        ob.location.y += 0.012
+    bpy.context.view_layer.update()
+    buried = CC.verify_face_anatomy(face.skin, face.eye_objects(), face.oral_objects(), face.rig)
+    check('face', 'negative: a buried eye fails', not buried.passed, len(buried.failures))
+    for ob in face.eyes['L'].objects():
+        ob.location.y -= 0.012
+    bpy.context.view_layer.update()
+    light = CC.add_catchlight(face, cam)
+    bpy.context.view_layer.update()
+    seen = CC.catchlight_visible(face, cam, light)
+    check('face', 'both eyes mirror the catchlight', all(seen.values()), seen)
+    render(scene, out / 'face.png')
+
+
+def groom_checks(out):
+    from visual_asset_engine.modeling import groom_geometry as G
+
+    CC, scene, face, cam = _face_scene()
+    for region in G.REGIONS:
+        scalp = CC.build_scalp(face, region)
+        groom = CC.build_curves_groom(scalp, {'region': region}, head=face.head)
+        report = CC.verify_groom_binding(scalp, groom, face.rig)
+        check('groom', f'{region} curves stay rooted within 2 mm', report.passed,
+              max(c['value'] for c in report.checks if c['pose'] != 'sweep'))
+    scalp = bpy.data.objects['SCALP_scalp']
+    paths = G.styled_paths(face.head, 8, length=0.08, seed=11)
+    made = CC.build_bezier_locks(scalp, [{'name': f'lock_{i}', 'points': p} for i, p in enumerate(paths[:4])])
+    made += CC.build_hair_cards(scalp, [{'name': f'card_{i}', 'points': p} for i, p in enumerate(paths[4:])])
+    for ob in made:
+        report = CC.verify_groom_binding(scalp, ob, face.rig)
+        check('groom', f'{ob.name} stays rooted within 2 mm', report.passed,
+              max(c['value'] for c in report.checks if c['pose'] != 'sweep'))
+    cam.data.ortho_scale = 0.28
+    render(scene, out / 'groom.png')
+    made[0].modifiers.remove(made[0].modifiers['SurfaceDeform'])
+    loose = CC.verify_groom_binding(scalp, made[0], face.rig)
+    check('groom', 'negative: an unbound lock fails', not loose.passed, len(loose.failures))
+
+
 SECTIONS = {'color': color_checks, 'lights': light_checks, 'materials': material_checks,
-            'styles': style_checks}
+            'styles': style_checks, 'face': face_checks, 'groom': groom_checks}
 
 
 def main():

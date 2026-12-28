@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P08.1` — grooming (curves, locks, cards, `verify_groom_binding()`); `P08.1` complete
-- **Next Active:** `P08.2`/`P08.3` exit gate — `blender_p08_audit.py` face/groom cases, single-owner check, `test_look_*`, swatch sheet
-- **Active Sub-Step:** P08 exit verification
-- **Open Blockers:** none (Blender `5.3.1` installed at `/usr/local/bin/blender`, `verify doctor --offline-core --json` `ok:true`, 10/10 core deps + `ffmpeg 6.1.1`). Note: Path B real-footage accuracy benchmark, legacy stud-set avatar render, and P08 multi-view `delight()` remain honestly scoped out.
+- **Last Completed:** `P08` — faces, grooming and `look_engine/`; exit gate passed
+- **Next Active:** `P09` — universal rigging, IK/contact, acting, adapter isolation (not started)
+- **Active Sub-Step:** none (phase boundary)
+- **Open Blockers:** none for `P09`. Open issue: faces/grooms are refused by native publication (gaze bone constraints; hidden scalp patches and normal proxy; shader node `SEPXYZ`) — decide adapter vs. rule change before characters are published. Full baseline suites were not run for `P08.1` work (user instruction).
 - **Last Updated (UTC):** 2026-12-28
 
 ---
@@ -26,7 +26,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | `P05` | Sandboxed `bpy`, `S0–S5` Sculpt, Donor Repair & UV Bake | `done` | 8 suites green (`core` 305/2s, `docs_contracts` 10, `editorial_audio` 117, `rig_motion_fx` 78/2s, `worlds_look` 153/2s, `tests_contact_craft` 41, `tests_starter` 26, `tests/assets` 559 pass/0 fail); live `bpy` in Blender `5.3.1`: 74/74 P05 tests OK; `scan-leaks rrs` 0 hits / 2,940 files; Forma `rg` 0 hits | Full live Blender `5.3.1` verification complete; ready for `P06` | 2026-12-27 |
 | `P06` | Hard-Surface, 3-Tier Props, Garments & Stylized Mediums | `done` | 8 suites green (`core` 305/3s, `docs_contracts` 10, `editorial_audio` 117, `rig_motion_fx` 78/2s, `worlds_look` 145/2s, `tests_contact_craft` 41, `tests_starter` 26, `tests/assets` 582/73s); `P06` targeted `59/59`; `test_layer_dag` `8/8`; `scan-leaks rrs` `0` hits / `2,998` files | Hard-surface, tier gate, multi-panel drape, stylized builders & PBR wiring complete | 2026-12-28 |
 | `P07` | Layered World Building (`W0–W6`), Path B & `StateDelta` | `done` | `blender_world_smoke.py` `23/23` (live Blender `5.3.1`, decals `0.00182..0.00212 m`, floor gap `0.020 m`, `0` horizon misses); `P07`+`physics` `177/177`; `test_layer_dag` `8/8`; `check_imports` `0` hits; `scan-leaks rrs` `0` hits / `2,998` files | Full live Blender `5.3.1` verification complete; ready for `P08` | 2026-12-28 |
-| `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `in_progress` | — | Keep `world_engine/blender_backend.py` | — |
+| `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `done` | live `blender_p08_audit.py` `64/64`; `check_single_owner` `0`; `test_look_*` `35/35`; face/groom/performance/face-mode `44/44`; `test_layer_dag` `8/8` (`bpy` `5.3.1`) | Baseline suites not run; publication gap open | 2026-12-28 |
 | `P09` | Universal Rigging, IK/Contact, Acting & Adapter Isolation | `todo` | — | Verify `P06.3` garment caps; delete `dog.py` | — |
 | `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `todo` | — | Optional `M1` VFX refresh after exit | — |
 | `P11` | Cinematography, `edl.py`, Streaming Audio & Render Bundles | `todo` | — | `-14 LUFS`, 0-sample PCM drift | — |
@@ -90,3 +90,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
   - `director_engine/creative/model_contract.md`: `311L`, `39,181` B, SHA-256 `53868e1160607768f26b736d7434b5b32006fedbf65cd4f7c1fa58d9038da615`
 | 2026-12-28 | `P08` | Anatomical faces: `face_geometry.py` (orbits with 16 lid loops, thick lids, welded mouth, eyes, teeth, tongue) and `character_craft.py` (`face-rig-spec/v1`, materials, rig, gaze drivers, `verify_face_anatomy()`, `verify_facs_controls()`, catchlight); tongue-out bone routing; thin-lid scatter fix | `visual_asset_engine/modeling/{face_geometry,character_craft}.py`, `rigging_engine/facial.py`, `tests/assets/test_character_craft_{faces,live}.py` | `test_character_craft_{live,faces,performance}` + `tests_characters.test_face_mode_gate` `38/38` OK with `bpy` `5.3.1`; audit all checks passed; buried-eye negative control fails as required; Cycles CPU review render inspected | Baseline suites not run (user instruction). No ears or brows on the analytic head yet |
 | 2026-12-28 | `P08` | Grooming: `groom_geometry.py` (scalp/brow patches, seeded roots, guides, locks, cards) and builders in `character_craft.py` (`groom-spec/v1`, `GN_StudioGroom`, Surface Deform / bone binding, card normal transfer, `verify_groom_binding()`). Order differs from plan: interpolate/clump/frizz run at rest, then deform, so frizz turns with the head; bundled groups' `IsViewport` pinned to render for publication | `visual_asset_engine/modeling/{groom_geometry,character_craft}.py`, `tests/assets/test_character_craft_groom.py` | face + groom + performance + face-mode suites OK with `bpy` `5.3.1`; drift within 2 mm over all poses; unbound-lock negative control fails; node signature accepted; Cycles render inspected | Baseline suites not run (user instruction) |
+| 2026-12-28 | `P08` | Exit gate: added `face` and `groom` sections to the live audit; face/groom usage in `ADVANCED_AUTHORING.md`; fixed stale `facial_blender` reference | `tests/worlds_look/blender_p08_audit.py`, `ADVANCED_AUTHORING.md`, `rigging_engine/facial.py` | audit `64/64`, `0` fail; single-owner `0` violations; `test_look_*` `35/35`; `test_layer_dag` `8/8`; swatch sheet reviewed | Publication gap (see Open Blockers); `P09` not started |

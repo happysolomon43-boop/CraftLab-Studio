@@ -216,3 +216,28 @@ Use the `forms` and `dressing` contracts in `ENVIRONMENT_ATELIER.md` to compile 
 ### Local architectural surface extraction
 
 `tools world-reconstruct` uses local static translated views to estimate feature matches, camera models and supported planar/nonplanar mesh candidates; `tools world-fit` validates a reviewed candidate alignment into the existing architectural recipe. Use the calibrated `multiview` path for supplied precision observations. Preserve report/source hashes and explicit scale and closure uncertainty. Do not force a reconstructed patch across an opening or unsupported gap. Compose it with real fixtures, finishes, graphic mounts and constrained dressing; validate routes before publication. See [Environment Atelier](docs/worlds.md) for complete commands and input bounds.
+
+## Anatomical faces and grooming
+
+`visual_asset_engine/modeling/character_craft.py` builds real 3D faces (`face_mode` `anatomical_3d` or `hybrid_2d_3d`) and their hair inside Blender.
+
+```python
+from visual_asset_engine.modeling import character_craft as craft, groom_geometry as groom
+
+face = craft.build_face({'iris_color': '#4d7386', 'proportions': {'nose_length': 0.024}})
+report = craft.verify_face_anatomy(face.skin, face.eye_objects(), face.oral_objects(), face.rig)
+assert report.passed, report.failures
+
+scalp = craft.build_scalp(face)                      # also 'brow_L', 'brow_R'
+hair = craft.build_curves_groom(scalp, {'length_m': 0.085}, seed=3, head=face.head)
+paths = groom.styled_paths(face.head, 4, length=0.08, seed=11)
+craft.build_bezier_locks(scalp, [{'name': f'lock_{i}', 'points': p} for i, p in enumerate(paths)])
+assert craft.verify_groom_binding(scalp, hair, face.rig).passed
+```
+
+- Pose with `craft.set_pose()`; get FACS shapes and bones from `craft.control_pose(face.skin, {'AU12': 0.8})`. Bake performances with `bone_channels=craft.BONE_CHANNELS`.
+- Judge the renders as well as the audits: the audits measure anatomy and binding, not likeness or appeal.
+- The analytic head has no ears. Supply `head_mesh` (a closed head) to `build_face` for a sculpted likeness.
+- Not yet publishable as a native subject: the gaze constraints, hidden scalp patches and some face shader nodes are outside the publication rules.
+
+Live gate: `blender --background --python tests/worlds_look/blender_p08_audit.py -- --out /tmp/p08_audit`

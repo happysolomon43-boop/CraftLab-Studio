@@ -1,7 +1,7 @@
 """Facial performance: the FACS control set, coarticulated visemes and physiological micro-motion.
 
 Pure Python and NumPy, so every timing and limit is testable without Blender;
-``facial_blender`` authors the rig. Controls resolve to ARKit-named shape keys,
+``visual_asset_engine.modeling.character_craft`` authors the rig. Controls resolve to ARKit-named shape keys,
 which the owner-approved base meshes already carry, or to ``DEF_*`` bones on
 meshes that declare a bone channel. A mesh never receives both for the same
 movement, so nothing is applied twice.
