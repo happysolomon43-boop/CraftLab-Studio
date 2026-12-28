@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from reference_engine.common import ROOT, read, write, digest, identifier
 from . import geometry as G, faces
+from studio_core.actor_contract import check_face_record, require_planar_face
 ASSETS=ROOT/'assets'/'avatars_classic'
 SCHEMA='cinematic-character/v1'
 HAIR={'short','bob','long','ponytail','braids','afro','curly','bun','side_swept'}
@@ -143,7 +144,7 @@ def wardrobe(recipe,stage,data,root):
 
 def build(recipe_path):
     path=Path(recipe_path).resolve(strict=True);r=read(path);root=path.parent;need(isinstance(r,dict),'Recipe must be an object');kind=r.get('kind');need(kind in ('identity','outfit'),'Recipe kind identity or outfit');identity=identifier(r['identity']);version=r.get('version',1);need(type(version)==int and 1<=version<=9999,'Invalid version');canonical=identifier(f'{identity}_v{version}');name=canonical if kind=='identity' else identifier(canonical+'_'+identifier(r['outfit_name']))
-    allowed={'kind','identity','version','description','references','outfit','atlas','templates','fabric','texture_scale','clothing','accessories','overlays'}|({'base','proportions','head_sculpt','body_sculpt','skin','face','face_decal','hair','keep_base_accessories','identity_accessories','atelier'} if kind=='identity' else {'outfit_name'})
+    allowed={'kind','identity','version','face_mode','description','references','outfit','atlas','templates','fabric','texture_scale','clothing','accessories','overlays'}|({'base','proportions','head_sculpt','body_sculpt','skin','face','face_decal','hair','keep_base_accessories','identity_accessories','atelier'} if kind=='identity' else {'outfit_name'})
     need(not set(r)-allowed,f'Unknown recipe fields: {set(r)-allowed}');need(sum(k in r for k in ('outfit','atlas','templates'))<=1,'Choose outfit, atlas, or templates');need(not (ASSETS/name).exists(),f'Asset {name} exists; choose another version or outfit')
     refs=[]
     need(isinstance(r.get('references',[]),list) and all(isinstance(x,str) for x in r.get('references',[])),'references must be a list of local file paths')
@@ -176,8 +177,11 @@ def build(recipe_path):
                 im=image_at(root,r['face_decal']);need(im.width==im.height,'Face decal must be square RGBA PNG');im.save(stage/'face.png')
             if 'face' in r or ('atelier' in r and 'face_decal' not in r):
                 design=r.get('face',{'ink':'#000000','ink_style':'classic'} if 'portrait' in r.get('atelier',{}) else {})
+                require_planar_face({'face_mode':r.get('face_mode',data.get('face_mode'))},'character library face design')
                 need(isinstance(design,dict),'Face design must be an object');data['face_design']=design;faces.generate(stage/'faces',design).save(stage/'face.png')
             else:data.pop('face_design',None)
+            if 'face_mode' in r:data['face_mode']=r['face_mode']
+            check_face_record({**data,'face_decal':r.get('face_decal')})
             data['accessories']+=components(r.get('hair',[]),'hair',data,stage,root,s,head_fit);data['accessories']+=components(r.get('identity_accessories',[]),'identity',data,stage,root,s,head_fit)
             # Identity resolution waits for all wardrobe/components; identity hash is computed below.
             ih=None

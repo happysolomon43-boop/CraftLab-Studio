@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from character_engine import faces
+from studio_core.actor_contract import check_face_record, require_planar_face
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,6 +76,8 @@ def compose(upper,lower,motion,state):
 
 
 def compose_managed(folder,state,portrait,motion):
+    path=Path(folder)/'avatar.json'
+    require_planar_face(json.loads(path.read_text()) if path.is_file() else {},'facial_animation.compose_managed')
     from PIL import Image
     check_portrait(state,portrait)
     a,b=faces.paths(state,portrait)
@@ -91,6 +94,12 @@ def avatar_dir(avatar):
     return classic if classic.is_dir() and (not os.environ.get('PAINTED') or (classic/'character_manifest.json').is_file()) else ROOT/'assets'/'avatars'/avatar
 
 
+def planar_actor(avatar):
+    """False for anatomical and faceless actors. A missing avatar stays planar so it fails loudly."""
+    path=avatar_dir(avatar)/'avatar.json'
+    return not path.is_file() or check_face_record(json.loads(path.read_text()))=='planar_2d'
+
+
 def prepare_native(data,bake_path):
     """Compose only used frame states and never modify published character files."""
     from PIL import Image
@@ -100,6 +109,7 @@ def prepare_native(data,bake_path):
         samples=[f['actors'][role] for f in data.get('frames',[])]
         if not samples or not any('mouth_motion' in s for s in samples):continue
         folder=avatar_dir(avatar);doc=json.loads((folder/'avatar.json').read_text())
+        if check_face_record(doc)!='planar_2d':continue   # its face rig drives it, not decals
         need(not doc.get('imported_model') and 'Head' in doc['parts'],'Native facial performance needs a compatible head; author a reviewed facial rig for '+role)
         managed='face_design' in doc;portrait=(doc.get('atelier') or {}).get('portrait')
         bank=folder/'faces' if managed else None
@@ -134,7 +144,7 @@ def validate_native(data,bake_path):
     """Verify canonical per-frame state mapping and texture bytes before Blender loads them."""
     base=Path(bake_path).resolve().parent;result={}
     rows=data.get('facial_animation',{})
-    expected={role for role in data.get('actors',{}) if role not in data.get('articulated',{}) and any('mouth_motion' in f['actors'][role] for f in data.get('frames',[]))}
+    expected={role for role,avatar in data.get('actors',{}).items() if role not in data.get('articulated',{}) and any('mouth_motion' in f['actors'][role] for f in data.get('frames',[])) and planar_actor(avatar)}
     need(set(rows)==expected,'Missing or unexpected native facial animation evidence')
     for role,row in rows.items():
         need(row['avatar']==data['actors'][role] and len(row['frames'])==len(data['frames']) and set(row['frames'])==set(row['images']),'Invalid facial frame binding: '+role)

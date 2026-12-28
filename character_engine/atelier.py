@@ -48,6 +48,8 @@ def check_components(data,review):
 
 def resolve(data,spec,folder,library=None):
     """Resolve an identity exactly once. Outfits must retain the selected foundation."""
+    from studio_core.actor_contract import require_planar_face
+    require_planar_face(data,'atelier starter assembly')
     from rigging_engine import anatomy
     from character_engine import portrait
     intent(spec);style=spec['body_style'];needs=sorted(spec.get('needs',[]));chosen='native';reason='custom_body_requested';hashes={};failures=[]
@@ -229,6 +231,7 @@ def prepare_portraits(data,bake_path):
     """Compose only actually used frame states, on the host, with exact canonical frame IDs.
     The renderer receives content-addressed relative PNGs and verifies each before loading.
     """
+    from studio_core.actor_contract import require_planar_face
     from character_engine import portrait,faces
     from PIL import Image
     import os,tempfile
@@ -240,7 +243,8 @@ def prepare_portraits(data,bake_path):
         if 'atelier_avatar' not in spec:
             if 'starter' in spec and any(f['actors'][role].get('vis',True) for f in data['frames']):require(False,'Visible Starter character requires a layered Character Atelier identity: '+role)
             continue
-        folder,doc,info=get_avatar(spec['atelier_avatar']);review,_=anatomy.get(spec['starter']);portrait_info=info.get('portrait')
+        folder,doc,info=get_avatar(spec['atelier_avatar']);require_planar_face(doc,'atelier.prepare_portraits')
+        review,_=anatomy.get(spec['starter']);portrait_info=info.get('portrait')
         current=binding(spec['atelier_avatar']);require(current['files']==spec['files'],'Atelier changed before portrait preparation')
         manifest=read(folder/'character_manifest.json');states={};timeline=[];cache={}
         for frame in data['frames']:

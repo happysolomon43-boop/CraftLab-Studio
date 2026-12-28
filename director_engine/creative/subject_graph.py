@@ -19,6 +19,7 @@ import re
 from collections import deque
 from typing import Any
 
+from studio_core.actor_contract import validate_face_mode
 from studio_core.io import SchemaError
 from studio_core.types import finite, need
 
@@ -135,6 +136,7 @@ class SubjectGraph:
     sym_plane: dict[str, Any]
     nodes: tuple[SubjectNode, ...]
     edges: tuple[SubjectEdge, ...]
+    face_mode: str | None = None          # omitted from records that never declared it
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -144,6 +146,7 @@ class SubjectGraph:
             "sym_plane": copy.deepcopy(self.sym_plane),
             "nodes": [n.to_dict() for n in self.nodes],
             "edges": [e.to_dict() for e in self.edges],
+            **({} if self.face_mode is None else {"face_mode": self.face_mode}),
         }
 
     def sha256(self) -> str:
@@ -343,4 +346,5 @@ def validate_subject_graph(graph: SubjectGraph | dict[str, Any]) -> SubjectGraph
         sym_plane={"axis": axis, "offset_m": offset_m},
         nodes=tuple(parsed_nodes),
         edges=tuple(parsed_edges),
+        face_mode=None if doc.get("face_mode") is None else validate_face_mode(doc["face_mode"]),
     )

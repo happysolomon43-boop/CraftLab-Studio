@@ -5,6 +5,7 @@ same two facial texture nodes already used by managed character identities.
 from pathlib import Path
 from reference_engine.common import read, digest, identifier
 from character_engine import starter_library as L, faces
+from studio_core.actor_contract import require_planar_face
 
 SCHEMA='portrait-collection/v1'
 COMPOSITION='portrait-composition/v2'
@@ -209,7 +210,8 @@ def prepare_layers(row,src,parts,resolution,native_visemes,native_envelope):
 
 def build(folder,spec,library=None,preset=None):
     from PIL import Image
-    from character_engine.portrait import envelope
+    from character_engine.portrait import actor_record, envelope
+    require_planar_face(actor_record(folder),'portrait_collection.build')
     metadata,loaded=resolve_spec(spec,library);root=Path(folder)/'faces';res=metadata['resolution']
     paths=[root/f'viseme_{v}.png' for v in faces.VISEMES[1:]];native_envelope=envelope(paths);native={}
     for v,p in zip(faces.VISEMES[1:],paths):

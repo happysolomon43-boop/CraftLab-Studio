@@ -4,6 +4,13 @@ Reviewed artwork and feature layers. Source assets remain immutable; Pillow work
 from pathlib import Path
 from reference_engine.common import digest, finite, read, identifier
 from character_engine import starter_library as L, faces
+from studio_core.actor_contract import require_planar_face
+
+
+def actor_record(folder):
+    """The avatar a folder belongs to, when it has been written."""
+    path = Path(folder) / 'avatar.json'
+    return read(path) if path.is_file() else {}
 
 
 def require(ok, message):
@@ -114,6 +121,9 @@ def compose_layers(base, native_eyes, native_mouth, eye_region, mouth_region, us
 
 def build(folder, spec, library=None):
     """Replace native layer images in a staged managed identity, preserving their API."""
+    require_planar_face(actor_record(folder), 'portrait.build')
+    if isinstance(spec, dict):
+        require_planar_face(spec if 'face_mode' in spec else {}, 'portrait.build')
     from PIL import Image
     preset=spec if isinstance(spec,str) else None
     if preset:spec=palette(preset,library)
@@ -162,6 +172,7 @@ def build(folder, spec, library=None):
 
 
 def compose_frame(folder,state,portrait=None):
+    require_planar_face(actor_record(folder),'portrait.compose_frame')
     from PIL import Image
     folder=Path(folder)
     if portrait is None and (folder/'avatar.json').is_file():portrait=(read(folder/'avatar.json').get('atelier') or {}).get('portrait')
