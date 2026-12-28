@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P08.1` — anatomical 3D face geometry, rig, FACS routing and `verify_face_anatomy()` (live Blender `5.3.1`)
-- **Next Active:** `P08.1` — grooming (`groom-spec/v1`: curves, locks, cards, `verify_groom_binding()`)
-- **Active Sub-Step:** groom builders in `character_craft`
+- **Last Completed:** `P08.1` — grooming (curves, locks, cards, `verify_groom_binding()`); `P08.1` complete
+- **Next Active:** `P08.2`/`P08.3` exit gate — `blender_p08_audit.py` face/groom cases, single-owner check, `test_look_*`, swatch sheet
+- **Active Sub-Step:** P08 exit verification
 - **Open Blockers:** none (Blender `5.3.1` installed at `/usr/local/bin/blender`, `verify doctor --offline-core --json` `ok:true`, 10/10 core deps + `ffmpeg 6.1.1`). Note: Path B real-footage accuracy benchmark, legacy stud-set avatar render, and P08 multi-view `delight()` remain honestly scoped out.
 - **Last Updated (UTC):** 2026-12-28
 
@@ -89,3 +89,4 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
   - `CINEMATIC_ATELIER.md`: `577L`, `71,221` B, SHA-256 `25411861a87d26fa239e30d3a6b03efff80eca53a7ab137159969b5586080e38`
   - `director_engine/creative/model_contract.md`: `311L`, `39,181` B, SHA-256 `53868e1160607768f26b736d7434b5b32006fedbf65cd4f7c1fa58d9038da615`
 | 2026-12-28 | `P08` | Anatomical faces: `face_geometry.py` (orbits with 16 lid loops, thick lids, welded mouth, eyes, teeth, tongue) and `character_craft.py` (`face-rig-spec/v1`, materials, rig, gaze drivers, `verify_face_anatomy()`, `verify_facs_controls()`, catchlight); tongue-out bone routing; thin-lid scatter fix | `visual_asset_engine/modeling/{face_geometry,character_craft}.py`, `rigging_engine/facial.py`, `tests/assets/test_character_craft_{faces,live}.py` | `test_character_craft_{live,faces,performance}` + `tests_characters.test_face_mode_gate` `38/38` OK with `bpy` `5.3.1`; audit all checks passed; buried-eye negative control fails as required; Cycles CPU review render inspected | Baseline suites not run (user instruction). No ears or brows on the analytic head yet |
+| 2026-12-28 | `P08` | Grooming: `groom_geometry.py` (scalp/brow patches, seeded roots, guides, locks, cards) and builders in `character_craft.py` (`groom-spec/v1`, `GN_StudioGroom`, Surface Deform / bone binding, card normal transfer, `verify_groom_binding()`). Order differs from plan: interpolate/clump/frizz run at rest, then deform, so frizz turns with the head; bundled groups' `IsViewport` pinned to render for publication | `visual_asset_engine/modeling/{groom_geometry,character_craft}.py`, `tests/assets/test_character_craft_groom.py` | face + groom + performance + face-mode suites OK with `bpy` `5.3.1`; drift within 2 mm over all poses; unbound-lock negative control fails; node signature accepted; Cycles render inspected | Baseline suites not run (user instruction) |

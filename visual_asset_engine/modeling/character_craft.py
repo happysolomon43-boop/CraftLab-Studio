@@ -1,6 +1,6 @@
-"""Anatomical 3D faces in Blender: meshes, materials, rig and the live anatomy audit.
+"""Anatomical 3D faces and grooming in Blender: meshes, materials, rig and the live audits.
 
-``face_geometry`` does the shape work in NumPy; this module turns those records
+``face_geometry`` and ``groom_geometry`` do the shape work in NumPy; this module turns those records
 into objects, rigs them and measures the result. ``bpy`` is imported inside the
 functions, so specs and geometry stay usable without Blender.
 
@@ -21,6 +21,7 @@ import numpy as np
 
 from studio_core.actor_contract import check_face_record
 from visual_asset_engine.modeling import face_geometry as F
+from visual_asset_engine.modeling import groom_geometry as G
 
 FACE_SCHEMA = 'face-rig-spec/v1'
 BONE_CHANNELS = ('jaw', 'tongue')          # how this rig wants facial.bake() called
@@ -749,3 +750,366 @@ def catchlight_visible(face, camera, light):
         out[side] = all(tree.ray_cast(hit + (end - hit).normalized() * 1e-5, (end - hit).normalized(),
                                       (end - hit).length)[0] is None for end in (Vector(eye), Vector(lamp)))
     return out
+
+
+# ---- grooming ---------------------------------------------------------------------------------
+GROOM_GRAPH = 'GN_StudioGroom'
+ROOTS = 'studio_roots'                     # custom property: root vertex indices of a lock or card
+BINDING_LIMIT_M = 0.002
+BINDING_POSES = {'neutral': {}, 'yaw_+45': {'z': 45}, 'yaw_-45': {'z': -45}, 'pitch_+30': {'x': 30},
+                 'pitch_-30': {'x': -30}}
+
+
+def _link_like(ob):
+    return ob.users_collection[0]
+
+
+def build_scalp(face, region='scalp', *, prefix=''):
+    """The patch of skin a groom grows from: it deforms exactly as the face does and is never rendered."""
+    bpy = _bpy()
+    used, triangles, uvs = G.patch(face.head, region)
+    source = face.head.skin
+    renumber = {old: new for new, old in enumerate(used)}
+    mesh = F.Mesh(f'SCALP_{region}', source.vertices[used], triangles, ['skin'] * len(triangles), uvs=uvs)
+    for group, weights in source.groups.items():
+        mesh.groups[group] = {renumber[i]: w for i, w in weights.items() if i in renumber}
+    mesh.shapes = {name: offsets[used] for name, offsets in source.shapes.items()
+                   if np.abs(offsets[used]).max() > 2e-4}
+    ob = make_object(mesh, face.collection, {'skin': face.skin.data.materials[0]},
+                     name=f'{prefix}SCALP_{region}')
+    ob.parent = face.rig
+    ob.modifiers.new('Armature', 'ARMATURE').object = face.rig
+    for shape in sorted(mesh.shapes):
+        _follow_shape(ob, face.skin, shape)
+    ob.add_rest_position_attribute = True
+    ob.hide_render = True
+    ob['studio_hair_region'] = region
+    bpy.context.view_layer.update()
+    return ob
+
+
+def _patch_arrays(scalp):
+    points = np.array([v.co for v in scalp.data.vertices], float)
+    triangles = [tuple(p.vertices) for p in scalp.data.polygons]
+    uvs = np.zeros((len(points), 2))
+    layer = scalp.data.uv_layers['UVMap'].data
+    for polygon in scalp.data.polygons:
+        for loop in polygon.loop_indices:
+            uvs[scalp.data.loops[loop].vertex_index] = layer[loop].uv
+    return points, triangles, uvs
+
+
+def _essentials(bpy, names):
+    """Blender's bundled hair node groups, made replayable.
+
+    Their viewport-density switch makes preview and render differ, which the
+    publication rules refuse; it is pinned to the render value.
+    """
+    missing = [n for n in names if n not in bpy.data.node_groups]
+    if missing:
+        path = bpy.utils.system_resource('DATAFILES') + '/assets/nodes/procedural_hair_node_assets.blend'
+        with bpy.data.libraries.load(path, link=False) as (source, target):
+            unknown = sorted(set(missing) - set(source.node_groups))
+            _need(not unknown, 'This Blender lacks hair node groups: ' + ', '.join(unknown))
+            target.node_groups = list(missing)
+    for tree in bpy.data.node_groups:
+        for node in [n for n in tree.nodes if n.bl_idname == 'GeometryNodeIsViewport']:
+            fixed = tree.nodes.new('FunctionNodeInputBool')
+            fixed.boolean = False
+            for link in list(node.outputs[0].links):
+                tree.links.new(fixed.outputs[0], link.to_socket)
+            tree.nodes.remove(node)
+    return [bpy.data.node_groups[n] for n in names]
+
+
+def _groom_graph(bpy, spec, name):
+    """Interpolate, clump and frizz at rest, then deform onto the posed scalp.
+
+    Frizz comes from each strand's index and length parameter, never from world
+    position, so it does not crawl as the head turns.
+    """
+    from look_engine import materials as M
+
+    interpolate, clump = _essentials(bpy, ('Interpolate Hair Curves', 'Clump Hair Curves'))
+    tree = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+    tree.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    tree.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    node = tree.nodes.new
+
+    def group(of, **values):
+        made = node('GeometryNodeGroup')
+        made.node_tree = of
+        for key, value in values.items():
+            made.inputs[key.replace('_', ' ')].default_value = value
+        return made
+
+    start, end = node('NodeGroupInput'), node('NodeGroupOutput')
+    spread = group(interpolate, Density=float(spec['density_per_m2']), Seed=spec['seed'])
+    spread.inputs['Viewport Amount'].default_value = 1.0
+    gather = group(clump, Factor=float(spec['clump']), Shape=0.35, Tip_Spread=0.0006,
+                   Guide_Distance=max(0.0015, spec['length_m'] * 0.09))
+    gather.inputs['Existing Guide Map'].default_value = False
+
+    parameter = node('GeometryNodeSplineParameter').outputs['Factor']
+    index = node('GeometryNodeInputIndex').outputs[0]
+    at = node('GeometryNodeFieldOnDomain')                       # the strand's index, read on its points
+    at.domain, at.data_type = 'CURVE', 'INT'
+    tree.links.new(index, at.inputs[0])
+    seed_vector = node('ShaderNodeCombineXYZ')
+    for socket, source, scale in ((0, at.outputs[0], 7.31), (1, parameter, 2.4)):
+        product = node('ShaderNodeMath')
+        product.operation = 'MULTIPLY'
+        tree.links.new(source, product.inputs[0])
+        product.inputs[1].default_value = scale
+        tree.links.new(product.outputs[0], seed_vector.inputs[socket])
+    noise = node('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 1.0
+    tree.links.new(seed_vector.outputs[0], noise.inputs['Vector'])
+    centred = node('ShaderNodeVectorMath')
+    centred.operation = 'SUBTRACT'
+    tree.links.new(noise.outputs['Color'], centred.inputs[0])
+    centred.inputs[1].default_value = (0.5, 0.5, 0.5)
+    ramp = node('ShaderNodeMath')
+    ramp.operation = 'POWER'
+    tree.links.new(parameter, ramp.inputs[0])
+    ramp.inputs[1].default_value = 1.5
+    amount = node('ShaderNodeMath')
+    amount.operation = 'MULTIPLY'
+    tree.links.new(ramp.outputs[0], amount.inputs[0])
+    amount.inputs[1].default_value = spec['frizz_m'] * 2.0
+    offset = node('ShaderNodeVectorMath')
+    offset.operation = 'SCALE'
+    tree.links.new(centred.outputs[0], offset.inputs[0])
+    tree.links.new(amount.outputs[0], offset.inputs['Scale'])
+    frizz = node('GeometryNodeSetPosition')
+    tree.links.new(offset.outputs[0], frizz.inputs['Offset'])
+
+    deform = node('GeometryNodeDeformCurvesOnSurface')
+    radius = node('ShaderNodeMapRange')
+    tree.links.new(parameter, radius.inputs['Value'])
+    radius.inputs['To Min'].default_value = spec['root_radius_m']
+    radius.inputs['To Max'].default_value = spec['tip_radius_m']
+    taper = node('GeometryNodeSetCurveRadius')
+    tree.links.new(radius.outputs[0], taper.inputs['Radius'])
+    strand = node('GeometryNodeStoreNamedAttribute')
+    strand.data_type, strand.domain = 'INT', 'CURVE'
+    strand.inputs['Name'].default_value = 'strand_id'
+    tree.links.new(index, strand.inputs['Value'])
+    shade = node('GeometryNodeSetMaterial')
+    shade.inputs['Material'].default_value = M.build_hair_shader(
+        bpy, name + '_M_hair', spec['melanin'], spec['roughness'], redness=spec['redness'])
+
+    chain = [start, spread, gather, frizz, deform, taper, strand, shade, end]
+    for before, after in zip(chain, chain[1:]):
+        tree.links.new(before.outputs[0], after.inputs[0])
+    return tree
+
+
+def build_curves_groom(scalp_obj, spec=None, seed=None, *, head=None, prefix=''):
+    """Guide curves on ``scalp_obj`` plus the ``GN_StudioGroom`` graph that fills, styles and binds them."""
+    bpy = _bpy()
+    spec = G.validate_groom_spec({**(spec or {}), **({} if seed is None else {'seed': seed})})
+    _need(spec['kind'] == 'curves', 'build_curves_groom builds kind curves')
+    points, triangles, uvs = _patch_arrays(scalp_obj)
+    rng = np.random.default_rng(spec['seed'])
+    roots, owner, bary = G.sample_roots(points, triangles, spec['guide_count'], rng)
+    corners = np.asarray(triangles)[owner]
+    p = head.proportions if head is not None else F.DEFAULT
+    if spec['region'] == 'scalp':
+        normals = (G.vertex_normals(points, triangles)[corners] * bary[:, :, None]).sum(axis=1)
+        strands = G.grow_hair(p, roots, normals, spec, rng)
+    else:
+        front = (F.Surface.from_mesh(head.skin.vertices, head.skin.faces).front_y if head is not None
+                 else F.Surface.analytic(p).front_y)
+        strands = G.grow_brows(p, roots, spec, front, rng)
+
+    name = f'{prefix}{spec["groom_id"]}'
+    data = bpy.data.hair_curves.new(name)
+    data.add_curves([spec['segments']] * len(strands))
+    data.attributes['position'].data.foreach_set('vector', strands.astype(np.float32).ravel())
+    attached = data.attributes.new('surface_uv_coordinate', 'FLOAT2', 'CURVE')
+    attached.data.foreach_set('vector', (uvs[corners] * bary[:, :, None]).sum(axis=1).astype(np.float32).ravel())
+    data.surface, data.surface_uv_map = scalp_obj, 'UVMap'
+    ob = bpy.data.objects.new(name, data)
+    _link_like(scalp_obj).objects.link(ob)
+    ob.parent = scalp_obj.parent
+    modifier = ob.modifiers.new(GROOM_GRAPH, 'NODES')
+    modifier.node_group = _groom_graph(bpy, spec, f'{GROOM_GRAPH}_{name}')
+    ob['studio_groom'] = json.dumps(spec)
+    bpy.context.view_layer.update()
+    _need(len(evaluated_strands(ob)) > spec['guide_count'], 'The groom graph grew no hair')
+    return ob
+
+
+def evaluated_strands(ob, rig=None):
+    """Root positions ``(N, 3)`` of the evaluated curves, in the rig's space."""
+    bpy = _bpy()
+    evaluated = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    data = evaluated.data
+    positions = np.empty(len(data.points) * 3, np.float32)
+    data.attributes['position'].data.foreach_get('vector', positions)
+    offsets = np.empty(len(data.curves), np.int32)
+    data.curves.foreach_get('first_point_index', offsets)
+    matrix = evaluated.matrix_world
+    if rig is not None:
+        matrix = rig.matrix_world.inverted() @ matrix
+    matrix = np.array(matrix)
+    return positions.reshape(-1, 3)[offsets].astype(float) @ matrix[:3, :3].T + matrix[:3, 3]
+
+
+def _bind_to_scalp(bpy, ob, scalp_obj, attach):
+    """``deform`` follows the skin through a Surface Deform binding; a bone name parents rigidly."""
+    rig = scalp_obj.parent
+    ob.parent = rig
+    if attach != 'deform':
+        _need(rig is not None and attach in rig.data.bones, f'No bone named {attach}')
+        before = ob.matrix_world.copy()
+        ob.parent_type, ob.parent_bone = 'BONE', attach
+        bpy.context.view_layer.update()
+        ob.matrix_world = before
+        return
+    modifier = ob.modifiers.new('SurfaceDeform', 'SURFACE_DEFORM')
+    modifier.target, modifier.falloff = scalp_obj, 4.0
+    bpy.context.view_layer.update()
+    with bpy.context.temp_override(object=ob, active_object=ob):
+        bpy.ops.object.surfacedeform_bind(modifier=modifier.name)
+    _need(modifier.is_bound, f'{ob.name} could not bind to {scalp_obj.name}')
+
+
+def _rows(specs, extra):
+    _need(isinstance(specs, (list, tuple)) and specs, 'At least one spec is required')
+    for row in specs:
+        _need(isinstance(row, dict) and {'name', 'points'} <= set(row) and not set(row) - {'name', 'points', 'attach'} - extra,
+              'A lock or card spec needs name and points, plus optional attach and ' + ', '.join(sorted(extra)))
+        _need(np.asarray(row['points'], float).shape == (4, 3) and np.isfinite(np.asarray(row['points'], float)).all(),
+              'points are four finite XYZ Bezier control points')
+    return specs
+
+
+def build_bezier_locks(scalp_obj, lock_specs, *, melanin=0.72, roughness=0.34, prefix=''):
+    """Sculpted locks: ``{'name', 'points', 'width_m'?, 'thickness_m'?, 'attach'?}`` each."""
+    bpy = _bpy()
+    from look_engine import materials as M
+
+    specs = _rows(lock_specs, {'width_m', 'thickness_m'})
+    material = M.build_hair_shader(bpy, prefix + 'M_lock', melanin, roughness)
+    made = []
+    for row in specs:
+        vertices, faces, roots = G.lock_mesh(row['points'], row.get('width_m', 0.012), row.get('thickness_m', 0.004))
+        ob = make_object(F.Mesh(prefix + row['name'], vertices, faces, ['hair'] * len(faces)),
+                         _link_like(scalp_obj), {'hair': material})
+        ob[ROOTS] = roots
+        _bind_to_scalp(bpy, ob, scalp_obj, row.get('attach', 'deform'))
+        made.append(ob)
+    bpy.context.view_layer.update()
+    return made
+
+
+def _card_material(bpy, name, melanin, roughness, seed):
+    from look_engine import materials as M
+
+    alpha = G.card_alpha(seed=seed)
+    height, width = alpha.shape
+    image = bpy.data.images.new(name + '_alpha', width, height, alpha=True, float_buffer=False)
+    image.colorspace_settings.name = 'Non-Color'
+    pixels = np.dstack([alpha, alpha, alpha, np.ones_like(alpha)]).astype(np.float32)
+    image.pixels.foreach_set(pixels.ravel())                     # row 0 is the root, at v = 0
+    image.pack()
+    colour = M.melanin_colour(melanin, 0.3)
+    made = M.build_principled(bpy, name, colour, roughness=roughness)
+    tree = made.node_tree
+    uv = M._node(tree, 'ShaderNodeUVMap', uv_map='UVMap').outputs['UV']
+    mask = M._node(tree, 'ShaderNodeTexImage', {'Vector': uv}, image=image, extension='EXTEND').outputs['Color']
+    tree.links.new(mask, _shader(made).inputs['Alpha'])
+    _set_inputs(made, Anisotropic=0.7)
+    return made
+
+
+def _normal_proxy(bpy, scalp_obj, p, name):
+    """A smooth shell just outside the hair, whose normals the cards borrow so they light as one volume."""
+    vertices, faces = F._skull(p, 48, 32)
+    centre = np.zeros(3)
+    proxy = make_object(F.Mesh(name, centre + np.asarray(vertices) * 1.18, faces, ['skin'] * len(faces)),
+                        _link_like(scalp_obj), {'skin': scalp_obj.data.materials[0]})
+    proxy.parent = scalp_obj.parent
+    proxy.hide_render = True
+    proxy.hide_set(True)
+    return proxy
+
+
+def build_hair_cards(scalp_obj, card_specs, *, melanin=0.72, roughness=0.4, proportions=None, seed=0, prefix=''):
+    """Alpha-masked ribbons: ``{'name', 'points', 'width_m'?, 'attach'?}`` each."""
+    bpy = _bpy()
+    specs = _rows(card_specs, {'width_m'})
+    material = _card_material(bpy, prefix + 'M_card', melanin, roughness, seed)
+    proxy = _normal_proxy(bpy, scalp_obj, _proportions_of(proportions), prefix + 'HAIR_normal_proxy')
+    made = []
+    for row in specs:
+        vertices, faces, uvs, roots = G.card_mesh(row['points'], row.get('width_m', 0.022))
+        ob = make_object(F.Mesh(prefix + row['name'], vertices, faces, ['hair'] * len(faces), uvs=uvs),
+                         _link_like(scalp_obj), {'hair': material})
+        ob[ROOTS] = roots
+        transfer = ob.modifiers.new('ProxyNormals', 'DATA_TRANSFER')
+        transfer.object = proxy
+        transfer.use_loop_data = True
+        transfer.data_types_loops = {'CUSTOM_NORMAL'}
+        transfer.loop_mapping = 'POLYINTERP_NEAREST'
+        transfer.mix_factor = 0.85
+        _bind_to_scalp(bpy, ob, scalp_obj, row.get('attach', 'deform'))
+        made.append(ob)
+    bpy.context.view_layer.update()
+    return made
+
+
+def _roots_of(ob, rig):
+    if ob.type == 'CURVES':
+        return evaluated_strands(ob, rig)
+    _need(ROOTS in ob, f'{ob.name} records no hair roots')
+    return evaluated_points(ob, rig)[list(ob[ROOTS])]
+
+
+def _triangle_frames(points, triangles):
+    a = points[triangles[:, 0]]
+    u = points[triangles[:, 1]] - a
+    v = points[triangles[:, 2]] - a
+    normal = np.cross(u, v)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-15)[:, None]
+    return a, u, v, normal
+
+
+def verify_groom_binding(scalp_obj, groom_obj, rig_obj, *, limit_m=BINDING_LIMIT_M):
+    """Sweep the head and jaw and measure how far each hair root slides from the skin it grew on."""
+    from mathutils import Vector
+
+    face_skin = next(ob for ob in rig_obj.children if META in ob)
+    triangles = np.array([tuple(p.vertices) for p in scalp_obj.data.polygons])
+    set_pose(face_skin, rig_obj)
+    rest = evaluated_points(scalp_obj, rig_obj)
+    tree = _tree(rest, triangles.tolist())
+    roots = _roots_of(groom_obj, rig_obj)
+    owner = np.array([tree.find_nearest(Vector(r.tolist()))[2] for r in roots])
+    a, u, v, normal = (arr[owner] for arr in _triangle_frames(rest, triangles))
+    offset = roots - a
+    basis = np.stack([u, v, normal], axis=2)
+    local = np.linalg.solve(basis, offset[:, :, None])[:, :, 0]       # in each triangle's own frame
+
+    report = FaceAuditReport()
+    poses = {name: ({}, {'DEF_head': angles} if angles else {}) for name, angles in BINDING_POSES.items()}
+    poses['jaw_open_1.0'] = control_pose(face_skin, {'AU27': 1.0})
+    if scalp_obj.get('studio_hair_region', 'scalp') != 'scalp':       # brows also ride the expressions
+        poses['brows_up'] = control_pose(face_skin, {'AU01': 1.0, 'AU02': 1.0})
+        poses['brows_down'] = control_pose(face_skin, {'AU04': 1.0})
+    travelled = 0.0
+    for name, (shapes, bones) in poses.items():
+        set_pose(face_skin, rig_obj, shapes=shapes, bones=bones)
+        a, u, v, normal = (arr[owner] for arr in _triangle_frames(evaluated_points(scalp_obj, rig_obj), triangles))
+        travelled = max(travelled, float(np.linalg.norm(a - _triangle_frames(rest, triangles)[0][owner], axis=1).max()))
+        expected = a + u * local[:, :1] + v * local[:, 1:2] + normal * local[:, 2:]
+        now = _roots_of(groom_obj, rig_obj)
+        _need(len(now) == len(expected), 'The groom changes its strand count between poses')
+        drift = float(np.linalg.norm(now - expected, axis=1).max())
+        report.add(name, f'root_drift_mm.{groom_obj.name}', drift <= limit_m, round(drift * 1000, 3))
+    set_pose(face_skin, rig_obj)
+    # a sweep that never moved the scalp would pass any groom
+    report.add('sweep', 'scalp_moved_mm', travelled > 0.005, round(travelled * 1000, 3))
+    return report
