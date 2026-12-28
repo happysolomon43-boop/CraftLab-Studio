@@ -1,7 +1,7 @@
 """Set check: SET=<name> python bounce/run.py bounce/scenes/settest.py --fps 24 ... -> 6 stills (one per frame)."""
 import os, sys
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera")]
+sys.path[:0] = [os.path.join(B, "core"), os.path.join(os.path.dirname(B), "roblox_adapter", "moves"), os.path.join(B, "camera")]
 import anim, shots as C, crowd  # noqa
 
 def build():

@@ -146,7 +146,6 @@ def _core_code_files() -> list[Path]:
         scan_dirs.extend([
             B / "core",
             B / "camera",
-            B / "moves",
             B / "render",
             B / "tools",
             ROOT / "roblox_adapter",

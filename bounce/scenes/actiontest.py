@@ -1,7 +1,7 @@
 """Action check: SET=dining_room|bedroom|park python bounce/run.py bounce/scenes/actiontest.py --fps 24 --sheet-only"""
 import os, sys
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera"), os.path.join(os.path.dirname(B), "roblox_adapter", "stages")]
+sys.path[:0] = [os.path.join(B, "core"), os.path.join(os.path.dirname(B), "roblox_adapter", "moves"), os.path.join(B, "camera"), os.path.join(os.path.dirname(B), "roblox_adapter", "stages")]
 import anim, shots as C, sit as SI, act as A, use as U, propinfo  # noqa
 
 

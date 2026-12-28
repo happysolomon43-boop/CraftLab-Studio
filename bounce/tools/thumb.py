@@ -28,7 +28,7 @@ def _settings():
 HERE = os.path.dirname(os.path.abspath(__file__))
 B = os.path.dirname(HERE)
 ROOT = os.path.dirname(B)
-sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves")]
+sys.path[:0] = [os.path.join(B, "core"), os.path.join(os.path.dirname(B), "roblox_adapter", "moves")]
 import anim  # noqa: E402
 import act  # noqa: E402
 

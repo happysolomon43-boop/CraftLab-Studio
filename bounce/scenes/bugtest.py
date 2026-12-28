@@ -5,7 +5,7 @@ then each creature style (beetle with cap, ladybug + sash, firefly, cootie swarm
 """
 import os, sys
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(B, "core"), os.path.join(B, "moves"), os.path.join(B, "camera"), os.path.join(B, "tools")]
+sys.path[:0] = [os.path.join(B, "core"), os.path.join(os.path.dirname(B), "roblox_adapter", "moves"), os.path.join(B, "camera"), os.path.join(B, "tools")]
 import anim, shots as C, act as A  # noqa
 import plan_story as P  # noqa
 

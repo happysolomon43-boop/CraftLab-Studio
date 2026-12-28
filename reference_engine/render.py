@@ -64,7 +64,7 @@ def signature(d):
                 if k in rule: files.append(cine_config.asset_path(rule[k]))
     for name in sorted(set(p['cast'].values()) | {a for c in p['characters'].values() for a in c.get('wardrobe',{}).values()}): files.extend(sorted((ROOT/'assets'/'avatars_classic'/name).rglob('*')))
     files.extend(sorted((ROOT/'roblox_adapter'/'stages').rglob('*.py'))); files.extend(sorted((ROOT/'roblox_adapter'/'stages'/'setlib').glob('*.json')))
-    files.extend(sorted(f for root in (B/'core',B/'moves',B/'camera',ROOT/'roblox_adapter'/'render',ROOT/'look_engine',ROOT/'reference_engine',ROOT/'blender') for f in root.glob('*.py')))
+    files.extend(sorted(f for root in (B/'core',ROOT/'roblox_adapter'/'moves',B/'camera',ROOT/'roblox_adapter'/'render',ROOT/'look_engine',ROOT/'reference_engine',ROOT/'blender') for f in root.glob('*.py')))
     files.extend([B/'tools'/'plan_story.py',ROOT/'settings.py',ROOT/'recreate_video.py']); h=hashlib.sha256()
     for f in files:
         if f.is_file(): h.update(str(f.relative_to(ROOT) if f.is_relative_to(ROOT) else f.name).encode()); h.update(digest(f).encode())
