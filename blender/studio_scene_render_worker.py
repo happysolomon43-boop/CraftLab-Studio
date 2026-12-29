@@ -118,6 +118,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
                     continue
                 try:
                     cp.compute_device_type = kind
+                    if hasattr(cp, "refresh_devices"):
+                        cp.refresh_devices()
                     cp.get_devices()
                     if any(d.type == kind for d in cp.devices):
                         for d in cp.devices:
@@ -133,10 +135,17 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
             selected = "CPU"
             scene.cycles.device = "CPU"
         actual_device = selected
+        if selected != "CPU" and hasattr(scene.render, "use_persistent_data"):
+            scene.render.use_persistent_data = True
         scene.cycles.samples = int(job.get("samples", 32))
         denoiser = str(job.get("denoiser", "NONE")).upper()
         scene.cycles.use_denoising = denoiser != "NONE"
         if denoiser in ("OIDN", "OPTIX"):
+            if denoiser == "OPTIX" and os.name == "posix" and not os.path.exists("/usr/share/nvidia/nvoptix.bin"):
+                warnings.append(
+                    "OPTIX denoiser unavailable (/usr/share/nvidia/nvoptix.bin missing); falling back to OPENIMAGEDENOISE."
+                )
+                denoiser = "OIDN"
             has_oidn = True
             if denoiser == "OIDN":
                 try:
@@ -151,6 +160,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
             else:
                 try:
                     scene.cycles.denoiser = "OPENIMAGEDENOISE" if denoiser == "OIDN" else "OPTIX"
+                    if denoiser == "OIDN" and hasattr(scene.cycles, "denoising_use_gpu"):
+                        scene.cycles.denoising_use_gpu = selected != "CPU"
                 except (TypeError, ValueError) as exc:
                     scene.cycles.use_denoising = False
                     warnings.append(f"Cycles denoiser {denoiser} unavailable; denoising disabled: {exc}")

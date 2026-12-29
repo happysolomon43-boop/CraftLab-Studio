@@ -18,9 +18,10 @@ Read [SHOWRUNNER.md](SHOWRUNNER.md) (creative front door, resident laws `K1–K1
 - For multi-step or iterative GPU work, open **one named session** and reuse it instead of running `colab run` repeatedly:
   1. Start GPU: `/home/antigravity/.local/bin/colab-adc new -s gpu --gpu T4`
   2. Install packages (and matching **Blender `5.3.1`** when running Blender jobs) once per session: `/home/antigravity/.local/bin/colab-adc install -s gpu <packages>`
-  3. Run local script directly on the GPU: `/home/antigravity/.local/bin/colab-adc exec -s gpu -f path/to/script.py`
+  3. Run local script directly on the GPU: `/home/antigravity/.local/bin/colab-adc exec -s gpu --timeout 600 -f path/to/script.py`
   4. Download outputs: `/home/antigravity/.local/bin/colab-adc download -s gpu /content/out ./out`
   5. **Always stop the GPU when done (including on error/failure):** `/home/antigravity/.local/bin/colab-adc stop -s gpu`
-- For one-shot scripts that run silently for a long time, pass `--timeout 0` (or a high limit like `--timeout 600`) to `colab-adc run`.
+- **Verified Colab Tesla T4 Blender `5.3.1` Cycles recipe:** configure `prefs.compute_device_type = 'OPTIX'`, `prefs.refresh_devices()`, and `d.use = (d.type == 'OPTIX')` *after* `bpy.ops.wm.read_factory_settings(...)` (which resets Cycles prefs to CPU). Colab images lack `/usr/share/nvidia/nvoptix.bin`, so use `scene.cycles.denoiser = 'OPENIMAGEDENOISE'` with `scene.cycles.denoising_use_gpu = True` and `scene.render.use_persistent_data = True` (never `denoiser = 'OPTIX'`).
+- For long-running silent scripts, pass `--timeout 0` (or a high limit like `--timeout 600` / `900`) to `colab-adc run` and `colab-adc exec`.
 - Do **NOT** run `colab-adc drivemount`, `colab-adc auth`, or interactive `colab-adc repl` in a non-interactive shell (they wait for `/dev/tty` and hang). Use `colab-adc upload` / `download` for artifacts, and never print or commit `$COLAB_ADC_JSON` or `/tmp/colab_adc.json`.
 
