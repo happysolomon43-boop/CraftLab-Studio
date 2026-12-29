@@ -24,6 +24,8 @@ LAYER_ROLES = {1: 'primary_volume', 2: 'advection_trail', 3: 'core_emitter', 4: 
                5: 'optical_distortion', 6: 'interactive_light', 7: 'surface_response', 8: 'persistent_residue',
                9: 'compositing', 10: 'audio_cue'}
 BUILDERS = ('volumetric', 'liquid', 'geonodes', 'optical', 'destruction', 'npr', 'light', 'compositor', 'audio_cue')
+# Layers a shot can only play from a pinned cache.
+SIMULATED_BUILDERS = ('volumetric', 'liquid', 'geonodes', 'destruction')
 # Slots whose inputs default to the baked results of other slots when those are present.
 DEFAULT_INPUTS = {6: (1, 2, 3), 7: (1, 2, 3, 4), 8: (4,), 9: (1, 2, 3, 4, 5, 6), 10: (1, 3, 4, 6)}
 STYLE_PROFILES = ('cinematic_pbr', 'stylized_npr', 'voxel_brick', 'hybrid_2d5')
@@ -576,3 +578,23 @@ def effect_revision(graph: VFXGraph, cache_digests: dict) -> str:
     """Changes when the recipe or any pinned cache changes. ``cache_digests``: node id -> manifest SHA-256."""
     return token({'algorithm': 'studio-vfx/v1', 'graph_sha256': graph.sha256,
                   'caches': {k: v for k, v in sorted(cache_digests.items())}})
+
+
+def uncached_layers(graph: VFXGraph, paths: dict) -> list:
+    """Simulated node ids that have no pinned cache."""
+    return sorted(n['id'] for n in graph.nodes if n['type'] in SIMULATED_BUILDERS and n['id'] not in paths)
+
+
+def effect_record(entry: dict, graph: VFXGraph, cache_digests: dict) -> dict:
+    """One placed effect as the bake reports it and the renderer must reproduce it."""
+    env = graph['envelope']
+    return {'id': graph['brief_id'], 'revision': effect_revision(graph, cache_digests),
+            'graph_sha256': graph.sha256, 'caches': dict(sorted(cache_digests.items())),
+            'capabilities': capabilities(graph), 'start_frame': env['start_frame'], 'end_frame': env['end_frame'],
+            'segment_start_frame': entry['segment_start_frame']}
+
+
+def effects_loaded(baked: list, loaded: list) -> bool:
+    """The renderer built exactly the effects the bake pinned, at the same revisions."""
+    return ([(r['id'], r['revision']) for r in baked] == [(r.get('id'), r.get('revision')) for r in loaded]
+            and all(r.get('nodes') for r in loaded))

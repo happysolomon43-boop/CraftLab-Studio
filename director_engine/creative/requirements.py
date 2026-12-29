@@ -4,6 +4,8 @@ from pathlib import Path
 from reference_engine.common import ROOT, digest, read
 from studio_core.types import fields, ident, text, integer, need, token
 from production_engine import world_library
+from vfx_engine.caches import resolve_scene_effect
+from vfx_engine.recipe import ID_RE as EFFECT_ID
 
 
 def _set_revision(asset):
@@ -80,6 +82,23 @@ def revision(kind, asset):
     raise ValueError('Unsupported feature kind: '+str(kind))
 
 
+def _effect_entries(beat, name):
+    return [e for e in beat.get('physics', {}).get('vfx', []) if e.get('brief', {}).get('id') == name]
+
+
+def _placed_effect(plan, name, fps, rid):
+    """The one recipe and cache set every beat shows for this effect, verified on disk."""
+    rows = [e for beat in plan['beats'] for e in _effect_entries(beat, name)]
+    same = lambda e: (e.get('brief'), e.get('caches', {}), e.get('cadence', 'on-1s'))
+    need(rows and all(same(e) == same(rows[0]) for e in rows), 'missing or inconsistent timed effect instance: ' + rid)
+    from vfx_engine.recipe import scene_effect
+    entry = scene_effect(rows[0])
+    _, caches, record = resolve_scene_effect(ROOT, entry, fps)
+    files = {entry['caches'][node]: cache.sha256 for node, cache in caches.items()}
+    return {'revision': record['revision'], 'files': files, 'capabilities': record['capabilities'],
+            'start_frame': record['start_frame'], 'end_frame': record['end_frame']}
+
+
 def bind(requirements, plan, clock, catalog=None):
     from studio_core.types import parse_fps
     result=[];seen=set();fps=clock['fps'];fps_f=parse_fps(fps).to_float()
@@ -94,13 +113,14 @@ def bind(requirements, plan, clock, catalog=None):
             need(kind!='effect','timed effects require an instance and revision binding')
             continue
         need({'instance','start_frame','end_frame','revision','capabilities'}<=set(r),'incomplete requirement binding: '+rid)
-        instance=ident(r['instance']);a=integer(r['start_frame'],0,clock['total_frames']-1,'requirement start');z=integer(r['end_frame'],a+1,clock['total_frames'],'requirement end')
         if kind=='effect':
-            from physics_engine.raincloud import revision as effect_revision
-            need(asset=='raincloud','unknown timed effect kind')
-            matches=[e['raincloud'] for b in plan['beats'] for e in b.get('physics',{}).get('effects',[]) if e.get('kind')=='raincloud' and e['raincloud']['id']==instance]
-            need(matches and all(x==matches[0] for x in matches),'missing or inconsistent timed effect instance: '+rid)
-            actual={'revision':effect_revision(matches[0]),'files':{},'capabilities':['world_space_effect'] if matches[0]['anchor']['space']=='world' else ['actor_anchored_effect']}
+            need(asset=='vfx','a timed effect binds asset_id "vfx" (a placed vfx-brief/v1), not '+repr(asset))
+            instance=r['instance'];need(isinstance(instance,str) and EFFECT_ID.match(instance),'effect instance is the brief id: '+rid)
+        else:instance=ident(r['instance'])
+        a=integer(r['start_frame'],0,clock['total_frames']-1,'requirement start');z=integer(r['end_frame'],a+1,clock['total_frames'],'requirement end')
+        if kind=='effect':
+            placed=_placed_effect(plan,instance,fps,rid)
+            actual={k:placed[k] for k in ('revision','files','capabilities')}
         else:actual=revision(kind,asset)
         need(r['revision']==actual['revision'],'asset revision mismatch: '+rid)
         caps=r['capabilities'];need(isinstance(caps,list) and all(isinstance(c,str) for c in caps) and set(caps)<=set(actual['capabilities']),'required capability lacks geometry evidence: '+rid)
@@ -126,10 +146,10 @@ def bind(requirements, plan, clock, catalog=None):
                 placement=beat.get('articulated',{}).get(instance)
                 need(instance in beat['place'] and isinstance(placement,dict) and placement.get('asset')==asset and 'starter' not in placement,'incorrect or missing articulated instance: '+rid)
             elif kind=='effect':
-                rows=[e for e in beat.get('physics',{}).get('effects',[]) if e.get('kind')=='raincloud' and e['raincloud']['id']==instance]
-                need(len(rows)==1,'incorrect or missing effect instance: '+rid);e=rows[0]
-                need(e['raincloud']['start_frame']<=lo and e['raincloud']['end_frame']>=hi,'effect does not cover required frame interval: '+rid)
-                placement=e
+                rows=_effect_entries(beat,instance)
+                need(len(rows)==1,'incorrect or missing effect instance: '+rid);placement=rows[0]
+                need(placement.get('segment_start_frame',0)==seg['start_frame'],'effect segment clock differs from the beat: '+rid)
+                need(placed['start_frame']<=lo and placed['end_frame']>=hi,'effect does not cover required frame interval: '+rid)
             else:
                 need(instance==asset and beat['set']==asset,'incorrect or missing set instance: '+rid);placement=beat['set']
             if 'native_collection' in actual['capabilities']:
@@ -182,8 +202,10 @@ def verify_bake(bindings, first, fps, set_name, actors, props, frames, physics_r
                 need(actors.get(name)==asset and all(frames[i]['actors'][name].get('vis') for i in range(a,z)),'required character absent or hidden: '+name)
             elif kind=='set':need(set_name==asset,'required set absent')
             else:
-                matches=[e for e in physics_report.get('rainclouds',[]) if e['id']==name]
-                need(len(matches)==1 and matches[0]['revision']==dep['revision'] and all(matches[0]['states'][i] is not None for i in range(a,z)),'required effect absent from native bake: '+name)
+                matches=[e for e in physics_report.get('vfx',[]) if e['id']==name]
+                need(len(matches)==1 and matches[0]['revision']==dep['revision'] and matches[0]['segment_start_frame']==first
+                     and matches[0]['start_frame']<=span['start_frame'] and matches[0]['end_frame']>=span['end_frame'],
+                     'required effect absent from native bake: '+name)
     return bindings
 
 

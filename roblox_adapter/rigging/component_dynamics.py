@@ -147,7 +147,7 @@ def validate_report(data,report):
             require(row.get('component')==spec['component'] and row.get('method')=='evaluated_attachment_spring_aabb_guard' and row.get('frames')==len(data['frames']),'component dynamics identity or clock mismatch')
             matches=[a for a in doc['accessories'] if str(a['id'])==spec['component']];require(len(matches)==1,'component geometry changed');verts=np.asarray(matches[0]['verts'],float)[:,[0,2,1]]*[1,-1,1]
             matrices=row.get('matrices');boxes=row.get('body_boxes');require(isinstance(matrices,list) and isinstance(boxes,list) and all(isinstance(b,list) and 1<=len(b)<=64 for b in boxes),'missing measured geometry')
-            pin,calc=plan(verts,matrices,boxes,data['frames'],role,data['fps'],spec,[e for e in data['physics']['effects'] if e['kind']=='wind'])
+            pin,calc=plan(verts,matrices,boxes,data['frames'],role,data['fps'],spec,data['physics'].get('wind',[]))
             got=row.get('samples');require(isinstance(got,list) and len(got)==len(calc),'component samples missing')
             for a,b in zip(calc,got):
                 require(a['frame']==b.get('frame') and a['reductions']==b.get('reductions') and all(isinstance(b.get(k),list) and len(b[k])==2 and np.allclose(a[k],b[k],atol=1e-6,rtol=0) for k in ('requested','world','local')) and finite(b.get('max_displacement')) and abs(a['max_displacement']-b['max_displacement'])<=1e-6 and finite(b.get('evaluated_vertex_error')) and 0<=b['evaluated_vertex_error']<=1e-4,'component dynamics residual or evidence mismatch')

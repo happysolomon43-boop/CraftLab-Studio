@@ -8,8 +8,17 @@ from motion_engine.smoke import fixture as motion_fixture
 from cinematic_engine import config
 from .runtime import bind
 
+def effect_brief():
+    """A cache-free effect: drawn strokes from a point and the light they cast, over the 36-frame shot."""
+    return {'schema':'vfx-brief/v1','id':'smoke_burst','driver':'a floor impact throwing streaks and light','style_profile':'stylized_npr',
+            'scale_m':1.0,'seed':29,'time_span':{'start_frame':0,'end_frame':36,'fps_num':30,'fps_den':1},
+            'phases':{'bounds':[3,9,15,24,30,33]},
+            'light_role':{'casts_shadows':True,'peak_kelvin_or_rgb':{'kelvin':4200},'spill_radius_m':8,'exposure_ev':1.0},
+            'layers':{'3':{'builder':'npr','scale_m':1.0,'speed_mps':1.5,'params':{'mode':'burst','origin_m':[2,3,0.4],'radius_m':1.2,'strokes':16,'width_m':0.05,'color':'#fff2c4'}},
+                      '6':{'builder':'light','scale_m':0.3,'params':{'origin_m':[2,3,1.0]}}}}
+
 def fixture():
-    S=motion_fixture();bind(S,{'effects':[{'kind':'rain','count':100,'pos':[0,0,6],'size':[18,16,12],'until':1.2,'wind':[1,0,0]},{'kind':'fog','pos':[0,-2,3],'size':[25,10,6],'density':.015,'until':1.2},{'kind':'lightning','at':.5,'until':.8,'pos':[2,4,10]},{'kind':'wind','wind':[1,0,0],'until':1.2},{'kind':'splash','at':.9,'until':1.2,'pos':[2,3,.1],'count':32}],'secondary':[{'actor':'hero','component':'p2_hair_00_00','until':1.2,'amplitude':.15}],'rigid':[{'prop':'mug','at':.9,'velocity':[2,0,0],'restitution':.2}],'assets':[{'asset':'planter_v1','name':'planter','pos':[5,-1,0],'color':[.32,.19,.12]}]});return S
+    S=motion_fixture();bind(S,{'vfx':[{'brief':effect_brief()}],'wind':[{'wind':[1,0,0],'until':1.2}],'secondary':[{'actor':'hero','component':'p2_hair_00_00','until':1.2,'amplitude':.15}],'rigid':[{'prop':'mug','at':.9,'velocity':[2,0,0],'restitution':.2}],'assets':[{'asset':'planter_v1','name':'planter','pos':[5,-1,0],'color':[.32,.19,.12]}]});return S
 
 def run_smoke(out,cpu=False):
     import settings
@@ -27,5 +36,5 @@ def run_smoke(out,cpu=False):
         with Image.open(f) as im:
             if im.size!=(270,480):raise RuntimeError('Wrong frame dimensions')
             im.verify()
-    report=read(out/'cinematic_render_report.json');assert report['physics']['particle_layers']==2 and report['physics']['volume_layers']==1 and report['physics']['flash_lights']==1 and len(report['physics']['secondary_objects'])==1
-    write(out/'report.json',{'frames':len(files),'rendered':True,'visual_review':'pending','physics':report['physics']});print('Blender frames rendered; inspect particle shapes, fog, hair fit, prop release and character continuity.')
+    report=read(out/'cinematic_render_report.json');assert [e['id'] for e in report['physics']['vfx']]==['smoke_burst'] and len(report['physics']['vfx'][0]['objects'])==2 and len(report['physics']['secondary_objects'])==1
+    write(out/'report.json',{'frames':len(files),'rendered':True,'visual_review':'pending','physics':report['physics']});print('Blender frames rendered; inspect burst strokes, its light, hair fit, prop release and character continuity.')

@@ -27,7 +27,7 @@ import numpy as np
 from studio_core.io import (IntegrityError, SchemaError, canonical_json_bytes, read_json_strict, sha256_file,
                             write_json_atomic)
 from studio_core.types import need, parse_fps
-from vfx_engine.recipe import ID_RE, VFXGraph, canonical
+from vfx_engine.recipe import (ID_RE, SIMULATED_BUILDERS, VFXGraph, canonical, compile_scene_effect, effect_record, uncached_layers)
 
 CACHE_SCHEMA = 'vfx-cache/v1'
 TRACK_SCHEMA = 'scalar-track/v1'
@@ -859,3 +859,18 @@ def load_scene_caches(root, paths: dict, graph: VFXGraph, *, blender_version=Non
         _check(report['node_id'] == node_id, 'INVALID_MANIFEST', f'{relative} is the cache of {report["node_id"]}')
         out[node_id] = CacheManifest.load(path)
     return out
+
+
+def resolve_scene_effect(root, entry: dict, fps, *, blender_version=None):
+    """``(graph, caches, record)`` for a placed effect. Every simulated layer must be pinned and intact."""
+    graph = compile_scene_effect(entry, fps)
+    missing = uncached_layers(graph, entry['caches'])
+    if missing:
+        raise CacheVerificationError('MISSING_FRAME', f'{graph["brief_id"]}: no pinned cache for {", ".join(missing)}; '
+                                                      'bake it first')
+    stray = sorted(set(entry['caches']) - {n['id'] for n in graph.nodes if n['type'] in SIMULATED_BUILDERS})
+    if stray:
+        raise CacheVerificationError('INVALID_MANIFEST', f'{graph["brief_id"]}: no simulated layer is called '
+                                                         f'{", ".join(stray)}')
+    caches = load_scene_caches(root, entry['caches'], graph, blender_version=blender_version)
+    return graph, caches, effect_record(entry, graph, {k: c.sha256 for k, c in caches.items()})

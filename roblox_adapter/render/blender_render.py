@@ -746,8 +746,9 @@ if data.get('requirement_bindings'):
             if SET_NAME!=asset:raise ValueError('Required set failed to instantiate')
             actual=set_dep['revision']
         else:
-            if instance not in CINE_REPORT.get('physics',{}).get('raincloud_instances',[]):raise ValueError('Required effect failed to instantiate')
-            actual=next(e['revision'] for e in data['physics_report']['rainclouds'] if e['id']==instance)
+            built=next((e for e in CINE_REPORT.get('physics',{}).get('vfx',[]) if e['id']==instance and e['nodes']),None)
+            if built is None:raise ValueError('Required effect failed to instantiate')
+            actual=built['revision']
         if actual!=expected:raise ValueError('Loaded required revision changed: '+instance)
         loaded.append({'id':row['id'],'kind':kind,'instance':instance,'asset_id':asset,'revision':actual})
     CINE_REPORT['required_features_loaded']=loaded
@@ -772,6 +773,8 @@ for ob in list(bpy.data.objects) + [cam.data]:
                 if fc.data_path=="hide_render":
                     for kp in fc.keyframe_points:kp.interpolation="CONSTANT"
         continue
+    if ob.get("vfx_node_id"):
+        continue                       # effect builders key their own stepped and held curves
     ad = getattr(ob, "animation_data", None)
     if ad and ad.action:
         try:
@@ -835,7 +838,7 @@ if data.get('mesh_interfaces'):
     CINE_REPORT['native_mesh_interfaces']=render_measurements(bpy,scene,data)
 from fabrication_engine.interaction import renderer as interaction_renderer
 interaction_frames=set(int(x) for x in STILLS.split(',')) if STILLS else set(range(scene.frame_start-1,scene.frame_end))
-interaction_receipts=interaction_renderer(bpy,scene,data,loaded_props,contact_report or {},interaction_frames)
+interaction_receipts=interaction_renderer(bpy,scene,data,loaded_props,CINE_REPORT.get('contact_craft') or {},interaction_frames)
 if interaction_receipts:CINE_REPORT['fabricated_interactions']=interaction_receipts
 from fabrication_engine.mechanisms import render_measurements as mechanism_measurements
 mechanism_receipts=mechanism_measurements(bpy,scene,data,loaded_props,interaction_frames)

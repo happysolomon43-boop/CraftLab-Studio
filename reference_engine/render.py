@@ -45,7 +45,7 @@ def signature(d):
     p=read(d/'reference_plan.json'); files=[d/'reference_plan.json',d/'reference.json',d/'cinematic.json',d/'production_review.json',d/'production_evidence/evidence.json',d/'creative_direction.json',d/'editorial_policy.json']
     files.extend(f for f in (d/'editorial_media').rglob('*') if f.is_file())
     files.extend(sorted((ROOT/'cinematic_engine').glob('*.py'))); files.extend(sorted((ROOT/'character_engine').glob('*.py'))); files.extend(sorted((ROOT/'motion_engine').glob('*.py')))
-    files.extend(sorted((ROOT/'physics_engine').glob('*.py')))
+    files.extend(sorted((ROOT/'physics_engine').glob('*.py'))); files.extend(sorted((ROOT/'vfx_engine').glob('*.py')))
     from physics_engine.assets import get as get_premium_asset, native_props
     PROPS=native_props()
     for beat in p['beats']:
@@ -54,6 +54,9 @@ def signature(d):
                 asset_dir,_=get_premium_asset(prop['prop']);files.extend(sorted(asset_dir.iterdir()))
         for entry in beat.get('physics',{}).get('assets',[]):
             asset_dir, _ = get_premium_asset(entry['asset']); files.extend(sorted(asset_dir.iterdir()))
+        # A manifest pins every frame's digest, so hashing it covers the whole cache.
+        for entry in beat.get('physics',{}).get('vfx',[]):
+            files.extend(ROOT/path for path in entry.get('caches',{}).values())
     for shot in read(d/'reference.json')['shots']:
         files.extend(d/e['path'] for e in shot['evidence'])
     for beat in p['beats']:
@@ -122,9 +125,9 @@ def _render_native(d,quality,jobs=1,resume=False,*,_token=None):
         cfg=cine_config.resolve(baked.get('cinematic')); job=cine_config.plan(cfg,quality,samples,.5)
         require(report.get('profile')==cfg['profile'] and report.get('backend')==job['backend'] and report.get('samples')==job['samples'] and report.get('resolution')==list(map(int,res.split('x'))) and report.get('fps')==fps and report.get('quality')==quality, f'{sd.name}: renderer report does not match requested configuration')
         if baked.get('physics'):
-            from physics_engine.effects import WEATHER,BURSTS,VOLUMES
-            e=baked['physics']['effects'];pr=report.get('physics',{})
-            require(pr.get('effects')==len(e) and pr.get('particle_layers')==sum(x['kind'] in set(WEATHER)|BURSTS|{'raincloud'} for x in e) and pr.get('volume_layers')==sum(x['kind'] in VOLUMES for x in e) and pr.get('flash_lights')==sum(x['kind']=='lightning' for x in e) and len(pr.get('secondary_objects',[]))==len(baked['physics']['secondary']) and pr.get('bake')==baked['physics_report'],f'{sd.name}: physics renderer report missing or mismatched')
+            from vfx_engine.recipe import effects_loaded
+            pr=report.get('physics',{})
+            require(effects_loaded(baked['physics_report']['vfx'],pr.get('vfx',[])) and len(pr.get('secondary_objects',[]))==len(baked['physics']['secondary']) and pr.get('bake')==baked['physics_report'],f'{sd.name}: physics renderer report missing or mismatched')
         from director_engine.creative.requirements import verify_render
         verify_render(baked,report)
         actual=sorted(frames.glob('*.png'),key=lambda f:int(f.stem))

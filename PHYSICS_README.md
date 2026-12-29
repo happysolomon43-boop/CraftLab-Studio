@@ -2,7 +2,7 @@
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 
-The physics engine supports a shared opt-in `physics` block to native script beats and reference shots; it is evaluated at the existing frame clock, after the motion bake, without changing characters' root pose, camera keys, frame count or audio. The existing native weather/effects and set library remain available. No automatic change of scene mood or soundtrack is made. This is a deterministic procedural implementation, not full physical simulation or a complete asset downloader.
+The physics engine supports a shared opt-in `physics` block to native script beats and reference shots; it is evaluated at the existing frame clock, after the motion bake, without changing characters' root pose, camera keys, frame count or audio. Picture effects are `vfx-brief/v1` recipes built by `vfx_engine/`; the existing set library remains available. No automatic change of scene mood or soundtrack is made. This is a deterministic procedural implementation, not full physical simulation or a complete asset downloader.
 
 ## Commands
 
@@ -15,7 +15,7 @@ python physics_studio.py smoke
 python physics_studio.py smoke --cpu
 ```
 
-`inspect` writes the real native `bake.json` and `physics_report.json`; these are deterministic baked tracks, not finished images. The smoke command requires actual Blender (the same configured version as cinematic engine). Use `--cpu` to request Cycles CPU. It renders the integrated 36-frame demonstration including rain, fog, flash, hair, a prop release and an imported mesh. It verifies frame count, dimensions, renderer report, and PNG integrity; visual approval is still required. The smoke fixture is not a recreation of the user's earlier video. The cinematic, character and motion acceptance suites also remain necessary.
+`inspect` writes the real native `bake.json` and `physics_report.json`; these are deterministic baked tracks, not finished images. The smoke command requires actual Blender (the same configured version as cinematic engine). Use `--cpu` to request Cycles CPU. It renders the integrated 36-frame demonstration: a drawn burst and its shadow-casting light, wind on hair, a prop release and an imported mesh. It verifies frame count, dimensions, renderer report, and PNG integrity; visual approval is still required. The smoke fixture is not a recreation of the user's earlier video. The cinematic, character and motion acceptance suites also remain necessary.
 
 ## Authoring
 
@@ -25,11 +25,22 @@ Example:
 
 ```json
 {
-  "effects": [
-    {"kind":"rain","pos":[0,0,7],"size":[22,18,14],"count":160,"seed":29,"wind":[1,0,0],"intensity":0.8},
-    {"kind":"fog","pos":[0,-3,3],"size":[22,10,6],"density":0.02},
-    {"kind":"wind","wind":[1,0,0]}
+  "vfx": [
+    {"brief": {
+      "schema": "vfx-brief/v1", "id": "floor_burst",
+      "driver": "a floor impact throwing streaks and light", "style_profile": "stylized_npr",
+      "scale_m": 1.0, "seed": 29,
+      "time_span": {"start_frame": 0, "end_frame": 36, "fps_num": 30, "fps_den": 1},
+      "phases": {"bounds": [3, 9, 15, 24, 30, 33]},
+      "light_role": {"casts_shadows": true, "peak_kelvin_or_rgb": {"kelvin": 4200}, "spill_radius_m": 8, "exposure_ev": 1.0},
+      "layers": {
+        "3": {"builder": "npr", "scale_m": 1.0, "speed_mps": 1.5,
+              "params": {"mode": "burst", "origin_m": [2, 3, 0.4], "radius_m": 1.2, "strokes": 16}},
+        "6": {"builder": "light", "scale_m": 0.3, "params": {"origin_m": [2, 3, 1.0]}}
+      }
+    }}
   ],
+  "wind": [{"wind": [1, 0, 0]}],
   "secondary": [
     {"actor":"hero","component":"p2_hair_00_00","amplitude":0.18,"stiffness":70,"damping":12,"anchor":0.25}
   ],
@@ -38,17 +49,22 @@ Example:
 }
 ```
 
-Use actual placed role and accessory IDs from `assets/avatars_classic/<avatar>/avatar.json`. Use an existing uniquely named native `lib` prop for a rigid track. The example needs a beat longer than 0.6 s and is not a complete story. `examples/physics/shelter_set_recipe.json` is an original reusable kennel corridor already published as `shelter_corridor_v1` in the native set library. Build other modular sets with the original `recreate_video.py set` interface and the existing declarative set builder. The included planter is a simple original solid geometry example, not a detailed commercial model. Use the existing cinematic engine materials for wet surfaces, glass, water, metals, fabrics and lighting; author them intentionally instead of globally wetting every object during rain. Reference mode must never add new sounds unless the user requests a different audio mode.
+Use actual placed role and accessory IDs from `assets/avatars_classic/<avatar>/avatar.json`. Use an existing uniquely named native `lib` prop for a rigid track. The example needs a beat longer than 0.6 s and is not a complete story. `examples/physics/shelter_set_recipe.json` is an original reusable kennel corridor already published as `shelter_corridor_v1` in the native set library. Build other modular sets with the original `recreate_video.py set` interface and the existing declarative set builder. The included planter is a simple original solid geometry example, not a detailed commercial model. Use the existing cinematic engine materials for wet surfaces, glass, water, metals, fabrics and lighting; author them on the affected objects only. Reference mode must never add new sounds unless the user requests a different audio mode.
 
-## 1. Environmental effects
+## 1. Picture effects and wind
 
-- `rain`, `snow`, `dust`, `leaves`: bounded, seeded moving stylized particles. `pos` is the region center; `size` is its full extents. Rain falls in a controlled region with a wind-dependent slant. Particle centers wrap at the region bounds. They do not detect roofs, characters or terrain. Keep rain outside buildings unless intended.
-- `sparks`, `splash`, `debris`: single seeded bursts from `pos` with gravity and a floor cutoff. Choose short durations (typically less than 1 s) and a reviewed origin. `fire` is a looping stylized glowing-particle emission with a bounded particle lifespan; it is not combustion simulation.
-- `fog`, `mist`, `smoke`: bounded Blender noise volumes with animated noise phase and density. Not a fluid solver; no fluid collision or smoke advection. Use sparse densities in interior shots and inspect in both EEVEE and Cycles.
-- `lightning`: timed point-light flash with a short two-pulse envelope. No geometric lightning bolt, thunder or generated soundtrack.
-- `wind`: timed X/Y force for secondary tracks; at least one secondary track must exist. Per-layer `wind` controls particles separately. No global fluid/wind field.
+`physics.vfx` is a list of at most 16 placed effects, each `{brief, caches, segment_start_frame, cadence}`. The former `physics.effects` list of named weather and burst presets is refused with a message naming the replacement.
 
-Controls: `seed` unsigned 32-bit, `count` 1–512 per particle layer (2048 total), `intensity` 0–1, `fade_in`/`fade_out` in seconds, `scale` particle size multiplier, `speed` multiplier for weather or initial burst speed, `floor` cutoff for bursts, `color` linear RGB 0–1, `density` for volumes, `energy` for flashes, `wind` XYZ (horizontal components used), `pos` and `size`. Fields not relevant to a selected effect have no effect. The layer count is limited to 64. Seed and time make sampling independent of evaluation order. Particle geometry is built as a single fixed-topology mesh per layer, updated by the existing frame handler. Motion blur of individual particles between integer frames is not certified. Inspect particle and volume quality in actual renders.
+- `brief` is a `vfx-brief/v1` recipe: a freeform physical `driver`, a six-phase envelope and up to ten layers, each naming a builder (`volumetric`, `liquid`, `geonodes`, `optical`, `destruction`, `npr`, `light`, `compositor`, `audio_cue`). There are no element presets. See [docs/vfx.md](docs/vfx.md).
+- `time_span` is on the film clock. `segment_start_frame` is the film frame where this shot segment starts, so an effect keeps its phase across a cut. Every shot that shows one effect uses the same brief and caches.
+- `caches` maps a simulated layer id such as `layer_1_volumetric` to a pinned `vfx-cache/v1` manifest, relative to the studio root. Volume, liquid, particle and destruction layers cannot render without one; a missing, altered or stale cache stops the bake and the render.
+- `cadence` is `on-1s`, `on-2s` or `on-3s`.
+- Lengths named `*_m` are renderer scene units.
+- An emitter anchor may name a cast role, which then follows that actor.
+
+This render path has its own compositor, so a brief with compositing layers is refused here instead of being flattened.
+
+`physics.wind` moves secondary tracks only and needs at least one: `{wind: [x, y, z], at, until, fade_in, fade_out, intensity}`. Forces that move simulated matter belong in the brief's `forces`.
 
 ## 2. Dynamic hair and garment secondary motion
 
@@ -58,7 +74,7 @@ Controls: `stiffness` 1–400, `damping` .1–80, `amplitude` 0–1.5 studs per 
 
 ## 3. Prop physics
 
-The `rigid` array accepts one record per named native library prop. It simulates translation only with deterministic substeps, an explicit support plane, gravity, floor bounce and friction. Optional `bounds:[minX,minY,maxX,maxY]` constrain the prop origin; inset these limits by the reviewed footprint to account for mesh width. `floor` is the desired origin height at contact (use the authored base/pivot of the prop). The engine does not infer support surfaces from render geometry. It preserves the authored orientation. The prop can begin from an upright motion engine hand-release or a path that has ended at the release time. Hand-oriented quaternion release, contacts/gaze depending on the prop after release, conflicting authored paths and overlapping attachments are rejected. Use a separate authored target path if the actor must follow the prop after release. Review origin/scale/yaw/initial velocity explicitly. The simulation does not implement multi-body collisions, tumbling, angular impulses, object breakage, or automatic impact effects; author separate debris/splash effects for desired impacts. It does not automatically transfer from one shot to the next. This is not Blender Bullet rigid-body simulation.
+The `rigid` array accepts one record per named native library prop. It simulates translation only with deterministic substeps, an explicit support plane, gravity, floor bounce and friction. Optional `bounds:[minX,minY,maxX,maxY]` constrain the prop origin; inset these limits by the reviewed footprint to account for mesh width. `floor` is the desired origin height at contact (use the authored base/pivot of the prop). The engine does not infer support surfaces from render geometry. It preserves the authored orientation. The prop can begin from an upright motion engine hand-release or a path that has ended at the release time. Hand-oriented quaternion release, contacts/gaze depending on the prop after release, conflicting authored paths and overlapping attachments are rejected. Use a separate authored target path if the actor must follow the prop after release. Review origin/scale/yaw/initial velocity explicitly. The simulation does not implement multi-body collisions, tumbling, angular impulses, object breakage, or automatic impact effects; author a `destruction` or particle layer for a desired impact. It does not automatically transfer from one shot to the next. This is not Blender Bullet rigid-body simulation.
 
 ## 4. Reusable licensed mesh library
 
@@ -72,7 +88,7 @@ The URL is an example: supply the real source, licence, and author. Use legally 
 
 ## 5. Acceptance and constraints
 
-Run cinematic, character, motion and physics smoke commands in a Blender-enabled environment; inspect actual rendered frames and compare against reference or script requirements. Check rain bounds, particle visibility, volume density, lightning exposure, free-strand motion, hair/cloth collisions, prop pivots and impacts, imported textures, floor clearance and camera composition. Review all reference shots and preserve authorized source audio. Re-render after changes. The renderer reports the physics layer counts and bake diagnostics; reference orchestration checks this report and includes registered model files in its preview signature. Native `make_video.py check` bakes physics for staging diagnostics too. Caching is limited to reproducible authored bakes and persisted library assets, not a native Blender simulation cache manager. Use `ACCEPTANCE.md` for local rendering and review requirements.
+Run cinematic, character, motion and physics smoke commands in a Blender-enabled environment; inspect actual rendered frames and compare against reference or script requirements. Check effect onset, particle visibility, volume density, light exposure, free-strand motion, hair/cloth collisions, prop pivots and impacts, imported textures, floor clearance and camera composition. Review all reference shots and preserve authorized source audio. Re-render after changes. The renderer reports each effect it built with its revision; reference orchestration checks that report against the bake and includes registered model files and pinned cache manifests in its preview signature. Native `make_video.py check` bakes physics for staging diagnostics too. Caching is limited to reproducible authored bakes and persisted library assets, not a native Blender simulation cache manager. Use `ACCEPTANCE.md` for local rendering and review requirements.
 
 ## Multi-object collision proxies
 
@@ -81,10 +97,6 @@ The optional `physics.collisions` group compiles deterministic translation-only 
 ## Generated simulation sequences
 
 For tetrahedral soft bodies, convex polyhedral contact and controlled prepartitioned block breakup, use the generated mesh-cache workflow documented in [Advanced authoring](ADVANCED_AUTHORING.md#generated-volumetric-and-convex-simulation-meshes). These independent bounded solvers complement rather than replace native sphere/prop, secondary-motion and cloth tracks. A bounded particle liquid solver and energy-triggered rectangular block breakup use the same mesh-cache format; see [Liquid simulation, impact breakup and cache placement](ADVANCED_AUTHORING.md#liquid-simulation-impact-breakup-and-cache-placement). General concave collision, calibrated fluid dynamics and stress-driven crack propagation remain outside their scope.
-
-## Anchored timed effects
-
-`cinematic-atelier/v2` creative scores no longer accept `timed_effects` (use `vfx_briefs`, pending P10). The notes below describe the retained adapter: `timed_effects` raincloud instances with a stable ID, canonical frame interval, actor or world anchor, offset and seed. The physics adapter derives scene-local seconds from the global clock and evaluates a deterministic particle phase across cuts. See the [score contract](director_engine/creative/model_contract.md) for fields. Inspect onset, target position, visibility, motion and cleanup in actual camera coverage; numerical continuity is not picture acceptance. For an authored environment example see `examples/authoring/beta_street.json`; use the ordinary world publisher and route checks.
 
 ## Metric clock and binary caches
 

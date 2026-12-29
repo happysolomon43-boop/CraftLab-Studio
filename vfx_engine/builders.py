@@ -2338,8 +2338,8 @@ def compositor_nodes(graph) -> list:
             if n['type'] == 'compositor' or (n['type'] == 'optical' and n['params'].get('mode') == 'shimmer')]
 
 
-def _light_track(bpy, graph, node, params, caches):
-    """The first baked input's energy curve; without one, the phase envelope at a fixed point."""
+def _light_track(bpy, graph, node, params, caches, frame_offset=0):
+    """The first baked input's energy curve; without one, the phase envelope at ``origin_m`` or on the emitter."""
     frames = range(node['start_frame'], node['end_frame'])
     for source in node['inputs']:
         if source in caches:
@@ -2353,9 +2353,23 @@ def _light_track(bpy, graph, node, params, caches):
         need(emitter is not None, f'{node["id"]}: give the light origin_m, an emitter anchor or a baked input')
         target = bpy.data.objects.get(emitter['object_id'])
         need(target is not None, f'{node["id"]}: emitter object {emitter["object_id"]!r} is not in the scene')
-        bpy.context.view_layer.update()
-        where = tuple(target.matrix_world.translation)
+        return _following_track(bpy, graph.envelope, frames, target, params['scale_m'], frame_offset)
     return envelope_track(graph.envelope, frames.start, frames.stop, where, params['scale_m'])
+
+
+def _following_track(bpy, envelope, frames, target, radius_m, frame_offset):
+    """The phase envelope carried by a moving object, sampled on the scene's own frames."""
+    scene = bpy.context.scene
+    before, samples = scene.frame_current, []
+    try:
+        for n in frames:
+            scene.frame_set(n + frame_offset)
+            samples.append({'frame': n, 'peak_radiance': float(envelope.intensity(n)),
+                            'centroid_world_m': list(target.matrix_world.translation),
+                            'eff_radius_m': float(radius_m)})
+    finally:
+        scene.frame_set(before)
+    return K.ScalarTrack(tuple(samples), 'envelope')
 
 
 def _build_node(bpy, graph, node, caches, frame_offset, style_profile):
@@ -2378,7 +2392,7 @@ def _build_node(bpy, graph, node, caches, frame_offset, style_profile):
     if kind == 'light':
         params = read_params(node, LIGHT_PARAMS)
         need(graph['light_role'] is not None, f'{node["id"]}: a light layer needs light_role')
-        track = _light_track(bpy, graph, node, params, caches)
+        track = _light_track(bpy, graph, node, params, caches, frame_offset)
         return [build_interactive_lights(bpy, graph['light_role'], track, node=node, kind=params['light'].upper(),
                                          reference_power_w=params['reference_power_w'], frame_offset=frame_offset)]
     return []                                  # audio cues are mixed, compositor layers are installed once

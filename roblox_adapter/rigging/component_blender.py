@@ -32,7 +32,7 @@ def install(bpy,scene,meshes,components,data,role,specs):
     results=[]
     for s in specs:
         n=s['component'];ob=mapping[n];verts=np.asarray(canonical[n]['verts'],float)[:,[0,2,1]]*[1,-1,1];actual=np.asarray([tuple(v.co) for v in ob.data.vertices],float);require(verts.shape==actual.shape and np.allclose(verts,actual,atol=1e-6,rtol=0) and ob.data.shape_keys is None,'component topology or vertex data differs, or shape keys already owned')
-        pin,rows=plan(verts,matrices[n],boxes,data['frames'],role,data['fps'],s,[e for e in data['physics']['effects'] if e['kind']=='wind'])
+        pin,rows=plan(verts,matrices[n],boxes,data['frames'],role,data['fps'],s,data['physics'].get('wind',[]))
         key_secondary(ob,{'anchor':s['anchor'],'weights':pin,'samples':[r['local'] for r in rows]})
         for i,r in enumerate(rows):
             scene.frame_set(i+1);bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get();e=ob.evaluated_get(dg);me=e.to_mesh()

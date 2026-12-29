@@ -1,19 +1,7 @@
 """Blender-side adapters. Import only in Blender. No dependency on system Python modules."""
 import math
-from . import effects,secondary,assets
-from reference_engine.common import read
-
-COLORS={'rain':(.36,.57,.79),'snow':(.91,.95,1.),'dust':(.58,.44,.29),'leaves':(.45,.19,.055),'mist':(.66,.75,.8),'sparks':(1.,.34,.035),'splash':(.31,.65,.87),'debris':(.35,.27,.19),'fire':(1.,.16,.018)}
-FACES=((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7))
-CORNERS=((-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1))
-
-def particle_vertices(samples,count):
-    # Fixed topology; unused particles collapse to degenerate geometry. Deterministic on random-access frame.
-    out=[]
-    for (x,y,z),(a,b,c),theta in samples:
-        sn,cs=math.sin(theta),math.cos(theta)
-        for u,v,w in CORNERS:out.extend((x+u*a*cs+w*c*sn,y+v*b,z-u*a*sn+w*c*cs))
-    out.extend([0.]*(24*(count-len(samples))));return out
+from . import secondary,assets
+from reference_engine.common import ROOT,read
 
 def premium_prop(p,fps=24):
     import sys,bpy
@@ -103,16 +91,6 @@ def modeled_prop(p,d,m,fps):
         for ob in set(bpy.data.objects)-before:bpy.data.objects.remove(ob,do_unlink=True)
         raise
 
-def particle_material(bpy,e):
-    color=e['color'] or COLORS[e['kind']];m=bpy.data.materials.new('environment_'+e['kind']);m.use_nodes=True;bs=m.node_tree.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(*color,1);bs.inputs['Roughness'].default_value=.35 if e['kind'] in ('rain','splash') else .75
-    if e['kind'] in ('fire','sparks'):
-        bs.inputs['Emission Color'].default_value=(*color,1);bs.inputs['Emission Strength'].default_value=3.
-    return m
-
-def volume(bpy,scene,e):
-    # Bounded static noise volume, animated density. Not fluid/smoke simulation.
-    me=bpy.data.meshes.new('environment_volume');me.from_pydata(CORNERS,[],FACES);me.update();ob=bpy.data.objects.new('environment_'+e['kind'],me);scene.collection.objects.link(ob);ob.location=e['pos'];ob.scale=[v/2 for v in e['size']];m=bpy.data.materials.new('environment_'+e['kind']);m.use_nodes=True;nt=m.node_tree;nt.nodes.clear();o=nt.nodes.new('ShaderNodeOutputMaterial');v=nt.nodes.new('ShaderNodeVolumePrincipled');v.inputs['Color'].default_value=(*(e['color'] or ((.72,.78,.84) if e['kind'] in ('fog','mist') else (.27,.26,.25))),1);noise=nt.nodes.new('ShaderNodeTexNoise');noise.noise_dimensions='4D';noise.inputs['Scale'].default_value=3.;mul=nt.nodes.new('ShaderNodeMath');mul.operation='MULTIPLY';nt.links.new(noise.outputs['Fac'],mul.inputs[0]);nt.links.new(mul.outputs[0],v.inputs['Density']);nt.links.new(v.outputs['Volume'],o.inputs['Volume']);me.materials.append(m);return ob,mul.inputs[1],noise.inputs['W']
-
 def key_secondary(ob,s):
     verts=[tuple(v.co) for v in ob.data.vertices];
     if len(verts)!=len(s['weights']):raise ValueError('Secondary mesh vertex count changed during import')
@@ -131,26 +109,32 @@ def key_secondary(ob,s):
     for fc in curves:
         for k in fc.keyframe_points:k.interpolation='LINEAR'
 
+def _anchor_to_actor(bpy,rigs,graph):
+    """An emitter named after a cast role follows that actor's rig."""
+    name=(graph['anchors'].get('emitter') or {}).get('object_id')
+    if name in rigs and bpy.data.objects.get(name) is None:
+        anchor=bpy.data.objects.new(name,None);bpy.context.scene.collection.objects.link(anchor);anchor.parent=rigs[name]['root']
+
+
+def install_effects(bpy,rigs,data,entries):
+    """Build each pinned effect onto the shot's frames; returns the record the render report carries."""
+    from vfx_engine.builders import build_graph
+    from vfx_engine.caches import resolve_scene_effect
+    rows=[]
+    for entry in entries:
+        graph,caches,record=resolve_scene_effect(ROOT,entry,data['fps'],blender_version=bpy.app.version_string)
+        _anchor_to_actor(bpy,rigs,graph)
+        # Scene frame 1 is the segment's first film frame. This render path owns its own compositor.
+        built=build_graph(bpy,graph,caches,frame_offset=1-record['segment_start_frame'],composite=False)
+        rows.append({**record,'nodes':[n['id'] for n in built['nodes']],
+                     'objects':sorted({name for n in built['nodes'] for name in n['objects']})})
+    return rows
+
+
 def install(bpy,scene,rigs,data,report):
-    cfg=data.get('physics');layers=[];volumes=[];flashes=[];shape_tracks=[];cloth_tracks=[];clouds=[]
+    cfg=data.get('physics');shape_tracks=[];cloth_tracks=[]
     if not cfg:return lambda frame:None
-    for e in cfg['effects']:
-        if e['kind']=='raincloud':
-            spec=e['raincloud'];name=spec['id'];cloud=[]
-            mat=bpy.data.materials.new(name+'_cloud');mat.diffuse_color=(.32,.36,.43,1);mat.use_nodes=True;mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.32,.36,.43,1)
-            # Rounded lobes, independently allocated for every stable effect instance.
-            for i,(x,y,z,r) in enumerate(((-.55,0,0,.75),(.45,0,0,.8),(0,0,.35,.85),(0,.4,-.05,.65),(0,-.4,-.05,.65))):
-                bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=1.)
-                ob=bpy.context.object;ob.name=f'{name}_cloud_{i}';ob['studio_effect_instance']=name;ob.data.materials.append(mat)
-                for poly in ob.data.polygons:poly.use_smooth=True
-                cloud.append((ob,(x,y,z),r))
-            me=bpy.data.meshes.new(name+'_rain');count=spec['count'];me.from_pydata([(0,0,0)]*(8*count),[],[tuple(i*8+k for k in f) for i in range(count) for f in FACES]);me.update();ob=bpy.data.objects.new(name+'_rain',me);scene.collection.objects.link(ob);me.materials.append(particle_material(bpy,{'kind':'rain','color':None}));ob['studio_effect_instance']=name;clouds.append((cloud,ob,e,effects.seeds(e)));continue
-        if e['kind'] in effects.VOLUMES:
-            ob,sock,clock=volume(bpy,scene,e);volumes.append((ob,sock,clock,e));continue
-        if e['kind']=='lightning':
-            light=bpy.data.lights.new('environment_lightning','POINT');ob=bpy.data.objects.new('environment_lightning',light);scene.collection.objects.link(ob);ob.location=e['pos'];light.color=e['color'] or (.66,.78,1.);light.shadow_soft_size=1.;flashes.append((light,e));continue
-        if e['kind']=='wind':continue
-        me=bpy.data.meshes.new('environment_'+e['kind']);count=e['count'];me.from_pydata([(0,0,0)]*(8*count),[],[tuple(i*8+k for k in f) for i in range(count) for f in FACES]);me.update();ob=bpy.data.objects.new('environment_'+e['kind'],me);scene.collection.objects.link(ob);me.materials.append(particle_material(bpy,e));layers.append((ob,e,effects.seeds(e)))
+    built=install_effects(bpy,rigs,data,cfg.get('vfx',[]))
     # Shape keys interpolate between baked signed displacements. 1 stud unit deltas, no cumulative geometry edits.
     for s in cfg['secondary']:
         ob=rigs[s['actor']]['components'][s['component']];key_secondary(ob,s);shape_tracks.append(ob.name)
@@ -160,26 +144,9 @@ def install(bpy,scene,rigs,data,report):
     from .mesh_cache import install as install_mesh_cache
     update_mesh_cache=install_mesh_cache(bpy,scene,cfg.get("mesh_caches",[]))
     scene.render.use_lock_interface=True
-    report['physics']={'effects':len(cfg['effects']),'particle_layers':len(layers)+len(clouds),'raincloud_instances':[e['raincloud']['id'] for _,_,e,_ in clouds],'volume_layers':len(volumes),'flash_lights':len(flashes),'secondary_objects':shape_tracks,'cloth_objects':[o.name for o,_ in cloth_tracks],'mesh_cache_objects':[c['name'] for c in cfg.get('mesh_caches',[])],'bake':data['physics_report']}
+    report['physics']={'vfx':built,'secondary_objects':shape_tracks,'cloth_objects':[o.name for o,_ in cloth_tracks],'mesh_cache_objects':[c['name'] for c in cfg.get('mesh_caches',[])],'bake':data['physics_report']}
     def update(frame):
         update_mesh_cache(frame)
         for ob,vertices in cloth_tracks:
             v=vertices[max(0,min(len(vertices)-1,frame-1))];ob.data.vertices.foreach_set('co',[x for p in v for x in p]);ob.data.update()
-        t=(frame-1)/data['fps']
-        from .raincloud import cloud_state,rain_samples
-        for cloud,ob,e,r in clouds:
-            idx=max(0,min(len(data['frames'])-1,frame-1));spec=e['raincloud'];anchor=spec['anchor'];base=data['frames'][idx]['actors'][anchor['actor']]['loc'] if anchor['space']=='actor' else None
-            state=cloud_state(e,idx,base)
-            for lobe,offset,radius in cloud:
-                lobe.hide_render=state is None
-                if state:
-                    scale=state['scale'];lobe.location=[p+q*scale for p,q in zip(state['position'],offset)];lobe.scale=(radius*scale,radius*scale,radius*scale*.65)
-            samples=rain_samples(e,idx,base,r);ob.hide_render=not samples
-            if samples:ob.data.vertices.foreach_set('co',particle_vertices(samples,spec['count']));ob.data.update()
-        for ob,e,r in layers:
-            samples=effects.sample(e,t,r);ob.hide_render=not samples
-            if samples:ob.data.vertices.foreach_set('co',particle_vertices(samples,e['count']));ob.data.update()
-        for ob,sock,clock,e in volumes:
-            w=effects.envelope(e,t);ob.hide_render=w<=0;sock.default_value=w*e['density'];clock.default_value=(t-e['at'])*.16*e['speed']
-        for light,e in flashes:light.energy=e['energy']*effects.flash(e,t)
     return update

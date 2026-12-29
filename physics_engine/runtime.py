@@ -2,7 +2,9 @@
 from studio_core import extensions
 import copy,math
 from reference_engine.common import ROOT,read
-from . import effects,secondary,rigid,assets,collisions
+from vfx_engine.caches import resolve_scene_effect
+from vfx_engine.recipe import scene_effect
+from . import secondary,rigid,assets,collisions
 from .metric import STANDARD_GRAVITY
 
 def need(ok,msg):
@@ -13,26 +15,24 @@ def fields(r,allowed,required=()):need(isinstance(r,dict) and set(r)<=set(allowe
 def window(r,d):
     a,b=r.get('at',0.),r.get('until',d);need(number(a,0,d) and number(b,0,d+1e-8) and a<b,'invalid scene-local time interval');return a,b
 
+KEYS=('vfx','wind','secondary','rigid','assets','collisions','cloth','rotating','mesh_caches')
+MAX_EFFECTS=16
+
 def validate(raw,d):
-    fields(raw,'effects secondary rigid assets collisions cloth rotating mesh_caches');out={k:[] for k in ('effects','secondary','rigid','assets','collisions','cloth','rotating','mesh_caches')}
+    need(not (isinstance(raw,dict) and 'effects' in raw),'physics.effects was removed: describe picture effects as physics.vfx entries (vfx-brief/v1) and air movement as physics.wind')
+    fields(raw,' '.join(KEYS));out={k:[] for k in KEYS}
     for k in raw:need(isinstance(raw[k],list) and len(raw[k])<=64,k+' must be a bounded list')
-    budget=0
-    for i,r in enumerate(raw.get('effects',[])):
-        if isinstance(r,dict) and r.get('kind')=='raincloud':
-            from .raincloud import definition
-            fields(r,'kind at until raincloud segment_start_frame fps',('kind','at','until','raincloud','segment_start_frame','fps'))
-            fps=r['fps'];start=r['segment_start_frame'];need(type(fps) is int and fps in (24,30) and type(start) is int and start>=0,'invalid effect clock')
-            spec=definition(r['raincloud'],fps*3600);a,b=window(r,d)
-            need(abs(a*fps-round(a*fps))<1e-7 and abs(b*fps-round(b*fps))<1e-7,'effect frames must be integral')
-            need(round(a*fps)+start==max(spec['start_frame'],start) and round(b*fps)+start==min(spec['end_frame'],start+round(d*fps)),'effect slice differs from canonical window')
-            need(not any(x.get('raincloud',{}).get('id')==spec['id'] for x in out['effects']),'duplicate effect instance')
-            budget+=spec['count'];out['effects'].append({**r,'raincloud':spec,'seed':spec['seed'],'count':spec['count']});continue
-        fields(r,'kind at until pos size wind seed count intensity scale speed floor color fade_in fade_out density energy',('kind',));kind=r['kind'];need(kind in effects.KINDS,'unknown effect '+str(kind));a,b=window(r,d);span=b-a
-        e=dict(kind=kind,at=a,until=b,pos=r.get('pos',[0,0,5]),size=r.get('size',[16,16,10]),wind=r.get('wind',[0,0,0]),seed=r.get('seed',i),count=r.get('count',96),intensity=r.get('intensity',1.),scale=r.get('scale',1.),speed=r.get('speed',1. if kind in effects.WEATHER else 3.),floor=r.get('floor',0.),color=r.get('color'),fade_in=r.get('fade_in',0.),fade_out=r.get('fade_out',0.),density=r.get('density',.035),energy=r.get('energy',3000.))
-        need(vec(e['pos']) and vec(e['size'],a=.05,b=200) and vec(e['wind'],a=-30,b=30),'invalid effect position, bounds or wind');need(type(e['seed']) is int and 0<=e['seed']<=2**32-1 and type(e['count']) is int and 1<=e['count']<=512,'invalid particle seed/count');need(number(e['intensity'],0,1) and number(e['scale'],.01,10) and number(e['speed'],.01,30) and number(e['floor'],-1000,1000),'invalid effect intensity/scale/speed/floor');need(number(e['fade_in'],0,span) and number(e['fade_out'],0,span) and e['fade_in']+e['fade_out']<=span+1e-8,'invalid weather fade');need(number(e['density'],0,2) and number(e['energy'],0,100000),'invalid density/flash energy');need(e['color'] is None or vec(e['color'],a=0,b=1),'color must be linear RGB 0..1')
-        budget+=e['count'] if kind in set(effects.WEATHER)|effects.BURSTS else 0;out['effects'].append(e)
-    need(budget<=2048,'total particle budget exceeds 2048')
-    need(not any(e['kind']=='wind' for e in out['effects']) or bool(raw.get('secondary')), 'wind requires secondary tracks; use per-layer wind for particles')
+    need(len(raw.get('vfx',[]))<=MAX_EFFECTS,f'at most {MAX_EFFECTS} effects in one beat')
+    for r in raw.get('vfx',[]):
+        entry=scene_effect(r);name=entry['brief']['id']
+        need(all(x['brief']['id']!=name for x in out['vfx']),'duplicate effect instance '+name);out['vfx'].append(entry)
+    for r in raw.get('wind',[]):
+        fields(r,'at until wind fade_in fade_out intensity',('wind',));a,b=window(r,d);span=b-a
+        w=dict(at=a,until=b,wind=r['wind'],fade_in=r.get('fade_in',0.),fade_out=r.get('fade_out',0.),intensity=r.get('intensity',1.))
+        need(vec(w['wind'],a=-30,b=30),'wind is [x, y, z] within 30');need(number(w['intensity'],0,1),'wind intensity is 0..1')
+        need(number(w['fade_in'],0,span) and number(w['fade_out'],0,span) and w['fade_in']+w['fade_out']<=span+1e-8,'invalid wind fade')
+        out['wind'].append(w)
+    need(not out['wind'] or bool(raw.get('secondary')),'wind moves secondary tracks only; add a track or remove the wind')
     seen=set()
     for r in raw.get('secondary',[]):
         fields(r,'actor component at until stiffness damping amplitude response wind anchor fade_in fade_out',('actor','component'));a,b=window(r,d);key=(r['actor'],r['component']);need(all(isinstance(x,str) and x for x in key) and key not in seen,'duplicate/invalid secondary component');seen.add(key)
@@ -83,15 +83,12 @@ def bind(scene,raw):
     scene.props.extend(new);scene.physics_data=cfg
 
 def bake(scene,frames,props,fps):
-    cfg=scene.physics_data;props=copy.deepcopy(props);report={'effects':len(cfg['effects']),'secondary':[],'rigid':[],'assets':[],'issues':[],'passed':True};out={'effects':copy.deepcopy(cfg['effects']),'secondary':[],'assets':copy.deepcopy(cfg['assets'])};actors={a.name:a for a in scene.actors};names={p.get('name') for p in props if p.get('name')}
-    for e in out['effects']:
-        if e['kind']=='raincloud':
-            from .raincloud import cloud_state,revision
-            spec=e['raincloud'];anchor=spec['anchor'];need(e['fps']==fps,'raincloud FPS mismatch')
-            if anchor['space']=='actor':need(anchor['actor'] in actors,'raincloud anchor is not a scene actor')
-            states=[cloud_state(e,i,frames[i]['actors'][anchor['actor']]['loc'] if anchor['space']=='actor' else None) for i in range(len(frames))]
-            report.setdefault('rainclouds',[]).append({'id':spec['id'],'revision':revision(spec),'seed':spec['seed'],'states':states})
-        need(any(e['at']<=i/fps<e['until'] for i in range(len(frames))),'effect has no rendered frame')
+    cfg=scene.physics_data;props=copy.deepcopy(props);report={'vfx':[],'secondary':[],'rigid':[],'assets':[],'issues':[],'passed':True};out={'vfx':copy.deepcopy(cfg['vfx']),'wind':copy.deepcopy(cfg['wind']),'secondary':[],'assets':copy.deepcopy(cfg['assets'])};actors={a.name:a for a in scene.actors};names={p.get('name') for p in props if p.get('name')}
+    for entry in out['vfx']:
+        _,_,record=resolve_scene_effect(ROOT,entry,fps);first=record['segment_start_frame']
+        need(record['start_frame']<first+len(frames) and record['end_frame']>first,'effect has no rendered frame: '+record['id'])
+        report['vfx'].append(record)
+    for w in out['wind']:need(any(w['at']<=i/fps<w['until'] for i in range(len(frames))),'wind has no rendered frame')
     for a in out['assets']:
         _,m=assets.get(a['asset']);report['assets'].append({'asset':a['asset'],'name':a['name'],'files':m['files']})
     for s in cfg['secondary']:
@@ -100,7 +97,7 @@ def bake(scene,frames,props,fps):
             validate_tracks(scene,actors[s['actor']],scene.articulated[s['actor']])
             need(any(s['at']<=i/fps<s['until'] for i in range(len(frames))),'secondary track has no rendered frame')
             out.setdefault('atelier_secondary',[]).append(copy.deepcopy(s));report.setdefault('pending_evaluated_secondary',[]).append({'actor':s['actor'],'component':s['component']});continue
-        need(s['actor'] in actors,'unknown secondary actor '+s['actor']);av=actors[s['actor']].avatar;f=ROOT/'assets'/'avatars_classic'/av/'avatar.json';need(f.is_file(),'secondary requires classic avatar geometry');data=read(f);matches=[x for x in data['accessories'] if str(x['id'])==s['component']];need(len(matches)==1,'unknown/ambiguous accessory ID '+s['component']);g=matches[0];need(g.get('category') in ('hair','clothing'),'secondary only supports managed hair/clothing components');part=g['part'];samples=secondary.spring_track(frames,s['actor'],part,fps,s,[e for e in cfg['effects'] if e['kind']=='wind'])
+        need(s['actor'] in actors,'unknown secondary actor '+s['actor']);av=actors[s['actor']].avatar;f=ROOT/'assets'/'avatars_classic'/av/'avatar.json';need(f.is_file(),'secondary requires classic avatar geometry');data=read(f);matches=[x for x in data['accessories'] if str(x['id'])==s['component']];need(len(matches)==1,'unknown/ambiguous accessory ID '+s['component']);g=matches[0];need(g.get('category') in ('hair','clothing'),'secondary only supports managed hair/clothing components');part=g['part'];samples=secondary.spring_track(frames,s['actor'],part,fps,s,cfg['wind'])
         # All shape keys use the same pinned-weight field. Guard only newly introduced parent-part AABB penetrations.
         import numpy as np
         conv=lambda vs:np.asarray(vs,dtype=float)[:,[0,2,1]]*[1,-1,1]

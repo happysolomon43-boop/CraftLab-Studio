@@ -3,7 +3,8 @@
 import argparse,json,sys
 from pathlib import Path
 from reference_engine.common import ROOT,read,write
-from physics_engine import assets,effects
+from physics_engine import assets
+from vfx_engine.recipe import BUILDERS,FIELD_SHAPES
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='cmd',required=True)
@@ -11,7 +12,7 @@ def main():
     q=s.add_parser('inspect');q.add_argument('clip');q.add_argument('--mode',choices=['script','reference'],required=True);q.add_argument('--beat',type=int,default=0);q.add_argument('--fps',type=int,default=30);q.add_argument('--out',required=True)
     q=s.add_parser('smoke');q.add_argument('--out',default='verification/physics_render');q.add_argument('--cpu',action='store_true')
     a=p.parse_args()
-    if a.cmd=='list':print(json.dumps({'effects':sorted(effects.KINDS),'assets':[assets.get(d.name)[1] for d in sorted(assets.LIB.iterdir()) if d.is_dir() and not d.name.startswith('.')] if assets.LIB.exists() else []},indent=2))
+    if a.cmd=='list':print(json.dumps({'vfx_builders':list(BUILDERS),'force_field_shapes':list(FIELD_SHAPES),'assets':[assets.get(d.name)[1] for d in sorted(assets.LIB.iterdir()) if d.is_dir() and not d.name.startswith('.')] if assets.LIB.exists() else []},indent=2))
     elif a.cmd=='register':print(json.dumps(assets.register(a.obj,a.name,a.license,a.source,a.author,a.category,a.scale,a.texture),indent=2))
     elif a.cmd=='inspect':
         from reference_engine.runtime import require_story_backend,load_clip

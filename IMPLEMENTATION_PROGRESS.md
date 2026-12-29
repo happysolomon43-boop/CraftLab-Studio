@@ -4,8 +4,8 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.4` part 1 — `vfx_engine/compositor.py` (live `bpy` `5.3.1`, Cycles + EEVEE)
-- **Next Active:** `P10.4` part 2 — `raincloud`/legacy effect retirement
+- **Last Completed:** `P10.4` part 2a — physics, requirement and render paths moved onto `vfx_engine/`
+- **Next Active:** `P10.4` part 2b — retire `fracture.py`, adapter `build_effects`, atelier stubs, `Beta-Blox` notice
 - **Active Sub-Step:** `P10.4` retirement
 - **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
 - **Last Updated (UTC):** 2026-12-29
@@ -58,6 +58,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.3` part 4: `build_destruction_fx` (seeded Voronoi cells cut by the Exact solver, interior material, breakable Bullet bonds sized by shared area, emitter anchors, pinned `.abc` playback with face sets and UVs, `rest_anchors` for `state-delta/v1` debris and scuffs) | `vfx_engine/{builders,caches}.py`, `tests/rig_motion_fx/test_vfx_builders.py` | live `bpy` `5.3.1`: `Destruction` `5/5`; `test_vfx_{builders,caches,recipe}` + `test_layer_dag` `63/63` | Cells are convex-hull bodies; a destruction bake must keep the substep count its bonds were built for |
 | 2026-12-29 | `P10` | `P10.3` part 5: `build_npr_fx` (Shader-to-RGB cel bands on material copies, velocity-aligned smear shape keys, Grease Pencil v3 bursts, all held on the style cadence); `claim()` now also refuses to override the same slots twice | `vfx_engine/builders.py`, `tests/rig_motion_fx/test_vfx_builders.py` | live `bpy` `5.3.1`: `NonPhotoreal` `4/4` with EEVEE renders; `test_vfx_{builders,caches,recipe}` + `test_layer_dag` `67/67` | Cel bands need EEVEE (Cycles has no Shader to RGB) |
 | 2026-12-29 | `P10` | `P10.4` part 1: `compositor.py` — `enable_aov_passes` (7 passes Cycles, 6 EEVEE), multilayer EXR `masters/exr/<shot_id>_####.exr`, linear pre-AgX stages (haze, refraction with capped dispersion, 2D/3D depth merge, Cryptomatte light wrap, selective bloom), each tagged `vfx_layer_id` behind a bypass switch. Fixed shimmer shells writing their offset twice (front and back face); CDL chain shared through `look_color.append_cdl` | `vfx_engine/{compositor,builders}.py`, `look_engine/color.py`, `tests/rig_motion_fx/test_vfx_compositor.py` | live `bpy` `5.3.1`: `test_vfx_compositor` `14/14`; `test_vfx_{builders,caches,recipe}` + `test_layer_dag` `67/67`; `test_look_color*` `14/14`; `check_single_owner` `0` | No Blender 4.x `scene.node_tree` fallback (repo requires 5.x; fails closed) |
+| 2026-12-29 | `P10` | `P10.4` part 2a: `physics.effects` replaced by placed `physics.vfx` entries plus `physics.wind`; runtime, Blender backend, required-feature binding and both render verifications use `vfx-brief/v1` revisions and pinned caches; `effects.py` and `raincloud.py` deleted with their tests. Fixed an unrelated `P09` crash in the adapter renderer (`contact_report` undefined), which stopped every adapter render | `physics_engine/{runtime,blender_backend,smoke}.py`, `vfx_engine/{recipe,caches,builders}.py`, `director_engine/creative/requirements.py`, `reference_engine/render.py`, `roblox_adapter/{render,rigging}/*`, `physics_studio.py`, `PHYSICS_README.md`, `tests/rig_motion_fx/test_{physics,vfx_placement}.py` | live `bpy` `5.3.1`: `test_vfx_*` + `test_physics` + `test_layer_dag` `117/117`; physics smoke scene rendered end to end through the adapter renderer (`36/36` frames, burst and light inspected) | Baseline suites not run (owner request) |
 
 ---
 
