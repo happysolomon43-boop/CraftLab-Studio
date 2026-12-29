@@ -133,12 +133,38 @@ class CliAndEditionsTests(unittest.TestCase):
         )
         self.assertIn("--archive", proc.stdout)
         missing = subprocess.run(
-            [*CLI, "verify", "regression", "--json"],
+            [*CLI, "verify", "regression", "--archive", "/nonexistent/archive.tar.gz", "--json"],
             cwd=ROOT,
             capture_output=True,
             text=True,
         )
         self.assertEqual(missing.returncode, 2, msg=missing.stdout + missing.stderr)
+
+    def test_release_parity_and_cache_exclusion(self) -> None:
+        self.assertEqual(editions.classify_path("assets/cache/ref_library/a.mp4"), "private_excluded")
+        self.assertEqual(editions.classify_path("assets/cache/house_refs/a.json"), "private_excluded")
+        self.assertEqual(editions.classify_path("assets/cache/house_anchors/b.json"), "private_excluded")
+        self.assertEqual(editions.classify_path("assets/cache/reinforcement_ledger.jsonl"), "private_excluded")
+        self.assertEqual(editions.classify_path("vendor/forma/x.py"), "private_excluded")
+        self.assertEqual(editions.classify_path("vendor/rea-video/docs/a.md"), "private_excluded")
+
+        with tempfile.TemporaryDirectory() as td:
+            lat = Path(td) / "latest"
+            rrs = Path(td) / "rrs"
+            for root in (lat, rrs):
+                (root / "LICENSES").mkdir(parents=True)
+                (root / "LICENSES" / "SculptGL-MIT.txt").write_text("MIT\n", encoding="utf-8")
+                (root / "LICENSES" / "creative.md").write_text("CC\n", encoding="utf-8")
+                (root / "core.py").write_text("x = 1\n", encoding="utf-8")
+            (lat / "assets" / "sfx").mkdir(parents=True)
+            (lat / "assets" / "sfx" / "bodyfall_1.wav").write_bytes(b"wav")
+            rep = editions.verify_release_parity(lat, rrs)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["latest_only"], ["assets/sfx/bodyfall_1.wav"])
+
+            (rrs / "core.py").write_text("x = 2\n", encoding="utf-8")
+            with self.assertRaises(GateFailureError):
+                editions.verify_release_parity(lat, rrs)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,9 @@ P01_CORE_MODULES = (
     "production_engine/runtime/progressive_previs.py",
     "production_engine/runtime/sequence_runner.py",
     "production_engine/verify/audit.py",
+    "production_engine/verify/metrics.py",
+    "production_engine/verify/smart_verify.py",
+    "production_engine/verify/refinement_loop.py",
 )
 
 

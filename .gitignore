@@ -32,3 +32,6 @@ wheelhouse/
 
 # Baked effect caches (heavy, rebuilt by `production_studio.py physics bake`)
 vfx_caches/
+
+# Temporary edition parity staging output
+dist/

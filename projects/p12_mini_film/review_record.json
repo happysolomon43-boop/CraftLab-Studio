@@ -1,0 +1,111 @@
+{
+  "schema": "studio-review-record/v1",
+  "playable_sha256": "871eac503a051c74632dc0bfea54fd4c5519581dd8ffa78d6405e1a1b827d9e7",
+  "builder_id": "p12_builder",
+  "reviewer_id": "showrunner_reviewer",
+  "timestamp_iso": "2026-12-29T15:09:30Z",
+  "audio_listened": false,
+  "video_watched_continuous": false,
+  "inspection_note": "Inspected 5 key PNG frames (0001, 0019, 0072, 0073, 0144), cut_boundary_sh010_sh020.jpg, FFmpeg decode/video_report, visual_flags, and ebur128/verify_decoded_pcm telemetry. Headless environment cannot perform continuous real-time playback or audible listening; scored honestly as revise with concrete visual defects logged.",
+  "axis_scores": {
+    "Q1": {
+      "score": 2,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0019 (00:00:00:18)", "frame_0073 (00:00:03:00)"],
+      "note": "Lamp turns on and cuts to 3/4 notebook angle, but warm pool is too weak vs twilight fill and clasp/pen crop out in SH020."
+    },
+    "Q2": {
+      "score": 3,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0072 (00:00:02:23)", "frame_0073 (00:00:03:00)"],
+      "note": "Readable establishing wide SH010 and closer 3/4 SH020, though SH020 crops off brass clasp and pen."
+    },
+    "Q3": {
+      "score": 2,
+      "citations": ["frame_0019 (00:00:00:18)", "frame_0072 (00:00:02:23)", "frame_0144 (00:00:05:23)"],
+      "note": "AgX contrast and brass highlights are clean, but cool blue TwilightRim (26 W) overwhelms LampKeySpot (26-34 W), keeping paper cool grey-blue."
+    },
+    "Q4": {
+      "score": 1,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0073 (00:00:03:00)", "frame_0144 (00:00:05:23)"],
+      "note": "Ruled ink lines are 3D raised black rods on flat beveled paper slabs; brass clasp sits detached beside right cover edge."
+    },
+    "Q5": {
+      "score": 3,
+      "citations": ["frame_0019 (00:00:00:18)", "frame_0072 (00:00:02:23)"],
+      "note": "Procedural walnut grain, aged brass metalness, and green shade sheen read well; cream paper lacks surface texture/printed ink."
+    },
+    "Q6": {
+      "score": 1,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0019 (00:00:00:18)", "frame_0073 (00:00:03:00)"],
+      "note": "Dust motes are subdivisions=1 emissive polygonal icospheres visible even before the lamp clicks on (frame 0001), reading like glowing confetti."
+    },
+    "Q7": {
+      "score": 3,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0072 (00:00:02:23)", "frame_0073 (00:00:03:00)", "frame_0144 (00:00:05:23)"],
+      "note": "Subtle camera dolly and dust drift progress cleanly across both shots; visual_flags_count=0."
+    },
+    "Q8": {
+      "score": 3,
+      "citations": ["cut_boundary_sh010_sh020.jpg (00:00:02:23 / 00:00:03:00)"],
+      "note": "Lamp lit_warm state and prop placement hold across the SH010->SH020 cut; sheet header renders Delta as tofu box glyphs."
+    },
+    "Q9": {
+      "score": 2,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0072 (00:00:02:23)"],
+      "note": "Walnut desk has depth, but StudyWall between stiles is near-black and bare."
+    },
+    "Q10": {
+      "score": 3,
+      "citations": ["assembly_report.json (frames=144, 1280x720, 24 fps, decode_ok=true)", "frame_0072 (00:00:02:23)"],
+      "note": "Clean OPTIX + GPU OIDN Cycles render (342.6s for 144 frames) and BT.709 H.264 encode with zero visual flags."
+    },
+    "Q11": {
+      "score": 3,
+      "citations": ["assembly_report.json (measured_lufs=-14.2, true_peak_dbtp=-1.0, pcm_drift_samples=0)"],
+      "note": "Two-pass linear loudnorm and 0-sample PCM clock verified numerically; audible listening not performed in headless environment."
+    },
+    "Q12": {
+      "score": 2,
+      "citations": ["frame_0001 (00:00:00:00)", "frame_0073 (00:00:03:00)"],
+      "note": "Prop-only shot with consistent silhouettes across the cut; detached clasp and flat slab pages weaken physical craft believability."
+    }
+  },
+  "reference_citations": [],
+  "defects": [
+    {
+      "id": "MINI_01_DUST_PRELIT_POLY",
+      "severity": "major",
+      "domain": "VFX Timing / Cache / Comp",
+      "citations": ["frame_0001", "frame_0073"],
+      "description": "Dust motes emit constantly before LampKeySpot turns on and resolve as hexagonal low-poly spheres; switch to shadowed/light-attenuated fine particles or volumetric scatter gated by lamp energy."
+    },
+    {
+      "id": "MINI_02_INK_SLAB_RODS",
+      "severity": "major",
+      "domain": "UV / Drawing / Deform",
+      "citations": ["frame_0073", "frame_0144"],
+      "description": "Notebook ruled lines use raised 3D cubes instead of a UV-mapped paper texture/rich_text canvas on curved open pages."
+    },
+    {
+      "id": "MINI_03_WARM_KEY_UNDERPOWERED",
+      "severity": "major",
+      "domain": "OCIO / Material / Light",
+      "citations": ["frame_0019", "frame_0072", "frame_0144"],
+      "description": "TwilightRim (26 W) overpowers LampKeySpot (26-34 W), leaving cream pages cool blue-grey instead of a warm golden pool."
+    },
+    {
+      "id": "MINI_04_CUT_SHEET_TOFU_GLYPH",
+      "severity": "minor",
+      "domain": "UV / Drawing / Deform",
+      "citations": ["cut_boundary_sh010_sh020.jpg"],
+      "description": "PIL default font in still_preflight.render_cut_boundary_sheet renders the Delta symbol as a tofu box glyph (EV / axis deg)."
+    },
+    {
+      "id": "MINI_05_SH020_PROP_CROP_AND_WALL_DEPTH",
+      "severity": "minor",
+      "domain": "Camera / FOV",
+      "citations": ["frame_0001", "frame_0073"],
+      "description": "Brass clasp sits detached beside cover edge, SH020 crops off clasp and pen, and back paneled wall is near-black without architectural depth."
+    }
+  ],
+  "verdict": "revise"
+}

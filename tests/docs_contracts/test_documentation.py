@@ -51,7 +51,7 @@ def active_docs():
     for p in sorted(ROOT.rglob("*.md")):
         rel = p.relative_to(ROOT)
         parts = rel.parts
-        if parts[0] in ("vendor", "assets", "LICENSES", ".git") or set(parts) & {"licenses", "provenance", "viewer"}:
+        if parts[0] in ("vendor", "assets", "LICENSES", ".git", "dist") or set(parts) & {"licenses", "provenance", "viewer"}:
             continue
         if p.name == "THIRD_PARTY_NOTICES.md" or p.name in EXCLUDED_PLANNING_DOCS:
             continue

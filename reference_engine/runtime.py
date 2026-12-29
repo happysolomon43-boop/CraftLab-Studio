@@ -84,7 +84,7 @@ def require_story_backend() -> Any:
     adapter = get_story_adapter()
     if adapter is None:
         raise RuntimeError(
-            "No story backend adapter is registered. Enable an adapter via STUDIO_ADAPTERS=roblox_adapter."
+            "No story backend adapter is registered. Enable an adapter via STUDIO_ADAPTERS='roblox_adapter'"
         )
     return adapter.story_module()
 

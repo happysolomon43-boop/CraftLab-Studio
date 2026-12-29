@@ -61,3 +61,13 @@ Thresholds: **recognizable** mean `>= 2.5` (none `< 2`) · **close** (default) m
 - Inspect external `.zip` packs safely before extraction: check archive path traversal, reject scripts, verify image formats, and hash selected members. Never auto-extract whole archives.
 - Keep `private_starter` and restricted external downloads strictly outside `RRS` editions and git history.
 - Before downloading any external candidate, obtain explicit authorization and enforce a positive byte budget; never bind a remote file ID directly into a production shot.
+
+## 7. Dual-Channel Reference Intake & Anchor Packs (`reference-guidance/v1`)
+
+Studio strictly isolates two optional reference channels routed by `production_engine/verify/smart_verify.py:guide_reference_usage()`:
+
+- **Channel A — Animation Reference Library (`assets/cache/ref_library/`, gitignored):** Curated clips teaching target medium look, shading, linework, and cadence (`<category>__<action>__<medium>__<cadence>.mp4` or `index.json`).
+- **Channel B — 5-Video Craft & Execution Anchor Pack (`studio-anchor-pack/v1`, slots `ANCHOR_01..05`):** Pre-sliced `3–10 s` craft anchors from any visual modality (`live_action`, `animation_2d`, `animation_3d`, `game_machinima`, `motion_graphics`, `stop_motion_miniature`, `documentary_collage`, `creature_object_abstract`, `mixed`) covering all 6 craft departments (`world_staging`, `vfx_atmosphere`, `acting_motion`, `camera_edit`, `audio_cadence`, `look_mood`).
+- **Optional if absent, mandatory if present:** Missing/empty channels record `"absent"` without failing. Active channels must be consulted and cited in `review_record.json` (`ERR_AVAILABLE_REF_IGNORED` if omitted).
+- **Elevate, never downgrade — zero identity theft:** Every Channel B slice carries explicit `upgrade_directives[]` instructing Studio to refine and elevate parent craft rather than dragging target medium polish down to raw source limits. `allow_face_likeness_from_parent` and `allow_voice_conditioning_on_parent` remain locked `False`, blocking face/likeness, voice timbre cloning, dialogue wording, exact set copies, and brand marks.
+

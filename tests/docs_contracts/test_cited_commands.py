@@ -16,8 +16,15 @@ KNOWN_MISSING = {'apply-grade', 'blender-app', 'blender-source', 'evidence', 'in
 
 
 def manuals():
-    listed = subprocess.run(['git', 'ls-files', '*.md'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [ROOT / p for p in listed.splitlines() if Path(p).name not in PLANNING and not p.startswith('vendor/')]
+    if (ROOT / '.git').exists():
+        listed = subprocess.run(['git', 'ls-files', '*.md'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        return [ROOT / p for p in listed.splitlines() if Path(p).name not in PLANNING and not p.startswith('vendor/')]
+    skip = {'.git', 'dist', 'vendor', 'wheelhouse', '__pycache__', '.quarantine'}
+    return [
+        p
+        for p in sorted(ROOT.rglob('*.md'))
+        if p.name not in PLANNING and not any(part in skip for part in p.relative_to(ROOT).parts)
+    ]
 
 
 @lru_cache(maxsize=None)

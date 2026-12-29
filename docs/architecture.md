@@ -30,7 +30,7 @@ Lower layers must never import higher layers:
 
 ## 3. Canonical Data & World Conventions
 
-- **World coordinates:** Right-handed Cartesian, `1.0 unit = 1.0 m`, `+Z` up, default object front `-Y` (camera rests looking `+Y`). Platform units (e.g., Roblox studs at `0.28 m`) convert strictly at adapter boundaries.
+- **World coordinates:** Right-handed Cartesian, `1.0 unit = 1.0 m`, `+Z` up, default object front `-Y` (camera rests looking `+Y`). Platform brick-grid units (e.g., `0.28 m` per unit) convert strictly at adapter boundaries.
 - **Timebase:** 0-based half-open integer frame intervals `[start, end)` (`frame_count = end - start`), exact rational FPS strings (`"24000/1001"`, `"24/1"`, `"30/1"`), and `48 kHz` audio sample rate.
   - Sample arithmetic: `24000/1001` = `2,002 samples/frame` (`192 fr = 8.008 s = 384,384 samples`); `24/1` = `2,000 samples/frame` (`192 fr = 8.000 s = 384,000 samples`); `30/1` = `1,600 samples/frame`; `1 s = 48,000 samples`.
 - **Three-tier asset lineage:** `native_master` (immutable full-detail editable `.blend`) -> `production_native` (shot scene linking masters + `StateDelta`, avoiding duplicated heavy meshes) -> `export/LOD` (disposable derivatives).

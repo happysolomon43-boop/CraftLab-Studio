@@ -1,0 +1,31 @@
+{
+  "backend": "OPTIX",
+  "blender_version": "5.3.1",
+  "samples": 32,
+  "frames": 144,
+  "fps": "24/1",
+  "resolution": [
+    1280,
+    720
+  ],
+  "state_delta_out_sh010": {
+    "schema": "state-delta/v1",
+    "source_shot_id": "sh010",
+    "end_frame": 71,
+    "fps_rational": "24/1",
+    "prop_states": [
+      {
+        "id": "desk_lamp",
+        "state_tag": "lit_warm",
+        "damaged_frac": 0.0
+      }
+    ],
+    "lights": [
+      {
+        "id": "LampKeySpot",
+        "state": "on",
+        "level": 1.0
+      }
+    ]
+  }
+}

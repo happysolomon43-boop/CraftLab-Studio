@@ -11,7 +11,7 @@ Pair this technical guide with [SHOWRUNNER.md](SHOWRUNNER.md) for creative craft
 | `studio_core/{io,types,model_client}.py` | **L0** — Stdlib-only strict JSON, atomic FS, SHA-256, `safe_file`, `RationalFPS`, `EpistemicTag`, egress-gated HTTP client. Zero `*_engine` or third-party imports. |
 | `production_engine/` | **L2** — `time_contracts.py` (0-based `[start, end)`), `asset_registry.py` (CAS under `assets/registry/`), `project_state.py` (`project-snapshot/v1`), `workflow.py` (4 gates + `flock`, audio-optional), `cache.py` (stat-keyed `<50 ms`), `workspace.py`, `inventory.py` (`ADAPTER_REGISTRY` + `discover_adapters()`), `editions.py` (3-bucket classifier + leak scanner). |
 | `production_engine/runtime/` | **L2–L3** — `resource_broker.py` (cgroup v2/v1 + meminfo 75/85/70% lease broker + `os.killpg` + `.quarantine/`), `scene_compiler.py` (`scene-revision/v1`), `native_scene_blender.py`, `progressive_previs.py` (EEVEE Next proxy animatic). |
-| `production_engine/verify/` | **L2** — `audit.py` (media stream verification), `still_preflight.py` (representative stills via `run_managed()`). |
+| `production_engine/verify/` | **L2** — `audit.py` (media stream verification), `still_preflight.py` (representative stills & cut-boundary sheets via `run_managed()`), `metrics.py` (objective diagnostic metrics), `smart_verify.py` (stage×tier matrix, Dual-Channel Reference Guidance, critique packet denylist, review gate), `refinement_loop.py` (8-domain root-cause classifier, TRF solver, 2-strike rollback, Two-Speed Reinforcement). |
 | `reference_engine/` | **L4** — Reference intake, tracking (`tracking.py`), adapter-neutral `ScenePlan` (`runtime.py`), render helpers, thin façade `common.py`. |
 | `director_engine/` | **L5** — Creative score contracts (`creative/model_contract.md`), semantic/editorial modules. |
 | `visual_asset_engine/`, `fabrication_engine/` | **L6** — Asset construction, surface/graphic fabrication, photography, sculpting, turnaround, modeling smoke. |
@@ -22,7 +22,7 @@ Pair this technical guide with [SHOWRUNNER.md](SHOWRUNNER.md) for creative craft
 | `roblox_adapter/` | Optional domain adapter (disabled by default; enabled via `STUDIO_ADAPTERS=roblox_adapter`). Isolates `rbx/`, `blender/{props,rbx_import}.py`, `tools/`, `avatars/`, `avatars_classic/`, `build_avatar.py`, and `new_character.py`. |
 | `.skills/` | Canonical single skill directory (10 skills). `.agent/skills.json`, `.agents/skills.json`, `.claude/skills.json` are non-symlink JSON adapters referencing `../.skills`. |
 | `docs/` | 12 specialist craft & engineering manuals routed from `SHOWRUNNER.md`. |
-| `tests/` | 6 consolidated unittest suites (`core`, `assets`, `worlds_look`, `rig_motion_fx`, `editorial_audio`, `docs_contracts`) + `regression_runner.py`. (Adapter parity suites live in `roblox_adapter/tests/`.) |
+| `tests/`, `tests_slices/` | 6 consolidated unittest suites (`core`, `assets`, `worlds_look`, `rig_motion_fx`, `editorial_audio`, `docs_contracts`), `regression_runner.py`, plus 6 unseen vertical slices and 8 negative controls in `tests_slices/`. (Adapter parity suites live in `roblox_adapter/tests/`.) |
 | `LICENSES/` | Immutable third-party license/attribution notices (`SculptGL-MIT.txt`, `creative.md`, `Beta-Blox-MIT.md`). |
 
 ## 2. Unified 12-Verb CLI (`production_studio.py`)
@@ -44,7 +44,7 @@ Exit codes: `0` ok · `1` runtime error · `2` usage/schema/path error · `3` ga
 | `physics` | `bake`, `verify`, `smoke` |
 | `render` | `previs`, `still`, `shot`, `sequence`, `batch` |
 | `audio` | `voice`, `align`, `mix`, `check` |
-| `verify` | `preflight`, `audit`, `regression`, `doctor`, `smoke`, `capabilities`, `benchmark` |
+| `verify` | `preflight`, `audit`, `regression`, `doctor`, `smoke`, `capabilities`, `benchmark`, `release-parity` |
 | `release` | `approve`, `package`, `scan-leaks`, `edition` |
 
 Legacy root CLIs (`studio_tools.py`, `visual_asset_studio.py`, `make_video.py`, `cinematic.py`, `character_studio.py`, `motion_studio.py`, `physics_studio.py`, `recreate_video.py`) emit a stderr deprecation notice and remain forwarding shims until P12.

@@ -35,6 +35,9 @@ _ALWAYS_EXCLUDED_REL_PREFIXES = (
     "private_starter/",
     "vendor/blender_source/",
     "vendor/blender_runtime/",
+    "vendor/forma/",
+    "vendor/rea-video/docs/",
+    "dist/",
 )
 _ALWAYS_EXCLUDED_REL_EXACT = frozenset(
     {
@@ -155,7 +158,17 @@ def scan_leaks(
         norm = rel.replace("\\", "/")
         parts = norm.split("/")
         # Path-level checks
-        if "private_starter" in parts or norm.startswith("assets/cache/") or parts[-1] == "keys.env":
+        if (
+            "private_starter" in parts
+            or norm.startswith("assets/cache/")
+            or norm.startswith("assets/cache/ref_library/")
+            or norm.startswith("assets/cache/house_refs/")
+            or norm.startswith("assets/cache/house_anchors/")
+            or norm == "assets/cache/reinforcement_ledger.jsonl"
+            or norm.startswith("vendor/forma/")
+            or norm.startswith("vendor/rea-video/docs/")
+            or parts[-1] == "keys.env"
+        ):
             hits.append({"path": norm, "kind": "forbidden_path", "rule": "private_asset_boundary"})
         if bucket == "rrs":
             if norm.startswith("assets/sfx/") and norm.endswith(".wav"):
@@ -190,8 +203,11 @@ def package_edition(
     *,
     output_dir: Path | str | None = None,
     write_archive: bool = False,
+    materialize: bool = False,
 ) -> dict[str, Any]:
     """Classify files for ``bucket``, run leak scanner (raising GateFailureError exit=3), and emit manifest."""
+    import shutil
+
     if bucket not in ("latest", "rrs"):
         raise ValueError(f"Unsupported edition bucket: {bucket}")
     base = Path(root).resolve()
@@ -221,12 +237,21 @@ def package_edition(
     if output_dir is not None:
         out = Path(output_dir).resolve()
         out.mkdir(parents=True, exist_ok=True)
-        manifest_path = out / f"edition_{bucket}_manifest.json"
+        if materialize:
+            for rel, p in files:
+                dst = out / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+            manifest_path = out.parent / f"edition_{bucket}_manifest.json"
+            manifest["materialized_dir"] = str(out)
+        else:
+            manifest_path = out / f"edition_{bucket}_manifest.json"
         write_json_atomic(manifest_path, manifest, sort_keys=True)
         manifest["manifest_path"] = str(manifest_path)
         if write_archive:
-            archive_path = out / f"roblox_reference_studio_{bucket}.tar.gz"
-            with tempfile.NamedTemporaryFile(dir=out, prefix=".edition-", suffix=".tar.gz", delete=False) as tf:
+            arch_dir = out.parent if materialize else out
+            archive_path = arch_dir / f"roblox_reference_studio_{bucket}.tar.gz"
+            with tempfile.NamedTemporaryFile(dir=arch_dir, prefix=".edition-", suffix=".tar.gz", delete=False) as tf:
                 tmp_path = Path(tf.name)
             try:
                 with tarfile.open(tmp_path, "w:gz") as tar:
@@ -239,3 +264,96 @@ def package_edition(
             manifest["archive_path"] = str(archive_path)
             manifest["archive_sha256"] = sha256_file(archive_path)
     return manifest
+
+
+def _collect_tree_hashes(path: Path) -> tuple[dict[str, str], Path | None]:
+    """Return ``(rel_posix -> sha256, root_dir_if_dir)`` for a directory or .tar.gz/.zip archive."""
+    import hashlib
+    import zipfile
+
+    if path.is_dir():
+        out: dict[str, str] = {}
+        for p in sorted(path.rglob("*")):
+            if p.is_file() and not p.is_symlink():
+                rel = p.relative_to(path).as_posix()
+                out[rel] = sha256_file(p)
+        return out, path
+    name = path.name.lower()
+    if name.endswith((".tar.gz", ".tgz", ".tar")):
+        out = {}
+        with tarfile.open(path, "r:*") as tf:
+            for m in tf.getmembers():
+                if m.isfile():
+                    rel = m.name.lstrip("./") if m.name.startswith("./") else m.name
+                    data = tf.extractfile(m).read()
+                    out[rel] = hashlib.sha256(data).hexdigest()
+        return out, None
+    if name.endswith(".zip"):
+        out = {}
+        with zipfile.ZipFile(path) as zf:
+            for info in zf.infolist():
+                if not info.is_dir():
+                    out[info.filename] = hashlib.sha256(zf.read(info)).hexdigest()
+        return out, None
+    raise ValueError(f"Unsupported edition path (expected directory, .tar.gz, or .zip): {path}")
+
+
+def verify_release_parity(latest_path: Path | str, rrs_path: Path | str) -> dict[str, Any]:
+    """Assert byte-for-byte SHA-256 parity on every shared file between ``latest`` and ``rrs``."""
+    latest_p = Path(latest_path).resolve(strict=True)
+    rrs_p = Path(rrs_path).resolve(strict=True)
+    latest_map, _ = _collect_tree_hashes(latest_p)
+    rrs_map, rrs_dir = _collect_tree_hashes(rrs_p)
+
+    shared = sorted(set(latest_map) & set(rrs_map))
+    mismatched = [
+        {"path": rel, "latest_sha256": latest_map[rel], "rrs_sha256": rrs_map[rel]}
+        for rel in shared
+        if latest_map[rel] != rrs_map[rel]
+    ]
+    rrs_only = sorted(set(rrs_map) - set(latest_map))
+    latest_only = sorted(set(latest_map) - set(rrs_map))
+    disallowed_latest_only = [rel for rel in latest_only if classify_path(rel) != "latest"]
+
+    required_licenses = ("LICENSES/SculptGL-MIT.txt", "LICENSES/creative.md")
+    missing_licenses = [
+        lic for lic in required_licenses if lic not in latest_map or lic not in rrs_map
+    ]
+    forbidden_present = sorted(
+        rel
+        for rel in (set(latest_map) | set(rrs_map))
+        if rel.startswith("vendor/forma/") or rel.startswith("vendor/rea-video/docs/")
+    )
+
+    leak_hits: list[dict[str, Any]] = []
+    if rrs_dir is not None:
+        leak_hits = scan_leaks(rrs_dir, "rrs", paths=[rrs_dir])["hits"]
+    else:
+        for rel in rrs_map:
+            parts = rel.split("/")
+            if "private_starter" in parts or rel.startswith("assets/cache/") or parts[-1] == "keys.env":
+                leak_hits.append({"path": rel, "kind": "forbidden_path", "rule": "private_asset_boundary"})
+
+    ok = (
+        not mismatched
+        and not rrs_only
+        and not disallowed_latest_only
+        and not missing_licenses
+        and not forbidden_present
+        and not leak_hits
+    )
+    report = {
+        "ok": ok,
+        "shared_files": len(shared),
+        "mismatched": mismatched,
+        "rrs_only": rrs_only,
+        "latest_only": latest_only,
+        "disallowed_latest_only": disallowed_latest_only,
+        "missing_licenses": missing_licenses,
+        "forbidden_vendor_present": forbidden_present,
+        "rrs_leak_hits": leak_hits,
+    }
+    if not ok:
+        raise GateFailureError("Release parity check failed between Latest and RRS editions", details=report)
+    return report
+

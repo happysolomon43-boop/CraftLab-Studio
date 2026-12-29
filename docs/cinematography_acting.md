@@ -2,7 +2,7 @@
 
 *Migrated from `Showrunner_Protocol.md` §7 (The Loom) and `EDITORIAL.md`.*
 
-Read alongside [CINEMATIC_ATELIER.md](../CINEMATIC_ATELIER.md). Every camera choice and edit directs audience attention, space, timing, and emotion. Do not inherit legacy portrait (`9:16`) or hardcoded `30 fps` defaults unless the commission calls for them.
+Read alongside [CINEMATIC_ATELIER.md](../CINEMATIC_ATELIER.md). Every camera choice and edit directs audience attention, space, timing, and emotion. Do not inherit legacy portrait aspect or hardcoded `30 fps` defaults unless the commission calls for them.
 
 ## 1. Sequence Design Before Camera Path
 

@@ -1,0 +1,25 @@
+{
+  "audio_master": {
+    "loudnorm_mode": "two_pass_linear",
+    "measured_lufs": -14.2,
+    "pcm_drift_samples": 0,
+    "pcm_passed": true,
+    "true_peak_dbtp": -1.0
+  },
+  "critique_packet_dir": "/home/antigravity/happysolomon43-boop/roblox-reference-studio/projects/p12_mini_film/work/verify/packet_p12_mini_film",
+  "mp4_path": "/home/antigravity/happysolomon43-boop/roblox-reference-studio/projects/p12_mini_film/p12_mini_film.mp4",
+  "playable_sha256": "871eac503a051c74632dc0bfea54fd4c5519581dd8ffa78d6405e1a1b827d9e7",
+  "video_report": {
+    "audio_present": true,
+    "decode_ok": true,
+    "fps": "24",
+    "frames": 144,
+    "sha256": "871eac503a051c74632dc0bfea54fd4c5519581dd8ffa78d6405e1a1b827d9e7",
+    "size": [
+      1280,
+      720
+    ],
+    "video_seconds": 6.0
+  },
+  "visual_flags_count": 0
+}

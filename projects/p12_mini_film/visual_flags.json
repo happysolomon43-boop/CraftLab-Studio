@@ -1,0 +1,8 @@
+{
+  "output_sha256": "871eac503a051c74632dc0bfea54fd4c5519581dd8ffa78d6405e1a1b827d9e7",
+  "flags": [],
+  "decoded_frames": 144,
+  "static_min_seconds": 0.75,
+  "extreme_frames_checked": 144,
+  "note": "Heuristic flags on encoded frames. Inspect flagged intervals; no semantic visual match claimed."
+}

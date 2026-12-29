@@ -13,7 +13,7 @@ Choose the authorized commission scope before touching production files:
 3. **Full Production (Script / Reference / Hybrid)** — execute the eight stages below through the unified 12-verb controller (`python3 production_studio.py`). Preserve exact script words, authorized source footage/cuts, rights, and rational frame clock (`24000/1001`, `24`, `30`, etc.; `48 kHz` audio).
 4. **Review, Diagnosis, or Recovery** — inspect a specific candidate revision and its exact pixels/audio first. Preserve working candidates while diagnosing upstream causes and recovering cleanly from `project_snapshot.json`.
 
-Multi-format production is first-class: choose aspect ratio and resolution (16:9, 9:16, 4:3, 2.39:1, up to 8K where hardware allows) from the commission brief. Do not inherit legacy 9:16 or 30 fps defaults unless the source requires them.
+Multi-format production is first-class: choose aspect ratio and resolution (16:9, portrait, 4:3, 2.39:1, up to 8K where hardware allows) from the commission brief. Do not inherit legacy portrait aspect or hardcoded 30 fps defaults unless the source requires them.
 
 ## 2. Resident Craft Laws
 
@@ -35,9 +35,11 @@ The user is executive producer (story, rights, scope, taste). The agent is showr
 
 *(Legacy `K3` decision records, `K7` invariants, `K11` heat-ordered spend, and `K12` re-grounding are enforced directly through `project_snapshot.json`, rational timebase contracts, and `docs/directing.md` / `docs/directing_contract.md`.)*
 
+**Dual-Channel Reference Discipline:** Optional **Channel A** (Animation Reference Library) teaches target medium look and cadence; optional **Channel B** (`studio-anchor-pack/v1` across any visual modality and 6 craft departments) teaches staging, VFX, acting, camera/edit, audio cadence, and mood. Absent channels record `"absent"` without failing; active channels are mandatory to cite (`ERR_AVAILABLE_REF_IGNORED`) and must **elevate, never downgrade** target polish or copy likeness/voice. See [docs/media_prep.md](docs/media_prep.md) and [docs/refinement.md](docs/refinement.md).
+
 ## 3. Ten Construction Laws
 
-1. Build in canonical right-handed metric space (`1.0 unit = 1.0 m`, `+Z` up; default world front `-Y`, camera rests looking `+Y`). Convert platform units (e.g., Roblox studs at `0.28 m`) strictly at adapter boundaries.
+1. Build in canonical right-handed metric space (`1.0 unit = 1.0 m`, `+Z` up; default world front `-Y`, camera rests looking `+Y`). Convert platform brick-grid units (e.g., `0.28 m` per unit) strictly at adapter boundaries.
 2. Separate `native_master` (immutable full-detail editable `.blend`), `production_native` (shot scene linking masters + `StateDelta`), and disposable `export/LOD` derivatives.
 3. Frame clocks are 0-based half-open intervals `[start_frame, end_frame)` with exact rational FPS (`"24000/1001"` = `2,002 samples/fr` at `48 kHz`, `"24/1"` = `2,000 samples/fr`, `"30/1"` = `1,600 samples/fr`).
 4. Framing sets default prop tier (`SW < 0.08` Ambient, `0.08 – < 0.25` Supporting, `>= 0.25` Hero), where `SW` is projected vertical frame fraction (`0.0–1.0`). Proximity (`min_cam_dist_m <= 10.0` -> Supporting; `<= 2.5` -> Hero), story interaction/grip, `H2`/`H3` beat heat, or close-read content always promote.

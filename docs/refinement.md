@@ -97,3 +97,12 @@ When reconstructing a referenced environment or hero prop, evaluate all eight ax
 - **M8 Camera framing:** Horizon height, subject scale, and lens feel match the anchor frame.
 
 **Controlled convergence:** Close the highest-consequence finding on the *current* candidate before starting a new experiment. Record preserved strengths explicitly so downstream fixes never silently regress working elements.
+
+## 8. Dual-Channel Reference Guidance, Critique Packet Denylist & Two-Speed Reinforcement
+
+- **Unbiased Critique Packet (`critique-packet/v1`):** `production_engine/verify/smart_verify.py:build_critique_packet()` stages only allowlisted directories (`renders/`, `crops/`, `clay_shaded_pairs/`, `cut_boundary_sheets/`, `audio_clips/`, `reference_anchors/`) plus `objective_spec.json` and `critique_packet.json`. The denylist scanner hard-fails (`ERR_CRITIQUE_LEAK`) on forbidden keys (`builder_notes`, `rationale`, `self_score`, `attempt_history`, `prompt_draft`, `confidence`, `reasoning`) or self-grading phrases (`I tried`, `looks great`, `fixed by`, `score: <n>`).
+- **Independent Review Gate (`review_record.json`):** Hero and release approvals hard-enforce `reviewer_id != builder_id` (`ERR_SELF_APPROVAL`), continuous viewing/listening, cited `Q1–Q12` scores `>= 3` (`== 4` on `H3` peak axes), and `reference_citations[]` for any active Channel A/B slot (`ERR_AVAILABLE_REF_IGNORED`).
+- **Two-Speed Reference Reinforcement (`production_engine/verify/refinement_loop.py`):**
+  - *Fast Loop (`reinforce_from_anchors()`):* Compares renders blind against active Channel A refs and Channel B anchors (verifying `upgrade_directives[]` are elevated, never downgraded) and routes gaps into the 8-domain root-cause classifier + 2-strike escalation ladder (`Local Tweak -> Region Rework -> Foundation Rebuild -> Method Switch`) with atomic `ProjectSnapshot` rollback on regression.
+  - *Slow Loop (`graduate_house_anchor()`):* Logs blind verdicts to gitignored `assets/cache/reinforcement_ledger.jsonl` and promotes a slot to `assets/cache/house_refs/` (Channel A) or `assets/cache/house_anchors/` (Channel B) only after `>= 2` qualifying blind wins with `q_min >= 3`, `h3_score == 4`, and `identity_clean == true`.
+

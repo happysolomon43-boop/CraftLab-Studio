@@ -225,11 +225,78 @@ def _tree_digests(root: Path) -> dict[str, str]:
     return result
 
 
+def _extract_rc2_archive_safely(archive_path: Path, dst: Path) -> None:
+    """Extract a .zip or .tar(.gz) RC2 archive safely into ``dst`` without symlinks or traversal."""
+    import tarfile
+    import zipfile
+
+    dst_resolved = dst.resolve()
+    name = archive_path.name.lower()
+    dst.mkdir(parents=True, exist_ok=True)
+    if name.endswith((".tar.gz", ".tgz", ".tar", ".tar.bz2", ".tar.xz")):
+        with tarfile.open(archive_path, "r:*") as tf:
+            for m in tf.getmembers():
+                clean = m.name.lstrip("./") if m.name.startswith("./") else m.name
+                if not clean:
+                    continue
+                p_rel = Path(clean)
+                need(not p_rel.is_absolute() and ".." not in p_rel.parts and "\\" not in clean,
+                     f"Unsafe archive member: {clean!r}", exc=PathSafetyError)
+                need(not m.issym() and not m.islnk(), f"Symlink/hardlink refused in archive: {clean}", exc=PathSafetyError)
+                target = (dst_resolved / p_rel).resolve()
+                need(target.is_relative_to(dst_resolved), f"Archive path escape: {clean}", exc=PathSafetyError)
+                if m.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                elif m.isfile():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    fobj = tf.extractfile(m)
+                    target.write_bytes(fobj.read() if fobj is not None else b"")
+    elif name.endswith(".zip"):
+        with zipfile.ZipFile(archive_path) as zf:
+            for info in zf.infolist():
+                clean = info.filename
+                p_rel = Path(clean)
+                need(not p_rel.is_absolute() and ".." not in p_rel.parts and "\\" not in clean,
+                     f"Unsafe archive member: {clean!r}", exc=PathSafetyError)
+                need((info.external_attr >> 16) & 0o170000 != 0o120000,
+                     f"Symlink refused in archive: {clean}", exc=PathSafetyError)
+                target = (dst_resolved / p_rel).resolve()
+                need(target.is_relative_to(dst_resolved), f"Archive path escape: {clean}", exc=PathSafetyError)
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(zf.read(info))
+    else:
+        raise PathSafetyError(f"Unsupported RC2 migration source (expected directory, .zip, or .tar.gz): {archive_path}")
+
+
+def _unwrap_single_root(dst: Path) -> Path:
+    entries = [p for p in dst.iterdir()]
+    if len(entries) == 1 and entries[0].is_dir():
+        inner = entries[0]
+        for child in list(inner.iterdir()):
+            shutil.move(str(child), str(dst / child.name))
+        inner.rmdir()
+    return dst
+
+
+def _contains_token(obj: Any, needle: str) -> bool:
+    low = needle.lower()
+    if isinstance(obj, str):
+        return low in obj.lower()
+    if isinstance(obj, dict):
+        return any(_contains_token(k, needle) or _contains_token(v, needle) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(_contains_token(item, needle) for item in obj)
+    return False
+
+
 def migrate_rc2_project(src_dir: Path | str, dst_dir: Path | str) -> dict[str, Any]:
-    """Non-mutating migration of an RC2 project directory into ProjectSnapshot v1."""
+    """Non-mutating migration of an RC2 project directory or archive (.zip/.tar.gz) into ProjectSnapshot v1."""
     src = Path(src_dir).expanduser().resolve(strict=True)
     dst = Path(dst_dir).expanduser().resolve()
-    need(src.is_dir(), f"Source project directory not found: {src}", exc=PathSafetyError)
+    need(src.is_dir() or src.is_file(), f"Source project directory or archive not found: {src}", exc=PathSafetyError)
     need(not dst.exists(), f"Migration destination already exists: {dst}", exc=PathSafetyError)
     need(
         dst != src and not dst.is_relative_to(src) and not src.is_relative_to(dst),
@@ -237,9 +304,18 @@ def migrate_rc2_project(src_dir: Path | str, dst_dir: Path | str) -> dict[str, A
         exc=PathSafetyError,
     )
 
-    before_hashes = _tree_digests(src)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dst, symlinks=False)
+    is_archive = src.is_file()
+    if is_archive:
+        archive_sha_before = sha256_file(src)
+        before_hashes = None
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        _extract_rc2_archive_safely(src, dst)
+        _unwrap_single_root(dst)
+    else:
+        archive_sha_before = None
+        before_hashes = _tree_digests(src)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst, symlinks=False)
 
     migrated_files: dict[str, str] = {}
     def _load_opt(rel_name: str) -> dict[str, Any] | None:
@@ -255,6 +331,7 @@ def migrate_rc2_project(src_dir: Path | str, dst_dir: Path | str) -> dict[str, A
     plan = _load_opt("reference_plan.json") or _load_opt("plan.json")
     cine = _load_opt("cinematic.json")
     timings = _load_opt("timings.json")
+    _ = _load_opt("effects.json")
 
     fps_raw: Any = 30
     if kernel_state and isinstance(kernel_state.get("contract", {}).get("authority", {}).get("clock"), dict):
@@ -312,19 +389,53 @@ def migrate_rc2_project(src_dir: Path | str, dst_dir: Path | str) -> dict[str, A
                 "gates": {},
             }
 
-    # Rewrite legacy 'estimated' tags inside copied JSON files
+    # Rewrite legacy 'estimated' tags, upgrade requirements[], migrate mesh_cache, and flag raincloud
     rewritten_tags = 0
-    for rel_name in ("unified_kernel/state.json", "plan.json", "reference_plan.json", "production.json"):
+    raincloud_flagged: list[str] = []
+    mesh_caches_migrated: list[str] = []
+    open_defects: list[dict[str, Any]] = []
+    for rel_name in ("unified_kernel/state.json", "plan.json", "reference_plan.json", "production.json", "effects.json"):
         p = dst / rel_name
         if p.is_file():
             data = read_json_strict(p)
             updated, count = _rewrite_epistemic_tags(data)
+            if isinstance(updated, dict) and isinstance(updated.get("requirements"), list):
+                for req in updated["requirements"]:
+                    if isinstance(req, dict) and "epistemic_tag" not in req:
+                        req["epistemic_tag"] = EpistemicTag.INFERRED.value
+                        count += 1
+            if _contains_token(updated, "raincloud"):
+                raincloud_flagged.append(rel_name)
+                open_defects.append(
+                    {
+                        "id": f"legacy_raincloud_{rel_name.replace('/', '_')}",
+                        "severity": "major",
+                        "source_file": rel_name,
+                        "replacement_required": "vfx_engine (vfx-brief/v1)",
+                    }
+                )
             if count:
                 write_json_atomic(p, updated)
                 rewritten_tags += count
 
+    for mc_rel in ("mesh_cache.json", "cache/mesh_cache.json"):
+        mc_path = dst / mc_rel
+        if mc_path.is_file():
+            mc_doc = read_json_strict(mc_path)
+            if isinstance(mc_doc, dict) and mc_doc.get("schema") != "vfx-cache/v1":
+                mc_doc["legacy_schema"] = mc_doc.get("schema", "rc2-mesh-cache")
+                mc_doc["migrated_schema"] = "vfx-cache/v1"
+                mc_doc["requires_rehash"] = True
+                write_json_atomic(mc_path, mc_doc, sort_keys=True)
+                mesh_caches_migrated.append(mc_rel)
+
     # Ensure safe lowercase project_id
-    raw_id = src.name.lower().replace("-", "_").replace(" ", "_")
+    stem_name = src.name
+    for ext in (".tar.gz", ".tgz", ".tar.bz2", ".tar.xz", ".tar", ".zip"):
+        if stem_name.lower().endswith(ext):
+            stem_name = stem_name[: -len(ext)]
+            break
+    raw_id = stem_name.lower().replace("-", "_").replace(" ", "_")
     if not raw_id or not raw_id[0].isalpha():
         raw_id = "proj_" + "".join(c if c.isalnum() or c == "_" else "_" for c in raw_id)
     project_id = "".join(c for c in raw_id if c.isalnum() or c == "_")[:64]
@@ -335,22 +446,30 @@ def migrate_rc2_project(src_dir: Path | str, dst_dir: Path | str) -> dict[str, A
         format_profile={"width": rw, "height": rh, "aspect": aspect},
         masters={},
         shots=shots,
-        open_defects=[],
+        open_defects=open_defects,
         failed_attempts=[],
         pending_remote_jobs=[],
         provenance={
             "migrated_from": migrated_files,
             "source_dir_name": src.name,
+            "source_is_archive": is_archive,
+            "source_archive_sha256": archive_sha_before,
             "mode": prod.get("mode") if prod else ("reference" if ref_meta else "script"),
             "has_timings": timings is not None,
             "epistemic_tags_migrated": rewritten_tags,
+            "mesh_caches_migrated": mesh_caches_migrated,
+            "legacy_raincloud_flagged": raincloud_flagged,
             "epistemic_tag": EpistemicTag.OBSERVED.value,
         },
     )
     snap_sha = save_snapshot(dst, snap)
 
-    after_hashes = _tree_digests(src)
-    need(before_hashes == after_hashes, "Source RC2 project mutated during migration!", exc=IntegrityError)
+    if is_archive:
+        archive_sha_after = sha256_file(src)
+        need(archive_sha_before == archive_sha_after, "Source RC2 archive mutated during migration!", exc=IntegrityError)
+    else:
+        after_hashes = _tree_digests(src)
+        need(before_hashes == after_hashes, "Source RC2 project mutated during migration!", exc=IntegrityError)
 
     return {
         "schema": SNAPSHOT_SCHEMA,
@@ -362,5 +481,7 @@ def migrate_rc2_project(src_dir: Path | str, dst_dir: Path | str) -> dict[str, A
         "active_fps": active_fps,
         "shots_migrated": len(shots),
         "epistemic_tags_migrated": rewritten_tags,
+        "mesh_caches_migrated": mesh_caches_migrated,
+        "legacy_raincloud_flagged": raincloud_flagged,
         "source_unmodified": True,
     }

@@ -1,6 +1,6 @@
 """Prepare a venue recipe with a published, outward-facing event graphic.
 Run from the Studio root with the actual immutable asset name and a fresh output path.
-This is a stud-unit venue, so it needs STUDIO_ADAPTERS=roblox_adapter.
+This is a brick-grid venue, so it needs STUDIO_ADAPTERS="roblox_adapter"
 """
 import argparse
 import sys

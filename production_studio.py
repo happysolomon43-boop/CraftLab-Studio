@@ -487,6 +487,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p = vsub.add_parser("benchmark", help="Run or verify native fabrication diagnostic benchmark.")
     p.add_argument("operation", choices=("run", "verify"))
     p.add_argument("output")
+    p = vsub.add_parser("release-parity", help="Verify byte-for-byte SHA-256 parity and leak hygiene between Latest and RRS editions.")
+    p.add_argument("--latest", required=True)
+    p.add_argument("--rrs", required=True)
 
     # 12. release
     vrel = sub.add_parser("release", help="Release gate approval, packaging, leak scanning, edition builds.")
@@ -497,6 +500,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bucket", choices=("latest", "rrs"), required=True)
     p.add_argument("--output-dir", required=True)
     p.add_argument("--archive", action="store_true")
+    p.add_argument("--materialize", action="store_true")
     p = relsub.add_parser("scan-leaks", help="Scan edition bucket or path for private leaks (exit 3 on hit).")
     p.add_argument("--bucket", choices=("latest", "rrs"), default="rrs")
     p.add_argument("--path", action="append", default=[])
@@ -504,6 +508,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bucket", choices=("latest", "rrs"), required=True)
     p.add_argument("--output-dir")
     p.add_argument("--archive", action="store_true")
+    p.add_argument("--materialize", action="store_true")
 
     from production_engine import inventory
 
@@ -957,22 +962,43 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             d = _resolve_project(args.project)
             return True, workflow.verify(d, args.quality), warnings
         if act == "regression":
+            from production_engine import editions
             from tests.regression_runner import run as run_regression
 
             archive_arg = args.archive_opt or args.archive
-            if not archive_arg:
-                raise SchemaError("Provide archive path (positional or --archive)")
-            suites = args.suite or ["tests/core", "tests/docs_contracts"]
-            res = run_regression(
-                Path(archive_arg).resolve(strict=True),
-                output=Path(args.output).resolve() if args.output else None,
-                suites=suites,
-                timeout=int(args.timeout),
-            )
+            if archive_arg:
+                arch_p = Path(archive_arg).resolve()
+                if not arch_p.is_file():
+                    raise PathSafetyError(f"Regression archive not found: {arch_p}")
+                suites = args.suite or ["tests/core", "tests/docs_contracts"]
+                res = run_regression(
+                    arch_p,
+                    output=Path(args.output).resolve() if args.output else None,
+                    suites=suites,
+                    timeout=int(args.timeout),
+                )
+            else:
+                with tempfile.TemporaryDirectory(prefix="studio-regression-src-") as td:
+                    arch_p = Path(td) / "studio_working_tree.tar.gz"
+                    files = editions.iter_bucket_files(ROOT, "latest")
+                    with tarfile.open(arch_p, "w:gz") as tar:
+                        for rel, fp in files:
+                            tar.add(fp, arcname=rel, recursive=False)
+                    suites = args.suite or ["tests/core", "tests/docs_contracts", "tests_slices"]
+                    res = run_regression(
+                        arch_p,
+                        output=Path(args.output).resolve() if args.output else None,
+                        suites=suites,
+                        timeout=int(args.timeout),
+                    )
             return bool(res.get("all_suites_passed", False)), res, warnings
+        if act == "release-parity":
+            from production_engine import editions
+
+            res = editions.verify_release_parity(args.latest, args.rrs)
+            return True, res, warnings
         if act == "smoke":
             if getattr(args, "only", None) == "intake":
-                import tempfile
                 import time
                 import numpy as np
                 from PIL import Image
@@ -1070,6 +1096,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 args.bucket,
                 output_dir=args.output_dir,
                 write_archive=args.archive,
+                materialize=bool(getattr(args, "materialize", False)),
             )
             return True, res, warnings
 

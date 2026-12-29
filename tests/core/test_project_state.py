@@ -74,6 +74,38 @@ class ProjectStateTests(unittest.TestCase):
             snap = load_snapshot(dst)
             self.assertEqual(snap.shots["s01"]["frame_range"], [0, 30])
 
+    def test_migrate_rc2_archive_copy_only_flags_raincloud_and_resumes(self):
+        import tarfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = Path(tmp) / "rc2_arch_src"
+            src_dir.mkdir()
+            write_json_atomic(src_dir / "production.json", {"schema": 1, "mode": "script"})
+            write_json_atomic(
+                src_dir / "plan.json",
+                {
+                    "fps": "24000/1001",
+                    "beats": [{"shot_id": "sh01", "start_frame": 0, "end_frame": 24, "fx": "raincloud"}],
+                    "requirements": [{"id": "r1"}],
+                },
+            )
+            write_json_atomic(src_dir / "mesh_cache.json", {"schema": "legacy-mesh-cache", "frames": 24})
+            archive = Path(tmp) / "rc2_sample.tar.gz"
+            with tarfile.open(archive, "w:gz") as tf:
+                tf.add(src_dir, arcname="rc2_sample")
+            before_sha = sha256_file(archive)
+
+            dst = Path(tmp) / "migrated_arch"
+            res = migrate_rc2_project(archive, dst)
+            self.assertTrue(res["source_unmodified"])
+            self.assertEqual(sha256_file(archive), before_sha)
+            self.assertIn("plan.json", res["legacy_raincloud_flagged"])
+            self.assertIn("mesh_cache.json", res["mesh_caches_migrated"])
+            self.assertEqual(read_json_strict(dst / "mesh_cache.json")["migrated_schema"], "vfx-cache/v1")
+            resumed = resume_project(dst)
+            self.assertTrue(resumed["resumable"])
+            self.assertTrue(any("raincloud" in d["id"] for d in resumed["open_defects"]))
+
 
 if __name__ == "__main__":
     unittest.main()
