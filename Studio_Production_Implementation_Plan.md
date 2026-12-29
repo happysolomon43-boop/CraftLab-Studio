@@ -2101,25 +2101,30 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
 ### Phase P12 — Smart Verification, Unbiased Critique, Diagnose-First Loop, Unseen Slices & Paired Release
 
 #### 1. Goal & Dependencies
-- **Goal:** Implement objective diagnostic metrics (`metrics.py`), stage×tier verification & unbiased critique packet assembly (`smart_verify.py`), rule-based diagnose-first escalation (`refinement_loop.py`), 6 unseen vertical slices + 8 automated negative controls (`tests_slices/`), copy-only RC2 archive migration, `tests/regression_runner.py` execution, paired `Latest`/`RRS` byte-parity + leak/license release audit, and doc/registry synchronization.
+- **Goal:** Implement objective diagnostic metrics (`metrics.py`), stage×tier verification + unbiased critique packet assembly + **Dual-Channel Smart Reference Guidance** (`smart_verify.py`), rule-based diagnose-first escalation + **Two-Speed Reference Reinforcement Loop** (`refinement_loop.py`), 6 unseen vertical slices + 8 automated negative controls (`tests_slices/`), copy-only RC2 archive migration, `tests/regression_runner.py` execution, paired `Latest`/`RRS` byte-parity + leak/license release audit, and doc/registry synchronization.
 - **Hard Prerequisites:** Phases **P01–P11** complete (`tests/regression_runner.py` rescued from `production_engine/regression.py` in P01; `ProjectSnapshot`, `state-delta/v1`, `vfx_engine/`, `edl.py`, `audio_tools/{cues,master}.py`, `sequence_runner.py` active).
 
 #### 2. Exact File Disposition Table
 
 | RC2 Path (`L`) | Action | Target / Owner | Notes |
 | --- | --- | --- | --- |
-| *(new)* | **CREATE** | `production_engine/verify/{metrics,smart_verify,refinement_loop}.py` | 3 cohesive verification/diagnosis modules (alongside `still_preflight.py` from P11) |
+| *(new)* | **CREATE** | `production_engine/verify/{metrics,smart_verify,refinement_loop}.py` | 3 cohesive verification/diagnosis modules (alongside `still_preflight.py` from P11): `smart_verify.py` hosts Dual-Channel Reference Guidance; `refinement_loop.py` hosts Two-Speed Reference Reinforcement & House Anchor graduation |
 | *(new)* | **CREATE** | `tests_slices/{slice_01..06_*,neg_01..08_*,conftest.py}` | 6 unseen vertical slices + 8 automated negative controls (public/synthetic, RRS-safe) |
 | `production_engine/regression.py` (`92L`) | **VERIFY (RESCUED P01)** | `tests/regression_runner.py` | Invoked via `production_studio.py verify regression` |
 | `vendor/rea-video/docs/`, `vendor/forma/` | **AUDIT REMOVED** | — | Confirm zero leftover `rea-video/docs` or GPL `vendor/forma/` in release trees |
 | `LICENSES/SculptGL-MIT.txt`, `LICENSES/creative.md` | **RETAIN BOTH** | `Latest` & `RRS` `LICENSES/` | Mandatory MIT + CC BY 4.0 attribution retention in both editions |
-| `SHOWRUNNER.md`, `AGENT_GUIDE.md`, `docs/`, `studio_registry/` | **SYNC & AUDIT** | Repo root & docs | Zero legacy `9:16`, studs, R6, `"raincloud"`, or box-cookbook instructions |
+| `SHOWRUNNER.md`, `AGENT_GUIDE.md`, `docs/`, `studio_registry/` | **SYNC & AUDIT** | Repo root & docs | Zero legacy `9:16`, studs, R6, `"raincloud"`, or box-cookbook instructions; add Dual-Channel Reference Guide |
 
 #### 3. Pre-Flight Decoupling & Ordering Invariants
 1. **Diagnostic guides, NOT brittle walls:** `metrics.py` tracks calibration deltas and regressions alongside human/visual packet inspection — never auto-approve art solely from a scalar threshold, and never auto-reject intentional stylized/NPR deviations permitted by `style_profile`.
 2. **Zero self-grading leak:** The Unbiased Visual Critique Packet strips builder notes, task prose, implementation rationales, retry histories, and prior self-scores so reviewers judge solely pixels, audio clips, reference anchors, and objective specs.
 3. **Immutable archive & held-out separation:** RC2 archive migration operates strictly on a working copy (archive SHA-256 unchanged). `tests_slices/` held-out specs live outside `src/` prompts/templates with zero private identifiers (100% redistributable in `RRS`).
 4. **No silent masking:** Negative controls execute live verification functions (zero bypass mocks) and require **`0` false accepts**.
+5. **Dual-Channel Reference Isolation & Optional/Mandatory-When-Available Rule:**
+   - **Channel A — Animation Reference Library (`--anim-ref-dir`, default local git-ignored `assets/cache/ref_library/`):** Optional curated animation clips teaching the Studio *how the target medium looks and moves* (cel linework, stylized 3D shading, `on-2s` smears, lighting finish, VFX/camera look).
+   - **Channel B — 5-Video Performance Anchor Pack (`--perf-anchor-pack`, vendor-agnostic `studio-anchor-pack/v1`, e.g. from CraftLab or user-curated):** Optional pre-sliced performance/timing anchors teaching the Studio *how humans act, speak, pause, frame, and cut* (visual acting, eye-lead, reaction holds, physical business timing, vocal cadence, music drops, cut rhythm).
+   - **Optional if absent, mandatory if present:** Neither channel is assumed to exist — when absent or empty, proceed cleanly using `StyleProfile` + craft manuals and record `"status": "absent"` (never fail). **When available** for the requested pass/medium, consulting, citing, and comparing against the matched clips becomes **mandatory** (`ERR_AVAILABLE_REF_IGNORED` if skipped).
+   - **Strict channel separation & zero identity theft:** Channel B (live-action or external performance) MUST NEVER override Channel A's animation medium look/shading; neither channel may transfer character likeness, voice cloning, dialogue wording, or copyrighted marks (`model_contract.md:L185`). Studio core NEVER imports external tools (`craftlab`, etc.).
 
 #### 4. Work Packages
 
@@ -2139,10 +2144,16 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
 | `standard` | + `silhouette_iou_dice`, `boundary_f_score` | + blink/yaw occlusion, UV seam | + EXR 7-AOV finite, box-wall, `ebur128` | + Cut-Boundary sheet, Critique Packet |
 | `hero` | + 10k Chamfer/normal + Umeyama | + full clay/shaded pairs | + `1e-5` export weight, light-shadow | + continuous `review_record.json` |
 
+- **Dual-Channel Smart Reference Guidance Engine (`guide_reference_usage()` in `smart_verify.py`):**
+  - Signature: `guide_reference_usage(stage, medium, *, anim_ref_dir=None, perf_anchor_pack=None, beat_function=None) -> dict` emitting **`reference-guidance/v1`**.
+  - **Discovery:** Scans Channel A (`anim_ref_dir` or default local `assets/cache/ref_library/`) using `<category>__<action>__<medium>__<cadence>.mp4` naming or optional `index.json`, and/or validates Channel B (`perf_anchor_pack` matching vendor-agnostic **`studio-anchor-pack/v1`**, slots `ANCHOR_01..05` containing pre-sliced `3–10 s` department clips or identity-decoupled pose/prosody proxy curves).
+  - **Targeted routing (zero token waste):** Selects only the top **`1–3` pass-matched clips** per active department (`look_light`, `acting_motion`, `camera_edit`, `audio_cadence`, `vfx_motion`) so agents never scan unrelated folders or watch five full videos on every shot.
+  - **Structured guidance packet fields:** `{schema: "reference-guidance/v1", channel_a_status: "active"|"absent", channel_b_status: "active"|"absent", selected_refs: [{channel: "A"|"B", ref_id, department, media_or_proxy_path, extract_targets[]}], forbidden_transfers: ["face_likeness", "voice_timbre_cloning", "dialogue_wording", "exact_set_copy", "brand_marks"], verify_against: [...]}` — staged cleanly inside `critique-packet/v1` (`reference_anchors/`).
+  - **Absent vs. available behavior:** If a channel is absent/empty, emit `"absent"` and instruct the agent to proceed using `StyleProfile` + craft manuals without error. If a channel is `"active"` for the pass, downstream stages **must** consult and cite it.
 - **Unbiased Visual Critique Packet (`<project>/verify/packet_<id>/`):**
   - *Allowlist:* `renders/`, `crops/`, `clay_shaded_pairs/`, `cut_boundary_sheets/`, `audio_clips/`, `reference_anchors/`, `objective_spec.json`.
   - *Denylist scanner (hard-fails packet build on match):* JSON keys `{builder_notes, rationale, self_score, attempt_history, prompt_draft, confidence, reasoning}` or regex `(I tried|looks great|fixed by|score:\s*\d)` anywhere inside packet files.
-- **`review_record.json`:** `{playable_sha256, builder_id, reviewer_id, timestamp_iso, audio_listened: bool, video_watched_continuous: bool, axis_scores: {Q1..Q12: {score: 0..4, citations: [frame_or_tc]}}, defects: [{timecode, domain, severity, note}], verdict: "pass"|"revise"}`. On `hero` tier and final release approvals, **`reviewer_id != builder_id`** is hard-enforced (same-agent self-approval exits `3`), and `smart_verify.py` fails closed if any applicable `Q1–Q12` axis (per `docs/refinement.md`) is missing, uncited, below `3` (or below `4` on `H3` peak beats) — explicitly checking silhouette/form density, surface breakup/material response, motivated lighting & depth, atmosphere/secondary motion, and color/audio finish so technically valid but flat/plastic renders cannot pass.
+- **`review_record.json`:** `{playable_sha256, builder_id, reviewer_id, timestamp_iso, audio_listened: bool, video_watched_continuous: bool, axis_scores: {Q1..Q12: {score: 0..4, citations: [frame_or_tc]}}, reference_citations: [{channel: "A"|"B", ref_id, craft_delta_note}], defects: [{timecode, domain, severity, note}], verdict: "pass"|"revise"}`. On `hero` tier and final release approvals, **`reviewer_id != builder_id`** is hard-enforced (same-agent self-approval exits `3`), `smart_verify.py` fails closed if any applicable `Q1–Q12` axis (per `docs/refinement.md`) is missing, uncited, below `3` (or below `4` on `H3` peak beats) — explicitly checking silhouette/form density, surface breakup/material response, motivated lighting & depth, atmosphere/secondary motion, and color/audio finish so technically valid but flat/plastic renders cannot pass — and fails closed with **`ERR_AVAILABLE_REF_IGNORED`** if `channel_a_status == "active"` or `channel_b_status == "active"` without matching `reference_citations[]`.
   ```json
   {
     "schema": "critique-packet/v1",
@@ -2157,6 +2168,7 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
       "fps_rational": "24000/1001",
       "calibration_metrics": {"silhouette_iou": 0.91, "boundary_f1": 0.89, "foot_slide_mm": 3.2}
     },
+    "reference_guidance_ref": "reference_anchors/guidance.json",
     "denylist_verified": true,
     "media_sha256": {"renders/SH003_key_0240.png": "<64-hex>", "cut_boundary_sheets/SH002_SH003.png": "<64-hex>"}
   }
@@ -2178,6 +2190,9 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
 
 - **Constrained Numerical Solver:** `scipy.optimize.least_squares(method='trf', bounds=(lo, hi), xtol=1e-8, ftol=1e-8)` for camera focal/pose/scale/landmark fits — logs residual norm & active bound hits; never substitutes fit for rig/topology defects.
 - **2-Strike Escalation & Rollback:** Keyed by `(asset_or_shot_id, scope_key)`. After 2 non-improving attempts at the same level, escalate strictly: **`Local Tweak -> Region Rework -> Foundation Rebuild -> Method Switch`**. Any metric regression rolls back atomically to the predecessor `ProjectSnapshot` (`status: "reverted"`).
+- **Two-Speed Reference Reinforcement Loop (`reinforce_from_anchors()` & `graduate_house_anchor()` in `refinement_loop.py`):**
+  - **Fast Loop (Within-Production Shot Reinforcement):** After previs or shot render, compare the rendered clip blind side-by-side against active **Channel A** refs (medium/look/shading/smears/lighting) and active **Channel B** anchors (acting weight, eye-lead, pause tension, vocal cadence, visual refresh, cut timing). Convert any observed gap into concrete corrective craft deltas routed through the 8-domain root-cause classifier (`Domains 1–8`), obeying the 2-strike escalation ladder and atomic `ProjectSnapshot` rollback on regression.
+  - **Slow Loop (Cross-Production Anchor Graduation):** Persist blind-verified comparisons to local git-ignored `assets/cache/reinforcement_ledger.jsonl` (`{shot_sha256, channel: "A"|"B", replaced_slot, blind_verdict: "win"|"tie"|"loss", q_min, h3_score, identity_clean: true}`). When an original Studio render earns **`>= 2` blind wins** against an active reference/anchor slot with **`Q1–Q12 >= 3`**, **`H3 == 4`**, and **`identity_clean == true`**, `graduate_house_anchor()` promotes it into git-ignored `assets/cache/house_refs/` (Channel A) or `assets/cache/house_anchors/` (Channel B), shifting `5 Parent → 3 Parent + 2 House → 5 House` across productions.
 - **`failed_attempts[]` Schema:** `{asset_or_shot_id, scope_key, method_id, root_cause, metric_delta, reason, timestamp}`.
 - **Telemetry (`<project>/verify/refinement_log.jsonl`):** `{op_id, status: "ok"|"failed"|"reverted", metric_delta, peak_resources: {rss_mb, vram_mb, wall_sec, disk_mb}}`.
   ```json
@@ -2229,9 +2244,9 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
 ##### `P12.4` — Built-In Migration, `tests/regression_runner.py`, Paired `Latest`/`RRS` Release & Doc Sync
 - **Copy-Only Migration:** Clone RC2 archive project to temp workspace (assert archive SHA-256 unchanged), migrate legacy manifests (`mesh_cache` JSON, flag legacy `raincloud` for replacement, upgrade `requirements`), run fresh-session `production_studio.py project resume`, confirm `ProjectSnapshot` parity.
 - **Full Regression & Hygiene:** Execute `production_studio.py verify regression` (`tests/regression_runner.py`, rescued in P01); confirm `0` dead imports, `0` leftover `vendor/rea-video/docs/`, `0` GPL `vendor/forma/` in release staging.
-- **Paired `Latest`/`RRS` Parity & Leak Scan:** Assert byte-for-byte SHA-256 equality on every shared path between `Latest` and `RRS`; scan `RRS` for `private_starter`, `assets/cache`, and tokens from the hardcoded private source identifier and personal Drive URL (`setup_studio_drive.py:L13-14`) → **0 hits**; confirm `LICENSES/SculptGL-MIT.txt` and `LICENSES/creative.md` present in **both** editions; sync `SHOWRUNNER.md`, `AGENT_GUIDE.md`, `docs/`, `studio_registry/` (0 legacy `9:16`/studs/R6/`"raincloud"`/box-cookbook strings).
+- **Paired `Latest`/`RRS` Parity & Leak Scan:** Assert byte-for-byte SHA-256 equality on every shared path between `Latest` and `RRS`; scan `RRS` for `private_starter`, `assets/cache` (explicitly blocking `assets/cache/ref_library/`, `assets/cache/house_refs/`, `assets/cache/house_anchors/`, `assets/cache/reinforcement_ledger.jsonl`), and tokens from the hardcoded private source identifier and personal Drive URL (`setup_studio_drive.py:L13-14`) → **0 hits**; confirm `LICENSES/SculptGL-MIT.txt` and `LICENSES/creative.md` present in **both** editions; sync `SHOWRUNNER.md`, `AGENT_GUIDE.md`, `docs/media_prep.md`, `docs/refinement.md`, `docs/`, and `studio_registry/` (0 legacy `9:16`/studs/R6/`"raincloud"`/box-cookbook strings, and explicitly document the **Dual-Channel Reference Guide**: Channel A Animation Reference Library vs. Channel B 5-Video Performance Anchor Pack, optional-if-absent / mandatory-if-present rule, zero-identity-transfer discipline, and Two-Speed Reinforcement Loop).
 
-- **Live Script → Rendered Mini-Film Proof (Colab GPU):** Before closing P12 (or deciding on any post-P12 work), run the completed Studio end-to-end on one short, ordinary human prompt (no synthetic hand-holding; rendered via Colab GPU with matching Blender `5.3.1`), inspect the actual video/audio continuously, and record its `review_record.json` (`Q1–Q12` scored with frame citations). Any remaining visual weakness becomes an evidence-backed post-P12 item rather than a speculative refactor.
+- **Live Script → Rendered Mini-Film Proof (Colab GPU):** Before closing P12 (or deciding on any post-P12 work), run the completed Studio end-to-end on one short, ordinary human prompt (no synthetic hand-holding; rendered via Colab GPU with matching Blender `5.3.1`), inspect the actual video/audio continuously, and record its `review_record.json` (`Q1–Q12` scored with frame citations, plus `reference_citations[]` if either reference channel was active). Any remaining visual weakness becomes an evidence-backed post-P12 item rather than a speculative refactor.
 
 #### 5. Verification Commands & Mandatory Pass/Fail Assertions
 ```bash
@@ -2248,6 +2263,7 @@ python3 production_studio.py verify release-parity --latest dist/latest --rrs di
   2. `refinement_loop.py` escalates strictly on 2 strikes, rolls back deliberately regressed edits to predecessor `ProjectSnapshot`, and appends valid JSONL telemetry with `peak_resources`.
   3. All 6 `tests_slices/` pass (`slice_06` `> 600` frames inside CI proxy budget) AND all 8 `neg_01..08` fixtures exit rejected (**0 false accepts**).
   4. Migration leaves RC2 archive SHA-256 unchanged; `tests/regression_runner.py` exits `0`; `Latest`/`RRS` byte parity passes with `0` private leaks, licenses retained, docs synced, and the live Script → Rendered Mini-Film proof has an inspected `review_record.json`.
+  5. `guide_reference_usage()` passes cleanly with `"status": "absent"` when neither reference folder nor anchor pack is supplied, fails closed (`ERR_AVAILABLE_REF_IGNORED`) if active references are omitted from `review_record.json`, blocks cross-channel medium contamination or identity/voice-cloning transfer, and verifies `reinforce_from_anchors()` + `graduate_house_anchor()` promotion rules (`>= 2` blind wins, `Q1–Q12 >= 3`, `H3 == 4`, `identity_clean == true`).
 
 ---
 
