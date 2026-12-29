@@ -29,3 +29,6 @@ __pycache__/
 .quarantine/
 projects/*/work/
 wheelhouse/
+
+# Baked effect caches (heavy, rebuilt by `production_studio.py physics bake`)
+vfx_caches/

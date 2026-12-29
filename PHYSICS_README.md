@@ -17,6 +17,23 @@ python physics_studio.py smoke --cpu
 
 `inspect` writes the real native `bake.json` and `physics_report.json`; these are deterministic baked tracks, not finished images. The smoke command requires actual Blender (the same configured version as cinematic engine). Use `--cpu` to request Cycles CPU. It renders the integrated 36-frame demonstration: a drawn burst and its shadow-casting light, wind on hair, a prop release and an imported mesh. It verifies frame count, dimensions, renderer report, and PNG integrity; visual approval is still required. The smoke fixture is not a recreation of the user's earlier video. The cinematic, character and motion acceptance suites also remain necessary.
 
+## Effect caches (volume, liquid, particle and destruction layers)
+
+A creative score cannot compile while a simulated layer has no pinned cache. Bake it, add the printed `caches` to the brief (or pass `--write`), then compile:
+
+```bash
+python3 studio_tools.py creative-context <project> context.json
+python3 production_studio.py physics bake --context context.json --score score.json --effect <brief_id> --blend set.blend --write
+python3 production_studio.py physics verify vfx_caches/<brief_id>-<graph>/<layer>/manifest.json
+```
+
+- `--blend` is the shot's set. It is needed for destruction targets, colliders and fluid domains.
+- Volume and liquid layers are baked from a Mantaflow domain authored in that file: `--domain layer_1_liquid=<object>`. This needs the Blender application.
+- `--hash-colliders <object>... --blend set.blend` prints the hashes for `anchors.colliders`.
+- An unchanged cache is reused. A damaged file, a changed recipe, collider, broken object, domain or Blender minor version is refused; `--rebake` replaces it.
+- `--entry entry.json --fps 24` bakes a placed effect taken from a plan beat.
+- Caches live under `vfx_caches/` (untracked) and must stay inside the studio.
+
 ## Authoring
 
 Use the optional `physics` object directly inside a native `plan.json` beat or a `reference_plan.json` shot. Numeric seconds are **scene-local, after native beat frame rounding**; do not use word anchors here. `at` is inclusive, `until` is exclusive. Omit either for the beginning/end of that beat. Rigid release `at` is rounded **up** to the next frame to avoid releasing early. Coordinates use the renderer's Blender studs: X/Y horizontal, Z vertical, not raw Roblox coordinates. Each scene is independently reproducible. Across cuts, deliberately author matched seeds, positions, initial states and colors if continuity is important; no automatic cross-beat simulation state exists. This block is optional.

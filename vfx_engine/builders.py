@@ -2477,19 +2477,20 @@ def remove_graph(bpy, report: dict) -> int:
     return sum(remove_built(bpy, node_id) for node_id in reversed(report['built']))
 
 
-def bake_graph(bpy, graph, out_dir, *, collider_snapshot=None, frame_offset: int = 0, residue_material=None) -> dict:
+def bake_graph(bpy, graph, out_dir, *, collider_snapshot=None, frame_offset: int = 0, residue_material=None,
+               only=None) -> dict:
     """Simulate and pin every particle and destruction layer, one at a time, into ``out_dir/<node id>``.
 
     Run this with the shot's set already loaded. Mantaflow volumes and liquids
     are baked from their authored domains with :func:`vfx_engine.caches.bake_and_pin`.
-    Returns ``{node_id: CacheManifest}``.
+    ``only`` limits the bake to those node ids. Returns ``{node_id: CacheManifest}``.
     """
     names = [row['object_id'] for row in graph['anchors']['colliders']]
     snapshot = K.hash_colliders(bpy, names) if collider_snapshot is None else collider_snapshot
     K.check_collider_snapshot(graph, snapshot)
     baked = {}
     for plain in graph.nodes:
-        if plain['type'] not in LIVE_SIMULATED:
+        if plain['type'] not in LIVE_SIMULATED or (only is not None and plain['id'] not in only):
             continue
         node = scoped_node(graph, plain)
         built = [node['id']]

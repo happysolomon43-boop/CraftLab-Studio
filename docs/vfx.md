@@ -53,6 +53,8 @@ Compare controlled keyframe animation against physics simulation on the hardest 
 
 `author recipe -> run solver -> export cache on canonical clock -> register hash -> bind to shot -> preview -> inspect`
 
+Bake with `production_studio.py physics bake` and check with `physics verify` (commands in [PHYSICS_README.md](../PHYSICS_README.md)).
+
 Never reuse a simulation cache solely because its filename matches—verify input hash, collider hashes, seed, and rational FPS. When an effect spans multiple cuts, use one canonical instance ID and clock so phase stays continuous across shots.
 
 ## 7. FX Readability & Proof

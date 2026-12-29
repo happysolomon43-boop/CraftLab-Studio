@@ -240,6 +240,22 @@ def compile_vfx_brief(item, ctx):
     return entry, graph
 
 
+def bake_request(score, ctx, brief_id):
+    """``(vfx entry, fps)`` for one brief of a score that cannot compile until its layers are baked."""
+    need(isinstance(score, dict) and isinstance(ctx, dict) and isinstance(ctx.get("clock"), dict),
+         "a bake needs the authored score and the context from `creative-context`")
+    stated = score.get("source_token")
+    need(stated is None or stated == ctx.get("source_token"),
+         "the context was prepared for a different source than this score; prepare it again")
+    rows = _validate_vfx_briefs(score.get("vfx_briefs", []))
+    row = next((r for r in rows if r["brief_id"] == brief_id), None)
+    need(row is not None, f"the score has no vfx brief called {brief_id!r}; it has: "
+         + (", ".join(r["brief_id"] for r in rows) or "none"))
+    need("recipe" in row, f"vfx brief {brief_id}: it has no recipe, so there is nothing to bake")
+    entry, _ = compile_vfx_brief(row, ctx)
+    return entry, ctx["clock"]["fps"]
+
+
 def _place_vfx(briefs, plan, protected, ctx):
     """Put every compiled effect on each beat it covers; return the briefs with what became of them."""
     out = copy.deepcopy(briefs)
@@ -251,7 +267,8 @@ def _place_vfx(briefs, plan, protected, ctx):
         missing = uncached_layers(graph, entry["caches"])
         need(not missing,
              f"vfx brief {bid}: {', '.join(missing)} needs a pinned cache. Bake it with "
-             f"`production_studio.py physics bake --score <score.json> --effect {bid}` and add the printed caches")
+             f"`production_studio.py physics bake --context <context.json> --score <score.json> --effect {bid}`"
+             " and add the printed caches to the brief")
         stray = sorted(set(entry["caches"]) - {n["id"] for n in graph.nodes if n["type"] in SIMULATED_BUILDERS})
         need(not stray, f"vfx brief {bid}: no simulated layer is called {', '.join(stray)}")
         start, end = row["span_frames"]

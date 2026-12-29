@@ -210,6 +210,41 @@ def _delegate_py(script: str, args: Sequence[str]) -> dict[str, Any]:
     return {"output": "", "stderr": proc.stderr.strip()}
 
 
+def _physics_bake(args: argparse.Namespace) -> dict[str, Any]:
+    from physics_engine import vfx_bake
+
+    if args.hash_colliders:
+        if not args.blend:
+            raise SchemaError("--hash-colliders reads objects from --blend")
+        return vfx_bake.collider_hashes(args.hash_colliders, blend=args.blend, root=ROOT)
+    if args.score:
+        if not (args.context and args.effect):
+            raise SchemaError("--score needs --context and --effect")
+        from director_engine.creative.atelier import bake_request
+
+        document = read_json_strict(args.score)
+        entry, fps = bake_request(document, read_json_strict(args.context), args.effect)
+    else:
+        if not args.fps:
+            raise SchemaError("--entry needs --fps")
+        from vfx_engine.recipe import scene_effect
+
+        document = read_json_strict(args.entry)
+        entry, fps = scene_effect(document), args.fps
+    result = vfx_bake.run_bake(entry, fps, root=ROOT, out=args.out, blend=args.blend,
+                               domains=vfx_bake.parse_domains(args.domain), rebake=args.rebake)
+    if args.write:
+        if args.score:
+            row = next(r for r in document["vfx_briefs"] if r["brief_id"] == args.effect)
+            path = args.score
+        else:
+            row, path = document, args.entry
+        row["caches"] = result["caches"]
+        write_json_atomic(path, document)
+        result["written_to"] = str(path)
+    return result
+
+
 def _build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="production_studio.py",
@@ -329,11 +364,25 @@ def _build_parser() -> argparse.ArgumentParser:
         p.add_argument("args", nargs=argparse.REMAINDER)
 
     # 8. physics
-    vph = sub.add_parser("physics", help="Physics bake, verify, smoke.")
+    vph = sub.add_parser("physics", help="Effect-cache bake and verify, smoke.")
     phsub = vph.add_subparsers(dest="action", required=True)
-    for act in ("bake", "verify", "smoke"):
-        p = phsub.add_parser(act, help=f"Physics {act} operation.")
-        p.add_argument("args", nargs=argparse.REMAINDER)
+    p = phsub.add_parser("bake", help="Bake and pin the simulated layers of one vfx brief (requires Blender).")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--score", help="Authored creative score holding the brief (needs --context and --effect).")
+    source.add_argument("--entry", help="A placed effect {brief, caches, cadence} as JSON (needs --fps).")
+    source.add_argument("--hash-colliders", nargs="+", metavar="OBJECT", help="Print anchors.colliders hashes.")
+    p.add_argument("--context", help="JSON written by `studio_tools.py creative-context`.")
+    p.add_argument("--effect", help="brief_id inside --score.")
+    p.add_argument("--fps", help="Film frame rate for --entry, e.g. 24 or 24000/1001.")
+    p.add_argument("--blend", help="The shot's set, with targets, colliders and fluid domains.")
+    p.add_argument("--domain", action="append", metavar="NODE=OBJECT", help="Fluid domain of a solver layer.")
+    p.add_argument("--out", help="Cache directory inside the studio (default vfx_caches/<id>-<graph>).")
+    p.add_argument("--rebake", action="store_true", help="Replace stale caches instead of refusing them.")
+    p.add_argument("--write", action="store_true", help="Record the cache paths on the brief in --score/--entry.")
+    p = phsub.add_parser("verify", help="Fail closed unless pinned caches are present and unchanged.")
+    p.add_argument("manifests", nargs="+", help="vfx-cache/v1 manifest.json files.")
+    p = phsub.add_parser("smoke", help="Physics smoke operation.")
+    p.add_argument("args", nargs=argparse.REMAINDER)
 
     # 9. render
     vr = sub.add_parser("render", help="Proxy previs, preflight stills, shot, sequence, batch.")
@@ -684,10 +733,14 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
         return True, _delegate_py("motion_studio.py", rest or ["list"]), warnings
 
     if verb == "physics":
+        if act == "bake":
+            return True, _physics_bake(args), warnings
+        if act == "verify":
+            from vfx_engine.caches import verify_cache
+
+            return True, {"caches": [{"manifest": m, **verify_cache(m)} for m in args.manifests]}, warnings
         rest = args.args[1:] if args.args[:1] == ["--"] else args.args
-        if act == "smoke":
-            return True, _delegate_py("physics_studio.py", ["smoke", *rest]), warnings
-        return True, _delegate_py("physics_studio.py", rest or ["list"]), warnings
+        return True, _delegate_py("physics_studio.py", ["smoke", *rest]), warnings
 
     if verb == "render":
         from production_engine import workflow
