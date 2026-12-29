@@ -780,8 +780,12 @@ def run_rea_decompose(
         "--vlm" if vlm else "--no-vlm",
     ]
     isolation = [] if vlm else _network_isolation_prefix()
-    if not vlm and not isolation and os.environ.get("STUDIO_REQUIRE_OS_ISOLATION") == "1":
-        raise ExternalAccessError("OS network isolation is required but unavailable on this system")
+    require_os_iso = os.environ.get("STUDIO_REQUIRE_OS_ISOLATION", "1") != "0"
+    if not vlm and not isolation and require_os_iso:
+        raise ExternalAccessError(
+            "OS network isolation is required for offline REA execution but unavailable on this system; "
+            "set STUDIO_REQUIRE_OS_ISOLATION=0 only for explicit socket-guard fallback"
+        )
     run_checked(isolation + cmd, cwd=ROOT, env=env, capture_output=True, timeout=float(timeout_s))
     return {
         "status": "ok",

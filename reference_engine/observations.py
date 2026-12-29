@@ -538,19 +538,24 @@ def _resolve_artifact(root: Path, rel: str) -> Path | None:
     return None
 
 
-def _check_artifact(row: dict[str, Any], field: str, root: Path | None) -> None:
+def _is_sha256_hex(val: Any) -> bool:
+    return isinstance(val, str) and len(val) == 64 and not (set(val) - set("0123456789abcdef"))
+
+
+def _check_artifact(row: dict[str, Any], field: str, root: Path | None) -> Path | None:
     rel, digest = row.get("path"), row.get("sha256")
     if not isinstance(rel, str) or not rel:
         raise SchemaError(f"{field}.path is required")
-    if not isinstance(digest, str) or len(digest) != 64 or set(digest) - set("0123456789abcdef"):
+    if not _is_sha256_hex(digest):
         raise SchemaError(f"{field}.sha256 must be a 64-character hex digest")
     if root is None:
-        return
+        return None
     path = _resolve_artifact(root, rel)
     if path is None:
         raise IntegrityError(f"{field} file is missing or outside the project: {rel}")
     if sha256_file(path) != digest:
         raise IntegrityError(f"{field} SHA-256 mismatch: {rel}")
+    return path
 
 
 def _check_matrix(value: Any, shape: tuple[int, int], field: str) -> None:
@@ -562,6 +567,106 @@ def _check_matrix(value: Any, shape: tuple[int, int], field: str) -> None:
         raise SchemaError(f"{field} must be a finite {shape[0]}x{shape[1]} matrix")
 
 
+def _check_track(track: dict[str, Any], idx: int, valid_frames: set[int]) -> None:
+    tid = track.get("id")
+    if not isinstance(tid, str) or not tid.strip():
+        raise SchemaError(f"tracks[{idx}].id must be a non-empty string")
+    frames = track.get("frames")
+    if not isinstance(frames, list):
+        raise SchemaError(f"tracks[{idx}].frames must be a list")
+    if "point_local" in track:
+        pt = track["point_local"]
+        if not isinstance(pt, (list, tuple)) or len(pt) != 3 or not all(type(v) in (int, float) and math.isfinite(v) for v in pt):
+            raise SchemaError(f"tracks[{idx}].point_local must be 3 finite numbers")
+    if "reproj_error_px" in track:
+        err = track["reproj_error_px"]
+        if type(err) not in (int, float) or not math.isfinite(err) or err < 0:
+            raise SchemaError(f"tracks[{idx}].reproj_error_px must be finite and non-negative")
+    seen_fidx: list[int] = []
+    for fi, entry in enumerate(frames):
+        if type(entry) is int:
+            if entry < 0 or (valid_frames and entry not in valid_frames):
+                raise IntegrityError(f"tracks[{idx}].frames[{fi}] invalid frame index {entry!r}")
+            seen_fidx.append(entry)
+        elif isinstance(entry, dict):
+            fidx = entry.get("frame_idx")
+            if type(fidx) is not int or fidx < 0 or (valid_frames and fidx not in valid_frames):
+                raise IntegrityError(f"tracks[{idx}].frames[{fi}].frame_idx invalid: {fidx!r}")
+            seen_fidx.append(fidx)
+            for key in ("uv", "xy"):
+                if key in entry:
+                    coords = entry[key]
+                    if not isinstance(coords, (list, tuple)) or len(coords) != 2 or not all(type(v) in (int, float) and math.isfinite(v) for v in coords):
+                        raise SchemaError(f"tracks[{idx}].frames[{fi}].{key} must be 2 finite numbers")
+            if "point" in entry:
+                pt = entry["point"]
+                if not isinstance(pt, (list, tuple)) or len(pt) != 3 or not all(type(v) in (int, float) and math.isfinite(v) for v in pt):
+                    raise SchemaError(f"tracks[{idx}].frames[{fi}].point must be 3 finite numbers")
+            if "confidence" in entry:
+                conf = entry["confidence"]
+                if type(conf) not in (int, float) or not math.isfinite(conf) or not (0.0 <= float(conf) <= 1.0):
+                    raise SchemaError(f"tracks[{idx}].frames[{fi}].confidence must be in [0, 1]")
+        else:
+            raise SchemaError(f"tracks[{idx}].frames[{fi}] must be an int frame_idx or observation dict")
+    if len(seen_fidx) != len(set(seen_fidx)):
+        raise IntegrityError(f"tracks[{idx}].frames contains duplicate frame indices")
+
+
+def _check_audio(audio: Any, root: Path | None) -> None:
+    if audio is None:
+        return
+    if not isinstance(audio, dict):
+        raise SchemaError("ObservationSet.audio must be an object or null")
+    if root is None:
+        return
+    rel = audio.get("path")
+    if isinstance(rel, str) and rel:
+        wav_path = _resolve_artifact(root, rel)
+        if wav_path is None:
+            raise IntegrityError(f"ObservationSet.audio file missing or outside project: {rel}")
+        pcm_sha = audio.get("pcm_sha256") or audio.get("sha256")
+        if pcm_sha is not None:
+            if not _is_sha256_hex(pcm_sha):
+                raise SchemaError("ObservationSet.audio.pcm_sha256 must be a 64-character hex digest")
+            if sha256_file(wav_path) != pcm_sha:
+                raise IntegrityError(f"ObservationSet.audio SHA-256 mismatch: {rel}")
+    wa = audio.get("word_alignment")
+    if isinstance(wa, dict) and wa.get("report"):
+        rep_rel = str(wa["report"])
+        rep_path = _resolve_artifact(root, f"intake/{rep_rel}") or _resolve_artifact(root, rep_rel)
+        if rep_path is None:
+            raise IntegrityError(f"ObservationSet.audio.word_alignment report missing: {rep_rel}")
+        rep_sha = wa.get("report_sha256")
+        if rep_sha is not None:
+            if not _is_sha256_hex(rep_sha):
+                raise SchemaError("word_alignment.report_sha256 must be a 64-character hex digest")
+            if sha256_file(rep_path) != rep_sha:
+                raise IntegrityError(f"word_alignment report SHA-256 mismatch: {rep_rel}")
+
+
+def _check_perf_capture_ref(ref: Any, root: Path | None) -> None:
+    if ref is None:
+        return
+    if isinstance(ref, str):
+        if not ref.strip():
+            raise SchemaError("ObservationSet.perf_capture_ref must be non-empty when provided")
+        if root is not None:
+            path = _resolve_artifact(root, ref)
+            if path is None:
+                raise IntegrityError(f"perf_capture_ref file missing or outside project: {ref}")
+            from .perf_capture import validate_perf_capture
+
+            validate_perf_capture(read_json_strict(path))
+    elif isinstance(ref, dict):
+        path = _check_artifact(ref, "perf_capture_ref", root)
+        if path is not None:
+            from .perf_capture import validate_perf_capture
+
+            validate_perf_capture(read_json_strict(path))
+    else:
+        raise SchemaError("ObservationSet.perf_capture_ref must be a path string, {path, sha256} object, or null")
+
+
 def _check_records(doc: dict[str, Any], root: Path | None) -> None:
     for key in ("frames", "masks", "cameras", "depth_maps", "tracks"):
         if not isinstance(doc[key], list) or not all(isinstance(r, dict) for r in doc[key]):
@@ -569,14 +674,19 @@ def _check_records(doc: dict[str, Any], root: Path | None) -> None:
     indices = [f.get("frame_idx") for f in doc["frames"]]
     if any(type(i) is not int or i < 0 for i in indices) or indices != sorted(set(indices)):
         raise IntegrityError("Frame indices must be unique, non-negative and increasing")
+    valid_frames = set(indices)
     for n, frame in enumerate(doc["frames"]):
         _check_artifact(frame, f"frames[{n}]", root)
     for n, mask in enumerate(doc["masks"]):
-        if mask.get("frame_idx") not in indices:
+        if mask.get("frame_idx") not in valid_frames:
             raise IntegrityError(f"masks[{n}] refers to an unknown frame")
         if not mask.get("subject_id"):
             raise SchemaError(f"masks[{n}].subject_id is required")
-        _check_artifact(mask, f"masks[{n}]", root)
+        mask_path = _check_artifact(mask, f"masks[{n}]", root)
+        if mask_path is not None:
+            from visual_asset_engine.reconstruct import validate_mask4
+
+            validate_mask4(mask_path)
     ids = [c.get("id") for c in doc["cameras"]]
     if len(ids) != len(set(ids)):
         raise IntegrityError("Camera ids must be unique")
@@ -591,9 +701,31 @@ def _check_records(doc: dict[str, Any], root: Path | None) -> None:
             _check_matrix(cam["extrinsics_c2w"], (4, 4), f"cameras[{n}].extrinsics_c2w")
     for n, depth in enumerate(doc["depth_maps"]):
         _check_artifact(depth, f"depth_maps[{n}]", root)
+    track_ids: set[str] = set()
     for n, track in enumerate(doc["tracks"]):
-        if not track.get("id") or not isinstance(track.get("frames"), list):
-            raise SchemaError(f"tracks[{n}] needs an id and a frames list")
+        _check_track(track, n, valid_frames)
+        tid = track["id"]
+        if tid in track_ids:
+            raise IntegrityError(f"Duplicate track id: {tid!r}")
+        track_ids.add(tid)
+    _check_audio(doc.get("audio"), root)
+    _check_perf_capture_ref(doc.get("perf_capture_ref"), root)
+    if root is not None:
+        # Independently verify source media SHA-256 when source file resides in the project.
+        src_sha = doc.get("source_sha256")
+        for manifest_rel, key_name in (("intake/intake_manifest.json", "source"), ("reference.json", "reference")):
+            mp = root / manifest_rel
+            if mp.is_file():
+                try:
+                    mdir = read_json_strict(mp)
+                    srel = mdir.get(key_name)
+                    if isinstance(srel, str) and srel:
+                        spath = _resolve_artifact(root, srel)
+                        if spath is not None and sha256_file(spath) != src_sha:
+                            raise IntegrityError(f"ObservationSet.source_sha256 mismatch against {srel}")
+                except SchemaError:
+                    pass
+                break
 
 
 def validate_observation_set(doc: dict[str, Any], root: Path | str | None = None) -> dict[str, Any]:
@@ -622,28 +754,43 @@ def validate_observation_set(doc: dict[str, Any], root: Path | str | None = None
         if key not in doc:
             raise SchemaError(f"ObservationSet missing required field: {key!r}")
 
+    if not _is_sha256_hex(doc["source_sha256"]):
+        raise SchemaError("ObservationSet.source_sha256 must be a 64-character lowercase hex digest")
+
     parse_fps(doc["fps"])
     validate_crop_transform(doc["crop_transform"])
     if type(doc["exif_applied"]) is not int or doc["exif_applied"] not in range(1, 9):
         raise SchemaError(f"Invalid exif_applied: {doc['exif_applied']!r}")
 
-    # Validate vfr_pts rows are 5-element integer tuples with strictly monotonic PTS and positive durations.
+    # Validate vfr_pts rows are 5-element integer tuples with strictly increasing frame_idx, monotonic PTS, positive durations.
     vfr_rows = doc["vfr_pts"]
     if not isinstance(vfr_rows, list):
         raise SchemaError("ObservationSet.vfr_pts must be a list")
     prev_pts: float | None = None
+    prev_fidx: int | None = None
+    vfr_frame_indices: set[int] = set()
     for row_i, row in enumerate(vfr_rows):
         if not isinstance(row, list) or len(row) != 5 or any(type(x) is not int for x in row):
             raise SchemaError(
                 f"ObservationSet.vfr_pts[{row_i}] must be 5 ints [frame_idx, pts_num, pts_den, dur_num, dur_den]"
             )
-        _, p_num, p_den, d_num, d_den = row
+        f_idx, p_num, p_den, d_num, d_den = row
+        if f_idx < 0 or (prev_fidx is not None and f_idx <= prev_fidx):
+            raise IntegrityError(f"ObservationSet.vfr_pts frame_idx non-increasing or negative at row {row_i}")
         if p_den <= 0 or d_den <= 0 or d_num <= 0:
             raise SchemaError(f"ObservationSet.vfr_pts[{row_i}] has non-positive denominator or duration")
         pts_val = p_num / p_den
         if prev_pts is not None and pts_val <= prev_pts:
             raise IntegrityError(f"ObservationSet.vfr_pts non-monotonic at row {row_i}")
+        prev_fidx = f_idx
         prev_pts = pts_val
+        vfr_frame_indices.add(f_idx)
+
+    if vfr_frame_indices and isinstance(doc.get("frames"), list):
+        for n, frame in enumerate(doc["frames"]):
+            if isinstance(frame, dict) and type(frame.get("frame_idx")) is int:
+                if frame["frame_idx"] not in vfr_frame_indices:
+                    raise IntegrityError(f"frames[{n}].frame_idx {frame['frame_idx']} missing from vfr_pts")
 
     # Validate field_tags cover core keys with valid EpistemicTag (reject legacy "estimated").
     ftags = doc["field_tags"]

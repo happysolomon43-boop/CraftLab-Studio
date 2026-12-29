@@ -19,11 +19,13 @@ from studio_core.io import read_json_strict, write_json_atomic
 from studio_core.types import need, parse_fps
 
 from .breakdown import ProductionBreakdown, ProductionIntent, compile_breakdown
+from .screen_weight import verify_animatic_stats
 
 BREAKDOWN_NAME = "production_breakdown.json"
 INTENT_NAME = "production_intent.json"
 GRAPH_NAME = "narrative_graph.json"
 STATS_NAME = "animatic_stats.json"
+VIEWS_NAME = "screen_views.json"
 
 
 def _optional(folder: Path, name: str) -> dict[str, Any] | None:
@@ -54,6 +56,8 @@ def compiled(folder: Path | str, mode: str, clock: dict[str, Any],
                          for s in clock["segments"]]}
     graph = _optional(folder, GRAPH_NAME)
     stats = _optional(folder, STATS_NAME) if animatic_stats is None else animatic_stats
+    if stats is not None and stats.get("sw_source") != "prior":
+        verify_animatic_stats(stats, folder, views=_optional(folder, VIEWS_NAME), clock=clock, require_seal=True)
     if stats and stats.get("assets_outline"):
         outline["assets"] = stats["assets_outline"]
     return compile_breakdown(project_intent(folder, mode, clock), graph, animatic_stats=stats, clock=clock,

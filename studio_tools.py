@@ -282,7 +282,10 @@ def main(argv=None):
         d=project(x.name);mode=workflow.mode(d)
         with workflow.lock(d):
             if x.views:
-                write_json_atomic(d/binding.STATS_NAME,measure(read(x.views),d),sort_keys=True)
+                views_doc=read(x.views)
+                stats_doc=measure(views_doc,d)
+                write_json_atomic(d/binding.VIEWS_NAME,views_doc,sort_keys=True)
+                write_json_atomic(d/binding.STATS_NAME,stats_doc,sort_keys=True)
             record=binding.compiled(d,mode,production_clock(d,mode));binding.write(d,record)
         result={'breakdown':str(d/binding.BREAKDOWN_NAME),**binding.references(record),'sw_source':record.sw_source,'screen_weights':dict(record.screen_weights),'hero_tiers':dict(record.hero_tiers)}
     elif c=='creative-context':

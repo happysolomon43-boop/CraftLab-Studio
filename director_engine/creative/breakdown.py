@@ -339,7 +339,22 @@ def resolve_style(
             if isinstance(k, str) and k.startswith("+"):
                 raise ValueError(f"Unknown StyleProfile operator: {k}")
         if "medium" in level and level["medium"] is not None:
-            need(level["medium"] in SUPPORTED_MEDIUMS, f"Unsupported StyleProfile medium: {level['medium']!r}")
+            new_medium = level["medium"]
+            need(new_medium in SUPPORTED_MEDIUMS, f"Unsupported StyleProfile medium: {new_medium!r}")
+            if new_medium != cur["medium"]:
+                old_medium = cur["medium"]
+                old_pid = cur.get("profile_id")
+                old_overrides = dict(cur.get("overrides") or {})
+                cur = {
+                    "profile_id": (
+                        f"style_{new_medium}"
+                        if not old_pid or old_pid == f"style_{old_medium}"
+                        else old_pid
+                    ),
+                    "medium": new_medium,
+                    **copy.deepcopy(SUPPORTED_MEDIUMS[new_medium]),
+                    "overrides": old_overrides,
+                }
         cur = _deep_merge_style(cur, {k: v for k, v in level.items() if k != "schema"})
 
     # Validate unknown keys inside overrides aren't hiding invalid ops
@@ -685,6 +700,19 @@ def compile_breakdown(
         shots = [{"shot_id": b.get("beat_id", f"sh{i:03d}"), "start_frame": int(b.get("start_frame", 0)),
                   "end_frame": int(b.get("end_frame", 1))} for i, b in enumerate(beats)]
     timebase_ref = _timebase_ref(intent, shots, clock)
+    if clock is not None and graph is not None and graph.get("shots"):
+        clock_segs = [
+            (str(s["shot_id"]), int(s["start_frame"]), int(s["end_frame"]))
+            for s in clock["segments"]
+        ]
+        graph_shots = [
+            (str(s.get("shot_id", s.get("id"))), int(s.get("start_frame", -1)), int(s.get("end_frame", -1)))
+            for s in graph["shots"]
+        ]
+        need(
+            len(graph_shots) == len(clock_segs) and set(graph_shots) == set(clock_segs),
+            "Narrative graph shots do not match production clock segments (shot_id, start_frame, end_frame)",
+        )
     need(all(int(x.get("end_frame", 0)) <= timebase_ref["total_frames"] for x in [*beats, *shots]),
          "A beat or shot runs past the end of the production clock")
 

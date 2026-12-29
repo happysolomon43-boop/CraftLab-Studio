@@ -5,6 +5,7 @@ import numpy as np
 import cv2
 from PIL import Image
 from reference_engine.common import digest, write
+from studio_core.io import write_json_atomic
 
 
 def foreground(source,output,tolerance=30):
@@ -320,17 +321,26 @@ def run_sam2_subprocess(
     job_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = job_dir / "manifest.json"
     prompts_path = job_dir / "prompts.json"
+    frame_hashes: dict[str, str] = {}
+    fdir = Path(frames_dir)
+    for fi in frame_indices:
+        cand = fdir / f"frame_{int(fi):06d}.png"
+        if cand.is_file():
+            frame_hashes[str(int(fi))] = digest(cand)
     manifest = {
         "schema": "sam2-mask-job/v1",
         "frames_dir": str(frames_dir),
         "frame_indices": [int(i) for i in frame_indices],
+        "frame_sha256": frame_hashes,
         "prompts": list(prompts),
         "out_masks_dir": str(out_dir),
         "encoding": MASK_ENCODING,
         "timeout_s": float(timeout_s),
     }
-    write_json_atomic(manifest_path, manifest)
     write_json_atomic(prompts_path, {"prompts": list(prompts)})
+    prompt_sha = digest(prompts_path)
+    manifest["prompt_sha256"] = prompt_sha
+    write_json_atomic(manifest_path, manifest)
 
     from production_engine.runtime.resource_broker import ResourceBroker
     from studio_core.io import ResourceLimitError, SubprocessFailureError
@@ -387,10 +397,21 @@ def run_sam2_subprocess(
             "elapsed_s": elapsed,
         }
     receipt = read_json_strict(receipt_path)
-    return validate_sam2_receipt(receipt, root=out_dir)
+    return validate_sam2_receipt(
+        receipt,
+        root=out_dir,
+        expected_prompt_sha256=prompt_sha,
+        expected_frame_sha256=frame_hashes or None,
+    )
 
 
-def validate_sam2_receipt(receipt, root=None):
+def validate_sam2_receipt(
+    receipt,
+    root=None,
+    *,
+    expected_prompt_sha256=None,
+    expected_frame_sha256=None,
+):
     """Strictly validate a sam2-mask-receipt/v1 payload and every referenced 4-value mask PNG."""
     from studio_core.io import SchemaError, IntegrityError
 
@@ -405,6 +426,8 @@ def validate_sam2_receipt(receipt, root=None):
     if not isinstance(masks, list):
         raise SchemaError("SAM 2 receipt 'masks' must be a list")
     if status == "ok":
+        if expected_prompt_sha256 is not None and receipt.get("prompt_sha256") != expected_prompt_sha256:
+            raise IntegrityError("SAM 2 receipt prompt_sha256 mismatch or missing")
         for entry in masks:
             if not isinstance(entry, dict) or "path" not in entry:
                 raise SchemaError(f"Invalid SAM 2 mask entry: {entry!r}")
@@ -412,8 +435,18 @@ def validate_sam2_receipt(receipt, root=None):
             sha = entry.get("sha256")
             if not isinstance(sha, str) or len(sha) != 64:
                 raise SchemaError(f"SAM 2 mask entry needs a SHA-256: {mp}")
-            if type(entry.get("frame_idx")) is not int:
+            fidx = entry.get("frame_idx")
+            if type(fidx) is not int:
                 raise SchemaError(f"SAM 2 mask entry needs an integer frame_idx: {mp}")
+            if "subject_id" in entry and (not isinstance(entry["subject_id"], str) or not entry["subject_id"].strip()):
+                raise SchemaError(f"SAM 2 mask entry has invalid subject_id: {mp}")
+            if expected_frame_sha256 is not None and str(fidx) in expected_frame_sha256:
+                got_fsha = entry.get("source_image_sha256") or entry.get("frame_sha256")
+                if got_fsha != expected_frame_sha256[str(fidx)]:
+                    raise IntegrityError(f"SAM 2 mask entry source frame hash mismatch for frame {fidx}")
+            if expected_prompt_sha256 is not None and "prompt_sha256" in entry:
+                if entry["prompt_sha256"] != expected_prompt_sha256:
+                    raise IntegrityError(f"SAM 2 mask entry prompt_sha256 mismatch for frame {fidx}")
             if mp.is_symlink() or (root is not None and not mp.resolve().is_relative_to(Path(root).resolve())):
                 raise IntegrityError(f"SAM 2 mask path is unsafe: {mp}")
             if not mp.is_file():
@@ -476,8 +509,19 @@ def segment_subject_mask4(
             timeout_s=timeout_s,
         )
         sam2_status = receipt.get("status")
-        if sam2_status == "ok" and receipt.get("masks"):
-            mask = validate_mask4(Path(receipt["masks"][0]["path"]))
+        if sam2_status == "ok":
+            matched = [
+                entry
+                for entry in receipt.get("masks", [])
+                if entry.get("frame_idx") == int(frame_idx) and entry.get("subject_id") == subject_id
+            ]
+            if not matched:
+                from studio_core.io import IntegrityError
+
+                raise IntegrityError(
+                    f"SAM 2 receipt returned no mask matching subject_id={subject_id!r}, frame_idx={frame_idx}"
+                )
+            mask = validate_mask4(Path(matched[0]["path"]))
             method = "sam2_subprocess"
 
     # Priority 3: deterministic GrabCut fallback.
@@ -511,15 +555,27 @@ def segment_subject_mask4(
     probe[:, :, 3] = 255
     protected, protected_reasons = build_protected_mask(probe, mask4=mask)
     protected[holes > 0] = 0
-    # Kept beside the source so that semantic.repair() enforces it without being told.
+    # Kept beside the source with a SHA-256 binding manifest so semantic.repair() rejects stale sidecars.
     protected_path = src.with_name(src.stem + ".protected.png")
     Image.fromarray((np.asarray(protected) > 0).astype(np.uint8) * 255).save(protected_path)
+    protected_meta_path = src.with_name(src.stem + ".protected.json")
+    write_json_atomic(
+        protected_meta_path,
+        {
+            "schema": "protected-mask-sidecar/v1",
+            "source_sha256": digest(src),
+            "mask_sha256": digest(protected_path),
+            "shape": [int(h), int(w)],
+        },
+        sort_keys=True,
+    )
     saved.update(
         {
             "method": method,
             "sam2_status": sam2_status,
             "protected_regions": protected_reasons,
             "protected_mask": str(protected_path),
+            "protected_meta": str(protected_meta_path),
             "epistemic_tag": epistemic,
         }
     )

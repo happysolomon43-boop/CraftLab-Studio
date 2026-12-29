@@ -23,13 +23,19 @@ def _flat_colour(material: object) -> tuple[float, float, float]:
     return tuple(socket.default_value)[:3]
 
 
-def apply_to_scene(bpy: object, scene: object, profile: dict[str, object], *, styles: object = None) -> dict[str, object]:
+def apply_to_scene(bpy: object, scene: object, profile: dict[str, object], *, styles: object = None,
+                   strict: bool = True) -> dict[str, object]:
     """Build the profile's shading and contours on every rendered mesh; returns what was done."""
     if styles is None:
         from look_engine import styles
+    unsupported = styles.unsupported_render_rules(profile) if hasattr(styles, 'unsupported_render_rules') else []
+    if strict and unsupported:
+        need(False, f"StyleProfile {profile.get('profile_id')!r} declares rendering rules not implemented "
+                    f"by the shot renderer: {unsupported}")
     plan = styles.style_plan_from_profile(profile)
     record = {'profile_id': profile['profile_id'], 'shading': plan['shading'], 'contour': plan['contour'],
-              'exposure_step': exposure_step(profile), 'restyled': [], 'outlined': [], 'dof_disabled': False}
+              'exposure_step': exposure_step(profile), 'restyled': [], 'outlined': [], 'dof_disabled': False,
+              'unsupported_rules': unsupported}
 
     camera = scene.camera
     if (profile.get('camera_rules') or {}).get('physical_dof') is False and camera is not None:

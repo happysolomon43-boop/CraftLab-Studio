@@ -52,7 +52,16 @@ def repair(image,output,mask_output,maximum_fraction=.05,radius=3,*,protected_ma
         if pm.shape!=(h,w):raise ValueError(f'protected_mask shape {pm.shape} does not match image ({h},{w})')
         prot|=pm>0
     sidecar=Path(image).with_name(Path(image).stem+'.protected.png')
+    sidecar_meta=Path(image).with_name(Path(image).stem+'.protected.json')
     if sidecar.is_file():
+        if not sidecar_meta.is_file():
+            raise ValueError(f'Unbound protection mask {sidecar.name}: missing {sidecar_meta.name} source hash binding')
+        from studio_core.io import read_json_strict
+        meta=read_json_strict(sidecar_meta)
+        if meta.get('source_sha256')!=digest(image):
+            raise ValueError(f'Stale protection mask {sidecar.name}: source image SHA-256 mismatch')
+        if meta.get('mask_sha256')!=digest(sidecar):
+            raise ValueError(f'Tampered protection mask {sidecar.name}: mask SHA-256 mismatch')
         with Image.open(sidecar) as sm:
             saved=np.array(sm.convert('L'))
         if saved.shape!=(h,w):raise ValueError(f'Stale protection mask {sidecar.name}: size differs from the image')

@@ -26,7 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from studio_core.io import read_json_strict
-from studio_core.types import finite, need
+from studio_core.sealed import digest_of, verify_seal
+from studio_core.types import finite, need, token
 
 from .subject_graph import SubjectGraph, validate_subject_graph
 
@@ -250,12 +251,13 @@ def measure(views: dict[str, Any], root: Path | str) -> dict[str, Any]:
     need(isinstance(assets, dict) and assets and isinstance(shots, dict) and shots,
          "screen views need assets and shots")
     root = Path(root).resolve()
-    boxes, graphs, outline = {}, {}, []
+    boxes, graphs, graph_paths, outline = {}, {}, {}, []
     for asset_id, row in sorted(assets.items()):
-        path = (root / str(row.get("subject_graph", ""))).resolve()
+        rel = str(row.get("subject_graph", ""))
+        path = (root / rel).resolve()
         need(path.is_relative_to(root) and path.is_file(), f"{asset_id}: subject_graph file is missing")
         graph = validate_subject_graph(read_json_strict(path))
-        boxes[asset_id], graphs[asset_id] = proxy_boxes(graph), graph.sha256()
+        boxes[asset_id], graphs[asset_id], graph_paths[asset_id] = proxy_boxes(graph), graph.sha256(), rel
         outline.append({"asset_id": asset_id,
                         **{k: row[k] for k in ("tier", "hero_tier", "start_frame", "end_frame", "shot_ids", "style")
                            if k in row}})
@@ -299,7 +301,65 @@ def measure(views: dict[str, Any], root: Path | str) -> dict[str, Any]:
             row["sw"] = max(row["sw"], round(height, 6))
             row["min_cam_dist_m"] = distance if row["min_cam_dist_m"] is None \
                 else min(row["min_cam_dist_m"], distance)
-    return {"schema": STATS_SCHEMA, "sw_source": "animatic_proxy", "frame_size": list(size),
-            "proxy_bboxes": proxy_bboxes, "assets": summary, "assets_outline": outline,
-            "subject_graph_sha256": graphs,
-            "shot_ids": sorted(map(str, shots))}
+    doc = {"schema": STATS_SCHEMA, "sw_source": "animatic_proxy", "frame_size": list(size),
+           "proxy_bboxes": proxy_bboxes, "assets": summary, "assets_outline": outline,
+           "subject_graph_sha256": graphs, "subject_graph_paths": graph_paths,
+           "source_views_sha256": token(views),
+           "shot_ids": sorted(map(str, shots))}
+    doc["sha256"] = digest_of(doc)
+    return doc
+
+
+def verify_animatic_stats(
+    stats: dict[str, Any],
+    root: Path | str,
+    *,
+    views: dict[str, Any] | None = None,
+    clock: dict[str, Any] | None = None,
+    require_seal: bool = True,
+) -> dict[str, Any]:
+    """Verify sealed ``studio-animatic-stats/v1`` provenance against live files and clock."""
+    need(isinstance(stats, dict) and stats.get("schema") == STATS_SCHEMA,
+         f"Expected schema {STATS_SCHEMA}")
+    if require_seal or "sha256" in stats:
+        verify_seal(stats, "animatic_stats")
+
+    root = Path(root).resolve()
+    graphs = stats.get("subject_graph_sha256")
+    paths = stats.get("subject_graph_paths")
+    need(isinstance(graphs, dict) and isinstance(paths, dict) and set(graphs) == set(paths),
+         "animatic_stats must bind subject_graph_sha256 and subject_graph_paths for every asset")
+    for asset_id, expected_sha in sorted(graphs.items()):
+        rel = str(paths.get(asset_id) or "")
+        need(bool(rel), f"{asset_id}: missing subject_graph path in animatic_stats")
+        path = (root / rel).resolve()
+        need(path.is_relative_to(root) and path.is_file(),
+             f"{asset_id}: subject_graph file is missing or outside project root ({rel})")
+        current_sha = validate_subject_graph(read_json_strict(path)).sha256()
+        need(current_sha == expected_sha,
+             f"{asset_id}: subject_graph changed since animatic_stats was measured; rebuild breakdown")
+
+    if views is not None:
+        need(isinstance(views, dict) and views.get("schema") == VIEWS_SCHEMA,
+             f"Expected schema {VIEWS_SCHEMA}")
+        expected_views_sha = stats.get("source_views_sha256")
+        need(isinstance(expected_views_sha, str) and expected_views_sha == token(views),
+             "animatic_stats source_views_sha256 does not match screen_views.json; rebuild breakdown")
+        views_assets = views.get("assets") or {}
+        need(set(views_assets) == set(graphs),
+             "animatic_stats assets do not match screen_views.json assets")
+        for asset_id, row in sorted(views_assets.items()):
+            need(str(row.get("subject_graph", "")) == str(paths.get(asset_id, "")),
+                 f"{asset_id}: screen_views.json subject_graph path differs from animatic_stats")
+
+    if clock is not None:
+        clock_shots = {str(s["shot_id"]) for s in clock.get("segments") or ()}
+        measured_shots = set(map(str, stats.get("shot_ids") or ()))
+        need(measured_shots <= clock_shots,
+             "Screen views name shots the production does not have")
+        if views is not None:
+            view_shots = set(map(str, (views.get("shots") or {}).keys()))
+            need(view_shots == measured_shots,
+                 "animatic_stats shot_ids do not match screen_views.json shots")
+    return stats
+

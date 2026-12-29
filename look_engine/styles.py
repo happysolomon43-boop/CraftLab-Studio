@@ -431,6 +431,61 @@ def style_plan_from_profile(profile):
             'width_px': float(width), 'crease_deg': float(linework.get('crease_deg', 140.0))}
 
 
+_UNSUPPORTED_SHADING_MODELS = {
+    'controlled_roughness_bands': 'shading_model=controlled_roughness_bands',
+    'voxel_pbr': 'shading_model=voxel_pbr',
+    'abs_plastic_pbr': 'shading_model=abs_plastic_pbr',
+    'clay_pbr': 'shading_model=clay_pbr',
+    'card_composite': 'shading_model=card_composite',
+}
+_UNSUPPORTED_PALETTE_KEYS = (
+    'brush_directionality',
+    'chunk_grid_size',
+    'micro_bevel_width',
+    'pitch_mm',
+    'plate_h_mm',
+    'stud_d_mm',
+    'seam_gap_mm',
+    'tint_jitter',
+    'displacement_jitter_m',
+    'thumbprint_relief',
+    'gpv3_parallax_order',
+    'depth_sorted_occlusion',
+    'card_aspect_lock',
+)
+_UNSUPPORTED_LIGHTING_KEYS = ('pushed_rim_light', 'miniature_practical')
+_UNSUPPORTED_POST_KEYS = ('edge_pigment_bleed',)
+_UNSUPPORTED_LINEWORK_KEYS = ('edge_pigment_bleed',)
+
+
+def unsupported_render_rules(profile):
+    """Sorted list of ``StyleProfile`` rules that ``apply_to_scene`` cannot honour faithfully."""
+    need(isinstance(profile, dict), 'A StyleProfile record is required')
+    out = []
+    shading = str(profile.get('shading_model') or 'pbr_ggx').lower()
+    if shading in _UNSUPPORTED_SHADING_MODELS:
+        out.append(_UNSUPPORTED_SHADING_MODELS[shading])
+    palette = profile.get('palette_rules') or {}
+    for key in _UNSUPPORTED_PALETTE_KEYS:
+        if palette.get(key) not in (None, False):
+            out.append(f'palette_rules.{key}')
+    if palette.get('terminator_bands') is not None and int(palette['terminator_bands']) != len(CEL_BANDS):
+        out.append(f"palette_rules.terminator_bands={palette['terminator_bands']}")
+    lighting = profile.get('lighting_rules') or {}
+    for key in _UNSUPPORTED_LIGHTING_KEYS:
+        if lighting.get(key) not in (None, False):
+            out.append(f'lighting_rules.{key}')
+    post = profile.get('post_rules') or {}
+    for key in _UNSUPPORTED_POST_KEYS:
+        if post.get(key) not in (None, False):
+            out.append(f'post_rules.{key}')
+    linework = profile.get('linework') or {}
+    for key in _UNSUPPORTED_LINEWORK_KEYS:
+        if linework.get(key) not in (None, False):
+            out.append(f'linework.{key}')
+    return sorted(set(out))
+
+
 # ---- measured temporal stability ----------------------------------------------------------------
 @dataclass(frozen=True)
 class FlickerReport:
