@@ -1258,7 +1258,7 @@ OPTICAL_PARAMS = {
     'origin_m': ((0.0, 0.0, 0.0), triple), 'radius_m': (0.5, num(0.001, 1000)),
     'offset_m': (0.01, num(0, 10)), 'color': (C.hex_to_linear('#9fd8ff')[:3], colour),
     'strength': (2.0, num(0, 10000)), 'facing_power': (2.0, num(0.1, 16)), 'noise_scale_m': (0.25, num(0.001, 100)),
-    'displace_px': (2.0, num(0, 64)),
+    'displace_px': (2.0, num(0, 64)), 'dispersion': (0.15, num(0, 1)),
     'tint_amount': (0.0, num(0, 1)), 'roughness_to': (None, num(0, 1)), 'coat_add': (0.0, num(0, 1)),
     'edge_m': (0.15, num(0.001, 100)), 'breakup': (0.5, num(0, 2)), 'persist': (True, lambda v, label: v is True),
     'cells_per_m': (12.0, num(0.1, 1000)),
@@ -1354,7 +1354,8 @@ def _shimmer_material(bpy, node, p, levels, frame_offset, fps):
     level = shader(tree, 'ShaderNodeValue')
     level.name = 'vfx_level'
     key_values(level.outputs[0], 'default_value', levels)
-    position = shader(tree, 'ShaderNodeNewGeometry').outputs['Position']
+    geometry = shader(tree, 'ShaderNodeNewGeometry')
+    position = geometry.outputs['Position']
     first, stop = window(node, frame_offset)
     drift = shader(tree, 'ShaderNodeCombineXYZ')
     key_values(drift.inputs['Z'], 'default_value',
@@ -1365,6 +1366,8 @@ def _shimmer_material(bpy, node, p, levels, frame_offset, fps):
     # Fade to nothing at the silhouette so the refraction has no visible outline.
     inward = maths(tree, 'SUBTRACT', 1.0, _view_facing(tree, 1.0))
     amount = maths(tree, 'MULTIPLY', maths(tree, 'MULTIPLY', inward, level.outputs[0]), 2.0 * p['displace_px'])
+    # A ray crosses the shell twice and AOVs add up, so only the near face writes.
+    amount = maths(tree, 'MULTIPLY', amount, maths(tree, 'SUBTRACT', 1.0, geometry.outputs['Backfacing']))
     aov = shader(tree, 'ShaderNodeOutputAOV', {'Color': vmaths(tree, 'SCALE', vector, scale=amount)})
     aov.aov_name = DISPLACE_AOV
     clear = shader(tree, 'ShaderNodeBsdfTransparent').outputs[0]

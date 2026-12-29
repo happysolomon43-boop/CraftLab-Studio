@@ -367,19 +367,7 @@ def install_cdl_compositor(scene, cdl_spec=None, *, saturation=1.0, contrast=0.0
         _socket(glare, 'Size').default_value = 0.35
         link(current, _socket(glare, 'Image'))
         current = glare.outputs['Image']
-    if cdl['slope'] != [1.0] * 3 or cdl['offset'] != [0.0] * 3 or cdl['power'] != [1.0] * 3:
-        balance = nodes.new('CompositorNodeColorBalance')
-        _socket(balance, 'Type').default_value = CDL_MODE
-        for key, identifier in (('slope', 'Color Slope'), ('offset', 'Color Offset'), ('power', 'Color Power')):
-            _socket(balance, identifier).default_value = (*cdl[key], 1.0)
-        link(current, _socket(balance, 'Image'))
-        current = balance.outputs['Image']
-    combined = saturation * cdl['saturation']
-    if combined != 1.0:
-        hue = nodes.new('CompositorNodeHueSat')
-        _socket(hue, 'Saturation').default_value = combined
-        link(current, _socket(hue, 'Image'))
-        current = hue.outputs['Image']
+    current = append_cdl(tree, current, cdl, saturation=saturation)
     if contrast:
         bright = nodes.new('CompositorNodeBrightContrast')
         _socket(bright, 'Contrast').default_value = contrast * 100
@@ -394,6 +382,26 @@ def install_cdl_compositor(scene, cdl_spec=None, *, saturation=1.0, contrast=0.0
     link(current, nodes.new('NodeGroupOutput').inputs[0])
     scene.render.use_compositing = True
     return tree
+
+
+def append_cdl(tree, image, cdl_spec=None, *, saturation=1.0):
+    """An ASC CDL and saturation after ``image`` in an existing compositor tree; identity adds nothing."""
+    cdl = validate_cdl(cdl_spec)
+    nodes, link, current = tree.nodes, tree.links.new, image
+    if cdl['slope'] != [1.0] * 3 or cdl['offset'] != [0.0] * 3 or cdl['power'] != [1.0] * 3:
+        balance = nodes.new('CompositorNodeColorBalance')
+        _socket(balance, 'Type').default_value = CDL_MODE
+        for key, identifier in (('slope', 'Color Slope'), ('offset', 'Color Offset'), ('power', 'Color Power')):
+            _socket(balance, identifier).default_value = (*cdl[key], 1.0)
+        link(current, _socket(balance, 'Image'))
+        current = balance.outputs['Image']
+    combined = saturation * cdl['saturation']
+    if combined != 1.0:
+        hue = nodes.new('CompositorNodeHueSat')
+        _socket(hue, 'Saturation').default_value = combined
+        link(current, _socket(hue, 'Image'))
+        current = hue.outputs['Image']
+    return current
 
 
 def _vignette(tree, image, strength):
