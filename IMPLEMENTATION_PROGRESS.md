@@ -4,10 +4,10 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.4` part 2e — prop loader moved to `production_engine/`, pinned binary mesh-sequence playback
-- **Next Active:** Mantaflow gas/liquid bake on the Blender application, then `P10` exit
-- **Active Sub-Step:** Mantaflow verification script and exit record
-- **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
+- **Last Completed:** `P10` implementation complete; §5 assertions covered by passing tests
+- **Next Active:** run `scripts/verify_mantaflow_bake.py` on the Blender application; on `MANTAFLOW_OK` set `P10` to `done` and start `P11`
+- **Active Sub-Step:** `P10` exit: the one solver check that needs the Blender application
+- **Open Blockers:** Mantaflow gas/liquid bakes unrun (the `bpy` module aborts on any live fluid domain)
 - **Last Updated (UTC):** 2026-12-29
 
 ---
@@ -28,7 +28,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | `P07` | Layered World Building (`W0–W6`), Path B & `StateDelta` | `done` | `blender_world_smoke.py` `23/23` (live Blender `5.3.1`); `P07`+`physics` `177/177`; `test_layer_dag` `8/8`; `scan-leaks rrs` `0` hits | Metric worlds, `StateDelta` & `roblox_adapter/stages/` | 2026-12-28 |
 | `P08` | Anatomical 3D/`planar_2d` Faces, Grooming & `look_engine/` | `done` | `blender_p08_audit.py` `64/64` (live Blender `5.3.1`); `face-build` `17/17`; `rig-face-base` `28` tracks; `check_single_owner` `0`; `test_look_*` `35/35` | Bespoke hair/brows on owner base mesh scoped out | 2026-12-28 |
 | `P09` | Universal Rigging, IK/Contact, Acting & Adapter Isolation | `done` | Live Blender `5.3.1`: rig/acting/state/handoff `81/81`, metric `16/16`, patches `14–16` `8/8`; `core` `363` (`3` skip), `docs_contracts` `10`, `editorial_audio` `117`, `worlds_look` `377` (`4` skip), `rig_motion_fx` `177` (`26` bpy skip, verified live), `roblox_adapter/tests` `70`; `check_single_owner` `0`; `scan-leaks rrs` `0` hits / `3,062` files | Adapter features require `STUDIO_ADAPTERS=roblox_adapter`; ready for `P10` | 2026-12-28 |
-| `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `in_progress` | — | Optional `M1` VFX refresh after exit | — |
+| `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `in_progress` | `bpy` `5.3.1`: `test_vfx_*` `113/113`, sample `verify_cache` OK, legacy-name search has no runtime hits | Exit waits only on the Mantaflow app run; `P11` consumes Layer-10 `audio_cues` in `audio_tools/cues.py` | 2026-12-29 |
 | `P11` | Cinematography, `edl.py`, Streaming Audio & Render Bundles | `todo` | — | `-14 LUFS`, 0-sample PCM drift | — |
 | `P12` | Smart Verify, Critique Packet, Slices & Paired Release | `todo` | — | 6 slices, 8 negative controls, `Latest`/`RRS` parity | — |
 
@@ -64,6 +64,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.4` part 2d-1: `physics bake` (score+context or placed entry; managed Blender; per-layer reuse, fail-closed on damage or input drift, `--rebake`, `--write`, collider hashing) and `physics verify`; fixed the `physics` verb dropping its action | `physics_engine/vfx_bake.py`, `production_studio.py`, `director_engine/creative/atelier.py`, `vfx_engine/builders.py`, `tests/rig_motion_fx/test_vfx_bake.py` | `bpy` `5.3.1`: `test_vfx_{bake,atelier,graph_build}` + `test_layer_dag` `39/39`; `run_managed` path run with a `bpy`-backed Blender shim | Mantaflow bake still unrun (no Blender application) |
 | 2026-12-29 | `P10` | `P10.4` part 2d-2: `state_delta_out` now written (resting debris + tracked removals) and proven on a next-shot scene; v1→v2 migration keeps legacy frame windows instead of `[0, 1]`; tests for repeated-bake determinism, legacy refusal, 1,200-particle cap. `Beta-Blox` notice KEPT: `beta_street` in `roblox_adapter/worlds/recipes.py` still derives from it | `physics_engine/vfx_bake.py`, `director_engine/creative/atelier.py`, `production_studio.py`, `tests/rig_motion_fx/*` | `bpy` `5.3.1`: `test_vfx_{recipe,caches,placement,atelier,graph_build,bake,compositor}`, `test_{simulation,physics,layer_dag,p04_creative_and_registry,cli_and_editions,documentation}` all OK | — |
 | 2026-12-29 | `P10` | `P10.4` part 2e: `premium_prop`/`modeled_prop` moved out of `physics_engine/`; `physics pin-sequence` and Alembic streaming for `mesh_caches` (legacy JSON read-only fallback). Loader sits in its own module because `asset_registry.py`/`native_scene_blender.py` may not import upward (layer DAG) | `production_engine/runtime/prop_loader_blender.py`, `physics_engine/{mesh_cache,blender_backend,vfx_bake}.py`, `reference_engine/render.py`, `production_studio.py` | `bpy` `5.3.1`: `test_{binary_sequence,prop_loader,simulation,metric_caches,physics,vfx_bake,vfx_placement,vfx_graph_build,layer_dag,cli_and_editions,documentation}` OK | `test_native_publication` not run (fixture renders exceed this CPU) |
+| 2026-12-29 | `P10` | `P10` exit record: `scripts/verify_mantaflow_bake.py`; fixed bake reuse ignoring moved inflows/obstacles and solver settings. Kept by decision: `LICENSES/Beta-Blox-MIT.md` (`beta_street` derives from it), so the plan's `Beta-Blox` retirement does not apply | `physics_engine/vfx_bake.py`, `scripts/verify_mantaflow_bake.py`, `tests/rig_motion_fx/test_mantaflow_script.py` | §5: `test_vfx_*` `113/113`, `verify_cache` OK; literal search hits only plan/progress/docs, tests feeding retired names, and unrelated `vendor/rea-video` imports. Baseline suites not run (owner request) | Mantaflow solve itself unrun |
 
 ---
 

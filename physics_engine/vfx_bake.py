@@ -86,25 +86,57 @@ def resolve_out(root, out, graph) -> Path:
 
 
 # ---- inside Blender --------------------------------------------------------------
+def _authored(obj):
+    """Digest of an object's own mesh and placement, without evaluating any modifier or simulation."""
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    matrix = obj.matrix_world
+    return K.mesh_digest([list(matrix @ v.co) for v in mesh.vertices], [list(t.vertices) for t in mesh.loop_triangles])
+
+
+def _plain_settings(settings):
+    """Every scalar and vector solver setting; pointers and cache bookkeeping are not inputs."""
+    out = {}
+    for prop in settings.bl_rna.properties:
+        key = prop.identifier
+        if prop.is_readonly or prop.type in ('POINTER', 'COLLECTION') or key.startswith('cache_'):
+            continue
+        value = getattr(settings, key)
+        if isinstance(value, set):
+            value = sorted(value)
+        elif isinstance(value, float):
+            value = round(value, 6)
+        elif not isinstance(value, (int, str, bool)):
+            value = [round(float(v), 6) for v in value]
+        out[key] = value
+    return out
+
+
+def _solver_setup(bpy, domain):
+    """The domain plus every inflow and obstacle: moving any of them changes what the solver writes."""
+    obj = bpy.data.objects.get(domain)
+    if obj is None:
+        raise BakeError(f'Fluid domain {domain!r} is not in the scene')
+    settings = K._domain(obj)
+    bpy.context.view_layer.update()
+    others = {}
+    for other in sorted(bpy.context.scene.objects, key=lambda o: o.name):
+        for modifier in other.modifiers:
+            if modifier.type != 'FLUID' or modifier.fluid_type not in ('FLOW', 'EFFECTOR'):
+                continue
+            part = modifier.flow_settings if modifier.fluid_type == 'FLOW' else modifier.effector_settings
+            others[other.name] = {'role': modifier.fluid_type, 'geometry': _authored(other),
+                                  'settings': _plain_settings(part)}
+    return {'name': domain, 'geometry': _authored(obj), 'settings': _plain_settings(settings), 'bodies': others}
+
+
 def _scene_inputs(bpy, graph, node, domain):
     """Geometry and solver settings that shape this node's cache but are not part of the graph hash."""
     names = set()
     if node['type'] == 'destruction':
         names.update(graph['anchors'].get('targets', []))
-    out = {'targets': K.hash_colliders(bpy, sorted(names)), 'domain': None}
-    if domain is not None:
-        obj = bpy.data.objects.get(domain)
-        if obj is None:
-            raise BakeError(f'Fluid domain {domain!r} is not in the scene')
-        settings = K._domain(obj)
-        keys = ('domain_type', 'resolution_max', 'time_scale', 'cfl_condition', 'gravity')
-        values = {}
-        for key in keys:
-            if hasattr(settings, key):
-                value = getattr(settings, key)
-                values[key] = value if isinstance(value, (int, float, str, bool)) else [float(v) for v in value]
-        out['domain'] = {'name': domain, 'geometry': K.hash_colliders(bpy, [domain])[domain], 'settings': values}
-    return out
+    return {'targets': K.hash_colliders(bpy, sorted(names)),
+            'domain': None if domain is None else _solver_setup(bpy, domain)}
 
 
 def _reusable(node_dir, graph, node_id, snapshot, inputs, blender_version):
