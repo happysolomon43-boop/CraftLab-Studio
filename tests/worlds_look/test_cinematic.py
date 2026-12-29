@@ -46,7 +46,9 @@ class Camera(unittest.TestCase):
     def test_cut_aware_smoothing(self):
         f=frames([0,4,0,100,104,100],[0,0,0,1,1,1]); cfg=c.resolve({'camera':{'smooth_frames':3}})['camera']; r=camera.prepare(f,cfg);self.assertEqual(len(r),len(f));self.assertEqual([v['cam']['pos'][0] for v in r],[0,2,0,100,102,100]);self.assertEqual([x['cut'] for x in f],[x['cut'] for x in r])
     def test_focal_override(self):
-        cfg=c.resolve({'camera':{'focal_length':35}})['camera'];self.assertAlmostEqual(camera.prepare(frames([0]),cfg)[0]['cam']['fov'],math.degrees(2*math.atan(12/35)))
+        cfg=c.resolve({'camera':{'focal_length':35}})['camera']
+        self.assertAlmostEqual(camera.prepare(frames([0]),cfg)[0]['cam']['fov'],camera.compute_fov_deg(35,36.0,24.0,16/9,'AUTO')[1])
+        self.assertAlmostEqual(camera.prepare(frames([0]),cfg,aspect=9/16)[0]['cam']['fov'],camera.compute_fov_deg(35,36.0,24.0,9/16,'AUTO')[1])
     def test_focus_projection(self):
         cfg=c.resolve({'camera':{'focus_mode':'point','focus_point':[5,0,4.5]}})['camera']; self.assertAlmostEqual(camera.focus(frames([0]),cfg)[0][0],10.)
     def test_focus_actor_and_keys(self):
@@ -57,7 +59,7 @@ class Camera(unittest.TestCase):
     def test_collision_warn_and_dolly(self):
         box=[('wall',[-1,8.5,0],[1,9,8])]; f=frames([0]); cfg=c.resolve({'camera':{'collision':'warn'}})['camera']; self.assertFalse(camera.collision_adjust(f,box,cfg)[0]['corrected']);self.assertEqual(f[0]['cam']['pos'],(0,10,4.5));cfg=c.resolve({'camera':{'collision':'dolly','max_dolly_fraction':.3}})['camera']; self.assertTrue(camera.collision_adjust(f,box,cfg)[0]['corrected']); self.assertAlmostEqual(f[0]['cam']['pos'][1],8.)
     def test_framing_guard_and_correction(self):
-        f=frames([0]);f[0]['actors']['hero']['loc']=(2.5,0,0); cfg=c.resolve({'camera':{'frame_subjects':['hero'],'max_reframe_degrees':20}})['camera']; r=camera.framing(f,cfg,9/16); self.assertTrue(r[0]['reframed']);self.assertLessEqual(r[0]['degrees'],20)
+        f=frames([0]);f[0]['actors']['hero']['loc']=(2.5,0,4.5); cfg=c.resolve({'camera':{'frame_subjects':['hero'],'max_reframe_degrees':20}})['camera']; r=camera.framing(f,cfg,9/16); self.assertTrue(r[0]['reframed']);self.assertLessEqual(r[0]['degrees'],20)
     def test_angle_unwrap(self): self.assertEqual(camera.unwrap([179,-179,-178]),[179,181,182])
 
 class Lights(unittest.TestCase):

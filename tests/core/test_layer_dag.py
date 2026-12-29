@@ -62,6 +62,7 @@ P01_CORE_MODULES = (
     "production_engine/runtime/scene_compiler.py",
     "production_engine/runtime/native_scene_blender.py",
     "production_engine/runtime/progressive_previs.py",
+    "production_engine/runtime/sequence_runner.py",
     "production_engine/verify/audit.py",
 )
 
@@ -219,6 +220,89 @@ class LayerDagTests(unittest.TestCase):
                         ):
                             hits.append(f"{rel}:{node.lineno} -> relative contracts import")
         self.assertEqual(hits, [], "Retired P04 director imports found:\n" + "\n".join(hits))
+
+    def test_audio_tools_zero_visual_asset_engine_imports(self) -> None:
+        hits = []
+        for p in sorted((ROOT / "audio_tools").rglob("*.py")):
+            rel = p.relative_to(ROOT).as_posix()
+            tree = ast.parse(p.read_text(encoding="utf-8", errors="ignore"), rel)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name == "visual_asset_engine" or alias.name.startswith("visual_asset_engine."):
+                            hits.append(f"{rel}:{node.lineno} -> {alias.name}")
+                elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                    mod = node.module or ""
+                    if mod == "visual_asset_engine" or mod.startswith("visual_asset_engine."):
+                        hits.append(f"{rel}:{node.lineno} -> from {mod}")
+        self.assertEqual(hits, [], "audio_tools imports of visual_asset_engine found:\n" + "\n".join(hits))
+
+    def test_zero_p11_retired_imports(self) -> None:
+        retired_exact = frozenset(
+            {
+                "cinematic_engine.preflight",
+                "director_engine.continuity",
+                "director_engine.creative.sequence",
+                "director_engine.creative.editorial",
+                "director_engine.creative.media",
+                "director_engine.creative.policy",
+                "director_engine.creative.audio_edit",
+                "director_engine.creative.compositing",
+                "audio_tools.mix",
+                "audio_tools.voice",
+                "audio_tools.tts",
+                "audio_tools.narrate",
+            }
+        )
+        retired_creative = frozenset({"sequence", "editorial", "media", "policy", "audio_edit", "compositing"})
+        retired_audio = frozenset({"mix", "voice", "tts", "narrate"})
+        hits = []
+        for rel, p in _iter_prod_py():
+            parts = rel.parts
+            rstr = rel.as_posix()
+            tree = ast.parse(p.read_text(encoding="utf-8", errors="ignore"), rstr)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if any(alias.name == r or alias.name.startswith(r + ".") for r in retired_exact):
+                            hits.append(f"{rstr}:{node.lineno} -> {alias.name}")
+                elif isinstance(node, ast.ImportFrom):
+                    mod = node.module or ""
+                    if node.level == 0:
+                        if any(mod == r or mod.startswith(r + ".") for r in retired_exact):
+                            hits.append(f"{rstr}:{node.lineno} -> from {mod}")
+                        if mod == "cinematic_engine" and any(a.name == "preflight" for a in node.names):
+                            hits.append(f"{rstr}:{node.lineno} -> from cinematic_engine import preflight")
+                        if mod == "director_engine" and any(a.name == "continuity" for a in node.names):
+                            hits.append(f"{rstr}:{node.lineno} -> from director_engine import continuity")
+                        if mod == "director_engine.creative":
+                            for a in node.names:
+                                if a.name in retired_creative:
+                                    hits.append(f"{rstr}:{node.lineno} -> from director_engine.creative import {a.name}")
+                        if mod == "audio_tools":
+                            for a in node.names:
+                                if a.name in retired_audio:
+                                    hits.append(f"{rstr}:{node.lineno} -> from audio_tools import {a.name}")
+                    else:
+                        if parts[0] == "cinematic_engine" and len(parts) == 2 and node.level == 1:
+                            if mod == "preflight" or (mod == "" and any(a.name == "preflight" for a in node.names)):
+                                hits.append(f"{rstr}:{node.lineno} -> relative preflight")
+                        if parts[0] == "director_engine":
+                            if len(parts) == 2 and node.level == 1 and (
+                                mod == "continuity" or (mod == "" and any(a.name == "continuity" for a in node.names))
+                            ):
+                                hits.append(f"{rstr}:{node.lineno} -> relative continuity")
+                            if parts[:2] == ("director_engine", "creative") and node.level == 2 and (
+                                mod == "continuity" or (mod == "" and any(a.name == "continuity" for a in node.names))
+                            ):
+                                hits.append(f"{rstr}:{node.lineno} -> relative continuity")
+                            if parts[:2] == ("director_engine", "creative") and node.level == 1:
+                                if mod in retired_creative or (mod == "" and any(a.name in retired_creative for a in node.names)):
+                                    hits.append(f"{rstr}:{node.lineno} -> relative retired creative {mod}")
+                        if parts[0] == "audio_tools" and len(parts) == 2 and node.level == 1:
+                            if mod in retired_audio or (mod == "" and any(a.name in retired_audio for a in node.names)):
+                                hits.append(f"{rstr}:{node.lineno} -> relative retired audio {mod}")
+        self.assertEqual(hits, [], "Retired P11 imports found:\n" + "\n".join(hits))
 
 
 if __name__ == "__main__":

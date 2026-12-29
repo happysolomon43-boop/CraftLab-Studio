@@ -7,7 +7,7 @@ from reference_engine import render as renderer
 from production_engine import workflow,cache
 from production_engine.verify import audit
 from cinematic_engine import config
-from director_engine.creative import atelier,policy
+from director_engine.creative import atelier,edl as policy
 from tests.editorial_audio.test_creative import bind,fixture
 
 class RecutWorkflow(unittest.TestCase):

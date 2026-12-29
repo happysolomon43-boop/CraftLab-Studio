@@ -411,7 +411,7 @@ def render(d, quality, jobs=1, resume=False):
         editorial = None
         if (d / "creative_direction.json").is_file():
             from director_engine.creative.atelier import verify as verify_creative
-            from director_engine.creative.editorial import finish
+            from director_engine.creative.edl import finish
 
             creative = verify_creative(d)
             editorial = finish(out, creative["clock"], creative["transitions"], quality, d)

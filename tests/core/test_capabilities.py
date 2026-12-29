@@ -13,7 +13,7 @@ from roblox_adapter.worlds import studs_layout as layout
 from physics_engine import cloth,rotating,runtime as physics
 from visual_asset_engine import surface,neural
 from audio_tools import spatial,performance
-from director_engine import continuity
+from director_engine.creative import edl as continuity
 
 
 class CameraMotion(unittest.TestCase):

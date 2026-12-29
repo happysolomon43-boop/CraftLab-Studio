@@ -7,8 +7,9 @@ import numpy as np
 import soundfile as sf
 from PIL import Image
 from audio_tools import word_alignment as a
-from cinematic_engine import preflight as p, config
+from cinematic_engine import config
 from roblox_adapter.characters import external_pack as ep
+from production_engine.verify import still_preflight as p
 from production_engine.verify import still_preflight as sp
 from reference_engine.common import ROOT,write,digest
 from roblox_adapter.adapter import story_module as town
@@ -41,7 +42,7 @@ class Alignment(unittest.TestCase):
         with patch.dict(sys.modules,{'faster_whisper':NS(WhisperModel=factory)}):r=a.align(self.audio,self.text,model)
         self.assertTrue(r['ready']);self.assertTrue(seen['local_files_only']);self.assertTrue(seen['word_timestamps']);self.assertEqual(len(r['model_files_sha256']),3)
     def test_clock_and_real_mix(self):
-        tm=a.native_timings(self.report(),self.audio,self.text);write(self.d/'timings.json',tm);write(self.d/'plan.json',{'beats':[{'text':self.text}]});native=town();plan=native.Plan(str(self.d),fps=24);self.assertEqual(native.frames_of(0,plan.duration),(0,25));(self.d/'audio').mkdir();(self.d/'audio/vo.wav').write_bytes(self.audio.read_bytes());subprocess.run([sys.executable,str(ROOT/'audio_tools/mix.py'),'--samples','50000'],cwd=self.d,check=True,capture_output=True);info=sf.info(self.d/'audio/final_audio.wav');self.assertEqual((info.frames,info.samplerate,info.channels),(50000,48000,2));self.assertEqual(digest(self.audio),tm['audio_sha256'])
+        tm=a.native_timings(self.report(),self.audio,self.text);write(self.d/'timings.json',tm);write(self.d/'plan.json',{'beats':[{'text':self.text}]});native=town();plan=native.Plan(str(self.d),fps=24);self.assertEqual(native.frames_of(0,plan.duration),(0,25));(self.d/'audio').mkdir();(self.d/'audio/vo.wav').write_bytes(self.audio.read_bytes());subprocess.run([sys.executable,str(ROOT/'audio_tools'/'master.py'),'clip','--samples','50000'],cwd=self.d,check=True,capture_output=True);info=sf.info(self.d/'audio/final_audio.wav');self.assertEqual((info.frames,info.samplerate,info.channels),(50000,48000,2));self.assertEqual(digest(self.audio),tm['audio_sha256'])
     def test_aligned_native_preview_with_renderer_double(self):
         import os,shutil
         from production_engine import workflow

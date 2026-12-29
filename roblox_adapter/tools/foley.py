@@ -1,30 +1,26 @@
-"""Automatic foley + ambience from a baked segment (events, actor positions, camera, set).
+"""Roblox-adapter foley mapper converting stud coordinates/distances to metric ``audio_tools.cues``.
 
-    import foley
-    fx, amb = foley.segment(bake, t_base, set_name, prev_set)
-    fx  -> [[t, name, gain], ...]   (sample names from assets/sfx, mixed by audio_tools/mix.py)
-    amb -> [t0, t1, name, db_under_voice]
-
-Rules (what makes it feel produced, not sloppy):
-- every foot contact of a VISIBLE actor makes a step on the surface under it (roblox_adapter/stages/setinfo.py surface map):
-  grass / concrete / tile / wood / carpet. Runs louder, scurries softer, extras quieter.
-- loudness falls off with distance to the camera (9 studs = full, never below 0.15 x), so the hero in a
-  close-up is crisp and a crowd far back is a texture.
-- body impacts: a body fall + a soft punch; legs flopping, sitting, getting up: cloth / soft hits;
-  jumps: cloth on take-off, a soft hit + step on landing.
-- story-placed effects (sparkle, ding, boing, ...) pass through untouched.
-- a whoosh only when the PLACE changes at a cut (not on every cut).
-- one ambience bed per segment from the set (amb_* in setinfo), crossfaded at the cuts.
+Isolates ``roblox_adapter/stages/setinfo.py`` behind the adapter boundary and converts
+stud distance (``* 0.28`` m/stud) into ``metric_distance_gain()``.
 """
+
+from __future__ import annotations
+
 import math
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "core"))
-sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "roblox_adapter", "stages"))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(os.path.dirname(_HERE))
+_SETINFO_DIR = os.path.join(_ROOT, "roblox_adapter", "stages")
+if _SETINFO_DIR not in sys.path:
+    sys.path.append(_SETINFO_DIR)
 import setinfo  # noqa: E402
 
+from audio_tools.cues import metric_distance_gain  # noqa: E402
+
+STUD_TO_METRE = 0.28
+REF_DIST_M = 9.0 * STUD_TO_METRE  # 2.52 m metric equivalent of legacy 9-stud reference distance
 STEP_GAIN = {"walk": 0.14, "carry": 0.14, "stagger": 0.16, "run": 0.22, "scurry": 0.11}
 EXTRA = 0.4
 
@@ -41,8 +37,8 @@ def _att(fr, actor):
         return 0.0, None
     loc = st["loc"]
     c = fr["cam"]["pos"]
-    d = math.dist(loc, c)
-    return max(0.15, min(1.0, 9.0 / max(1e-3, d))), loc
+    dist_m = math.dist(loc, c) * STUD_TO_METRE
+    return metric_distance_gain(dist_m, ref_dist_m=REF_DIST_M, floor_gain=0.15), loc
 
 
 def segment(bake, base, set_name, prev_set=None):

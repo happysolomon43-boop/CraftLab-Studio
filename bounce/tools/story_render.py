@@ -6,7 +6,7 @@
 <clip_dir>/story.py defines SEGMENTS and build(index); timings.json holds word times; audio/vo.wav the voice.
 Steps: each segment -> run.py (frames in <clip>/segs/<i>/frames) -> joined into <clip>/frames (absolute numbering)
 -> word captions (1-2 words, just below the middle) -> sfx.json from the segments' "sfx" effects + impacts
--> audio mix (audio_tools/mix.py) -> <clip>/out.mp4.
+-> audio mix (audio_tools/master.py) -> <clip>/out.mp4.
 """
 import argparse
 import glob
@@ -98,7 +98,7 @@ fdir = os.path.join(clip, "frames")
 os.makedirs(fdir, exist_ok=True)
 for f in glob.glob(os.path.join(fdir, "*.png")):
     os.remove(f)
-import foley  # noqa: E402
+from roblox_adapter.tools import foley  # noqa: E402
 sfx, pairs, amb = [], [], []
 prev_set = None
 for i, (name, t0, t1, set_name, fn) in enumerate(story.SEGMENTS):
@@ -155,7 +155,7 @@ if not sound or sound["captions"]=="native_word":post.captions(fdir, data)
 
 # ------------------------------------------------------------------ 4. audio + encode
 mix_clock = ["--samples",str(story.frames_of(*story.SEGMENTS[-1][1:3])[1]*48000//FPS)] if creative or tm.get("alignment")=="final-word-alignment/v1" else ["%.3f" % tm["duration"]]
-subprocess.run([sys.executable, os.path.join(ROOT, "audio_tools", "mix.py"), *mix_clock], cwd=clip,
+subprocess.run([sys.executable, os.path.join(ROOT, "audio_tools", "master.py"), "clip", *mix_clock], cwd=clip,
                check=True, env=dict(os.environ, MUSIC_DB=args.music_db))
 post.sheet(fdir, clip, FPS, per=FPS * 3, cols=8, w=120)
 silent = os.path.join(clip, "silent.mp4")

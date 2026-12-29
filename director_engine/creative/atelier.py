@@ -39,7 +39,7 @@ from vfx_engine.recipe import (
     uncached_layers,
 )
 
-from . import audio_edit, binding, media, narrative, policy, sequence
+from . import binding, edl, narrative
 from .breakdown import SUPPORTED_MEDIUMS, resolve_style
 from .knowledge import retrieve
 
@@ -434,8 +434,8 @@ def source_context(d, clock=None, brief="", catalog=None, role=None):
                 source["visual_evidence_sha256"] = digest(refd / "production_evidence/evidence.json")
     bound = {"mode": mode, "source": source, "clock": clock, "beats": protected}
     if mode == "reference" and (d / "editorial_policy.json").is_file():
-        bound["editorial_policy"] = policy.get(d)
-    registered = media.catalog(d)
+        bound["editorial_policy"] = edl.get_policy(d)
+    registered = edl.catalog_media(d)
     if registered:
         bound["editorial_media"] = registered
     base = token(bound)
@@ -480,10 +480,10 @@ def source_context(d, clock=None, brief="", catalog=None, role=None):
             "motion_clips": list(LIBRARY),
             "moods": list(MOODS),
             "time": "actions/shots use integer frame relative to beat; native advanced tracks use seconds relative to beat except prop display_tracks, which use absolute canonical integer frames; original source clock is immutable",
-            "transitions": sorted(sequence.CUTS | sequence.FADES | sequence.OVERLAPS),
+            "transitions": sorted(edl.CUTS | edl.FADES | edl.OVERLAPS),
             "advanced_fields": list(NATIVE_FIELDS),
             "sound_assets": sound_assets(),
-            "audio_bridge_assets": sorted(audio_edit.assets()),
+            "audio_bridge_assets": sorted(edl.audio_bridge_assets()),
         },
     }
 
@@ -656,7 +656,7 @@ def bounded_tree(value, depth=0):
 
 
 def check_editorial_captions(transitions, sound, plan):
-    if any(t["kind"] in sequence.OVERLAPS | {"retime", "replace"} for t in transitions):
+    if any(t["kind"] in edl.OVERLAPS | {"retime", "replace"} for t in transitions):
         need(sound["captions"] != "native_word" and not plan.get("captions"), "advanced picture editing requires uncaptioned picture; baked captions would be retimed")
 
 
@@ -787,7 +787,7 @@ def check_content_declarations(requirements, bindings, plan, clock):
 
 
 def check_content_edits(bindings, transitions):
-    from .compositing import window
+    from .edl import window
 
     for r in bindings:
         if not any("content" in s for s in r["spans"]):
@@ -839,7 +839,7 @@ def compile_score(score, ctx, original):
     need(all(b["style_profile_id"] == bound["style_profile_id"] for b in vfx_briefs), "vfx brief names a different style profile")
 
     need(score["approach"] in ("literal", "interpretive", "visual_retelling"), "unsupported approach; script rewriting is not authorized")
-    if ctx["mode"] == "reference" and not sequence.recut_allowed(ctx):
+    if ctx["mode"] == "reference" and not edl.recut_allowed(ctx):
         need(score["approach"] == "literal", "reference source is protected")
     sound = sound_design(score, ctx["mode"])
     t = fields(score["treatment"], ("thesis", "audience", "visual_world", "sound", "choice_reason", "alternatives"), label="treatment")
@@ -865,9 +865,9 @@ def compile_score(score, ctx, original):
         fields(b, ("intent", "performance", "native", "shots"), ("cinematic", "description"), label="creative beat")
         text(b["intent"], "beat intention")
         text(b["performance"], "performance direction")
-    shots, transitions = sequence.compile_shots(score, ctx)
+    shots, transitions = edl.compile_shots(score, ctx)
     ledger = narrative.analyze(score, ctx, shots)
-    bridges = audio_edit.compile_bridges(score, ctx)
+    bridges = edl.compile_bridges(score, ctx)
     check_editorial_captions(transitions, sound, original)
     plan = copy.deepcopy(original)
     plan["cast"] = copy.deepcopy(cast)
@@ -1219,8 +1219,8 @@ def verify(d, clock=None):
         for k, v in expected.items():
             need(b.get(k) == v, "creative " + k + " changed in beat " + str(i) + "; revise direction explicitly")
     need(doc["sound_design"] == sound_design(doc["score"], ctx["mode"]), "creative sound design changed")
-    need(doc.get("audio_bridges", []) == audio_edit.compile_bridges(doc["score"], ctx), "creative audio bridge evidence changed")
-    shots, trans = sequence.compile_shots(doc["score"], ctx)
+    need(doc.get("audio_bridges", []) == edl.compile_bridges(doc["score"], ctx), "creative audio bridge evidence changed")
+    shots, trans = edl.compile_shots(doc["score"], ctx)
     need(shots == doc["shots"] and trans == doc["transitions"] and narrative.analyze(doc["score"], ctx, shots) == doc["ledger"], "creative evidence changed")
     check_editorial_captions(trans, doc["sound_design"], plan)
     from fabrication_engine.displays import validate_plan

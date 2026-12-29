@@ -93,7 +93,7 @@ assert len(revision('character','ben')['revision'])==64
             st=b['frames'][i]['actors']['hero'];w=a.world(i/30);pts,_=p.anim.body_points(w['eul'],a.body_model);self.assertAlmostEqual(min(q[2] for q in pts)+w['loc'][2],0,places=6);self.assertEqual(tuple(st['head_world']),a.bounds(i/30)['head'])
         self.assertEqual(b['frames'][15]['actors']['hero']['facial']['viseme'],'o');self.assertEqual(len(b['frames']),30)
         from cinematic_engine.camera import actor_anchor
-        self.assertEqual(actor_anchor(b['frames'][15]['actors']['hero'],[0,0,4.5]),b['frames'][15]['actors']['hero']['head_world'])
+        self.assertEqual(actor_anchor(b['frames'][15]['actors']['hero'],[0,0,0]),b['frames'][15]['actors']['hero']['head_world'])
     def test_script_native_outfit_and_word_timed_face(self):
         p=town()
         with tempfile.TemporaryDirectory() as td:

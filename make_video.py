@@ -43,10 +43,9 @@ def cmd_new(a):
     print("python production_studio.py audio voice", a.name, "--target SECONDS")
 
 
-def make_voice(d):
-    sys.path.insert(0, os.path.join(ROOT, "audio_tools"))
-    import make_voice as MV
-    MV.make(d)
+def make_voice(d, lang=None, **kwargs):
+    from audio_tools import make_voice as MV
+    MV.make(d, lang=lang, **kwargs)
     return True
 
 

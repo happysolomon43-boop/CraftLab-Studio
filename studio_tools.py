@@ -265,10 +265,10 @@ def main(argv=None):
         from production_engine.workspace import create
         result=create(x.destination,x.project)
     elif c=='editorial-media':
-        from director_engine.creative.media import register
+        from director_engine.creative.edl import register_media as register
         result=register(project(x.name),x.asset,x.file,x.kind,x.authorization)
     elif c=='editorial-policy':
-        from director_engine.creative.policy import authorize
+        from director_engine.creative.edl import authorize_policy as authorize
         result=authorize(project(x.name),x.authorization)
     elif c=='creative-group':
         from director_engine.creative.atelier import group_beats
@@ -466,7 +466,7 @@ def main(argv=None):
         for i in range(2):sf.write(out/f'source_{i+1}.wav',y[:,i],rate,subtype='PCM_24')
         result.update(source_sha256=digest(x.audio),requires_review=True);write(out/'report.json',result)
     elif c=='continuity':
-        from director_engine.continuity import review
+        from director_engine.creative.edl import review_continuity as review
         from reference_engine.runtime import require_story_backend
         result=review(read(plan_path(project(x.name))),require_story_backend().setinfo.SETS);write(x.output,result)
     elif c=='tracked-pose':

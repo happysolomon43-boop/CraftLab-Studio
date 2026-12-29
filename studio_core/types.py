@@ -91,7 +91,7 @@ def clock_check(clock: Any) -> dict[str, Any]:
     integer(clock["total_frames"], 1, math.ceil(fps_val.to_float() * 3600), "total frames")
     last = 0
     ids: set[Any] = set()
-    for row in array(clock["segments"], 512, "segments"):
+    for row in array(clock["segments"], 10000, "segments"):
         fields(row, ("shot_id", "start_frame", "end_frame"), label="segment")
         need(type(row["shot_id"]) in (str, int) and row["shot_id"] not in ids, "duplicate or invalid segment ID")
         ids.add(row["shot_id"])

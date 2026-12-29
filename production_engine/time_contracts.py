@@ -455,3 +455,109 @@ def clock(d: Path | str, mode: str) -> dict[str, Any]:
         "Invalid production clock",
     )
     return {"fps": fps_out, "total_frames": segs[-1]["end_frame"], "segments": segs}
+
+
+def exact_audio_samples(total_frames: int, fps: Any, sample_rate: int = 48000) -> int:
+    """Compute exact integer audio sample count from rational FPS: int(Fraction(total_frames * sample_rate, 1) / fps).
+
+    Rounding contract: floor/truncate towards zero via ``int(Fraction(...))`` matching
+    ``int(Fraction(total_frames * 48000, fps))`` for non-integer NTSC rates such as ``24000/1001``.
+    """
+    need(type(total_frames) is int and total_frames >= 0, f"total_frames must be non-negative int: {total_frames!r}")
+    need(type(sample_rate) is int and sample_rate > 0, f"sample_rate must be positive int: {sample_rate!r}")
+    fps_frac = parse_fps(fps).as_fraction()
+    return int(Fraction(total_frames * sample_rate, 1) / fps_frac)
+
+
+@dataclasses.dataclass(frozen=True)
+class TimebaseContract:
+    """Single authoritative rational timebase contract for shots, EDLs, and 48 kHz audio."""
+
+    fps_num: int
+    fps_den: int
+    total_frames: int
+    start_frame: int = 0
+    sample_rate: int = 48000
+
+    def __post_init__(self) -> None:
+        need(
+            type(self.fps_num) is int and self.fps_num > 0 and type(self.fps_den) is int and self.fps_den > 0,
+            f"Invalid rational fps {self.fps_num}/{self.fps_den}",
+        )
+        need(
+            type(self.start_frame) is int and 0 <= self.start_frame <= MAX_CLOCK_FRAME,
+            f"Invalid start_frame: {self.start_frame!r}",
+        )
+        need(
+            type(self.total_frames) is int and 0 < self.total_frames <= MAX_CLOCK_FRAME,
+            f"Invalid total_frames: {self.total_frames!r}",
+        )
+        need(
+            type(self.sample_rate) is int and self.sample_rate > 0,
+            f"Invalid sample_rate: {self.sample_rate!r}",
+        )
+        # Normalize reduced rational representation for canonical equivalence.
+        reduced = Fraction(self.fps_num, self.fps_den)
+        object.__setattr__(self, "fps_num", reduced.numerator)
+        object.__setattr__(self, "fps_den", reduced.denominator)
+
+    def fps_fraction(self) -> Fraction:
+        return Fraction(self.fps_num, self.fps_den)
+
+    def rational_fps(self) -> RationalFPS:
+        return RationalFPS(self.fps_num, self.fps_den)
+
+    @property
+    def end_frame(self) -> int:
+        return self.start_frame + self.total_frames
+
+    def audio_sample_count(self, sample_rate: int | None = None) -> int:
+        sr = self.sample_rate if sample_rate is None else sample_rate
+        return exact_audio_samples(self.total_frames, self.fps_fraction(), sr)
+
+    def frame_to_sample(self, frame: int, sample_rate: int | None = None) -> int:
+        need(type(frame) is int and frame >= 0, f"frame must be non-negative int: {frame!r}")
+        sr = self.sample_rate if sample_rate is None else sample_rate
+        need(type(sr) is int and sr > 0, f"sample_rate must be positive int: {sr!r}")
+        return int(Fraction(frame * sr, 1) / self.fps_fraction())
+
+    def p02_inclusive_range(self) -> tuple[int, int]:
+        """Map half-open [start_frame, end_frame) to P02 inclusive [start, end - 1]."""
+        return (self.start_frame, self.end_frame - 1)
+
+    def blender_1based_range(self) -> tuple[int, int]:
+        """Map half-open [start_frame, end_frame) to legacy Blender 1-based inclusive [start + 1, end]."""
+        return (self.start_frame + 1, self.end_frame)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "fps_num": self.fps_num,
+            "fps_den": self.fps_den,
+            "total_frames": self.total_frames,
+            "start_frame": self.start_frame,
+            "sample_rate": self.sample_rate,
+        }
+
+    @classmethod
+    def from_dict(cls, doc: dict[str, Any]) -> "TimebaseContract":
+        need(isinstance(doc, dict), "TimebaseContract must be an object")
+        total = doc["total_frames"]
+        start = doc.get("start_frame", 0)
+        sr = doc.get("sample_rate", 48000)
+        if "fps_num" in doc and "fps_den" in doc:
+            return cls(
+                fps_num=doc["fps_num"],
+                fps_den=doc["fps_den"],
+                total_frames=total,
+                start_frame=start,
+                sample_rate=sr,
+            )
+        fps = parse_fps(doc["fps"])
+        return cls(
+            fps_num=fps.num,
+            fps_den=fps.den,
+            total_frames=total,
+            start_frame=start,
+            sample_rate=sr,
+        )
+

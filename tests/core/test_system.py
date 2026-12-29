@@ -142,7 +142,7 @@ class WorkflowIntegration(unittest.TestCase):
         import sys
         with tempfile.TemporaryDirectory() as td:
             d=Path(td);(d/'audio').mkdir();t=np.arange(48000)/48000;sf.write(d/'audio/vo.wav',.05*np.sin(2*np.pi*440*t),48000);sf.write(d/'audio/dialogue.wav',np.c_[.15*np.sin(2*np.pi*700*t),np.zeros(len(t))],48000)
-            run([sys.executable,ROOT/'audio_tools/mix.py','1'],cwd=d,capture_output=True,text=True);x,sr=sf.read(d/'audio/final_audio.wav');self.assertEqual((len(x),x.shape[1],sr),(48000,2,48000));self.assertGreater(np.max(abs(x[:,0]-x[:,1])),.005)
+            run([sys.executable,str(ROOT/'audio_tools'/'master.py'),'clip','1'],cwd=d,capture_output=True,text=True);x,sr=sf.read(d/'audio/final_audio.wav');self.assertEqual((len(x),x.shape[1],sr),(48000,2,48000));self.assertGreater(np.max(abs(x[:,0]-x[:,1])),.005)
 
 _ADAPTER_SNAP = None
 

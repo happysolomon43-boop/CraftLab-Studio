@@ -810,7 +810,7 @@ scene.render.filepath = os.path.join(outdir, "")
 scene.render.use_file_extension = True
 print("LOOK", LOOK["name"], "quality", QUALITY, "dof", "auto" if DOF == 0 else DOF)
 # Inspect the actual loaded Blender dependencies before spending render time.
-from cinematic_engine.preflight import image_dependencies
+from production_engine.verify.still_preflight import image_dependencies
 CINE_REPORT["image_dependencies"] = image_dependencies(bpy.data.images,bpy.path.abspath)
 if CINE_REPORT["image_dependencies"]["missing"]:
     raise ValueError("Missing external image dependencies: " + ", ".join(CINE_REPORT["image_dependencies"]["missing"]))

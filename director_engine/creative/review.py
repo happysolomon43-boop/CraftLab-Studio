@@ -9,7 +9,7 @@ from .atelier import verify
 
 
 def sample_ids(doc,sh):
-    from .compositing import window
+    from .edl import window
     a,z=sh['start_frame'],sh['end_frame'];ids={a,(a+z-1)//2,z-1}
     ids.update(e['frame'] for e in doc['ledger']['events'] if e['kind']!='requires' and a<=e['frame']<z)
     for t in doc['transitions']:

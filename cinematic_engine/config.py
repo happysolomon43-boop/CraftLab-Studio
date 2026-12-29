@@ -35,7 +35,7 @@ GRADES = {
 DEFAULT = dict(profile='standard', device='auto', backend='auto', format=None, preview_samples=None, final_samples=None,
                preview_resolution=None, final_resolution=None, view_transform=None, adaptive_threshold=.02, denoise=True, motion_blur=None, grade='neutral', grade_adjust={},
                lighting={'rig':'none','strength':1.,'softness':1.,'ambient_multiplier':1.,'sun_multiplier':1.,'hdri':None,'hdri_strength':.5,'hdri_rotation':0.,'volume_density':0.,'volume_bounds':None,'lights':[]},
-               camera={'smooth_frames':0,'focus_mode':'native','focus_actor':None,'focus_offset':[0.,0.,4.5], 'focus_point':None,'focus_keys':[], 'focus_smooth_frames':0,'aperture':None,'blades':7,'focal_length':None,'collision':'legacy','collision_margin':.5,'max_dolly_fraction':.2,'frame_subjects':[],'frame_margin':.1,'max_reframe_degrees':0.},
+               camera={'smooth_frames':0,'focus_mode':'native','focus_actor':None,'focus_offset':[0.,0.,0.], 'focus_landmark':None, 'focus_point':None,'focus_keys':[], 'focus_smooth_frames':0,'aperture':None,'blades':7,'focal_length':None,'sensor_preset':'full_frame','sensor_width_mm':36.0,'sensor_height_mm':24.0,'sensor_fit':'AUTO','axis_tol_deg':12.0,'collision':'legacy','collision_margin':.5,'max_dolly_fraction':.2,'frame_subjects':[],'frame_margin':.1,'max_reframe_degrees':0.},
                materials={'auto':False,'rules':[]})
 
 def fail(msg): raise ValueError('Cinematic configuration: '+msg)
@@ -137,6 +137,7 @@ def resolve(patch=None, override=None):
     enum(c['focus_mode'],('native','off','target','actor','point','keys'),'focus_mode')
     if c['focus_mode']=='actor' and (not isinstance(c['focus_actor'],str) or not c['focus_actor']): fail('actor focus requires focus_actor')
     vector(c['focus_offset'],3,-100,100,'focus_offset')
+    if c['focus_landmark'] is not None: enum(c['focus_landmark'],('head','eyes','chest','feet'),'focus_landmark')
     if c['focus_mode']=='point' or c['focus_point'] is not None: vector(c['focus_point'],3,-10000,10000,'focus_point')
     if not isinstance(c['focus_keys'],list): fail('focus_keys must be a list')
     last=-1
@@ -150,6 +151,15 @@ def resolve(patch=None, override=None):
     integer(c['blades'],0,16,'blades')
     if c['blades'] in (1,2): fail('blades must be zero or at least three')
     if c['focal_length'] is not None: number(c['focal_length'],5,300,'focal_length')
+    enum(c['sensor_preset'],('full_frame','super35','custom'),'sensor_preset')
+    enum(c['sensor_fit'],('AUTO','HORIZONTAL','VERTICAL'),'sensor_fit')
+    if c['sensor_preset']=='super35':
+        pcam=patch.get('camera',{}); ocam=override.get('camera',{})
+        if 'sensor_width_mm' not in pcam and 'sensor_width_mm' not in ocam: c['sensor_width_mm']=24.89
+        if 'sensor_height_mm' not in pcam and 'sensor_height_mm' not in ocam: c['sensor_height_mm']=18.66
+    number(c['sensor_width_mm'],1.0,200.0,'sensor_width_mm')
+    number(c['sensor_height_mm'],1.0,200.0,'sensor_height_mm')
+    number(c['axis_tol_deg'],0.0,90.0,'axis_tol_deg')
     enum(c['collision'],('legacy','warn','dolly'),'collision'); number(c['collision_margin'],.05,5,'collision_margin'); number(c['max_dolly_fraction'],0,.8,'max_dolly_fraction')
     if not isinstance(c['frame_subjects'],list) or any(not isinstance(x,str) or not x for x in c['frame_subjects']) or len(set(c['frame_subjects']))!=len(c['frame_subjects']): fail('frame_subjects must be unique actor names')
     number(c['frame_margin'],.0,.4,'frame_margin'); number(c['max_reframe_degrees'],0,20,'max_reframe_degrees')

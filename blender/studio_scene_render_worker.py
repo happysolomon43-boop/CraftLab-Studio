@@ -1,4 +1,4 @@
-"""Headless Blender Cycles / EEVEE Next shot render worker with atomic PNG writes.
+"""Headless Blender Cycles / EEVEE Next shot render worker with atomic PNG/EXR writes and per-frame resume.
 
 Invoked strictly via blender_runtime.run_managed():
     blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
@@ -7,6 +7,7 @@ Invoked strictly via blender_runtime.run_managed():
 
 from __future__ import annotations
 
+import hashlib
 import os
 import resource
 import sys
@@ -25,12 +26,25 @@ from studio_core.shot_style import check_block, held_frame
 from look_engine.shot_style import apply_to_scene
 
 SCENE_RENDER_RECEIPT_SCHEMA = "scene-render-receipt/v1"
+DIAG_CAMERA_PREFIX = "CAM_DIAG_"
+
+
+def frame_seed(shot_seed: int, global_frame: int) -> int:
+    """Deterministic per-frame seed matching sequence_runner: uint31 from SHA-256(shot_seed:global_frame)."""
+    digest = hashlib.sha256(f"{int(shot_seed)}:{int(global_frame)}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big") & 0x7FFFFFFF
 
 
 def _atomic_frame_path(out_dir: Path, pattern: str, frame: int) -> tuple[Path, Path]:
     final = out_dir / (pattern % frame)
     tmp = final.with_name(final.stem + ".tmp" + final.suffix)
     return tmp, final
+
+
+def _fsync_and_replace(tmp_path: Path, final_path: Path) -> None:
+    with open(tmp_path, "rb") as fh:
+        os.fsync(fh.fileno())
+    os.replace(tmp_path, final_path)
 
 
 def _set_eevee_engine(bpy_mod: Any, scene: Any) -> None:
@@ -44,6 +58,19 @@ def _set_eevee_engine(bpy_mod: Any, scene: Any) -> None:
         except (TypeError, ValueError) as exc:
             last_exc = exc
     raise RuntimeError(f"No compatible EEVEE render engine enum found ({candidates}): {last_exc}")
+
+
+def _update_resume_file(resume_path: Path, frame: int, final_path: Path, frame_sha: str, size_bytes: int) -> None:
+    doc = read_json_strict(resume_path) if resume_path.is_file() else {"schema": "bundle-resume/v1", "frames": {}}
+    frames_map = dict(doc.get("frames") or {})
+    frames_map[str(frame)] = {
+        "state": "done",
+        "file": final_path.name,
+        "sha256": frame_sha,
+        "bytes": size_bytes,
+    }
+    doc["frames"] = frames_map
+    write_json_atomic(resume_path, doc, sort_keys=True)
 
 
 def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
@@ -135,8 +162,13 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
 
     color = job.get("color") or {}
     view = str(color.get("view_transform") or "AgX")
-    apply_color_management(scene, view_transform=view, look=str(color.get("look") or "None"),
-                           exposure=float(color.get("exposure", 0.0)), allow_standard_2d=view == "Standard")
+    apply_color_management(
+        scene,
+        view_transform=view,
+        look=str(color.get("look") or "None"),
+        exposure=float(color.get("exposure", 0.0)),
+        allow_standard_2d=view == "Standard",
+    )
 
     fmt = job.get("format") or {}
     if "width" in fmt and "height" in fmt:
@@ -149,31 +181,80 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         cam_obj = bpy_mod.data.objects.get(cam_id)
         need(cam_obj is not None, f"Requested camera not found in scene: {cam_id!r}")
         scene.camera = cam_obj
+    active_cam = getattr(scene, "camera", None)
+    if (
+        active_cam is not None
+        and active_cam.name.startswith(DIAG_CAMERA_PREFIX)
+        and not job.get("allow_diagnostic_camera", False)
+        and (job.get("tier") == "production_native" or job.get("master_export", False))
+    ):
+        raise ValueError(f"Diagnostic camera {active_cam.name!r} forbidden for master export")
 
     style = job.get("style")
     applied = apply_to_scene(bpy_mod, scene, check_block(style)) if style else None
     step = applied["exposure_step"] if applied else 1
 
-    scene.render.image_settings.file_format = "PNG"
+    output_format = str(job.get("output_format") or "PNG").upper()
+    aov_info = None
+    if output_format == "OPEN_EXR_MULTILAYER":
+        exr_depth = str(job.get("exr_depth") or "16")
+        exr_codec = str(job.get("exr_codec") or "ZIP")
+        if job.get("enable_aovs", True):
+            from vfx_engine.compositor import enable_aov_passes
+
+            aov_info = enable_aov_passes(scene, exr_profile={"color_depth": exr_depth, "codec": exr_codec})
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+        scene.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+        scene.render.image_settings.color_depth = exr_depth
+        scene.render.image_settings.exr_codec = exr_codec
+        scene.render.use_file_extension = False
+        default_pattern = "frame_%04d.exr"
+    elif output_format == "PNG":
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "IMAGE"
+        scene.render.image_settings.file_format = "PNG"
+        default_pattern = "frame_%06d.png"
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format!r}")
+
     out_dir = Path(job["out_dir"]).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    pattern = str(job.get("file_pattern") or "frame_%06d.png")
+    pattern = str(job.get("file_pattern") or default_pattern)
     start, end = job["frames"]
+    shot_seed = job.get("shot_seed")
+    preroll_frames = int(job.get("preroll_frames") or 0)
+    resume_path = Path(job["resume_path"]).resolve() if job.get("resume_path") else None
+    skip_frames = {int(f) for f in job.get("skip_frames", ())}
+
+    # Optional preroll evaluation (discarded) to warm TAA/motion-blur/sim state for split shots
+    if preroll_frames > 0:
+        for pf in range(max(0, start - preroll_frames), start):
+            scene.frame_set(held_frame(pf, style["hold_anchor"] if style else pf, step))
+
     frames_written: list[str] = []
     sha256_manifest: dict[str, str] = {}
     for frame in range(start, end):
+        if frame in skip_frames:
+            continue
         tmp_path, final_path = _atomic_frame_path(out_dir, pattern, frame)
         scene.frame_set(held_frame(frame, style["hold_anchor"] if style else frame, step))
+        if shot_seed is not None and actual_engine == "CYCLES":
+            scene.cycles.seed = frame_seed(int(shot_seed), int(frame))
         scene.render.filepath = str(tmp_path)
         try:
             bpy_mod.ops.render.render(write_still=True)
             need(tmp_path.is_file(), f"Render worker did not emit frame {frame}")
-            os.replace(tmp_path, final_path)
+            _fsync_and_replace(tmp_path, final_path)
         finally:
             if tmp_path.exists():
                 tmp_path.unlink(missing_ok=True)
+        fsha = sha256_file(final_path)
+        fbytes = final_path.stat().st_size
+        if resume_path is not None:
+            _update_resume_file(resume_path, int(frame), final_path, fsha, fbytes)
         frames_written.append(final_path.name)
-        sha256_manifest[final_path.name] = sha256_file(final_path)
+        sha256_manifest[final_path.name] = fsha
 
     peak_rss = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * 1024
     return {
@@ -181,6 +262,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         "actual_engine": actual_engine,
         "actual_device": actual_device,
         "view_transform": scene.view_settings.view_transform,
+        "output_format": output_format,
+        **({"aov_passes": aov_info} if aov_info is not None else {}),
         "style": applied,
         "frames_written": frames_written,
         "sha256_manifest": sha256_manifest,

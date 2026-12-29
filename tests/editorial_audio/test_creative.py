@@ -3,7 +3,7 @@ import copy,json,shutil,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from reference_engine.common import ROOT,B,read,write,digest,run
-from director_engine.creative import atelier,knowledge,sequence,narrative,editorial,review
+from director_engine.creative import atelier,knowledge,edl as sequence,narrative,edl as editorial,review
 from studio_core.types import token,clock_check
 from production_engine import workflow
 

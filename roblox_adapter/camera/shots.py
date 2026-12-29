@@ -35,7 +35,7 @@ import os
 import random
 import sys
 
-_B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_B = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bounce")
 sys.path[:0] = [os.path.join(_B, "core"), os.path.join(_B, "analysis")]
 import anim  # noqa: E402
 

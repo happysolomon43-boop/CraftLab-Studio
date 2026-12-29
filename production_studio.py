@@ -435,6 +435,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--silent", action="store_true")
     p.add_argument("--frames", type=str, default=None)
     p.add_argument("--allow-cpu-fallback", action="store_true")
+    p.add_argument("--bundle", type=str, default=None, help="Execute a packaged ShotRenderBundle directory.")
     p = rsub.add_parser("batch", help="Render multiple projects.")
     p.add_argument("quality", choices=("preview", "final"))
     p.add_argument("names", nargs="+")
@@ -447,9 +448,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p = ausub.add_parser("voice", help="Generate narration (blocked in reference mode).")
     p.add_argument("project")
     p.add_argument("--target", type=float, required=True)
-    for act in ("align", "mix"):
-        p = ausub.add_parser(act, help=f"Audio {act} operation.")
-        p.add_argument("args", nargs=argparse.REMAINDER)
+    p = ausub.add_parser("align", help="Audio align operation.")
+    p.add_argument("args", nargs=argparse.REMAINDER)
+    p = ausub.add_parser("mix", help="Master audio-cues/v1 via audio_tools.master or delegate to studio_tools.py.")
+    p.add_argument("--cues", type=str, default=None)
+    p.add_argument("--out", type=str, default=None)
+    p.add_argument("--base-dir", type=str, default=".")
+    p.add_argument("args", nargs=argparse.REMAINDER)
     p = ausub.add_parser("check", help="Verify decoded PCM rate/channels/drift of a media file.")
     p.add_argument("media")
     p.add_argument("--rate", type=int, default=48000)
@@ -838,6 +843,14 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
                 raise GateFailureError(f"Render gate failed for {d.name}", details=res)
             return True, res, warnings
         if act == "sequence":
+            if args.bundle:
+                from production_engine.runtime.sequence_runner import run_shot_bundle
+
+                res = run_shot_bundle(
+                    Path(args.bundle).resolve(strict=True),
+                    allow_cpu_fallback=args.allow_cpu_fallback,
+                )
+                return True, res, warnings
             import settings
 
             d = _resolve_project(args.project)
@@ -916,6 +929,12 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             with workflow.lock(d):
                 run_checked([sys.executable, str(ROOT / "make_video.py"), "voice", args.project, "--target", str(args.target)], cwd=ROOT)
             return True, {"status": "prepared", "project": str(d)}, warnings
+        if act == "mix" and args.cues:
+            if not args.out:
+                raise SchemaError("--out is required when --cues is specified")
+            from audio_tools.master import master_cues
+
+            return True, master_cues(read_json_strict(args.cues), args.base_dir, args.out), warnings
         if act in ("align", "mix"):
             rest = args.args[1:] if args.args[:1] == ["--"] else args.args
             return True, _delegate_py("studio_tools.py", rest or ["tool-catalog"]), warnings

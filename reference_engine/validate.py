@@ -40,7 +40,7 @@ def validate(d, bake=True, verify_source=True):
     from cinematic_engine import config as cine_config
     from cinematic_engine import camera as cine_camera
     cine_config.load_document(d/"cinematic.json", [r["id"] for r in m["shots"]])
-    from director_engine.creative.policy import get as editorial_policy
+    from director_engine.creative.edl import get_policy as editorial_policy
     recut=editorial_policy(d)['reference']=='visual_recut' and (d/'creative_direction.json').is_file()
     from fabrication_engine.displays import validate_plan
     validate_plan(p,{'total_frames':m['total_frames']})

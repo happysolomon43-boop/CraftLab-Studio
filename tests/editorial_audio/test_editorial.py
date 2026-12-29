@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import cv2
 from tests.editorial_audio.test_creative import fixture
-from director_engine.creative import atelier,compositing as c,editorial,media,policy,audio_edit
+from director_engine.creative import atelier,edl as c,edl as editorial,edl as media,edl as policy,edl as audio_edit
 from reference_engine.common import run,digest,write
 from reference_engine.render import audio_hash
 from production_engine.verify.audit import video_report
