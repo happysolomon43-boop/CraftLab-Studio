@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.4` part 2b — `fracture.py` and the adapter `build_effects` retired onto `vfx_engine/`
-- **Next Active:** `P10.4` part 2c — compile atelier effect briefs, effect-cache bake command, `Beta-Blox` notice, exit checks
-- **Active Sub-Step:** `P10.4` atelier briefs
+- **Last Completed:** `P10.4` part 2c-1 — atelier effect briefs compile into placed `physics.vfx` entries
+- **Next Active:** `P10.4` part 2d — effect-cache bake command, `Beta-Blox` notice, exit checks
+- **Active Sub-Step:** `P10.4` effect-cache bake command
 - **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
 - **Last Updated (UTC):** 2026-12-29
 
@@ -60,6 +60,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.4` part 1: `compositor.py` — `enable_aov_passes` (7 passes Cycles, 6 EEVEE), multilayer EXR `masters/exr/<shot_id>_####.exr`, linear pre-AgX stages (haze, refraction with capped dispersion, 2D/3D depth merge, Cryptomatte light wrap, selective bloom), each tagged `vfx_layer_id` behind a bypass switch. Fixed shimmer shells writing their offset twice (front and back face); CDL chain shared through `look_color.append_cdl` | `vfx_engine/{compositor,builders}.py`, `look_engine/color.py`, `tests/rig_motion_fx/test_vfx_compositor.py` | live `bpy` `5.3.1`: `test_vfx_compositor` `14/14`; `test_vfx_{builders,caches,recipe}` + `test_layer_dag` `67/67`; `test_look_color*` `14/14`; `check_single_owner` `0` | No Blender 4.x `scene.node_tree` fallback (repo requires 5.x; fails closed) |
 | 2026-12-29 | `P10` | `P10.4` part 2a: `physics.effects` replaced by placed `physics.vfx` entries plus `physics.wind`; runtime, Blender backend, required-feature binding and both render verifications use `vfx-brief/v1` revisions and pinned caches; `effects.py` and `raincloud.py` deleted with their tests. Fixed an unrelated `P09` crash in the adapter renderer (`contact_report` undefined), which stopped every adapter render | `physics_engine/{runtime,blender_backend,smoke}.py`, `vfx_engine/{recipe,caches,builders}.py`, `director_engine/creative/requirements.py`, `reference_engine/render.py`, `roblox_adapter/{render,rigging}/*`, `physics_studio.py`, `PHYSICS_README.md`, `tests/rig_motion_fx/test_{physics,vfx_placement}.py` | live `bpy` `5.3.1`: `test_vfx_*` + `test_physics` + `test_layer_dag` `117/117`; physics smoke scene rendered end to end through the adapter renderer (`36/36` frames, burst and light inspected) | Baseline suites not run (owner request) |
 | 2026-12-29 | `P10` | `P10.4` part 2b: `physics_engine/fracture.py`, `impact-break` and its tests removed; adapter `build_effects` replaced by `event_fx.py` (dust/sparkle/impact as keyframed drawn bursts); burst layer gained a `star` profile | `roblox_adapter/stages/{event_fx,sets}.py`, `roblox_adapter/render/blender_render.py`, `vfx_engine/builders.py`, `studio_tools.py` | live `bpy` `5.3.1`: `test_vfx_*` + `test_simulation` + `test_event_fx` `106/106`; adapter stills inspected | Software-OpenGL (`xvfb`) stills segfault intermittently with strokes in frame, also with the previous builder; recheck on a GPU |
+| 2026-12-29 | `P10` | `P10.4` part 2c-1: a `vfx_briefs` intent with a `recipe` compiles to one `vfx-brief/v1` placed on every beat it covers (shot style sets cadence and profile); status is derived (`awaiting_recipe`/`compiled`); uncached simulated layers fail closed with the bake command | `vfx_engine/recipe.py`, `director_engine/creative/atelier.py`, `docs/directing_contract.md`, `tests/rig_motion_fx/test_vfx_atelier.py` | `bpy` `5.3.1`: `test_vfx_atelier` + P04/atelier/editorial/feature-binding/layer-DAG modules `113/113` | The bake command named in the error message lands in the next commit |
 
 ---
 

@@ -30,7 +30,17 @@ from studio_core.types import (
 )
 from studio_registry import catalog as registry_catalog
 
+from vfx_engine.recipe import (
+    SIMULATED_BUILDERS,
+    brief_from_intent,
+    compile_scene_effect,
+    effect_revision,
+    scene_effect,
+    uncached_layers,
+)
+
 from . import audio_edit, binding, media, narrative, policy, sequence
+from .breakdown import SUPPORTED_MEDIUMS, resolve_style
 from .knowledge import retrieve
 
 SCHEMA = "cinematic-atelier/v2"
@@ -84,6 +94,7 @@ CAM_FIELDS = (
     "decay",
     "lead",
 )
+MAX_BEAT_EFFECTS = 16
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 _VFX_BRIEF_REQUIRED = (
     "brief_id",
@@ -128,7 +139,7 @@ def _validate_vfx_briefs(raw_briefs):
     out = []
     seen = set()
     for item in array(raw_briefs, 256, "vfx_briefs"):
-        fields(item, _VFX_BRIEF_REQUIRED, ("status", "params", "notes"), label="vfx_brief")
+        fields(item, _VFX_BRIEF_REQUIRED, ("status", "params", "notes", "recipe", "caches"), label="vfx_brief")
         bid = text(item["brief_id"], "brief_id", 128)
         need(bid not in seen, f"duplicate vfx brief_id: {bid}")
         seen.add(bid)
@@ -159,8 +170,9 @@ def _validate_vfx_briefs(raw_briefs):
         text(item["style_profile_id"], "vfx_brief.style_profile_id", 128)
         need(type(item["priority"]) is int and 0 <= item["priority"] <= 10, "vfx_brief.priority must be 0..10")
         rec = copy.deepcopy(item)
-        # No hardcoded element presets; mark pending until P10 vfx_engine registers a handler.
-        rec.setdefault("status", "pending_vfx_engine")
+        need("recipe" in item or "caches" not in item, f"vfx brief {bid}: caches belong to a recipe")
+        # Status is derived, never taken from the author: a brief without a recipe draws nothing.
+        rec["status"] = "awaiting_recipe"
         out.append(rec)
     return out
 
@@ -189,12 +201,77 @@ def migrate_atelier_v1_to_v2(doc, breakdown, timebase):
                 "target_bounds_m": copy.deepcopy(eff.get("target_bounds_m") or {"min": [-1.0, -1.0, 0.0], "max": [1.0, 1.0, 2.0]}),
                 "style_profile_id": style_id,
                 "priority": int(eff.get("priority", 5)),
-                "status": "pending_vfx_engine",
             }
         )
     migrated.pop("timed_effects", None)
     migrated["vfx_briefs"] = _validate_vfx_briefs(vfx_briefs)
     return migrated
+
+
+def _shot_style(ctx, shot_id):
+    """The resolved style profile a shot renders with."""
+    styled = (ctx.get("shot_styles") or {}).get(str(shot_id)) or ctx.get("style_profile")
+    if styled:
+        return styled
+    profile_id = (ctx.get("bindings") or {}).get("style_profile_id", "")
+    medium = profile_id.removeprefix("style_")
+    return resolve_style(medium).to_dict() if medium in SUPPORTED_MEDIUMS else {}
+
+
+def compile_vfx_brief(item, ctx):
+    """``(vfx entry, graph)`` for one brief with a recipe: what every beat it covers will show."""
+    bid = item["brief_id"]
+    clock = ctx["clock"]
+    segment = next((s for s in clock["segments"] if str(s["shot_id"]) == str(item["shot_id"])), None)
+    need(segment is not None, f"vfx brief {bid}: no shot is called {item['shot_id']!r}")
+    start, end = item["span_frames"]
+    need(segment["start_frame"] <= start < segment["end_frame"],
+         f"vfx brief {bid}: span_frames are film frames and must begin inside shot {item['shot_id']!r} "
+         f"[{segment['start_frame']}, {segment['end_frame']})")
+    need(end <= clock["total_frames"], f"vfx brief {bid}: the effect runs past the end of the film")
+    style = _shot_style(ctx, item["shot_id"])
+    cadence = (style.get("animation_rules") or {}).get("exposure_cadence") or style.get("framerate_cadence") or "on-1s"
+    try:
+        brief = brief_from_intent(item, fps=clock["fps"], render_family=style.get("render_family"))
+        entry = scene_effect({"brief": brief, "caches": item.get("caches", {}), "cadence": cadence})
+        graph = compile_scene_effect(entry, clock["fps"])
+    except ValueError as error:
+        raise ValueError(f"Cinematic Atelier: vfx brief {bid}: {error}") from error
+    return entry, graph
+
+
+def _place_vfx(briefs, plan, protected, ctx):
+    """Put every compiled effect on each beat it covers; return the briefs with what became of them."""
+    out = copy.deepcopy(briefs)
+    for row in out:
+        if "recipe" not in row:
+            continue
+        entry, graph = compile_vfx_brief(row, ctx)
+        bid = row["brief_id"]
+        missing = uncached_layers(graph, entry["caches"])
+        need(not missing,
+             f"vfx brief {bid}: {', '.join(missing)} needs a pinned cache. Bake it with "
+             f"`production_studio.py physics bake --score <score.json> --effect {bid}` and add the printed caches")
+        stray = sorted(set(entry["caches"]) - {n["id"] for n in graph.nodes if n["type"] in SIMULATED_BUILDERS})
+        need(not stray, f"vfx brief {bid}: no simulated layer is called {', '.join(stray)}")
+        start, end = row["span_frames"]
+        beats = []
+        for i, segment in enumerate(ctx["clock"]["segments"]):
+            if max(start, segment["start_frame"]) >= min(end, segment["end_frame"]):
+                continue
+            physics = copy.deepcopy(plan["beats"][i].get("physics", {}))
+            placed = physics.setdefault("vfx", [])
+            need(all(e.get("brief", {}).get("id") != bid for e in placed),
+                 f"vfx brief {bid}: beat {i} already places an effect with this id")
+            placed.append({**copy.deepcopy(entry), "segment_start_frame": segment["start_frame"]})
+            need(len(placed) <= MAX_BEAT_EFFECTS, f"beat {i} has more than {MAX_BEAT_EFFECTS} effects")
+            plan["beats"][i]["physics"] = physics
+            protected[i]["physics"] = copy.deepcopy(physics)
+            beats.append(i)
+        row.update(status="compiled", graph_sha256=graph.sha256, beats=beats)
+        if not entry["caches"]:          # a cached effect's revision also covers the cache files
+            row["revision"] = effect_revision(graph, {})
+    return out
 
 
 def _inject_registry_contract(registry_payload):
@@ -353,13 +430,16 @@ def source_context(d, clock=None, brief="", catalog=None, role=None):
     registry_payload = registry_catalog.for_stage("direction", role=role, max_bytes=4096)
     registry_sha = hashlib.sha256(registry_payload.encode("utf-8")).hexdigest()
     action_schemas = _get_action_fields(role=role)
-    bindings = binding.references(binding.current(d, mode, clock))
+    breakdown = binding.current(d, mode, clock)
+    bindings = binding.references(breakdown)
     query = brief + " " + " ".join(b.get("text", b.get("source_description", "")) for b in beats)
     return {
         **bound,
         "beats": beats,
         "source_token": base,
         "bindings": bindings,
+        "style_profile": copy.deepcopy(breakdown.style_profile),
+        "shot_styles": copy.deepcopy(breakdown.shot_styles),
         "brief": brief,
         "catalog": relevant,
         "registry_payload": registry_payload,
@@ -834,6 +914,7 @@ def compile_score(score, ctx, original):
             need("hdri" not in patch.get("lighting", {}), "creative score cannot select external HDRI path")
             resolve({}, patch)
             overrides[str(s["shot_id"])] = patch
+    vfx_briefs = _place_vfx(vfx_briefs, plan, protected, ctx)
     from fabrication_engine.displays import validate_plan
 
     validate_plan(plan, ctx["clock"])

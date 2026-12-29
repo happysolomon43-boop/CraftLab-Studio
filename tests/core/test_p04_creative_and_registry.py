@@ -133,7 +133,7 @@ class TestAtelierV2(unittest.TestCase):
             _, report = atelier.compile_score(score, silent_ctx, orig)
             self.assertEqual(report["schema"], "cinematic-atelier/v2")
 
-    def test_vfx_brief_validation_and_pending_status(self) -> None:
+    def test_vfx_brief_without_recipe_awaits_one(self) -> None:
         from tests.editorial_audio.test_creative import fixture
 
         orig, ctx, score = fixture()
@@ -149,7 +149,7 @@ class TestAtelierV2(unittest.TestCase):
             }
         ]
         _, report = atelier.compile_score(score, ctx, orig)
-        self.assertEqual(report["vfx_briefs"][0]["status"], "pending_vfx_engine")
+        self.assertEqual(report["vfx_briefs"][0]["status"], "awaiting_recipe")
 
 
 class TestBreakdownAndStyleProfile(unittest.TestCase):

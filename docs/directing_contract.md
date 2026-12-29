@@ -62,3 +62,9 @@ A preview, diagnostic render, or published standalone asset is **never** a relea
 16. `release scan-leaks --bucket rrs --json` returned exit `0` with `hits: []` before any redistributable build.
 17. `LICENSES/SculptGL-MIT.txt` and `LICENSES/creative.md` retained verbatim; quarantined GPL/restricted items excluded from `RRS`.
 18. Hardware-unavailable or unverified checks (e.g., headless host without Blender) are declared transparently—never hidden or fabricated.
+
+## Effects in a creative score (`vfx_briefs`)
+
+A brief states the intent: `brief_id`, `shot_id`, `span_frames` (half-open **film** frames that begin inside that shot), `physical_intent`, `target_bounds_m`, `style_profile_id`, `priority`. Without a `recipe` it is planning intent only: the report says `awaiting_recipe` and nothing is drawn.
+
+With a `recipe` (`layers`, plus optional `light_role`, `forces`, `anchors`, `phases`, `loop`, `seed`, `scale_m`, `style_profile`, `omitted_layers`, `state_delta_out`) the Atelier compiles one `vfx-brief/v1` and places it on every beat it covers, so a cut keeps its phase. The shot's style sets the drawing cadence. Simulated layers (`volumetric`, `liquid`, `geonodes`, `destruction`) also need `caches`; see [vfx.md](vfx.md). A report row with `status: compiled` carries the `graph_sha256` and, for cache-free effects, the `revision` an effect requirement binds.

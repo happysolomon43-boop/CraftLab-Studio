@@ -526,6 +526,55 @@ def compile_recipe(brief, clock, style_profile=None) -> VFXGraph:
     return VFXGraph(graph)
 
 
+# ---- a director's effect intent --------------------------------------------------
+# A creative score says what an effect is for and where it happens. Its ``recipe``
+# says how it is built; everything else in the brief is derived from the intent.
+_AUTHORED = ('light_role', 'forces', 'anchors', 'phases', 'omitted_layers', 'state_delta_out')
+# Builders that stand somewhere when nothing else places them.
+_PLACED_BUILDERS = ('geonodes', 'optical', 'npr', 'light')
+# Render family of the shot's style -> recipe style profile.
+_FAMILY_PROFILES = {'pbr': 'cinematic_pbr', 'stylized_pbr': 'cinematic_pbr', 'npr': 'stylized_npr',
+                    'npr_cel': 'stylized_npr', 'stylized_voxel': 'voxel_brick', 'stylized_brick': 'voxel_brick'}
+
+
+def brief_from_intent(intent: dict, *, fps, render_family: str | None = None) -> dict:
+    """``vfx-brief/v1`` for a director's ``{brief_id, physical_intent, span_frames, ...}`` and its recipe.
+
+    ``span_frames`` are half-open film frames. The effect stands at the centre of
+    ``target_bounds_m`` and is as large as their longest side unless the recipe
+    says otherwise. The seed follows from the id, so rescoring keeps the picture.
+    """
+    recipe = intent['recipe']
+    fields(recipe, ('layers',), _AUTHORED + ('seed', 'scale_m', 'style_profile', 'loop'), 'vfx recipe')
+    low, high = intent['target_bounds_m']['min'], intent['target_bounds_m']['max']
+    require(all(a <= b for a, b in zip(low, high)), 'target_bounds_m: min exceeds max')
+    centre = [(a + b) / 2 for a, b in zip(low, high)]
+    scale = recipe.get('scale_m', max(b - a for a, b in zip(low, high)))
+    require(isinstance(recipe['layers'], dict), 'vfx recipe.layers is an object of slots "1".."10"')
+    emitter = (recipe.get('anchors') or {}).get('emitter')
+    layers = copy.deepcopy(recipe['layers'])
+    for layer in layers.values():
+        if isinstance(layer, dict) and layer.get('builder') in _PLACED_BUILDERS and not emitter:
+            params = layer.setdefault('params', {})
+            if isinstance(params, dict):
+                params.setdefault('origin_m', list(centre))
+    style = recipe.get('style_profile') or _FAMILY_PROFILES.get(render_family,
+                                                               'custom:' + str(intent['style_profile_id']))
+    rate = parse_fps(fps)
+    start, end = intent['span_frames']
+    brief = {'schema': BRIEF_SCHEMA, 'id': intent['brief_id'], 'driver': intent['physical_intent'],
+             'style_profile': style, 'scale_m': scale,
+             # Kept below the creative score's numeric limit, so a compiled entry can be copied into one.
+             'seed': recipe.get('seed', seed_for(0, str(intent['brief_id'])) % 100_000_000),
+             'time_span': {'start_frame': start, 'end_frame': end, 'fps_num': rate.num, 'fps_den': rate.den},
+             'layers': layers}
+    if recipe.get('loop'):
+        brief['time_span']['loop'] = recipe['loop']
+    brief.update({k: copy.deepcopy(recipe[k]) for k in _AUTHORED if k in recipe})
+    VFXBrief.from_dict(brief)
+    return brief
+
+
 # ---- an effect placed in a shot ----------------------------------------------------
 # What a plan beat stores under ``physics.vfx``: the brief, where it sits on the film
 # clock and which pinned caches its simulated layers stream.
