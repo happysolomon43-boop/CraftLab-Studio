@@ -224,6 +224,8 @@ def _physics_bake(args: argparse.Namespace) -> dict[str, Any]:
 
         document = read_json_strict(args.score)
         entry, fps = bake_request(document, read_json_strict(args.context), args.effect)
+        if args.shot is None:
+            args.shot = str(next(r for r in document["vfx_briefs"] if r["brief_id"] == args.effect)["shot_id"])
     else:
         if not args.fps:
             raise SchemaError("--entry needs --fps")
@@ -232,7 +234,8 @@ def _physics_bake(args: argparse.Namespace) -> dict[str, Any]:
         document = read_json_strict(args.entry)
         entry, fps = scene_effect(document), args.fps
     result = vfx_bake.run_bake(entry, fps, root=ROOT, out=args.out, blend=args.blend,
-                               domains=vfx_bake.parse_domains(args.domain), rebake=args.rebake)
+                               domains=vfx_bake.parse_domains(args.domain), rebake=args.rebake,
+                               delta_root=args.delta_root, shot_id=args.shot)
     if args.write:
         if args.score:
             row = next(r for r in document["vfx_briefs"] if r["brief_id"] == args.effect)
@@ -377,6 +380,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--blend", help="The shot's set, with targets, colliders and fluid domains.")
     p.add_argument("--domain", action="append", metavar="NODE=OBJECT", help="Fluid domain of a solver layer.")
     p.add_argument("--out", help="Cache directory inside the studio (default vfx_caches/<id>-<graph>).")
+    p.add_argument("--delta-root", help="Project folder that receives the brief's state_delta_out.")
+    p.add_argument("--shot", help="Source shot id of the state delta (taken from the brief with --score).")
     p.add_argument("--rebake", action="store_true", help="Replace stale caches instead of refusing them.")
     p.add_argument("--write", action="store_true", help="Record the cache paths on the brief in --score/--entry.")
     p = phsub.add_parser("verify", help="Fail closed unless pinned caches are present and unchanged.")

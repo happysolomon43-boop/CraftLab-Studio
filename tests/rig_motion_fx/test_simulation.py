@@ -39,6 +39,12 @@ class Liquid(unittest.TestCase):
         for patch_doc in ({'surface_resolution':16,'spacing':.05},{'spheres':[{'center':[0,0,1],'radius':.5}]},{'fill':[[-2,-1,0],[1,1,1]]},{'velocity':[40,0,0],'substeps':2}):
             d={**liquid_recipe(),**patch_doc}
             with self.assertRaises(ValueError):liquid.prepare(d)
+    def test_the_preview_fallback_stops_at_1200_particles(self):
+        def fill(nx,ny,nz):
+            s=.1;return {**liquid_recipe(),'spacing':s,'domain':[[-1,-1,0],[1,1,2]],'surface_resolution':32,'substeps':6,
+                         'fill':[[-.5,-.5,.2],[-.5+nx*s+1e-6,-.5+ny*s+1e-6,.2+nz*s+1e-6]]}
+        self.assertEqual(len(liquid.prepare(fill(10,10,12))['p']),1200)
+        with self.assertRaisesRegex(ValueError,'1200'):liquid.prepare(fill(10,11,11))
     def test_sequence_determinism_and_atomic_failure(self):
         d={**liquid_recipe(),'frames':3}
         with tempfile.TemporaryDirectory() as td:

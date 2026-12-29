@@ -192,17 +192,23 @@ def migrate_atelier_v1_to_v2(doc, breakdown, timebase):
     migrated["timebase_ref"] = copy.deepcopy(_validate_timebase_ref(timebase))
     vfx_briefs = []
     for idx, eff in enumerate(doc.get("timed_effects", []) or []):
-        vfx_briefs.append(
-            {
-                "brief_id": f"migrated_vfx_{idx:03d}",
-                "shot_id": eff.get("shot_id", 0),
-                "span_frames": list(eff.get("span_frames", [0, 1])),
-                "physical_intent": str(eff.get("intent") or eff.get("description") or "migrated timed effect"),
-                "target_bounds_m": copy.deepcopy(eff.get("target_bounds_m") or {"min": [-1.0, -1.0, 0.0], "max": [1.0, 1.0, 2.0]}),
-                "style_profile_id": style_id,
-                "priority": int(eff.get("priority", 5)),
-            }
-        )
+        need(isinstance(eff, dict), "timed_effects entries must be objects")
+        # Legacy effects carry a half-open start_frame/end_frame window; never invent one.
+        span = eff.get("span_frames", [eff.get("start_frame"), eff.get("end_frame")])
+        need(isinstance(span, list) and len(span) == 2 and all(type(v) is int for v in span),
+             f"timed effect {idx} has no frame window to migrate")
+        row = {
+            "brief_id": f"migrated_vfx_{idx:03d}",
+            "shot_id": eff.get("shot_id", 0),
+            "span_frames": list(span),
+            "physical_intent": str(eff.get("intent") or eff.get("description") or "migrated timed effect"),
+            "target_bounds_m": copy.deepcopy(eff.get("target_bounds_m") or {"min": [-1.0, -1.0, 0.0], "max": [1.0, 1.0, 2.0]}),
+            "style_profile_id": style_id,
+            "priority": int(eff.get("priority", 5)),
+        }
+        if eff.get("id"):
+            row["notes"] = f"migrated from legacy timed effect {str(eff['id'])[:64]}; author its recipe and check its shot"
+        vfx_briefs.append(row)
     migrated.pop("timed_effects", None)
     migrated["vfx_briefs"] = _validate_vfx_briefs(vfx_briefs)
     return migrated

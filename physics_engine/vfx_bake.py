@@ -43,6 +43,22 @@ def _simulated(graph):
     return [n for n in graph.nodes if n['type'] in SIMULATED_BUILDERS]
 
 
+def delta_target(graph, *, root, delta_root, shot_id):
+    """Where this effect's ``state_delta_out`` goes, or ``None`` when it leaves nothing for the next shot."""
+    relative = graph.data.get('state_delta_out')
+    if relative is None:
+        return None
+    if not any(n['type'] == 'destruction' for n in graph.nodes):
+        raise SchemaError(f'{graph["brief_id"]}: state_delta_out carries destruction debris; this recipe has none')
+    if delta_root is None or not shot_id:
+        raise SchemaError(f'{graph["brief_id"]}: state_delta_out needs --delta-root <project folder> and --shot <id>')
+    base = resolve_out(root, delta_root, graph)
+    target = (base / relative).resolve()
+    if not target.is_relative_to(base) or target.suffix != '.json':
+        raise PathSafetyError(f'state_delta_out is a .json file inside the project: {relative!r}')
+    return target
+
+
 def check_request(graph, *, domains, blend):
     """Refuse an incomplete request before starting Blender."""
     nodes = _simulated(graph)
@@ -120,12 +136,45 @@ def _swap_in(fresh: Path, node_dir: Path):
             shutil.rmtree(old, ignore_errors=True)
 
 
-def bake_entry(bpy, entry: dict, fps, *, root, out, domains=None, rebake=False) -> dict:
+def _write_state_delta(bpy, graph, manifests: dict, target: Path, shot_id: str) -> dict:
+    """The ``state-delta/v1`` that carries the resting debris into the next shot.
+
+    Residue files are copied beside the delta, which is where the scene worker
+    resolves them. A destroyed target is listed as removed only when the set
+    tracks it (``studio_entity_id``): the next shot must bind every removed id.
+    """
+    removed, untracked = [], []
+    for name in graph['anchors'].get('targets', []):
+        obj = bpy.data.objects.get(name)
+        entity = None if obj is None else obj.get('studio_entity_id')
+        (removed if entity else untracked).append(str(entity or name))
+    residues, delta = [], None
+    for node_id, manifest in sorted(manifests.items()):
+        end = graph.node(node_id)['end_frame']
+        delta = K.state_delta_record(manifest, source_shot_id=shot_id, end_frame=end - 1,
+                                     removed=removed if delta is None else ())
+        for row in delta['sim_residues']:
+            source = manifest.base_dir / row['artifact_uri']
+            destination = target.parent / row['artifact_uri']
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+            # Two effects with the same layer layout must not claim one residue object.
+            residues.append({**row, 'id': f'res_{graph["brief_id"]}_{node_id}'})
+    record = {**delta, 'removed': sorted(removed), 'sim_residues': residues,
+              'end_frame': max(graph.node(n)['end_frame'] for n in manifests) - 1}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(target, record)
+    return {'removed': sorted(removed), 'untracked_targets': untracked, 'residues': len(residues)}
+
+
+def bake_entry(bpy, entry: dict, fps, *, root, out, domains=None, rebake=False, delta_root=None,
+               shot_id=None) -> dict:
     """``{caches, layers}`` for every simulated layer of ``entry``, baked against the loaded scene."""
     entry = scene_effect(entry)
     graph = compile_scene_effect(entry, fps)
     domains = dict(domains or {})
     root, out = Path(root).resolve(), resolve_out(root, out, graph)
+    delta_path = delta_target(graph, root=root, delta_root=delta_root, shot_id=shot_id)
     snapshot = K.hash_colliders(bpy, [row['object_id'] for row in graph['anchors']['colliders']])
     K.check_collider_snapshot(graph, snapshot)
     version = bpy.app.version_string
@@ -168,8 +217,14 @@ def bake_entry(bpy, entry: dict, fps, *, root, out, domains=None, rebake=False) 
         caches[node_id] = relative
         rows.append({'node_id': node_id, 'status': status, 'manifest': relative, 'frames': report['frames'],
                      'bytes': report['bytes'], 'manifest_sha256': report['manifest_sha256']})
-    return {'brief_id': graph['brief_id'], 'graph_sha256': graph.sha256, 'blender_version': version,
-            'caches': caches, 'layers': rows}
+    result = {'brief_id': graph['brief_id'], 'graph_sha256': graph.sha256, 'blender_version': version,
+              'caches': caches, 'layers': rows}
+    if delta_path is not None:
+        manifests = {n['id']: K.CacheManifest.load(out / n['id'] / K.MANIFEST_NAME)
+                     for n in graph.nodes if n['type'] == 'destruction'}
+        result['state_delta'] = {'path': delta_path.relative_to(root).as_posix(),
+                                 **_write_state_delta(bpy, graph, manifests, delta_path, shot_id)}
+    return result
 
 
 def _worker(job_path, result_path):
@@ -183,7 +238,8 @@ def _worker(job_path, result_path):
             data = {'colliders': K.hash_colliders(bpy, job['names'])}
         else:
             data = bake_entry(bpy, job['entry'], job['fps'], root=job['root'], out=job['out'],
-                              domains=job['domains'], rebake=job['rebake'])
+                              domains=job['domains'], rebake=job['rebake'], delta_root=job['delta_root'],
+                              shot_id=job['shot_id'])
     except Exception as error:
         write_json_atomic(result_path, {'ok': False, 'code': getattr(error, 'code', type(error).__name__),
                                         'message': str(error)})
@@ -219,7 +275,7 @@ def _run_job(job, *, blend, log_path, executable, timeout_s, runner):
 
 
 def run_bake(entry: dict, fps, *, root=None, out=None, blend=None, domains=None, rebake=False,
-             executable=None, timeout_s: float = 6 * 3600.0, runner=None) -> dict:
+             delta_root=None, shot_id=None, executable=None, timeout_s: float = 6 * 3600.0, runner=None) -> dict:
     """Bake a placed effect in a managed Blender and return the ``caches`` to record on its brief."""
     root = Path(root or studio_root()).resolve()
     entry = scene_effect(entry)
@@ -228,10 +284,12 @@ def run_bake(entry: dict, fps, *, root=None, out=None, blend=None, domains=None,
     if not _simulated(graph):
         return {'brief_id': graph['brief_id'], 'graph_sha256': graph.sha256, 'caches': {}, 'layers': []}
     check_request(graph, domains=domains, blend=blend)
+    delta_target(graph, root=root, delta_root=delta_root, shot_id=shot_id)
     out = resolve_out(root, out, graph)
     out.mkdir(parents=True, exist_ok=True)
     job = {'schema': JOB_SCHEMA, 'mode': 'bake', 'entry': entry, 'fps': fps, 'root': str(root), 'out': str(out),
-           'domains': domains, 'rebake': bool(rebake)}
+           'domains': domains, 'rebake': bool(rebake), 'delta_root': None if delta_root is None else str(delta_root),
+           'shot_id': None if shot_id is None else str(shot_id)}
     return _run_job(job, blend=blend, log_path=out / 'bake.log', executable=executable, timeout_s=timeout_s,
                     runner=runner)
 

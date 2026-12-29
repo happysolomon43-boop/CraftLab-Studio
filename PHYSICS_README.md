@@ -31,6 +31,7 @@ python3 production_studio.py physics verify vfx_caches/<brief_id>-<graph>/<layer
 - Volume and liquid layers are baked from a Mantaflow domain authored in that file: `--domain layer_1_liquid=<object>`. This needs the Blender application.
 - `--hash-colliders <object>... --blend set.blend` prints the hashes for `anchors.colliders`.
 - An unchanged cache is reused. A damaged file, a changed recipe, collider, broken object, domain or Blender minor version is refused; `--rebake` replaces it.
+- A destruction brief with `state_delta_out` also writes the resting debris as `state-delta/v1` into `--delta-root <project folder>`. A broken object tagged `studio_entity_id` is listed as removed for the next shot.
 - `--entry entry.json --fps 24` bakes a placed effect taken from a plan beat.
 - Caches live under `vfx_caches/` (untracked) and must stay inside the studio.
 

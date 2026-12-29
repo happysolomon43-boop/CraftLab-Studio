@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.4` part 2d-1 — `physics bake` / `physics verify` effect-cache commands
-- **Next Active:** `P10.4` part 2d-2 — `Beta-Blox` notice decision, §5 exit checks
-- **Active Sub-Step:** `P10` §5 exit assertions
+- **Last Completed:** `P10.4` part 2d-2 — debris `state-delta/v1` emission, v1 migration timing fix, §5 assertion tests
+- **Next Active:** `P10` disposition-table remainders (prop loader, binary mesh-cache playback), exit record
+- **Active Sub-Step:** managed prop loader move
 - **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
 - **Last Updated (UTC):** 2026-12-29
 
@@ -62,6 +62,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.4` part 2b: `physics_engine/fracture.py`, `impact-break` and its tests removed; adapter `build_effects` replaced by `event_fx.py` (dust/sparkle/impact as keyframed drawn bursts); burst layer gained a `star` profile | `roblox_adapter/stages/{event_fx,sets}.py`, `roblox_adapter/render/blender_render.py`, `vfx_engine/builders.py`, `studio_tools.py` | live `bpy` `5.3.1`: `test_vfx_*` + `test_simulation` + `test_event_fx` `106/106`; adapter stills inspected | Software-OpenGL (`xvfb`) stills segfault intermittently with strokes in frame, also with the previous builder; recheck on a GPU |
 | 2026-12-29 | `P10` | `P10.4` part 2c-1: a `vfx_briefs` intent with a `recipe` compiles to one `vfx-brief/v1` placed on every beat it covers (shot style sets cadence and profile); status is derived (`awaiting_recipe`/`compiled`); uncached simulated layers fail closed with the bake command | `vfx_engine/recipe.py`, `director_engine/creative/atelier.py`, `docs/directing_contract.md`, `tests/rig_motion_fx/test_vfx_atelier.py` | `bpy` `5.3.1`: `test_vfx_atelier` + P04/atelier/editorial/feature-binding/layer-DAG modules `113/113` | The bake command named in the error message lands in the next commit |
 | 2026-12-29 | `P10` | `P10.4` part 2d-1: `physics bake` (score+context or placed entry; managed Blender; per-layer reuse, fail-closed on damage or input drift, `--rebake`, `--write`, collider hashing) and `physics verify`; fixed the `physics` verb dropping its action | `physics_engine/vfx_bake.py`, `production_studio.py`, `director_engine/creative/atelier.py`, `vfx_engine/builders.py`, `tests/rig_motion_fx/test_vfx_bake.py` | `bpy` `5.3.1`: `test_vfx_{bake,atelier,graph_build}` + `test_layer_dag` `39/39`; `run_managed` path run with a `bpy`-backed Blender shim | Mantaflow bake still unrun (no Blender application) |
+| 2026-12-29 | `P10` | `P10.4` part 2d-2: `state_delta_out` now written (resting debris + tracked removals) and proven on a next-shot scene; v1→v2 migration keeps legacy frame windows instead of `[0, 1]`; tests for repeated-bake determinism, legacy refusal, 1,200-particle cap. `Beta-Blox` notice KEPT: `beta_street` in `roblox_adapter/worlds/recipes.py` still derives from it | `physics_engine/vfx_bake.py`, `director_engine/creative/atelier.py`, `production_studio.py`, `tests/rig_motion_fx/*` | `bpy` `5.3.1`: `test_vfx_{recipe,caches,placement,atelier,graph_build,bake,compositor}`, `test_{simulation,physics,layer_dag,p04_creative_and_registry,cli_and_editions,documentation}` all OK | — |
 
 ---
 

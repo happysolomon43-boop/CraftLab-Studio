@@ -20,6 +20,7 @@ from physics_engine import vfx_bake as V
 from studio_core.io import PathSafetyError, SchemaError
 from tests.editorial_audio.test_creative import fixture
 from tests.rig_motion_fx import vfx_fixtures as F
+from vfx_engine import caches as C
 from vfx_engine import recipe as R
 
 
@@ -95,6 +96,27 @@ class ScoreRequests(unittest.TestCase):
         self.score['source_token'] = 'f' * 64
         with self.assertRaisesRegex(ValueError, 'different source'):
             atelier.bake_request(self.score, self.ctx, 'sparks')
+
+
+class LegacyInput(unittest.TestCase):
+    """§5: the retired named effects are refused, and migration never invents their timing."""
+
+    def test_the_old_score_field_is_a_hard_error(self):
+        orig, ctx, score = fixture()
+        score['timed_effects'] = [{'id': 'cloud', 'kind': 'raincloud', 'start_frame': 0, 'end_frame': 10}]
+        with self.assertRaisesRegex(ValueError, 'timed_effects'):
+            atelier.compile_score(score, ctx, orig)
+
+    def test_migration_keeps_the_frame_window(self):
+        clock = {'fps_num': 24, 'fps_den': 1, 'total_frames': 96, 'time_contract_sha256': 'd' * 64}
+        bound = {'sha256': 'c' * 64, 'style_profile_id': 'style_cel'}
+        old = {'schema': atelier.LEGACY_SCHEMA_V1,
+               'timed_effects': [{'id': 'cloud', 'kind': 'raincloud', 'start_frame': 12, 'end_frame': 60}]}
+        row = atelier.migrate_atelier_v1_to_v2(old, bound, clock)['vfx_briefs'][0]
+        self.assertEqual((row['span_frames'], row['status']), ([12, 60], 'awaiting_recipe'))
+        del old['timed_effects'][0]['start_frame']
+        with self.assertRaisesRegex(ValueError, 'no frame window'):
+            atelier.migrate_atelier_v1_to_v2(old, bound, clock)
 
 
 class CommandLine(unittest.TestCase):
@@ -183,6 +205,54 @@ class ManagedBake(unittest.TestCase):
         self.assertEqual(self.statuses(self.bake(BREAKING)), ['reused'])
         self.assertEqual(sorted(p.name for p in manifest.parent.parent.iterdir() if p.is_dir()),
                          ['layer_1_destruction'])            # no staging folders left behind
+
+    def test_repeated_seeded_bakes_pin_the_same_data_and_energy(self):
+        both = entry({'4': {'builder': 'geonodes', 'scale_m': 0.5, 'speed_mps': 2.0,
+                            'params': {'rate_per_s': 48, 'max_particles': 40}},
+                      '1': {'builder': 'destruction', 'scale_m': 1.0, 'speed_mps': 1.0, 'params': {'pieces': 6}}},
+                     anchors={'targets': ['crate']})
+        runs = []
+        for out in ('vfx_caches/one', 'vfx_caches/two'):
+            result = self.bake(both, out=out)
+            bpy.ops.wm.open_mainfile(filepath=str(self.blend))
+            run = {}
+            for node, relative in result['caches'].items():
+                manifest = C.CacheManifest.load(self.root / relative)
+                track = C.extract_energy_curve(manifest.base_dir, manifest, bpy=bpy)
+                run[node] = ({k: v['data_sha256'] for k, v in manifest['frames'].items()}, track.to_dict())
+            runs.append(run)
+        self.assertEqual(sorted(runs[0]), ['layer_1_destruction', 'layer_4_geonodes'])
+        for node in runs[0]:
+            with self.subTest(node=node):
+                self.assertEqual(runs[0][node][0], runs[1][node][0])
+                self.assertTrue(all(runs[0][node][0].values()))
+                self.assertEqual(runs[0][node][1]['samples'], runs[1][node][1]['samples'])
+
+    def test_debris_carries_into_the_next_shot(self):
+        from physics_engine.state_delta import apply_incoming_deltas
+
+        crate = bpy.data.objects['crate']
+        crate['studio_entity_id'] = 'crate'
+        blend = self.save('tracked.blend')
+        written = copy.deepcopy(BREAKING)
+        written['brief']['state_delta_out'] = 'state/after_shot_0.json'
+        with self.assertRaisesRegex(SchemaError, '--delta-root'):
+            self.bake(written, blend=blend)
+        (self.root / 'projects' / 'film').mkdir(parents=True)
+        result = self.bake(written, blend=blend, delta_root='projects/film', shot_id='0')
+        self.assertEqual(result['state_delta']['removed'], ['crate'])
+        path = self.root / result['state_delta']['path']
+        delta = json.loads(path.read_text())
+        # The next shot: same set, the crate tracked and intact until the delta lands.
+        bpy.ops.wm.open_mainfile(filepath=str(blend))
+        scene = bpy.context.scene
+        report = apply_incoming_deltas(scene, None, delta, 1, artifact_root=path.parent)
+        self.assertTrue(report['verified'])
+        scene.frame_set(1)
+        self.assertTrue(bpy.data.objects['crate'].hide_render)
+        debris = bpy.data.objects['residue_res_bake_fx_layer_1_destruction']
+        self.assertFalse(debris.hide_render)
+        self.assertGreater(len(debris.data.polygons), 12)
 
     def test_changing_the_broken_object_invalidates_the_bake(self):
         self.bake(BREAKING)
