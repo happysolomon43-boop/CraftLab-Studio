@@ -458,3 +458,147 @@ class Optical(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+DESTROY = {'builder': 'destruction', 'scale_m': 0.6, 'speed_mps': 3.0,
+           'params': {'pieces': 14, 'release_frame': 8, 'strength_pa': 2000.0}}
+
+
+@unittest.skipUnless(bpy, 'needs Blender')
+class Destruction(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.out = Path(temp.name)
+
+    def scene(self, *, layer=DESTROY, end=36, **params):
+        F.empty_scene(bpy, end=end)
+        F.box(bpy, 'floor', (8, 8, 0.2), (0, 0, -0.1))
+        solid = F.box(bpy, 'solid', (0.6, 0.6, 0.6), (0, 0, 0.8))
+        bpy.context.view_layer.update()
+        layer = {**layer, 'params': {**layer['params'], **params}}
+        graph = F.graph({'4': layer}, end=end,
+                        anchors={'colliders': [{'object_id': 'floor', 'hash': 'a' * 64}]})
+        return graph, graph.nodes[0], solid
+
+    def built(self, **kw):
+        graph, node, solid = self.scene(**kw)
+        ref = B.build_destruction_fx(bpy, node, [solid], graph['anchors'])
+        return graph, node, solid, ref
+
+    def play(self, ref, stop=36):
+        """Evaluated world positions of every fragment, stepped frame by frame."""
+        track = {}
+        for frame in range(1, stop):
+            bpy.context.scene.frame_set(frame)
+            graph = bpy.context.evaluated_depsgraph_get()
+            track[frame] = np.array([o.evaluated_get(graph).matrix_world.translation for o in ref.objects(bpy)])
+        return track
+
+    def lowest(self, ref):
+        graph = bpy.context.evaluated_depsgraph_get()
+        return min((o.evaluated_get(graph).matrix_world @ v.co).z for o in ref.objects(bpy) for v in o.data.vertices)
+
+    def test_cells_are_watertight_conserve_volume_and_show_an_interior(self):
+        import bmesh
+
+        _, node, _, ref = self.built(gap_m=0.0)
+        self.assertGreaterEqual(len(ref.names), 14)
+        interior = f'vfx_{node["id"]}_interior'
+        cut_faces = 0
+        for obj in ref.objects(bpy):
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            self.assertTrue(all(len(e.link_faces) == 2 for e in bm.edges), obj.name)
+            self.assertGreater(bm.calc_volume(signed=True), 0, obj.name)
+            bm.free()
+            names = [m.name for m in obj.data.materials]
+            cut_faces += sum(names[p.material_index] == interior for p in obj.data.polygons)
+        self.assertGreater(cut_faces, len(ref.names))
+        self.assertAlmostEqual(ref.extra['volume_m3'], 0.6 ** 3, delta=0.6 ** 3 * 0.005)
+        self.assertGreater(ref.extra['constraints'], len(ref.names))
+        self.assertTrue(ref.extra['emitters'])
+
+    def test_solid_holds_until_release_then_shatters_onto_the_floor(self):
+        _, _, solid, ref = self.built()
+        track = self.play(ref)
+        scene = bpy.context.scene
+        scene.frame_set(7)
+        self.assertFalse(solid.hide_render)
+        self.assertTrue(all(o.hide_render for o in ref.objects(bpy)))
+        np.testing.assert_allclose(track[1], track[6], atol=1e-4)
+        start = track[7]
+        spread = np.linalg.norm(track[20] - track[20].mean(0), axis=1).mean()
+        self.assertGreater(spread, 1.6 * np.linalg.norm(start - start.mean(0), axis=1).mean())
+        for frame in range(1, 36):
+            scene.frame_set(frame)
+        self.assertTrue(solid.hide_render)
+        self.assertFalse(any(o.hide_render for o in ref.objects(bpy)))
+        self.assertGreater(self.lowest(ref), -0.03, 'no fragment tunnels through the floor')
+        self.assertLess(np.linalg.norm(track[35] - track[34], axis=1).max(), 0.15)
+
+    def test_breaking_strength_decides_whether_the_solid_survives_a_fall(self):
+        gentle = {**DESTROY, 'speed_mps': 0.0}
+        def scatter_with(strength):
+            _, _, _, ref = self.built(layer=gentle, strength_pa=strength)
+            track = self.play(ref)
+            pairs = lambda p: np.linalg.norm(p[:, None] - p[None], axis=2)
+            return float(np.abs(pairs(track[35]) - pairs(track[1])).max())
+
+        self.assertLess(scatter_with(5e8), 0.05)
+        self.assertGreater(scatter_with(10.0), 0.15)
+
+    def test_pinned_bake_repeats_streams_back_and_leaves_residue(self):
+        from physics_engine import runtime  # noqa: F401  (import must not disturb the bake)
+
+        def bake(folder):
+            graph, _, _, ref = self.built()
+            cache = C.bake_and_pin(bpy, graph, folder, collider_snapshot={'floor': 'a' * 64},
+                                   source=ref.objects(bpy))
+            return graph, ref, cache
+
+        _, _, first = bake(self.out / 'a')
+        graph, ref, second = bake(self.out / 'b')
+        self.assertEqual([first['frames'][k]['data_sha256'] for k in sorted(first['frames'])],
+                         [second['frames'][k]['data_sha256'] for k in sorted(second['frames'])])
+        C.verify_cache(second.path)
+
+        marks = B.rest_anchors(bpy, ref, frame=35)
+        self.assertEqual(len(marks['transforms']), len(ref.names))
+        self.assertTrue(marks['decals'])
+        record = C.state_delta_record(second, source_shot_id='s010', end_frame=35, removed=['solid'],
+                                      decals=marks['decals'])
+        self.assertTrue(record['sim_residues'] and record['decals'])
+
+        graph, node, solid = self.scene()
+        cached = B.build_destruction_fx(bpy, node, [solid], graph['anchors'], cache=second)
+        bpy.context.scene.frame_set(20)
+        visible = [o for o in cached.objects(bpy) if not o.hide_render]
+        self.assertEqual(len(visible), 1)
+        evaluated = visible[0].evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        self.assertGreater(len(evaluated.polygons), 50)
+        self.assertGreater(len(evaluated.materials), 1)
+        self.assertTrue(solid.hide_render)
+
+    def test_removal_restores_the_scene_and_bad_input_is_refused(self):
+        _, node, solid, _ = self.built()
+        B.remove_built(bpy, node['id'])
+        bpy.context.scene.frame_set(20)
+        self.assertFalse(solid.hide_render)
+        self.assertIsNone(bpy.context.scene.rigidbody_world)
+        self.assertIsNone(bpy.data.objects['floor'].rigid_body)
+        self.assertFalse([o for o in bpy.data.objects if o.name.startswith('vfx_')])
+
+        import bmesh
+
+        graph, node, solid = self.scene()
+        bm = bmesh.new()
+        bm.from_mesh(solid.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[0]], context='FACES_ONLY')
+        bm.to_mesh(solid.data)
+        bm.free()
+        with self.assertRaisesRegex(ValueError, 'not a closed manifold'):
+            B.build_destruction_fx(bpy, node, [solid], graph['anchors'])
+        with self.assertRaises(ValueError):
+            B.build_destruction_fx(bpy, node, [], graph['anchors'])

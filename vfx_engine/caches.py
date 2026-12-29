@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import math
 import os
 import re
@@ -354,10 +355,14 @@ def pin_frames(frames, out_dir, *, graph: VFXGraph, node_id: str, solver_kind: s
     return CacheManifest(data, out_dir)
 
 
-def state_delta_record(manifest: CacheManifest, *, source_shot_id: str, end_frame: int) -> dict:
+def state_delta_record(manifest: CacheManifest, *, source_shot_id: str, end_frame: int, decals=(),
+                       removed=(), transforms=()) -> dict:
     """The ``state-delta/v1`` that carries this cache's residue into the next shot.
 
-    Apply it with ``artifact_root=manifest.base_dir``.
+    Apply it with ``artifact_root=manifest.base_dir``. ``decals`` and ``transforms``
+    come from :func:`vfx_engine.builders.rest_anchors`; ``removed`` names the bound
+    entities the effect destroyed. The next shot must bind every entity named in
+    ``removed`` or ``transforms``.
     """
     from world_engine.kits_and_assembly import DELTA_SCHEMA, validate_state_delta
 
@@ -366,7 +371,8 @@ def state_delta_record(manifest: CacheManifest, *, source_shot_id: str, end_fram
     num, den = manifest['fps_rational']
     return validate_state_delta({'schema': DELTA_SCHEMA, 'source_shot_id': source_shot_id, 'end_frame': end_frame,
                                  'fps_rational': f'{num}/{den}',
-                                 'sim_residues': [{k: residue[k] for k in ('id', 'kind', 'artifact_uri', 'sha256')}]})
+                                 'sim_residues': [{k: residue[k] for k in ('id', 'kind', 'artifact_uri', 'sha256')}],
+                                 'decals': list(decals), 'removed': list(removed), 'transforms': list(transforms)})
 
 
 # ---- energy curve ----------------------------------------------------------------
@@ -660,19 +666,58 @@ def _domain(obj):
     return modifier.domain_settings
 
 
-def _export_frame(bpy, scene, objects, path):
-    """Write the evaluated geometry of ``objects`` at the current frame as one static ``.abc``."""
-    vertices, triangles = [], []
+def _surface_data(bpy, obj, facesets):
+    """Per-triangle face set, corner UVs and smoothing of an evaluated object."""
+    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = evaluated.to_mesh()
+    try:
+        mesh.calc_loop_triangles()
+        slots = [slot.material for slot in evaluated.material_slots]
+        layer = mesh.uv_layers.active
+        sets, uvs, smooth = [], [], []
+        for tri in mesh.loop_triangles:
+            material = slots[tri.material_index] if tri.material_index < len(slots) else None
+            name = material.name if material else None
+            need(name in facesets, f'{obj.name}: material {name!r} is not one the cache was set up for')
+            sets.append(facesets.index(name))
+            uvs.extend(tuple(layer.uv[i].vector) if layer else (0.0, 0.0) for i in tri.loops)
+            smooth.append(mesh.polygons[tri.polygon_index].use_smooth)
+    finally:
+        evaluated.to_mesh_clear()
+    return sets, uvs, smooth
+
+
+def _export_frame(bpy, scene, objects, path, *, facesets=None):
+    """Write the evaluated geometry of ``objects`` at the current frame as one static ``.abc``.
+
+    ``facesets`` lists material names; each triangle is then written into the
+    face set of its material, so playback can restore surfaces. Blender numbers
+    face sets alphabetically, hence the zero-padded proxy names.
+    """
+    vertices, triangles, sets, uvs, smooth = [], [], [], [], []
     for obj in objects:
         if obj.hide_render:
             continue
         v, t = world_mesh(bpy, obj)
         triangles += [[i + len(vertices) for i in tri] for tri in t]
         vertices += v
+        if facesets:
+            for rows, more in zip((sets, uvs, smooth), _surface_data(bpy, obj, facesets)):
+                rows.extend(more)
     if not triangles:                 # keep the file readable on frames with nothing to show
         vertices, triangles = [[0.0, 0.0, 0.0]] * 3, [[0, 1, 2]]
+        sets, uvs, smooth = [0], [(0.0, 0.0)] * 3, [False]
     mesh = bpy.data.meshes.new('vfx_export')
     mesh.from_pydata(vertices, [], triangles)
+    proxies = []
+    if facesets:
+        for index in range(len(facesets)):
+            proxies.append(bpy.data.materials.new(f'vfx_fs_{index:03d}'))
+            mesh.materials.append(proxies[-1])
+        mesh.polygons.foreach_set('material_index', sets)
+        mesh.polygons.foreach_set('use_smooth', smooth)
+        layer = mesh.uv_layers.new(name='UVMap')
+        layer.uv.foreach_set('vector', [c for uv in uvs for c in uv])
     mesh.update()
     proxy = bpy.data.objects.new('vfx_export', mesh)
     scene.collection.objects.link(proxy)
@@ -685,18 +730,21 @@ def _export_frame(bpy, scene, objects, path):
         proxy.select_set(True)
         need(proxy.select_get(), 'The export proxy could not be selected; export from the active view layer')
         result = bpy.ops.wm.alembic_export(filepath=str(path), start=scene.frame_current, end=scene.frame_current,
-                                           selected=True, flatten=True, as_background_job=False)
+                                           selected=True, flatten=True, face_sets=bool(facesets),
+                                           as_background_job=False)
         need('FINISHED' in result and path.is_file(), 'Blender did not finish the Alembic export')
     finally:
         for other in selected:
             other.select_set(True)
         bpy.data.objects.remove(proxy, do_unlink=True)
         bpy.data.meshes.remove(mesh)
+        for material in proxies:
+            bpy.data.materials.remove(material)
     return vertices, triangles
 
 
 def bake_and_pin(bpy, graph: VFXGraph, out_dir, *, collider_snapshot: dict, source, node_id=None,
-                 substeps: int = 2, frame_offset: int = 0, residue_material=None) -> CacheManifest:
+                 substeps: int | None = None, frame_offset: int = 0, residue_material=None) -> CacheManifest:
     """Simulate one node at a fixed ``1 / (fps * substeps)`` step and pin the result.
 
     ``source`` is what the builders set up: the fluid domain object for
@@ -710,9 +758,18 @@ def bake_and_pin(bpy, graph: VFXGraph, out_dir, *, collider_snapshot: dict, sour
     need(solver != 'mantaflow' or bpy.app.binary_path != '',
          'Mantaflow bakes need the Blender application; it cannot run inside the bpy Python module')
     check_collider_snapshot(graph, collider_snapshot)
-    need(type(substeps) is int and 1 <= substeps <= 100, 'substeps is 1..100')
     objects = list(source) if isinstance(source, (list, tuple)) else [source]
     need(objects and all(o is not None for o in objects), 'Nothing to bake')
+    # Breaking thresholds are impulses per step, so a destruction bake keeps the step it was built for.
+    built_for = objects[0].get('vfx_substeps') if solver == 'bullet_fracture' else None
+    if substeps is None:
+        substeps = int(built_for or 2)
+    need(type(substeps) is int and 1 <= substeps <= 100, 'substeps is 1..100')
+    need(built_for is None or substeps == built_for,
+         f'{node["id"]}: its bonds were built for {built_for} substeps; bake with that or rebuild')
+    facesets = None
+    if solver == 'bullet_fracture' and objects[0].get('vfx_facesets'):
+        facesets = json.loads(objects[0]['vfx_facesets'])
     first, stop = node['start_frame'] + frame_offset, node['end_frame'] + frame_offset
     scene = bpy.context.scene
     render = scene.render
@@ -767,7 +824,7 @@ def bake_and_pin(bpy, graph: VFXGraph, out_dir, *, collider_snapshot: dict, sour
             for scene_frame in range(first, stop):
                 scene.frame_set(scene_frame)          # in order: simulations depend on their past
                 path = stage / f'e_{scene_frame - frame_offset:04d}.abc'
-                vertices, triangles = _export_frame(bpy, scene, objects, path)
+                vertices, triangles = _export_frame(bpy, scene, objects, path, facesets=facesets)
                 frames[scene_frame - frame_offset] = path
                 digests[scene_frame - frame_offset] = mesh_digest(vertices, triangles)
                 last = vertices, triangles

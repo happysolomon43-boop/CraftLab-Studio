@@ -16,6 +16,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+try:                                            # only the builders that move geometry need it
+    from mathutils import Matrix, Quaternion, Vector
+except ImportError:
+    Matrix = Quaternion = Vector = None
+
 from look_engine import color as C
 from look_engine import materials as M
 from studio_core.types import need
@@ -230,6 +235,11 @@ def remove_built(bpy, node_id: str) -> int:
                 if modifier is not None:
                     obj.modifiers.remove(modifier)
             del obj['vfx_mods_' + node_id]
+        if obj.get('vfx_rigid_' + node_id) is not None:
+            del obj['vfx_rigid_' + node_id]
+            if obj.rigid_body is not None and not any(k.startswith('vfx_rigid_') for k in obj.keys()):
+                with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
+                    bpy.ops.rigidbody.object_remove()
         hidden = obj.get('vfx_hidden_' + node_id)
         if hidden is not None:
             for path, value in json.loads(hidden).items():
@@ -245,7 +255,25 @@ def remove_built(bpy, node_id: str) -> int:
         owned = [d for d in getattr(bpy.data, bank, ()) if d.get('vfx_node_id') == node_id]
         if owned:
             bpy.data.batch_remove(owned)
+    _drop_rigid_world(bpy)
     return count
+
+
+def _drop_rigid_world(bpy):
+    """Remove a rigid body world this module made, once nothing is left in it."""
+    scene = bpy.context.scene
+    world = scene.rigidbody_world
+    if world is None or not scene.get('vfx_made_rigid_world'):
+        return
+    held = [c for c in (world.collection, world.constraints) if c is not None]
+    if any(len(c.objects) for c in held):
+        return
+    with bpy.context.temp_override(scene=scene):
+        bpy.ops.rigidbody.world_remove()
+    for collection in held:
+        if not collection.users or collection.name.startswith('vfx_'):
+            bpy.data.collections.remove(collection)
+    del scene['vfx_made_rigid_world']
 
 
 def verified_cache(bpy, node, cache: K.CacheManifest, formats) -> K.CacheManifest:
@@ -272,7 +300,8 @@ def _stored_path(bpy, path) -> str:
     return str(path)
 
 
-def mesh_sequence(bpy, name, node, cache: K.CacheManifest, material, *, frame_offset=0, kind='cache') -> list:
+def mesh_sequence(bpy, name, node, cache: K.CacheManifest, material, *, frame_offset=0, kind='cache',
+                  read=('VERT', 'POLY')) -> list:
     """One object per cached frame, each streaming its ``.abc`` through a modifier.
 
     Geometry stays in the external files: the ``.blend`` holds a one-vertex
@@ -290,8 +319,8 @@ def mesh_sequence(bpy, name, node, cache: K.CacheManifest, material, *, frame_of
         cache_file = tag(opened.pop(), node)
         placeholder = new_mesh(bpy, f'{name}_{number:04d}', [(0, 0, 0)], [], node)
         obj = link(bpy, f'{name}_{number:04d}', placeholder, node, kind)
-        if material is not None:
-            placeholder.materials.append(material)
+        for slot in material if isinstance(material, list) else [material] if material is not None else []:
+            placeholder.materials.append(slot)
         modifier = obj.modifiers.new('vfx_cache', 'MESH_SEQUENCE_CACHE')
         modifier.cache_file = cache_file
         scene = bpy.context.scene
@@ -299,7 +328,7 @@ def mesh_sequence(bpy, name, node, cache: K.CacheManifest, material, *, frame_of
         paths = [p.path for p in cache_file.object_paths]
         need(len(paths) == 1, f'Frame {number}: expected one mesh in the file, found {len(paths)}')
         modifier.object_path = paths[0]
-        modifier.read_data = {'VERT', 'POLY'}
+        modifier.read_data = set(read)
         cache_file.filepath = _stored_path(bpy, cache.frame_path(number))
         key_window(obj, number + frame_offset, number + frame_offset + 1)
         objects.append(obj)
@@ -1403,3 +1432,625 @@ def build_optical_fx(bpy, node, targets=None, *, envelope=None, frame_offset: in
         refs.append(ObjectRef(node['id'], node['layer'], mode, (obj.name,),
                               {'displace_aov': DISPLACE_AOV if mode == 'shimmer' else None}))
     return refs
+
+
+# ---- 5. destruction --------------------------------------------------------------
+DESTRUCTION_PARAMS = {
+    'pieces': (24, whole(2, 400)), 'impact_m': (None, triple), 'impact_radius_m': (None, num(0.001, 1e4)),
+    'impact_bias': (0.5, num(0, 1)), 'direction': (None, triple), 'aim': (0.5, num(0, 1)),
+    'falloff': (1.0, num(0, 8)), 'spin_rps': (0.5, num(0, 50)), 'release_frame': (None, whole(0, 1_000_000)),
+    'density_kg_m3': (2000.0, num(1, 30000)), 'strength_pa': (20000.0, num(0, 1e10)),
+    'restitution': (0.15, num(0, 1)), 'friction': (0.6, num(0, 1)), 'gap_m': (0.001, num(0, 0.05)),
+    'substeps': (10, whole(1, 100)), 'iterations': (30, whole(1, 1000)), 'emitters': (6, whole(0, 32)),
+    'color': (C.hex_to_linear('#9a958e')[:3], colour),
+    'interior_color': (C.hex_to_linear('#8a8580')[:3], colour), 'interior_roughness': (0.92, num(0, 1)),
+    'interior_grain': (0.5, num(0, 1)),
+}
+MIN_SLIVER_FRACTION = 1e-6
+RIGID_SCENE_FLAG = 'vfx_made_rigid_world'
+
+
+def _closed(bm) -> bool:
+    """Watertight and manifold: every edge joins exactly two faces."""
+    return bool(bm.faces) and all(len(e.link_faces) == 2 for e in bm.edges)
+
+
+def _world_bmesh(bpy, node, obj):
+    """The evaluated target in world space, proven closed, keeping materials and UVs."""
+    import bmesh
+
+    need(obj.type == 'MESH', f'{node["id"]}: {obj.name} is not a mesh and cannot be fractured')
+    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = evaluated.to_mesh()
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+    finally:
+        evaluated.to_mesh_clear()
+    matrix = obj.matrix_world.copy()
+    bm.transform(matrix)
+    if matrix.determinant() < 0:            # a mirrored object would otherwise turn inside out
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.normal_update()
+    if not _closed(bm):
+        bm.free()
+        need(False, f'{node["id"]}: {obj.name} is not a closed manifold mesh, so it has no inside to fracture')
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.normal_update()
+    return bm
+
+
+def _inside_tree(tree, point) -> bool:
+    """Ray parity, voted over three skew directions so a grazed edge cannot flip the answer."""
+    from mathutils import Vector
+
+    votes = 0
+    for direction in ((0.5773, 0.5774, 0.5772), (-0.8018, 0.2672, 0.5345), (0.2673, -0.5345, -0.8018)):
+        ray, origin, hits = Vector(direction), Vector(point), 0
+        while hits < 1000:
+            location, _, index, _ = tree.ray_cast(origin, ray)
+            if index is None:
+                break
+            hits, origin = hits + 1, location + ray * 1e-6
+        votes += hits & 1
+    return votes >= 2
+
+
+def _cell_seeds(node, bm, count, impact, radius, bias):
+    """Seeded points inside the solid, a ``bias`` share of them crowded around the impact."""
+    from mathutils.bvhtree import BVHTree
+
+    rng = np.random.default_rng(node['seed_derived'])
+    tree = BVHTree.FromBMesh(bm)
+    points = np.array([v.co for v in bm.verts], float)
+    low, high = points.min(0), points.max(0)
+    span = high - low
+    near = int(round(count * bias))
+    seeds, attempts = [], 0
+    min_gap = 0.25 * float(np.prod(np.maximum(span, 1e-6))) ** (1 / 3) / count ** (1 / 3)
+    while len(seeds) < count:
+        attempts += 1
+        need(attempts <= 400 * count + 2000,
+             f'{node["id"]}: could not place {count} cells inside the solid; ask for fewer pieces')
+        if len(seeds) < near:
+            candidate = rng.normal(impact, radius / 3)
+            spacing = min_gap * 0.35
+        else:
+            candidate = low + rng.random(3) * span
+            spacing = min_gap
+        if attempts > 100 * count:          # thin shells reject spacing long before they reject points
+            spacing = 0.0
+        if not _inside_tree(tree, candidate):
+            continue
+        if seeds and np.min(np.linalg.norm(np.array(seeds) - candidate, axis=1)) <= max(spacing, 1e-5):
+            continue
+        seeds.append(candidate)
+    return np.array(seeds)
+
+
+def _voronoi_cell(index, seeds, low, high, gap):
+    """Cell ``index`` as a closed convex ``bmesh`` clipped to the box ``[low, high]``."""
+    import bmesh
+    from mathutils import Matrix, Vector
+
+    bm = bmesh.new()
+    size = high - low
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(Vector((low + high) / 2), None, Vector(size)))
+    seed = seeds[index]
+    distances = np.linalg.norm(seeds - seed, axis=1)
+    for other in np.argsort(distances, kind='stable'):
+        if other == index:
+            continue
+        reach = max((np.linalg.norm(np.array(v.co) - seed) for v in bm.verts), default=0.0)
+        if distances[other] / 2 - gap / 2 > reach:          # every later plane is farther still
+            break
+        normal = (seeds[other] - seed) / distances[other]
+        anchor = (seeds[other] + seed) / 2 - normal * gap / 2
+        if max(float(np.dot(np.array(v.co) - anchor, normal)) for v in bm.verts) <= 1e-7:
+            continue
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=Vector(anchor),
+                               plane_no=Vector(normal), clear_outer=True, dist=1e-7)
+        rim = [e for e in bm.edges if e.is_boundary]
+        if rim:
+            bmesh.ops.holes_fill(bm, edges=rim, sides=0)
+        if not bm.faces:
+            break
+    if bm.faces:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def _islands(bm):
+    """Vertex-index sets of each disconnected piece; a concave solid can yield several per cell."""
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    seen, out = set(), []
+    for vertex in bm.verts:
+        if vertex.index in seen:
+            continue
+        stack, group = [vertex], set()
+        seen.add(vertex.index)
+        while stack:
+            current = stack.pop()
+            group.add(current.index)
+            for edge in current.link_edges:
+                other = edge.other_vert(current)
+                if other.index not in seen:
+                    seen.add(other.index)
+                    stack.append(other)
+        out.append(group)
+    return out
+
+
+def _volume_centroid(bm):
+    total, moment = 0.0, np.zeros(3)
+    origin = np.array(bm.verts[0].co, float)          # keeps the sum accurate far from the world origin
+    for triangle in bm.calc_loop_triangles():
+        a, b, c = (np.array(loop.vert.co, float) - origin for loop in triangle)
+        volume = float(np.dot(a, np.cross(b, c))) / 6
+        total += volume
+        moment += volume * (a + b + c) / 4
+    if abs(total) < 1e-15:
+        return 0.0, np.mean([v.co for v in bm.verts], axis=0)
+    return abs(total), origin + moment / total
+
+
+def _interior_material(bpy, node, p, scale_m):
+    material = M.build_principled(bpy, f'vfx_{node["id"]}_interior', p['interior_color'],
+                                  roughness=p['interior_roughness'])
+    tag(material, node)
+    if p['interior_grain'] > 0:          # broken faces are rough; flat Voronoi planes are not
+        tree = material.node_tree
+        surface = next(n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        position = shader(tree, 'ShaderNodeTexCoord').outputs['Object']
+        grain = shader(tree, 'ShaderNodeTexNoise', {'Vector': position, 'Scale': 14.0 / max(scale_m, 1e-3),
+                                                    'Detail': 6.0, 'Roughness': 0.7}).outputs[0]
+        bump = shader(tree, 'ShaderNodeBump', {'Height': grain, 'Strength': p['interior_grain'],
+                                               'Distance': 0.04 * scale_m})
+        tree.links.new(bump.outputs['Normal'], surface.inputs['Normal'])
+    return material
+
+
+def _boolean_cell(bpy, node, source, cell, interior):
+    """``source`` intersected with one cell by the Exact solver; cut faces take the interior material."""
+    import bmesh
+
+    mesh = bpy.data.meshes.new('vfx_cell')
+    cell.to_mesh(mesh)
+    mesh.materials.append(interior)
+    cutter = bpy.data.objects.new('vfx_cell', mesh)
+    bpy.context.scene.collection.objects.link(cutter)
+    modifier = source.modifiers.new('vfx_cut', 'BOOLEAN')
+    try:
+        modifier.operation, modifier.solver, modifier.material_mode = 'INTERSECT', 'EXACT', 'TRANSFER'
+        modifier.object = cutter
+        bpy.context.view_layer.update()
+        result = bpy.data.meshes.new_from_object(source.evaluated_get(bpy.context.evaluated_depsgraph_get()),
+                                                 preserve_all_data_layers=True,
+                                                 depsgraph=bpy.context.evaluated_depsgraph_get())
+    finally:
+        source.modifiers.remove(modifier)
+        bpy.data.objects.remove(cutter)
+        bpy.data.meshes.remove(mesh)
+    bm = bmesh.new()
+    bm.from_mesh(result)
+    materials = list(result.materials)
+    bpy.data.meshes.remove(result)
+    return bm, materials
+
+
+def _fracture(bpy, node, p, target, offset):
+    """Cut one target into cells. Returns ``(fragments, contacts, dropped)`` in world space.
+
+    A fragment is ``{mesh, centroid, volume}``; ``contacts`` maps a fragment pair to
+    the area and centre of the cut face they share, measured on the cut geometry.
+    """
+    import bmesh
+
+    bm = _world_bmesh(bpy, node, target)
+    points = np.array([v.co for v in bm.verts], float)
+    low, high = points.min(0), points.max(0)
+    extent = float(max(high - low))
+    total_volume = bm.calc_volume(signed=False)
+    need(total_volume > 1e-12, f'{node["id"]}: {target.name} has no volume')
+    impact = np.array(p['impact_m'] if p['impact_m'] is not None else (low + high) / 2, float)
+    radius = p['impact_radius_m'] or extent
+    seeded = {**node, 'seed_derived': (node['seed_derived'] + offset * 2654435761) % 2 ** 32}
+    seeds = _cell_seeds(seeded, bm, p['pieces'], impact, radius, p['impact_bias'])
+
+    interior = bpy.data.materials.get(f'vfx_{node["id"]}_interior') or _interior_material(bpy, node, p, extent)
+    mesh = bpy.data.meshes.new('vfx_source')
+    bm.to_mesh(mesh)
+    bm.free()
+    slots = [slot.material for slot in target.material_slots]
+    exterior = None
+    if not slots or any(m is None for m in slots):
+        exterior = tag(M.build_principled(bpy, f'vfx_{node["id"]}_exterior_{offset}', p['color'], roughness=0.7),
+                       node)
+    mesh.materials.clear()
+    for material in slots or [None]:
+        mesh.materials.append(material or exterior)
+    source = bpy.data.objects.new('vfx_source', mesh)
+    bpy.context.scene.collection.objects.link(source)
+
+    pad = 0.05 * extent + 0.01
+    fragments, faces_by_plane, dropped = [], {}, 0
+    try:
+        for index in range(len(seeds)):
+            cell = _voronoi_cell(index, seeds, low - pad, high + pad, p['gap_m'])
+            if not cell.faces:
+                cell.free()
+                continue
+            piece, materials = _boolean_cell(bpy, node, source, cell, interior)
+            cell.free()
+            if not piece.faces:
+                piece.free()
+                continue
+            inside_slot = materials.index(interior)
+            for group in _islands(piece):
+                part = piece.copy()
+                part.verts.ensure_lookup_table()
+                part.verts.index_update()
+                bmesh.ops.delete(part, geom=[v for v in part.verts if v.index not in group], context='VERTS')
+                part.normal_update()
+                if not _closed(part):
+                    part.free()
+                    piece.free()
+                    need(False, f'{node["id"]}: the Exact solver left an open fragment of {target.name}; '
+                                'check the mesh for self-intersections or zero-area faces')
+                volume, centroid = _volume_centroid(part)
+                if volume < MIN_SLIVER_FRACTION * total_volume:
+                    dropped += 1
+                    part.free()
+                    continue
+                number = len(fragments)
+                _record_cut_faces(part, inside_slot, index, seeds, p['gap_m'], extent, number, faces_by_plane)
+                part.transform(Matrix.Translation(-Vector(centroid)))
+                made = bpy.data.meshes.new(f'vfx_{node["id"]}_piece')
+                part.to_mesh(made)
+                part.free()
+                for material in materials:
+                    made.materials.append(material)
+                fragments.append({'mesh': tag(made, node), 'centroid': centroid, 'volume': volume})
+            piece.free()
+    finally:
+        bpy.data.objects.remove(source)
+        bpy.data.meshes.remove(mesh)
+    need(len(fragments) >= 2, f'{node["id"]}: {target.name} did not break into pieces')
+
+    contacts = {}
+    for (i, j), sides in faces_by_plane.items():
+        for a, one in sides.get(i, {}).items():
+            for b, two in sides.get(j, {}).items():
+                slack = p['gap_m'] + 1e-4 * max(1.0, extent)
+                if np.any(one['low'] > two['high'] + slack) or np.any(two['low'] > one['high'] + slack):
+                    continue
+                area = min(one['area'], two['area'])
+                if area > 1e-9:
+                    centre = (one['moment'] / one['area'] + two['moment'] / two['area']) / 2
+                    previous = contacts.get((a, b))
+                    if previous:
+                        joined = previous['area'] + area
+                        centre = (previous['centre'] * previous['area'] + centre * area) / joined
+                        area = joined
+                    contacts[(a, b)] = {'area': area, 'centre': centre}
+    return fragments, contacts, dropped
+
+
+def _record_cut_faces(part, inside_slot, cell, seeds, gap, extent, number, faces_by_plane):
+    """File each interior face under the bisector plane that made it."""
+    delta = seeds - seeds[cell]
+    lengths = np.linalg.norm(delta, axis=1)
+    lengths[cell] = 1.0
+    normals = delta / lengths[:, None]
+    anchors = (seeds + seeds[cell]) / 2 - normals * gap / 2
+    tolerance = 2e-4 * max(1.0, extent)
+    for face in part.faces:
+        if face.material_index != inside_slot:
+            continue
+        centre, normal = np.array(face.calc_center_median(), float), np.array(face.normal, float)
+        off_plane = np.abs(np.einsum('ij,ij->i', centre - anchors, normals))
+        fits = np.where((normals @ normal > 0.999) & (off_plane < tolerance))[0]
+        fits = fits[fits != cell]
+        if not len(fits):
+            continue
+        other = int(fits[np.argmin(off_plane[fits])])
+        key = (min(cell, other), max(cell, other))
+        area = face.calc_area()
+        points = np.array([v.co for v in face.verts], float)
+        row = faces_by_plane.setdefault(key, {}).setdefault(cell, {}).setdefault(
+            number, {'area': 0.0, 'moment': np.zeros(3), 'low': points.min(0), 'high': points.max(0)})
+        row['area'] += area
+        row['moment'] += centre * area
+        row['low'], row['high'] = np.minimum(row['low'], points.min(0)), np.maximum(row['high'], points.max(0))
+
+
+def rigid_world(bpy):
+    """The scene's rigid body world with body and constraint collections, made if absent."""
+    scene = bpy.context.scene
+    if scene.rigidbody_world is None:
+        need('FINISHED' in bpy.ops.rigidbody.world_add(), 'Blender could not create a rigid body world')
+        scene[RIGID_SCENE_FLAG] = True
+    world = scene.rigidbody_world
+    if world.collection is None:
+        world.collection = bpy.data.collections.new('vfx_rigid_bodies')
+    if world.constraints is None:
+        world.constraints = bpy.data.collections.new('vfx_rigid_constraints')
+    return world
+
+
+def _add_collider(bpy, node, world, obj, p):
+    """Make ``obj`` a passive body if it is not one already; remembered for :func:`remove_built`."""
+    mine = obj.rigid_body is None
+    if not mine and not any(key.startswith('vfx_rigid_') for key in obj.keys()):
+        return                                  # the scene's own rigid body keeps its settings
+    if mine:
+        world.collection.objects.link(obj)
+        body = obj.rigid_body
+        body.type, body.collision_shape = 'PASSIVE', 'MESH'
+        body.restitution, body.friction = p['restitution'], p['friction']
+        body.use_margin, body.collision_margin = True, 0.0005
+    obj['vfx_rigid_' + node['id']] = True
+
+
+def _linear_keys(obj, paths, frames):
+    for curve in _fcurves(obj):
+        if curve.data_path in paths:
+            for point in curve.keyframe_points:
+                if round(point.co.x) in frames:
+                    point.interpolation = 'LINEAR'
+
+
+def _launch(node, p, rng, centroid, impact, radius, speed):
+    """Initial ``(velocity, angular velocity)`` of one fragment."""
+    away = centroid - impact
+    distance = float(np.linalg.norm(away))
+    away = away / distance if distance > 1e-9 else np.array((0.0, 0.0, 1.0))
+    if p['direction'] is not None:
+        push = np.array(p['direction'], float)
+        need(np.linalg.norm(push) > 1e-9, f'{node["id"]}: direction cannot be zero')
+        away = away * (1 - p['aim']) + push / np.linalg.norm(push) * p['aim']
+        length = np.linalg.norm(away)
+        away = away / length if length > 1e-9 else push / np.linalg.norm(push)
+    weight = max(0.0, 1.0 - distance / radius) ** p['falloff'] if p['falloff'] > 0 else float(distance < radius)
+    velocity = away * speed * weight * float(rng.uniform(0.85, 1.15))
+    axis = rng.normal(size=3)
+    axis /= np.linalg.norm(axis)
+    spin = axis * math.tau * p['spin_rps'] * weight * float(rng.uniform(0.3, 1.0))
+    return velocity, spin
+
+
+def trigger_frame(node, envelope, params, frame_offset=0) -> int:
+    """The scene frame the solid lets go: ``release_frame``, else the end of anticipation."""
+    first, stop = node['start_frame'], node['end_frame']
+    wanted = params.get('release_frame')
+    if wanted is None:
+        wanted = envelope.bounds[0] if envelope is not None else first + 1
+    need(stop - first >= 3, f'{node["id"]}: destruction needs at least three frames')
+    if params.get('release_frame') is not None:
+        need(first + 1 <= wanted <= stop - 2, f'{node["id"]}: release_frame is in [{first + 1}, {stop - 2}]')
+    return int(min(max(wanted, first + 1), stop - 2)) + frame_offset
+
+
+def build_destruction_fx(bpy, node, targets, anchors=None, *, envelope=None, frame_offset: int = 0,
+                         cache: K.CacheManifest | None = None) -> ObjectRef:
+    """Fracture solids into Voronoi cells that hold together until struck.
+
+    Each target stays visible until the release frame, then its cells replace it
+    as convex rigid bodies joined by constraints that break when the impulse
+    passes ``strength_pa * shared area * step``. ``speed_mps`` is the burst speed
+    at the impact point. Without ``cache`` the bodies simulate live: play from the
+    node's first frame, or record them with ``bake_and_pin(..., source=ref.objects(bpy))``.
+    With ``cache`` the pinned frames are streamed instead.
+    """
+    claim(bpy, node)
+    p = read_params(node, DESTRUCTION_PARAMS)
+    p['speed_mps'] = float(node['params']['speed_mps'])
+    targets = _resolve_targets(bpy, node, targets or [])
+    need(targets, f'{node["id"]}: destruction needs at least one target')
+    need(len(set(targets)) == len(targets), f'{node["id"]}: a target is listed twice')
+    colliders = _collider_objects(bpy, node, anchors)
+    need(not set(colliders) & set(targets), f'{node["id"]}: a target cannot also be a collider')
+    for target in targets:
+        world = bpy.context.scene.rigidbody_world
+        need(world is None or world.collection is None or target.name not in world.collection.objects,
+             f'{node["id"]}: {target.name} is already a rigid body; remove it from the simulation first')
+    first, stop = window(node, frame_offset)
+    release = trigger_frame(node, envelope, p, frame_offset)
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+
+    if cache is not None:
+        cache = verified_cache(bpy, node, cache, ('abc',))
+        materials = _cached_materials(bpy, node, p, targets)
+        objects = mesh_sequence(bpy, f'vfx_{node["id"]}', node, cache, materials, frame_offset=frame_offset,
+                                kind='destruction', read=('VERT', 'POLY', 'UV'))
+        for obj, number in zip(objects, cache.frame_numbers):
+            if number + frame_offset < release:          # the intact target is still on screen
+                _drop_keys(obj, 'hide_render')
+                _drop_keys(obj, 'hide_viewport')
+                obj.hide_render = obj.hide_viewport = True
+        for target in targets:
+            hide_source(bpy, target, node, release, stop)
+        return ObjectRef(node['id'], node['layer'], 'destruction', tuple(o.name for o in objects),
+                         {'cache_sha256': cache.sha256, 'trigger_frame': release})
+
+    pieces = []
+    for offset, target in enumerate(targets):
+        fragments, contacts, dropped = _fracture(bpy, node, p, target, offset)
+        pieces.append((target, fragments, contacts, dropped))
+
+    world = rigid_world(bpy)
+    world.substeps_per_frame, world.solver_iterations = p['substeps'], p['iterations']
+    world.point_cache.frame_start, world.point_cache.frame_end = first, max(stop - 1, scene.frame_end)
+    for collider in colliders:
+        _add_collider(bpy, node, world, collider, p)
+
+    rng = np.random.default_rng([node['seed_derived'], 1])
+    step = 1.0 / (fps * p['substeps'])
+    names, constraints, emitters, spots = [], 0, [], []
+    facesets = _faceset_materials(bpy, node, p, targets)
+    for number, (target, fragments, contacts, dropped) in enumerate(pieces):
+        every = np.array([f['centroid'] for f in fragments])
+        impact = np.array(p['impact_m'] if p['impact_m'] is not None else
+                          np.average(every, axis=0, weights=[f['volume'] for f in fragments]), float)
+        radius = p['impact_radius_m'] or float(np.max(np.linalg.norm(every - impact, axis=1))) * 1.5 + 1e-3
+        objects = []
+        for index, fragment in enumerate(fragments):
+            name = f'vfx_{node["id"]}_{number}_{index:03d}'
+            obj = link(bpy, name, fragment['mesh'], node, 'destruction')
+            centre = fragment['centroid']
+            velocity, spin = _launch(node, p, rng, centre, impact, radius, p['speed_mps'])
+            obj['vfx_facesets'] = json.dumps(facesets)
+            obj['vfx_substeps'] = p['substeps']
+            world.collection.objects.link(obj)
+            body = obj.rigid_body
+            body.collision_shape = 'CONVEX_HULL'
+            body.mass = max(0.001, p['density_kg_m3'] * fragment['volume'])
+            body.restitution, body.friction = p['restitution'], p['friction']
+            body.use_margin, body.collision_margin = True, p['gap_m'] / 2
+            body.linear_damping, body.angular_damping = 0.04, 0.1
+            body.use_deactivation = True
+            body.deactivate_linear_velocity, body.deactivate_angular_velocity = 0.05, 0.1
+
+            # Kinematic bodies pass their animated motion on when released, so two keys
+            # before the release frame give each fragment its launch velocity.
+            obj.rotation_mode = 'QUATERNION'
+            turn = float(np.linalg.norm(spin)) / fps
+            back = Quaternion(Vector(spin), -turn) if turn > 1e-9 else Quaternion()
+            for frame, place, rotation in ((release - 1, centre - velocity / fps, back),
+                                           (release, centre, Quaternion())):
+                obj.location, obj.rotation_quaternion = tuple(map(float, place)), rotation
+                obj.keyframe_insert('location', frame=frame)
+                obj.keyframe_insert('rotation_quaternion', frame=frame)
+            for frame, held in ((release, True), (release + 1, False)):
+                body.kinematic = held
+                obj.keyframe_insert('rigid_body.kinematic', frame=frame)
+            _linear_keys(obj, ('location', 'rotation_quaternion'), (release - 1, release))
+            key_values(obj, 'hide_render', ((release - 1, True), (release, False)))
+            objects.append(obj)
+            names.append(obj.name)
+            spots.append(centre)
+
+        for (a, b), contact in sorted(contacts.items()):
+            joint = link(bpy, f'vfx_{node["id"]}_{number}_bond_{a:03d}_{b:03d}', None, node, 'constraint')
+            joint.location = tuple(map(float, contact['centre']))
+            joint.empty_display_size = 0.01
+            world.constraints.objects.link(joint)
+            bond = joint.rigid_body_constraint
+            bond.type = 'FIXED'
+            bond.object1, bond.object2 = objects[a], objects[b]
+            bond.use_breaking = True
+            bond.breaking_threshold = p['strength_pa'] * contact['area'] * step
+            bond.disable_collisions = True
+            bond.use_override_solver_iterations, bond.solver_iterations = True, p['iterations']
+            constraints += 1
+
+        # Dust and chips leave from the widest breaks nearest the blow.
+        ranked = sorted(contacts.items(), key=lambda item: (
+            -item[1]['area'] / (1 + float(np.linalg.norm(item[1]['centre'] - impact)) / radius * 4), item[0]))
+        for (a, _), contact in ranked[:p['emitters'] - len(emitters)]:
+            point = link(bpy, f'vfx_{node["id"]}_emit_{len(emitters):02d}', None, node, 'emitter')
+            point.parent = objects[a]
+            point.location = tuple(map(float, contact['centre'] - fragments[a]['centroid']))
+            point.empty_display_size = 0.02
+            point['vfx_area_m2'] = float(contact['area'])
+            emitters.append(point.name)
+
+    for target in targets:
+        hide_source(bpy, target, node, release, max(stop, scene.frame_end + 1))
+    return ObjectRef(node['id'], node['layer'], 'destruction', tuple(names), {
+        'trigger_frame': release, 'substeps': p['substeps'], 'constraints': constraints, 'emitters': emitters,
+        'colliders': [c.name for c in colliders], 'targets': [t.name for t in targets],
+        'dropped_slivers': sum(row[3] for row in pieces),
+        'volume_m3': float(sum(f['volume'] for row in pieces for f in row[1]))})
+
+
+def _faceset_materials(bpy, node, p, targets) -> list:
+    """Material names a destruction cache stores, in the order their face sets are numbered."""
+    names = []
+    for offset, target in enumerate(targets):
+        slots = [slot.material for slot in target.material_slots] or [None]
+        evaluated = target.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.to_mesh()
+        used = sorted({polygon.material_index for polygon in mesh.polygons})
+        evaluated.to_mesh_clear()
+        for index in used:
+            material = slots[min(index, len(slots) - 1)]
+            name = material.name if material else f'vfx_{node["id"]}_exterior_{offset}'
+            if name not in names:
+                names.append(name)
+    return names + [f'vfx_{node["id"]}_interior']
+
+
+def _cached_materials(bpy, node, p, targets) -> list:
+    """The material slots a cached playback needs, in face-set order."""
+    out = []
+    for name in _faceset_materials(bpy, node, p, targets):
+        material = bpy.data.materials.get(name)
+        if material is None and name == f'vfx_{node["id"]}_interior':
+            extent = max(max(t.dimensions) for t in targets)
+            material = _interior_material(bpy, node, p, extent)
+        elif material is None and name.startswith(f'vfx_{node["id"]}_exterior_'):
+            material = tag(M.build_principled(bpy, name, p['color'], roughness=0.7), node)
+        need(material is not None, f'{node["id"]}: material {name!r} is missing')
+        out.append(material)
+    return out
+
+
+def rest_anchors(bpy, ref: ObjectRef, *, colliders=None, frame: int | None = None, material: str = 'residue',
+                 limit: int = 32) -> dict:
+    """Where the fragments ended up, as ``state-delta/v1`` transform and decal rows.
+
+    Decals mark the largest contact footprints on each collider, so the next shot
+    keeps scuffs where pieces landed even if it reframes away from the debris.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    scene = bpy.context.scene
+    previous = scene.frame_current
+    if frame is not None:
+        for number in range(scene.rigidbody_world.point_cache.frame_start, frame + 1) \
+                if scene.rigidbody_world else (frame,):
+            scene.frame_set(number)
+    try:
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        names = colliders if colliders is not None else ref.extra.get('colliders', [])
+        surfaces = []
+        for name in names:
+            obj = bpy.data.objects.get(name)
+            need(obj is not None, f'{ref.node_id}: collider {name!r} is not in the scene')
+            vertices, triangles = K.world_mesh(bpy, obj)
+            surfaces.append((obj, BVHTree.FromPolygons(vertices, triangles)))
+        transforms, marks = [], []
+        for obj in ref.objects(bpy):
+            world = obj.evaluated_get(depsgraph).matrix_world
+            location, rotation, _ = world.decompose()
+            transforms.append({'entity_id': obj.name, 'kind': 'prop', 'pos_m': [round(float(v), 6) for v in location],
+                               'quat_wxyz': [float(v) for v in rotation.normalized()]})
+            points = [world @ v.co for v in obj.data.vertices]
+            for surface, tree in surfaces:
+                touching, normals = [], []
+                for point in points:
+                    near, normal, _, distance = tree.find_nearest(point, 0.01)
+                    if near is not None:
+                        touching.append(near)
+                        normals.append(normal)
+                if len(touching) < 3:
+                    continue
+                normal = sum(normals, Vector()).normalized()
+                centre = sum(touching, Vector()) / len(touching)
+                u = normal.orthogonal().normalized()
+                v = normal.cross(u)
+                size = [min(100.0, max(0.01, max((q - centre).dot(axis) for q in touching)
+                                       - min((q - centre).dot(axis) for q in touching))) for axis in (u, v)]
+                marks.append((size[0] * size[1], obj.name, {
+                    'surface_id': str(surface.get('studio_surface_id', surface.name)),
+                    'pos_m': [round(float(c), 6) for c in centre], 'normal': [float(c) for c in normal],
+                    'size_m': [round(s, 6) for s in size], 'material': material}))
+    finally:
+        scene.frame_set(previous)
+    marks.sort(key=lambda m: (-m[0], m[1]))
+    decals = [{'id': f'{ref.node_id}_scuff_{i:02d}', **row} for i, (_, _, row) in enumerate(marks[:limit])]
+    return {'transforms': transforms, 'decals': decals}
