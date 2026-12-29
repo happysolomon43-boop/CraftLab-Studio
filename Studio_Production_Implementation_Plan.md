@@ -2142,7 +2142,7 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
 - **Unbiased Visual Critique Packet (`<project>/verify/packet_<id>/`):**
   - *Allowlist:* `renders/`, `crops/`, `clay_shaded_pairs/`, `cut_boundary_sheets/`, `audio_clips/`, `reference_anchors/`, `objective_spec.json`.
   - *Denylist scanner (hard-fails packet build on match):* JSON keys `{builder_notes, rationale, self_score, attempt_history, prompt_draft, confidence, reasoning}` or regex `(I tried|looks great|fixed by|score:\s*\d)` anywhere inside packet files.
-- **`review_record.json`:** `{playable_sha256, builder_id, reviewer_id, timestamp_iso, audio_listened: bool, video_watched_continuous: bool, defects: [{timecode, domain, severity, note}], verdict: "pass"|"revise"}`. On `hero` tier and final release approvals, **`reviewer_id != builder_id`** is hard-enforced (same-agent self-approval exits `3`).
+- **`review_record.json`:** `{playable_sha256, builder_id, reviewer_id, timestamp_iso, audio_listened: bool, video_watched_continuous: bool, axis_scores: {Q1..Q12: {score: 0..4, citations: [frame_or_tc]}}, defects: [{timecode, domain, severity, note}], verdict: "pass"|"revise"}`. On `hero` tier and final release approvals, **`reviewer_id != builder_id`** is hard-enforced (same-agent self-approval exits `3`), and `smart_verify.py` fails closed if any applicable `Q1–Q12` axis (per `docs/refinement.md`) is missing, uncited, below `3` (or below `4` on `H3` peak beats) — explicitly checking silhouette/form density, surface breakup/material response, motivated lighting & depth, atmosphere/secondary motion, and color/audio finish so technically valid but flat/plastic renders cannot pass.
   ```json
   {
     "schema": "critique-packet/v1",
@@ -2231,6 +2231,8 @@ python3 -m unittest discover -s tests/core -p "test_sequence_runner.py" -v
 - **Full Regression & Hygiene:** Execute `production_studio.py verify regression` (`tests/regression_runner.py`, rescued in P01); confirm `0` dead imports, `0` leftover `vendor/rea-video/docs/`, `0` GPL `vendor/forma/` in release staging.
 - **Paired `Latest`/`RRS` Parity & Leak Scan:** Assert byte-for-byte SHA-256 equality on every shared path between `Latest` and `RRS`; scan `RRS` for `private_starter`, `assets/cache`, and tokens from the hardcoded private source identifier and personal Drive URL (`setup_studio_drive.py:L13-14`) → **0 hits**; confirm `LICENSES/SculptGL-MIT.txt` and `LICENSES/creative.md` present in **both** editions; sync `SHOWRUNNER.md`, `AGENT_GUIDE.md`, `docs/`, `studio_registry/` (0 legacy `9:16`/studs/R6/`"raincloud"`/box-cookbook strings).
 
+- **Live Script → Rendered Mini-Film Proof (Colab GPU):** Before closing P12 (or deciding on any post-P12 work), run the completed Studio end-to-end on one short, ordinary human prompt (no synthetic hand-holding; rendered via Colab GPU with matching Blender `5.3.1`), inspect the actual video/audio continuously, and record its `review_record.json` (`Q1–Q12` scored with frame citations). Any remaining visual weakness becomes an evidence-backed post-P12 item rather than a speculative refactor.
+
 #### 5. Verification Commands & Mandatory Pass/Fail Assertions
 ```bash
 python3 -m unittest discover -s tests/core -p "test_verify_*.py" -v
@@ -2242,10 +2244,10 @@ python3 production_studio.py verify release-parity --latest dist/latest --rrs di
     SHOWRUNNER.md AGENT_GUIDE.md docs/ studio_registry/
 ```
 - **Mandatory Pass/Fail Assertions:**
-  1. `metrics.py` returns `"empty_support"` / `"crop_too_small"` cleanly (never `0.0` or crash on tiny crops); `smart_verify.py` denylist rejects injected `"self_score"` / `"looks great"` packet text.
+  1. `metrics.py` returns `"empty_support"` / `"crop_too_small"` cleanly (never `0.0` or crash on tiny crops); `smart_verify.py` denylist rejects injected `"self_score"` / `"looks great"` packet text, and `hero`/release `review_record.json` rejects missing, uncited, or `< 3` (`< 4` on `H3` peak beats) `Q1–Q12` axis scores.
   2. `refinement_loop.py` escalates strictly on 2 strikes, rolls back deliberately regressed edits to predecessor `ProjectSnapshot`, and appends valid JSONL telemetry with `peak_resources`.
   3. All 6 `tests_slices/` pass (`slice_06` `> 600` frames inside CI proxy budget) AND all 8 `neg_01..08` fixtures exit rejected (**0 false accepts**).
-  4. Migration leaves RC2 archive SHA-256 unchanged; `tests/regression_runner.py` exits `0`; `Latest`/`RRS` byte parity passes with `0` private leaks, licenses retained, and docs synced.
+  4. Migration leaves RC2 archive SHA-256 unchanged; `tests/regression_runner.py` exits `0`; `Latest`/`RRS` byte parity passes with `0` private leaks, licenses retained, docs synced, and the live Script → Rendered Mini-Film proof has an inspected `review_record.json`.
 
 ---
 
