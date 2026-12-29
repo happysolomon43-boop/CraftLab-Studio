@@ -62,7 +62,7 @@ class NativePublicationTests(unittest.TestCase):
 
     def test_static_prop_native_roundtrip_and_two_instances(self):
         d,m,r=self.publish(self.fixture('assembly'),'prop','fixture_prop_v1');self.assertFalse(r['timing']['animated'])
-        out=self.worker('''from physics_engine.blender_backend import premium_prop
+        out=self.worker('''from production_engine.runtime.prop_loader_blender import premium_prop
 p=premium_prop(assets.placement('fixture_prop_v1','first',[0,0,0]));q=premium_prop(assets.placement('fixture_prop_v1','second',[20,0,0]));bpy.context.view_layer.update()
 assert p['studio_native_receipt_sha256']==q['studio_native_receipt_sha256']
 a={'asset_id':'fixture_prop_v1','component':'floor','instance':'first','native_revision':p['studio_asset_revision']};b={**a,'instance':'second'}
@@ -78,7 +78,7 @@ write(Path(__file__).with_name('adopt.json'),{'frames':p['studio_native_evaluate
         # Execute the same generated set wrapper as production, with its real prop consumer.
         out=self.worker('''import importlib.util,sys
 from types import SimpleNamespace
-from physics_engine.blender_backend import premium_prop
+from production_engine.runtime.prop_loader_blender import premium_prop
 scene['studio_production_frame_start']=8;scene['studio_production_frame_count']=16
 sys.modules['sets']=SimpleNamespace(prop=premium_prop);sys.modules['proplib']=SimpleNamespace()
 spec=importlib.util.spec_from_file_location('fixture_set',Path(__file__).parent/'sets/fixture_set_v1.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);module.build(None,None)

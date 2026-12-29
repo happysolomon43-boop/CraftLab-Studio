@@ -46,6 +46,7 @@ def signature(d):
     files.extend(f for f in (d/'editorial_media').rglob('*') if f.is_file())
     files.extend(sorted((ROOT/'cinematic_engine').glob('*.py'))); files.extend(sorted((ROOT/'character_engine').glob('*.py'))); files.extend(sorted((ROOT/'motion_engine').glob('*.py')))
     files.extend(sorted((ROOT/'physics_engine').glob('*.py'))); files.extend(sorted((ROOT/'vfx_engine').glob('*.py')))
+    files.append(ROOT/'production_engine'/'runtime'/'prop_loader_blender.py')
     from physics_engine.assets import get as get_premium_asset, native_props
     PROPS=native_props()
     for beat in p['beats']:

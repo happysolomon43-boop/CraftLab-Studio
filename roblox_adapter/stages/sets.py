@@ -1267,7 +1267,7 @@ def prop(p, fps=24):
             sc = p.get("scale", 1.0)
             r.scale = (sc, sc, sc)
         elif p.get("kind") == "premium":
-            from physics_engine.blender_backend import premium_prop
+            from production_engine.runtime.prop_loader_blender import premium_prop
             r = premium_prop(p,fps)
         elif p.get("kind") == "bus":
             import sets_school
