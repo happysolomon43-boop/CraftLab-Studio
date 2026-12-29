@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline environment readiness check for Roblox Reference Studio.
+"""Offline environment readiness check for CraftLab Studio.
 
     python3 setup_check.py                # Full check (requires Blender 5.x+)
     python3 setup_check.py --offline-core # Core offline deps only (Blender optional)
@@ -136,7 +136,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        print("Checking environment for Roblox Reference Studio...\n")
+        from studio_core import STUDIO_BRAND_NAME
+        print(f"Checking environment for {STUDIO_BRAND_NAME}...\n")
         print(f"  [{'OK' if report['python_ok'] else 'MISSING':7s}] Python {report['python']} (requires >= 3.12)")
         missing_pkgs = [k for k, ok in report["packages"].items() if not ok]
         if missing_pkgs:

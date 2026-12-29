@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Roblox Reference Studio cinematic engine: configure, inspect, match and test cinematic production."""
+"""CraftLab Studio cinematic engine: configure, inspect, match and test cinematic production."""
 import argparse,json,sys
 from pathlib import Path
 from cinematic_engine import config

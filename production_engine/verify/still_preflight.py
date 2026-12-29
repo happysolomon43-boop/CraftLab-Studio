@@ -213,7 +213,7 @@ def render_cut_boundary_sheet(
         ax_str = f"{float(delta_axis):.1f}" if isinstance(delta_axis, (int, float)) else str(delta_axis)
         header = (
             f"{cut_id} | frame_{fa} -> frame_{fb} | {tc_in} / {tc_out} | "
-            f"{transition} | \u0394EV {ev_str} | \u0394axis\u00b0 {ax_str} | StateDelta {sd_status}"
+            f"{transition} | dEV {ev_str} | daxis deg {ax_str} | StateDelta {sd_status}"
         )
         loaded_pairs.append((tile_a, tile_b, tile_w, tile_h, header))
         rows_meta.append(

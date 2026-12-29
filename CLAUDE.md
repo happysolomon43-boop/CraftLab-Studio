@@ -1,4 +1,4 @@
-# Roblox Reference Studio — Operating Instructions
+# CraftLab Studio — Operating Instructions
 
 Read [SHOWRUNNER.md](SHOWRUNNER.md) (creative front door, resident laws `K1–K17`, 10 Construction Laws, epistemic tags, prompt-injection rule, and 8-stage router) and [AGENT_GUIDE.md](AGENT_GUIDE.md) (repository map, unified 12-verb `production_studio.py` CLI, sandbox/broker limits, layer DAG invariants, and verification commands).
 

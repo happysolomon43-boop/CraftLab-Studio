@@ -105,8 +105,7 @@ def classify_path(rel_posix: str) -> str:
 
 def iter_bucket_files(root: Path, bucket: str) -> list[tuple[str, Path]]:
     """Return sorted (rel_posix, abs_path) entries eligible for ``bucket``."""
-    if bucket not in ("latest", "rrs"):
-        raise ValueError(f"Unsupported edition bucket: {bucket}")
+    bucket = normalize_bucket(bucket)
     base = Path(root).resolve()
     rows: list[tuple[str, Path]] = []
     for dirpath, dirnames, filenames in os.walk(base):
@@ -132,8 +131,7 @@ def scan_leaks(
     max_text_bytes: int = 8 * 1024 * 1024,
 ) -> dict[str, Any]:
     """Scan edition files (or explicit paths) for private identifiers, URLs, keys, and forbidden assets."""
-    if bucket not in ("latest", "rrs"):
-        raise ValueError(f"Unsupported edition bucket: {bucket}")
+    bucket = normalize_bucket(bucket)
     base = Path(root).resolve()
     hits: list[dict[str, Any]] = []
     scanned = 0
@@ -197,6 +195,15 @@ def scan_leaks(
     }
 
 
+def normalize_bucket(bucket: str) -> str:
+    """Resolve backward-compatible bucket aliases ('public' -> 'rrs')."""
+    if bucket == "public":
+        return "rrs"
+    if bucket not in ("latest", "rrs"):
+        raise ValueError(f"Unsupported edition bucket: {bucket}")
+    return bucket
+
+
 def package_edition(
     root: Path | str,
     bucket: str,
@@ -208,8 +215,9 @@ def package_edition(
     """Classify files for ``bucket``, run leak scanner (raising GateFailureError exit=3), and emit manifest."""
     import shutil
 
-    if bucket not in ("latest", "rrs"):
-        raise ValueError(f"Unsupported edition bucket: {bucket}")
+    from studio_core import STUDIO_SLUG
+
+    bucket = normalize_bucket(bucket)
     base = Path(root).resolve()
     files = iter_bucket_files(base, bucket)
     scan = scan_leaks(base, bucket)
@@ -250,7 +258,7 @@ def package_edition(
         manifest["manifest_path"] = str(manifest_path)
         if write_archive:
             arch_dir = out.parent if materialize else out
-            archive_path = arch_dir / f"roblox_reference_studio_{bucket}.tar.gz"
+            archive_path = arch_dir / f"{STUDIO_SLUG}_{bucket}.tar.gz"
             with tempfile.NamedTemporaryFile(dir=arch_dir, prefix=".edition-", suffix=".tar.gz", delete=False) as tf:
                 tmp_path = Path(tf.name)
             try:

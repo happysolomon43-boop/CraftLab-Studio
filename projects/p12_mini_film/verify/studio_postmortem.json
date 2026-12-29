@@ -1,0 +1,41 @@
+{
+  "capability_gaps_hit": [
+    "headless_vm_no_continuous_av_playback"
+  ],
+  "defect_count": 4,
+  "failed_attempts": [
+    {
+      "asset_or_shot_id": "p12_mini_film",
+      "escalation_level": "Local Tweak",
+      "reason": "v1 MINI_01-05 fixed in v2 (curved UV ruled paper, 105W warm key vs 7W twilight rim, attached clasp, dado rail, ASCII cut header); residual RES_01-03 logged.",
+      "root_cause": "OCIO / Material / Light",
+      "scope_key": "v1_review"
+    }
+  ],
+  "generated_utc": "2026-12-29T18:42:02.068505Z",
+  "peak_resources": {
+    "disk_mb": 142.2,
+    "rss_mb": 0,
+    "vram_mb": 15360,
+    "wall_sec": 375.8
+  },
+  "playable_sha256": "0eea191d5160ac4458359693b4c108fa549051d8bfedeebcf7a8966b3d5eb6fb",
+  "project": "p12_mini_film",
+  "q_scores": {
+    "Q1": 3,
+    "Q10": 3,
+    "Q11": 3,
+    "Q12": 3,
+    "Q2": 4,
+    "Q3": 4,
+    "Q4": 3,
+    "Q5": 3,
+    "Q6": 3,
+    "Q7": 4,
+    "Q8": 3,
+    "Q9": 3
+  },
+  "reference_citations": [],
+  "schema": "studio-postmortem/v1",
+  "verdict": "revise"
+}

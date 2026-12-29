@@ -1,4 +1,4 @@
-# Getting started with Roblox Reference Studio
+# Getting started with CraftLab Studio
 
 Productions are operated by a local coding agent running the studio's Python tools under one control document: **`Showrunner_Protocol.md`**. The Protocol is what turns a capable toolset into finished, high-quality video: it forces every department (acting, faces, camera, light, world, sound, FX, edit) to be considered on every beat, and it governs gates, evidence and review. Keep it at the studio root next to `AGENTS.md`, and start every production with the registered design and controller described in [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md).
 

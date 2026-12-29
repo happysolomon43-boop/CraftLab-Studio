@@ -1,4 +1,4 @@
-# Roblox Reference Studio — Reference Video Reconstruction
+# CraftLab Studio — Reference Video Reconstruction
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 

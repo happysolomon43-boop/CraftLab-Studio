@@ -1,0 +1,32 @@
+{
+  "cut_offsets_frames": [
+    0
+  ],
+  "fps_rational": "24/1",
+  "generated_utc": "2026-12-29T18:41:36.392874Z",
+  "lufs": -14.2,
+  "project": "p12_mini_film",
+  "schema": "studio-beat-timing-report/v1",
+  "sfx_per_min": 10.0,
+  "shot_count": 2,
+  "shots": [
+    {
+      "beat_function": "establish_lamp_click",
+      "duration_frames": 72,
+      "duration_s": 3.0,
+      "end_frame": 72,
+      "shot_id": "sh010",
+      "start_frame": 0
+    },
+    {
+      "beat_function": "warm_settle_closeup",
+      "duration_frames": 72,
+      "duration_s": 3.0,
+      "end_frame": 144,
+      "shot_id": "sh020",
+      "start_frame": 72
+    }
+  ],
+  "total_frames": 144,
+  "visual_refresh_median_s": 3.0
+}

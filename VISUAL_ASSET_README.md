@@ -1,4 +1,4 @@
-# Roblox Reference Studio — Visual Asset Reconstruction and Supplied 3D Characters
+# CraftLab Studio — Visual Asset Reconstruction and Supplied 3D Characters
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 
@@ -23,7 +23,7 @@ python3 visual_asset_studio.py external-fetch <source_name> FILE_ID --max-bytes 
 
 Use the real ID reported by search, not the placeholder. An explicit byte budget applies to one selected file; a cached verified revision requires no network. Files larger than the budget, files with unknown size or blocked downloads, stale metadata, truncated transfers and checksum mismatches fail closed. A collection of archives may require downloading an entire selected archive; its individual internal members cannot be searched or downloaded by Drive file ID. Google Workspace files and shortcuts are skipped. No automatic thumbnail or model downloads occur during indexing, searches or creative context. API metadata calls still use a small amount of network data, and Drive permissions and quotas apply.
 
-The catalog and immutable revision cache default to `~/.cache/roblox_reference_studio/external_assets` outside the Studio. Set `STUDIO_EXTERNAL_ASSETS_DIR` to a persistent external directory on the production machine. No raw cache is included in a Studio workspace snapshot or release. Preserve any approved source revision needed for later editing. Actual used geometry and textures are copied into the native managed registries before production, so published assets do not depend on a live Drive link.
+The catalog and immutable revision cache default to `~/.cache/craftlab_studio/external_assets (with transparent fallback to legacy ~/.cache/roblox_reference_studio/external_assets)` outside the Studio. Set `STUDIO_EXTERNAL_ASSETS_DIR` to a persistent external directory on the production machine. No raw cache is included in a Studio workspace snapshot or release. Preserve any approved source revision needed for later editing. Actual used geometry and textures are copied into the native managed registries before production, so published assets do not depend on a live Drive link.
 
 Inspect a fetched model via `visual inspect-model PATH` or the existing Blender inspection and extraction tools. Fetch required textures explicitly; remote sidecar references are not automatically resolved. For a reviewed triangulated single-material OBJ with an optional cached compatible texture, publish using:
 

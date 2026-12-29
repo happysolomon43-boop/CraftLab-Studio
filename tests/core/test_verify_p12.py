@@ -299,7 +299,7 @@ class TestRefinementLoop(unittest.TestCase):
         self.assertEqual(refinement_loop.classify_root_cause({"foot_drift_m": 0.02})["root_cause"], "Pose / Blocking")
         self.assertEqual(refinement_loop.classify_root_cause({"min_bend_ratio": 0.55})["root_cause"], "Topology / Rig")
         self.assertEqual(refinement_loop.classify_root_cause({"baked_lighting_detected": True})["root_cause"], "OCIO / Material / Light")
-        self.assertEqual(refinement_loop.classify_root_cause({"pcm_drift_samples": 2})["root_cause"], "Audio Mix")
+        self.assertEqual(refinement_loop.classify_root_cause({"pcm_drift_samples": 2})["root_cause"], "Audio Mix / Expressive Sound")
         self.assertEqual(refinement_loop.classify_root_cause(["domain_box_wall"])["root_cause"], "VFX Timing / Cache / Comp")
         self.assertEqual(refinement_loop.classify_root_cause({"uv_overlap": 0.2})["root_cause"], "UV / Drawing / Deform")
         self.assertEqual(refinement_loop.classify_root_cause({"chamfer_m": 0.1})["root_cause"], "Silhouette")

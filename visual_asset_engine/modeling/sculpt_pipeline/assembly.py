@@ -56,7 +56,7 @@ def glb(parts):
         indices=add([v for f in g['faces'] for v in f],'I','SCALAR',5125,34963)
         materials.append({'name':name,'pbrMetallicRoughness':{'baseColorFactor':[*color,1],'metallicFactor':0,'roughnessFactor':.65}})
         meshes.append({'name':name,'primitives':[{'attributes':attrs,'indices':indices,'material':i,'mode':4}]});nodes.append({'name':name,'mesh':i,'extras':{'studio_component_id':name}})
-    length=len(blob);blob.extend(b'\0'*(-length%4));doc={'asset':{'version':'2.0','generator':'Roblox Reference Studio sculpt assembly'},'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':meshes,'materials':materials,'buffers':[{'byteLength':length}],'bufferViews':views,'accessors':accessors}
+    length=len(blob);blob.extend(b'\0'*(-length%4));doc={'asset':{'version':'2.0','generator':'CraftLab Studio sculpt assembly'},'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':meshes,'materials':materials,'buffers':[{'byteLength':length}],'bufferViews':views,'accessors':accessors}
     raw=json.dumps(doc,separators=(',',':'),allow_nan=False).encode();raw+=b' '*(-len(raw)%4)
     return struct.pack('<4sII',b'glTF',2,12+8+len(raw)+8+len(blob))+struct.pack('<I4s',len(raw),b'JSON')+raw+struct.pack('<I4s',len(blob),b'BIN\0')+blob
 

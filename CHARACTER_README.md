@@ -1,4 +1,4 @@
-# Roblox Reference Studio — Character Identity and Wardrobe
+# CraftLab Studio — Character Identity and Wardrobe
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 

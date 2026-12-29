@@ -15,6 +15,15 @@ from studio_core.sealed import freeze, optional_sha256, thaw
 from studio_core.types import need
 
 
+CAST_TIERS = (
+    "core_main",
+    "recurring_sidekick",
+    "arc_antagonist",
+    "rotating_background",
+    "one_off_extra",
+)
+
+
 @dataclasses.dataclass(frozen=True)
 class CastWardrobeManifest:
     """Immutable per-actor continuity manifest across episodes."""
@@ -25,15 +34,19 @@ class CastWardrobeManifest:
     hair_variants: dict[str, str] = dataclasses.field(default_factory=dict)
     damage_states: dict[str, str] = dataclasses.field(default_factory=dict)
     voice_id: str | None = None
+    cast_tier: str | None = None
+    voice_persona: str | None = None
 
     def __post_init__(self) -> None:
         need(isinstance(self.actor_id, str) and bool(self.actor_id.strip()), "actor_id required")
         optional_sha256(self.identity_bible_sha256, "identity_bible_sha256")
+        if self.cast_tier is not None:
+            need(self.cast_tier in CAST_TIERS, f"Invalid cast_tier {self.cast_tier!r}; expected {CAST_TIERS}")
         for name in ("outfit_variants", "hair_variants", "damage_states"):
             object.__setattr__(self, name, freeze(getattr(self, name)))
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "actor_id": self.actor_id,
             "identity_bible_sha256": self.identity_bible_sha256,
             "outfit_variants": dict(self.outfit_variants),
@@ -41,6 +54,11 @@ class CastWardrobeManifest:
             "damage_states": dict(self.damage_states),
             "voice_id": self.voice_id,
         }
+        if self.cast_tier is not None:
+            out["cast_tier"] = self.cast_tier
+        if self.voice_persona is not None:
+            out["voice_persona"] = self.voice_persona
+        return out
 
     @classmethod
     def from_dict(cls, doc: dict[str, Any]) -> "CastWardrobeManifest":
@@ -53,6 +71,8 @@ class CastWardrobeManifest:
             hair_variants=dict(doc.get("hair_variants") or {}),
             damage_states=dict(doc.get("damage_states") or {}),
             voice_id=doc.get("voice_id"),
+            cast_tier=doc.get("cast_tier"),
+            voice_persona=doc.get("voice_persona"),
         )
 
 
@@ -88,23 +108,72 @@ class WorldBible:
 
 @dataclasses.dataclass(frozen=True)
 class SeriesBible:
-    """Multi-episode continuity container holding cast and world bibles."""
+    """Multi-episode continuity container holding cast, world bibles, arcs, relationships & state carryover."""
 
     series_id: str
     cast: dict[str, CastWardrobeManifest]
     world_bible: WorldBible
     schema: str = "studio-series-bible/v1"
+    arcs: tuple[dict[str, Any], ...] = ()
+    relationships: tuple[dict[str, Any], ...] = ()
+    incoming_state: dict[str, Any] = dataclasses.field(default_factory=dict)
+    outgoing_state: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "cast", freeze(self.cast))
+        validated_arcs = []
+        for idx, arc in enumerate(self.arcs or ()):
+            need(isinstance(arc, dict), f"arcs[{idx}] must be an object")
+            for req in ("arc_id", "arc_kind", "chronology_order"):
+                need(req in arc, f"arcs[{idx}] missing required field {req!r}")
+            validated_arcs.append(
+                freeze(
+                    {
+                        "arc_id": str(arc["arc_id"]),
+                        "arc_kind": str(arc["arc_kind"]),
+                        "chronology_order": int(arc["chronology_order"]),
+                        "open_threads": list(arc.get("open_threads") or ()),
+                    }
+                )
+            )
+        object.__setattr__(self, "arcs", tuple(validated_arcs))
+
+        validated_rels = []
+        for idx, rel in enumerate(self.relationships or ()):
+            need(isinstance(rel, dict), f"relationships[{idx}] must be an object")
+            for req in ("actor_a", "actor_b", "dynamic_role", "status_balance"):
+                need(req in rel, f"relationships[{idx}] missing required field {req!r}")
+            validated_rels.append(
+                freeze(
+                    {
+                        "actor_a": str(rel["actor_a"]),
+                        "actor_b": str(rel["actor_b"]),
+                        "dynamic_role": str(rel["dynamic_role"]),
+                        "status_balance": str(rel["status_balance"]),
+                        "shared_gags": list(rel.get("shared_gags") or ()),
+                    }
+                )
+            )
+        object.__setattr__(self, "relationships", tuple(validated_rels))
+        object.__setattr__(self, "incoming_state", freeze(dict(self.incoming_state or {})))
+        object.__setattr__(self, "outgoing_state", freeze(dict(self.outgoing_state or {})))
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "schema": self.schema,
             "series_id": self.series_id,
             "cast": {k: v.to_dict() for k, v in sorted(self.cast.items())},
             "world_bible": self.world_bible.to_dict(),
         }
+        if self.arcs:
+            out["arcs"] = [thaw(a) for a in self.arcs]
+        if self.relationships:
+            out["relationships"] = [thaw(r) for r in self.relationships]
+        if self.incoming_state:
+            out["incoming_state"] = thaw(self.incoming_state)
+        if self.outgoing_state:
+            out["outgoing_state"] = thaw(self.outgoing_state)
+        return out
 
     def sha256(self) -> str:
         from studio_core.types import token
@@ -132,6 +201,8 @@ class SeriesBible:
             "actor_id": m.actor_id,
             "identity_bible_sha256": m.identity_bible_sha256,
             "voice_id": m.voice_id,
+            "cast_tier": m.cast_tier,
+            "voice_persona": m.voice_persona,
             "outfit": m.outfit_variants.get(outfit) if outfit is not None else None,
             "hair": m.hair_variants.get(hair) if hair is not None else None,
             "damage": m.damage_states.get(damage) if damage is not None else None,
@@ -166,4 +237,8 @@ class SeriesBible:
             cast=cast,
             world_bible=world,
             schema=str(doc.get("schema", "studio-series-bible/v1")),
+            arcs=tuple(copy.deepcopy(doc.get("arcs") or ())),
+            relationships=tuple(copy.deepcopy(doc.get("relationships") or ())),
+            incoming_state=copy.deepcopy(doc.get("incoming_state") or {}),
+            outgoing_state=copy.deepcopy(doc.get("outgoing_state") or {}),
         )

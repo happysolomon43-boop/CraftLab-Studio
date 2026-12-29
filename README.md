@@ -1,4 +1,4 @@
-# Roblox Reference Studio
+# CraftLab Studio
 
 An AI-assisted, agent-directed 3D animation and video reconstruction system for Roblox-style storytelling. The studio combines reusable characters, wardrobe, authored motion, environments, cameras, cinematic rendering, reference evidence, visual asset reconstruction, audio production and review-controlled delivery. Python directs production; Blender authors and renders 3D scenes; FFmpeg processes media.
 

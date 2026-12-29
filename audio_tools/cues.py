@@ -27,6 +27,179 @@ DEFAULT_SIDECHAIN_DUCKING: dict[str, float] = {
     "depth_db": -12.0,
     "threshold_db": -28.0,
 }
+SFX_CATEGORIES = (
+    "diegetic_foley",
+    "offscreen_storytelling",
+    "transition_punctuation",
+    "comic_sting",
+    "censor_bleep",
+    "ambient_room_tone",
+)
+NON_DIEGETIC_SFX_CATEGORIES = frozenset(
+    {"transition_punctuation", "comic_sting", "censor_bleep"}
+)
+CONTRAST_MODES = ("congruent", "ironic_counterpoint", "subversive_calm")
+VOCAL_REGISTERS = (
+    "deadpan",
+    "manic",
+    "theatrical_villain",
+    "raspy_defensive",
+    "whisper",
+    "unhinged_shout",
+    "polite_menace",
+    "exhausted_foil",
+    "sarcastic",
+)
+VOCAL_FX_KINDS = ("gasp", "sigh", "cackle", "scoff", "laugh", "scream", "stammer", "pant")
+VOCAL_FX_TO_FACIAL_CHANNEL: dict[str, str] = {
+    "gasp": "gasp",
+    "sigh": "sigh",
+    "pant": "pant",
+    "cackle": "bark",
+    "scoff": "hiss",
+    "laugh": "chirp",
+    "scream": "roar",
+    "stammer": "snarl",
+}
+PROCEDURAL_STING_KINDS = ("censor_bleep", "vhs_static", "tape_stop", "whip", "siren", "room_tone")
+
+
+def map_vocal_fx_to_facial(kind: str) -> str:
+    """Resolve a ``vocal_fx`` kind to its canonical ``rigging_engine.facial.VOCAL_CHANNELS`` channel."""
+    from rigging_engine.facial import VOCAL_CHANNELS
+
+    need(kind in VOCAL_FX_KINDS or kind in VOCAL_CHANNELS, f"Unsupported vocal_fx kind: {kind!r}")
+    mapped = VOCAL_FX_TO_FACIAL_CHANNEL.get(kind, kind)
+    need(mapped in VOCAL_CHANNELS, f"Facial vocal channel {mapped!r} not in VOCAL_CHANNELS")
+    return mapped
+
+
+def synthesize_procedural_sting(
+    kind: str,
+    *,
+    duration_s: float | None = None,
+    sample_rate: int = SR,
+    seed: int = 0,
+    gain: float = 0.65,
+) -> "Any":
+    """Deterministic RRS-safe procedural stereo SFX/sting generator (pure NumPy, float32 in [-1, 1])."""
+    import numpy as np
+
+    need(kind in PROCEDURAL_STING_KINDS, f"Unsupported procedural sting kind {kind!r}; expected {PROCEDURAL_STING_KINDS}")
+    default_dur = {
+        "censor_bleep": 0.25,
+        "vhs_static": 0.45,
+        "tape_stop": 0.55,
+        "whip": 0.22,
+        "siren": 0.85,
+        "room_tone": 1.0,
+    }
+    dur = float(default_dur[kind] if duration_s is None else duration_s)
+    need(math.isfinite(dur) and 0.01 <= dur <= 30.0, f"Invalid sting duration_s: {dur!r}")
+    need(type(sample_rate) is int and 8000 <= sample_rate <= 96000, f"Invalid sample_rate: {sample_rate!r}")
+    n = max(1, int(round(dur * sample_rate)))
+    t = np.arange(n, dtype=np.float64) / float(sample_rate)
+    rng = np.random.default_rng(int(seed))
+    g = float(max(0.0, min(1.0, gain)))
+
+    if kind == "censor_bleep":
+        sig = np.sin(2.0 * np.pi * 1000.0 * t)
+        edge = min(n // 4, max(1, int(round(0.004 * sample_rate))))
+        env = np.ones(n, dtype=np.float64)
+        env[:edge] = np.linspace(0.0, 1.0, edge)
+        env[-edge:] = np.linspace(1.0, 0.0, edge)
+        mono = sig * env * g
+        return np.column_stack([mono, mono]).astype(np.float32)
+    if kind == "vhs_static":
+        noise = rng.normal(0.0, 0.45, n)
+        # Mild hum + high-frequency crackle envelope
+        hum = 0.08 * np.sin(2.0 * np.pi * 60.0 * t)
+        env = np.ones(n, dtype=np.float64)
+        edge = min(n // 4, max(1, int(round(0.01 * sample_rate))))
+        env[:edge] = np.linspace(0.0, 1.0, edge)
+        env[-edge:] = np.linspace(1.0, 0.0, edge)
+        l = np.clip((noise + hum) * env * g, -0.98, 0.98)
+        r = np.clip((rng.normal(0.0, 0.45, n) + hum) * env * g, -0.98, 0.98)
+        return np.column_stack([l, r]).astype(np.float32)
+    if kind == "tape_stop":
+        # Pitch sweep exponentially down from 420 Hz -> 28 Hz with amplitude decay
+        f0, f1 = 420.0, 28.0
+        phase = 2.0 * np.pi * (f0 * dur / math.log(f1 / f0)) * ((f1 / f0) ** (t / dur) - 1.0)
+        wave = np.sin(phase) + 0.25 * np.sin(2.0 * phase)
+        env = np.clip(1.0 - (t / dur) ** 1.8, 0.0, 1.0)
+        mono = np.clip(wave * env * 0.75 * g, -0.98, 0.98)
+        return np.column_stack([mono, mono]).astype(np.float32)
+    if kind == "whip":
+        noise = rng.normal(0.0, 1.0, n)
+        # Band-sweep modulation simulating whip whoosh + snap
+        mod = np.sin(2.0 * np.pi * np.cumsum(300.0 + 2400.0 * (t / dur)) / sample_rate)
+        env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 2
+        snap = 0.7 * np.exp(-((t - 0.82 * dur) ** 2) / max(1e-6, (0.015 * dur) ** 2))
+        mono = np.clip((0.5 * noise * mod * env + snap * noise * 0.5) * g, -0.98, 0.98)
+        pan = np.linspace(-0.7, 0.7, n)
+        ang = (pan + 1.0) * math.pi / 4.0
+        return np.column_stack([mono * np.cos(ang), mono * np.sin(ang)]).astype(np.float32)
+    if kind == "siren":
+        freq = 620.0 + 260.0 * np.sin(2.0 * np.pi * 1.8 * t)
+        phase = 2.0 * np.pi * np.cumsum(freq) / sample_rate
+        env = np.ones(n, dtype=np.float64)
+        edge = min(n // 4, max(1, int(round(0.02 * sample_rate))))
+        env[:edge] = np.linspace(0.0, 1.0, edge)
+        env[-edge:] = np.linspace(1.0, 0.0, edge)
+        mono = np.clip(np.sin(phase) * env * 0.7 * g, -0.98, 0.98)
+        return np.column_stack([mono, mono]).astype(np.float32)
+    # room_tone: subtle filtered stereo noise floor
+    win = max(8, sample_rate // 1000)
+    k = np.ones(win, dtype=np.float64) / float(win)
+    rl = np.convolve(rng.normal(0.0, 0.025, n), k, mode="same") * g
+    rr = np.convolve(rng.normal(0.0, 0.025, n), k, mode="same") * g
+    return np.column_stack([rl, rr]).astype(np.float32)
+
+
+def validate_sfx_restraint_budget(cfg: dict[str, Any] | None) -> dict[str, float] | None:
+    """Validate optional ``sfx_restraint_budget``."""
+    if cfg is None:
+        return None
+    fields(cfg, (), ("max_per_min", "max_non_diegetic_ratio"), label="sfx_restraint_budget")
+    out: dict[str, float] = {}
+    if "max_per_min" in cfg and cfg["max_per_min"] is not None:
+        out["max_per_min"] = float(number(cfg["max_per_min"], 0.1, 600.0, "sfx_restraint_budget.max_per_min"))
+    if "max_non_diegetic_ratio" in cfg and cfg["max_non_diegetic_ratio"] is not None:
+        out["max_non_diegetic_ratio"] = float(
+            number(cfg["max_non_diegetic_ratio"], 0.0, 1.0, "sfx_restraint_budget.max_non_diegetic_ratio")
+        )
+    return out
+
+
+def audit_sfx_restraint_budget(
+    sfx_cues: Sequence[dict[str, Any]],
+    duration_s: float,
+    budget: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Check SFX cue density & non-diegetic ratio against ``sfx_restraint_budget``."""
+    parsed = validate_sfx_restraint_budget(budget)
+    total = len(sfx_cues)
+    non_diegetic = sum(1 for row in sfx_cues if row.get("category") in NON_DIEGETIC_SFX_CATEGORIES)
+    dur_min = max(1e-6, float(duration_s) / 60.0)
+    per_min = total / dur_min
+    ratio = (non_diegetic / float(total)) if total else 0.0
+    violations: list[str] = []
+    if parsed is not None:
+        if "max_per_min" in parsed and per_min > parsed["max_per_min"] + 1e-6:
+            violations.append(f"sfx_per_min {per_min:.2f} exceeds budget {parsed['max_per_min']:.2f}")
+        if "max_non_diegetic_ratio" in parsed and ratio > parsed["max_non_diegetic_ratio"] + 1e-6:
+            violations.append(
+                f"non_diegetic_ratio {ratio:.3f} exceeds budget {parsed['max_non_diegetic_ratio']:.3f}"
+            )
+    return {
+        "passed": len(violations) == 0,
+        "total_cues": total,
+        "non_diegetic_cues": non_diegetic,
+        "sfx_per_min": round(per_min, 3),
+        "non_diegetic_ratio": round(ratio, 4),
+        "budget": parsed,
+        "violations": violations,
+    }
 
 
 def metric_distance_gain(
@@ -217,13 +390,25 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
 
     consent_map = validate_consent_manifest(spec.get("voice_consent_manifest", []))
     ducking = validate_sidechain_ducking(spec.get("sidechain_ducking"))
+    restraint_budget = validate_sfx_restraint_budget(spec.get("sfx_restraint_budget"))
 
     dialogue_out: list[dict[str, Any]] = []
     for idx, d in enumerate(spec.get("dialogue", [])):
         fields(
             d,
             ("speaker_id", "file", "start_sample"),
-            ("gain_db", "pan", "spatial_keyframes", "room", "duration_samples"),
+            (
+                "gain_db",
+                "pan",
+                "spatial_keyframes",
+                "room",
+                "duration_samples",
+                "vocal_register",
+                "energy_tier",
+                "contrast_pair_ref",
+                "pause_before_s",
+                "pause_after_s",
+            ),
             label=f"dialogue[{idx}]",
         )
         sid = d["speaker_id"]
@@ -247,6 +432,20 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
                 "ir_ref": nonempty_text(d["room"]["ir_ref"], f"dialogue[{idx}].room.ir_ref", limit=1024),
                 "wet": float(number(d["room"]["wet"], 0.0, 1.0, f"dialogue[{idx}].room.wet")),
             }
+        if d.get("vocal_register") is not None:
+            reg = str(d["vocal_register"])
+            need(reg in VOCAL_REGISTERS, f"dialogue[{idx}].vocal_register must be one of {VOCAL_REGISTERS}")
+            entry["vocal_register"] = reg
+        if d.get("energy_tier") is not None:
+            entry["energy_tier"] = nonempty_text(str(d["energy_tier"]), f"dialogue[{idx}].energy_tier", limit=64)
+        if d.get("contrast_pair_ref") is not None:
+            entry["contrast_pair_ref"] = nonempty_text(
+                str(d["contrast_pair_ref"]), f"dialogue[{idx}].contrast_pair_ref", limit=128
+            )
+        if d.get("pause_before_s") is not None:
+            entry["pause_before_s"] = float(number(d["pause_before_s"], 0.0, 60.0, f"dialogue[{idx}].pause_before_s"))
+        if d.get("pause_after_s") is not None:
+            entry["pause_after_s"] = float(number(d["pause_after_s"], 0.0, 60.0, f"dialogue[{idx}].pause_after_s"))
         dialogue_out.append(entry)
 
     foley_out: list[dict[str, Any]] = []
@@ -254,7 +453,7 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
         fields(
             f,
             ("start_sample", "sound"),
-            ("file", "distance_m", "ref_dist_m", "floor_gain", "gain", "pan", "surface"),
+            ("file", "distance_m", "ref_dist_m", "floor_gain", "gain", "pan", "surface", "offscreen", "occlusion_lpf_hz"),
             label=f"foley[{idx}]",
         )
         start_s = integer(f["start_sample"], 0, max(0, total_samples - 1), f"foley[{idx}].start_sample")
@@ -267,19 +466,64 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
         else:
             dist_m = ref_d
             eff_g = base_g
-        foley_out.append(
-            {
-                "start_sample": start_s,
-                "sound": nonempty_text(f["sound"], f"foley[{idx}].sound", limit=128),
-                "file": f.get("file"),
-                "distance_m": dist_m,
-                "ref_dist_m": ref_d,
-                "floor_gain": floor_g,
-                "gain": round(eff_g, 6),
-                "pan": float(number(f.get("pan", 0.0), -1.0, 1.0, f"foley[{idx}].pan")),
-                "surface": f.get("surface"),
-            }
+        offscreen = bool(f.get("offscreen", False))
+        need(isinstance(f.get("offscreen", False), bool), f"foley[{idx}].offscreen must be boolean")
+        f_row: dict[str, Any] = {
+            "start_sample": start_s,
+            "sound": nonempty_text(f["sound"], f"foley[{idx}].sound", limit=128),
+            "file": f.get("file"),
+            "distance_m": dist_m,
+            "ref_dist_m": ref_d,
+            "floor_gain": floor_g,
+            "gain": round(eff_g, 6),
+            "pan": float(number(f.get("pan", 0.0), -1.0, 1.0, f"foley[{idx}].pan")),
+            "surface": f.get("surface"),
+            "offscreen": offscreen,
+        }
+        if f.get("occlusion_lpf_hz") is not None:
+            f_row["occlusion_lpf_hz"] = float(
+                number(f["occlusion_lpf_hz"], 100.0, 18000.0, f"foley[{idx}].occlusion_lpf_hz")
+            )
+        elif offscreen:
+            f_row["occlusion_lpf_hz"] = 900.0
+        foley_out.append(f_row)
+
+    sfx_out: list[dict[str, Any]] = []
+    for idx, sc in enumerate(spec.get("sfx_cues", [])):
+        fields(
+            sc,
+            ("category", "motivation", "start_sample"),
+            ("cue_id", "sound", "file", "duration_samples", "gain", "pan", "offscreen", "occlusion_lpf_hz", "seed"),
+            label=f"sfx_cues[{idx}]",
         )
+        cat = str(sc["category"])
+        need(cat in SFX_CATEGORIES, f"sfx_cues[{idx}].category must be one of {SFX_CATEGORIES}")
+        offscreen = bool(sc.get("offscreen", cat == "offscreen_storytelling"))
+        need(isinstance(sc.get("offscreen", offscreen), bool), f"sfx_cues[{idx}].offscreen must be boolean")
+        start_s = integer(sc["start_sample"], 0, max(0, total_samples - 1), f"sfx_cues[{idx}].start_sample")
+        s_row: dict[str, Any] = {
+            "cue_id": nonempty_text(str(sc.get("cue_id") or f"sfx_{idx:03d}"), f"sfx_cues[{idx}].cue_id", limit=128),
+            "category": cat,
+            "motivation": nonempty_text(sc["motivation"], f"sfx_cues[{idx}].motivation", limit=512),
+            "start_sample": start_s,
+            "sound": str(sc.get("sound") or ""),
+            "file": sc.get("file"),
+            "gain": float(number(sc.get("gain", 0.7), 0.0, 4.0, f"sfx_cues[{idx}].gain")),
+            "pan": float(number(sc.get("pan", 0.0), -1.0, 1.0, f"sfx_cues[{idx}].pan")),
+            "offscreen": offscreen,
+            "seed": int(sc.get("seed", idx)),
+        }
+        if sc.get("duration_samples") is not None:
+            s_row["duration_samples"] = integer(
+                sc["duration_samples"], 1, total_samples, f"sfx_cues[{idx}].duration_samples"
+            )
+        if sc.get("occlusion_lpf_hz") is not None:
+            s_row["occlusion_lpf_hz"] = float(
+                number(sc["occlusion_lpf_hz"], 100.0, 18000.0, f"sfx_cues[{idx}].occlusion_lpf_hz")
+            )
+        elif offscreen:
+            s_row["occlusion_lpf_hz"] = 900.0
+        sfx_out.append(s_row)
 
     # Compile any VFX graphs passed directly under vfx_graphs, plus explicit vfx_cues
     vfx_cues_out: list[dict[str, Any]] = [dict(c) for c in spec.get("vfx_cues", [])]
@@ -331,13 +575,94 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
     # Music is strictly optional and NEVER auto-synthesized (no marimba auto-bed).
     music = spec.get("music")
     if music is not None:
-        fields(music, ("file",), ("gain_db", "loop", "room"), label="music")
+        fields(music, ("file",), ("gain_db", "loop", "room", "contrast_mode"), label="music")
+        cm = str(music.get("contrast_mode", "congruent"))
+        need(cm in CONTRAST_MODES, f"music.contrast_mode must be one of {CONTRAST_MODES}")
         music = {
             "file": nonempty_text(music["file"], "music.file", limit=1024),
             "gain_db": float(number(music.get("gain_db", -18.0), -60.0, 12.0, "music.gain_db")),
             "loop": bool(music.get("loop", False)),
+            "contrast_mode": cm,
             **({"room": dict(music["room"])} if music.get("room") is not None else {}),
         }
+
+    music_cues_out: list[dict[str, Any]] = []
+    for idx, mc in enumerate(spec.get("music_cues", [])):
+        fields(
+            mc,
+            ("cue_id", "file", "start_sample", "end_sample"),
+            ("fade_in_ms", "fade_out_ms", "gain_db", "ducking_profile", "contrast_mode", "loop"),
+            label=f"music_cues[{idx}]",
+        )
+        a = integer(mc["start_sample"], 0, max(0, total_samples - 1), f"music_cues[{idx}].start_sample")
+        z = integer(mc["end_sample"], a + 1, total_samples, f"music_cues[{idx}].end_sample")
+        cm = str(mc.get("contrast_mode", "congruent"))
+        need(cm in CONTRAST_MODES, f"music_cues[{idx}].contrast_mode must be one of {CONTRAST_MODES}")
+        dp = validate_sidechain_ducking(mc["ducking_profile"]) if mc.get("ducking_profile") is not None else None
+        music_cues_out.append(
+            {
+                "cue_id": nonempty_text(mc["cue_id"], f"music_cues[{idx}].cue_id", limit=128),
+                "file": nonempty_text(mc["file"], f"music_cues[{idx}].file", limit=1024),
+                "start_sample": a,
+                "end_sample": z,
+                "fade_in_ms": float(number(mc.get("fade_in_ms", 120.0), 0.0, 10000.0, f"music_cues[{idx}].fade_in_ms")),
+                "fade_out_ms": float(number(mc.get("fade_out_ms", 180.0), 0.0, 10000.0, f"music_cues[{idx}].fade_out_ms")),
+                "gain_db": float(number(mc.get("gain_db", -18.0), -60.0, 12.0, f"music_cues[{idx}].gain_db")),
+                "ducking_profile": dp,
+                "contrast_mode": cm,
+                "loop": bool(mc.get("loop", False)),
+            }
+        )
+
+    dropout_out: list[dict[str, Any]] = []
+    for idx, de in enumerate(spec.get("dropout_events", [])):
+        fields(de, ("at_sample", "cut_ms"), ("exit_sting", "resume_sample", "reason"), label=f"dropout_events[{idx}]")
+        at_s = integer(de["at_sample"], 0, max(0, total_samples - 1), f"dropout_events[{idx}].at_sample")
+        cut_ms = float(number(de["cut_ms"], 0.0, 15.0, f"dropout_events[{idx}].cut_ms"))
+        res_s = (
+            integer(de["resume_sample"], at_s + 1, total_samples, f"dropout_events[{idx}].resume_sample")
+            if de.get("resume_sample") is not None
+            else total_samples
+        )
+        exit_sting = de.get("exit_sting")
+        if exit_sting is not None:
+            exit_sting = str(exit_sting)
+            need(exit_sting in PROCEDURAL_STING_KINDS, f"dropout_events[{idx}].exit_sting must be one of {PROCEDURAL_STING_KINDS}")
+        dropout_out.append(
+            {
+                "at_sample": at_s,
+                "cut_ms": cut_ms,
+                "resume_sample": res_s,
+                "exit_sting": exit_sting,
+                "reason": str(de.get("reason") or ""),
+            }
+        )
+
+    vocal_fx_out: list[dict[str, Any]] = []
+    for idx, vf in enumerate(spec.get("vocal_fx", [])):
+        fields(
+            vf,
+            ("channel", "start_sample", "end_sample"),
+            ("speaker_id", "file", "sound", "gain", "pan"),
+            label=f"vocal_fx[{idx}]",
+        )
+        ch = str(vf["channel"])
+        facial_ch = map_vocal_fx_to_facial(ch)
+        a = integer(vf["start_sample"], 0, max(0, total_samples - 1), f"vocal_fx[{idx}].start_sample")
+        z = integer(vf["end_sample"], a + 1, total_samples, f"vocal_fx[{idx}].end_sample")
+        vocal_fx_out.append(
+            {
+                "channel": ch,
+                "facial_vocal_channel": facial_ch,
+                "speaker_id": vf.get("speaker_id"),
+                "start_sample": a,
+                "end_sample": z,
+                "file": vf.get("file"),
+                "sound": str(vf.get("sound") or ch),
+                "gain": float(number(vf.get("gain", 0.85), 0.0, 4.0, f"vocal_fx[{idx}].gain")),
+                "pan": float(number(vf.get("pan", 0.0), -1.0, 1.0, f"vocal_fx[{idx}].pan")),
+            }
+        )
 
     ambience_out: list[dict[str, Any]] = []
     for idx, am in enumerate(spec.get("ambience", [])):
@@ -359,7 +684,7 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
     fields(cap_spec, ("format", "cues"), ("style_profile_ref",), label="captions")
     need(cap_spec["format"] in ("srt", "webvtt"), f"Unsupported caption format: {cap_spec['format']!r}")
 
-    return {
+    out: dict[str, Any] = {
         "schema": SCHEMA,
         "clock": {
             "fps_num": tb.fps_num,
@@ -383,3 +708,14 @@ def compile_cues(spec: dict[str, Any], clock: TimebaseContract | dict[str, Any])
             "cues": [dict(c) for c in cap_spec["cues"]],
         },
     }
+    if sfx_out:
+        out["sfx_cues"] = sfx_out
+    if restraint_budget is not None:
+        out["sfx_restraint_budget"] = restraint_budget
+    if music_cues_out:
+        out["music_cues"] = music_cues_out
+    if dropout_out:
+        out["dropout_events"] = dropout_out
+    if vocal_fx_out:
+        out["vocal_fx"] = vocal_fx_out
+    return out

@@ -26,11 +26,22 @@ INTENT_NAME = "production_intent.json"
 GRAPH_NAME = "narrative_graph.json"
 STATS_NAME = "animatic_stats.json"
 VIEWS_NAME = "screen_views.json"
+SERIES_BIBLE_NAME = "series_bible.json"
 
 
 def _optional(folder: Path, name: str) -> dict[str, Any] | None:
     path = folder / name
     return read_json_strict(path) if path.is_file() else None
+
+
+def series_bible_sha256(folder: Path | str) -> str | None:
+    """Return pinned ``SeriesBible.sha256()`` when ``series_bible.json`` exists in ``folder``."""
+    doc = _optional(Path(folder), SERIES_BIBLE_NAME)
+    if doc is None:
+        return None
+    from .series_bible import SeriesBible
+
+    return SeriesBible.from_dict(doc).sha256()
 
 
 def project_intent(folder: Path, mode: str, clock: dict[str, Any]) -> ProductionIntent:
@@ -42,7 +53,7 @@ def project_intent(folder: Path, mode: str, clock: dict[str, Any]) -> Production
     style = meta.get("style_profile") or {"medium": "realistic_3d"}
     rate = parse_fps(clock["fps"])
     return ProductionIntent(
-        intent_id="project", mode=mode if mode in ("script", "reference", "hybrid") else "script",
+        intent_id="project", mode=mode if mode in ("script", "reference", "hybrid", "series") else "script",
         premise=str(meta.get("title") or f"{mode} production"),
         target_runtime_s=clock["total_frames"] / rate.to_float(), timebase={"fps": rate.as_str()},
         project_style={"medium": style} if isinstance(style, str) else dict(style))
@@ -84,8 +95,13 @@ def write(folder: Path | str, record: ProductionBreakdown) -> Path:
     return path
 
 
-def references(record: ProductionBreakdown) -> dict[str, Any]:
-    """The three fields a creative score must carry, taken from the sealed record."""
-    return {"breakdown_sha256": record.sha256, "style_profile_id": record.style_profile_id,
-            "timebase_ref": {k: record.timebase_ref[k]
-                             for k in ("fps_num", "fps_den", "total_frames", "time_contract_sha256")}}
+def references(record: ProductionBreakdown, *, folder: Path | str | None = None) -> dict[str, Any]:
+    """The three fields a creative score must carry (plus optional ``series_bible_sha256``)."""
+    out = {"breakdown_sha256": record.sha256, "style_profile_id": record.style_profile_id,
+           "timebase_ref": {k: record.timebase_ref[k]
+                            for k in ("fps_num", "fps_den", "total_frames", "time_contract_sha256")}}
+    if folder is not None:
+        sb_sha = series_bible_sha256(folder)
+        if sb_sha is not None:
+            out["series_bible_sha256"] = sb_sha
+    return out

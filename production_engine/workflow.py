@@ -117,7 +117,7 @@ def require_worker(root: Path | str, quality: str, token: str | None, *, child: 
     return True
 
 
-def initialize(name, mode, source, reference=None, full=False, vlm=False, cuts=None):
+def initialize(name, mode, source=None, reference=None, full=False, vlm=False, cuts=None, *, handoff_dir=None):
     from .workspace import reservation
 
     d = project(name)
@@ -130,6 +130,8 @@ def initialize(name, mode, source, reference=None, full=False, vlm=False, cuts=N
         paths = [project(n) for n in names]
         need(not any(p.exists() for p in paths), "Project or hybrid visual project already exists")
         try:
+            if handoff_dir is not None:
+                return _initialize(name, mode, source, reference, full, vlm, cuts, handoff_dir=handoff_dir)
             return _initialize(name, mode, source, reference, full, vlm, cuts)
         except BaseException:
             for p in paths:
@@ -138,13 +140,19 @@ def initialize(name, mode, source, reference=None, full=False, vlm=False, cuts=N
             raise
 
 
-def _initialize(name, mode, source, reference=None, full=False, vlm=False, cuts=None):
+def _initialize(name, mode, source=None, reference=None, full=False, vlm=False, cuts=None, *, handoff_dir=None):
     d = project(name)
     need(not d.exists(), "Project exists; choose a new name")
+    need(mode in ("reference", "script", "hybrid", "series"), "Invalid production mode")
+    if handoff_dir is not None:
+        from .handoff_intake import stage_handoff_bundle
+
+        stage_handoff_bundle(handoff_dir, d, mode=mode)
+        return d
+    need(source is not None, "Source path is required when --handoff is not supplied")
     source = Path(source).resolve(strict=True)
-    need(mode in ("reference", "script", "hybrid"), "Invalid production mode")
     need((reference is not None) == (mode == "hybrid"), "Hybrid requires a separate visual reference; other modes do not")
-    need(not (full or vlm or cuts) or mode != "script", "Analysis options require a reference video")
+    need(not (full or vlm or cuts) or mode not in ("script", "series"), "Analysis options require a reference video")
     if vlm and os.environ.get("STUDIO_ALLOW_EGRESS") != "1":
         from studio_core.io import ExternalAccessError
 
@@ -184,7 +192,7 @@ def mode(d):
     d = Path(d)
     if (d / "production.json").is_file():
         doc = read(d / "production.json")
-        need(doc.get("schema") == 1 and doc.get("mode") in ("reference", "script", "hybrid"), "Invalid production metadata")
+        need(doc.get("schema") == 1 and doc.get("mode") in ("reference", "script", "hybrid", "series"), "Invalid production metadata")
         return doc["mode"]
     if (d / "reference.json").is_file():
         return "reference"

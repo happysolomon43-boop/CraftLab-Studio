@@ -147,7 +147,16 @@ def kokoro_download(
     return verified
 
 
-def edge(text: str, voice: str, speed: float, out_dir: str, *, lang: str | None = None, allow_external: bool = True) -> str:
+def edge(
+    text: str,
+    voice: str,
+    speed: float,
+    out_dir: str,
+    *,
+    lang: str | None = None,
+    vocal_register: str | None = None,
+    allow_external: bool = True,
+) -> str:
     if not allow_external:
         raise ValueError("edge TTS requires allow_external=True")
     if lang is not None:
@@ -155,8 +164,17 @@ def edge(text: str, voice: str, speed: float, out_dir: str, *, lang: str | None 
     import edge_tts
 
     rate = "%+d%%" % round((speed - 1.0) * 100)
+    kwargs: dict[str, Any] = {"rate": rate}
+    if vocal_register is not None:
+        from . import expression
+
+        pp = expression.provider_params(vocal_register, "edge")
+        if pp.get("pitch"):
+            kwargs["pitch"] = pp["pitch"]
+        if pp.get("rate") and abs(speed - 1.0) < 1e-3:
+            kwargs["rate"] = pp["rate"]
     path = os.path.join(out_dir, "vo_raw.mp3")
-    asyncio.run(edge_tts.Communicate(text, voice, rate=rate).save(path))
+    asyncio.run(edge_tts.Communicate(text, voice, **kwargs).save(path))
     if os.path.getsize(path) < 2000:
         raise RuntimeError("Microsoft sent back an empty voice file")
     return path
@@ -188,6 +206,7 @@ def elevenlabs(
     out_dir: str,
     *,
     lang: str | None = None,
+    vocal_register: str | None = None,
     idempotency_key: str | None = None,
     spend_cap: int | None = None,
     consent_ref: str | None = None,
@@ -212,7 +231,7 @@ def elevenlabs(
 
     ledger_path = _idempotency_ledger_path(out_dir)
     ledger = read_json_strict(ledger_path) if ledger_path.is_file() else {}
-    req_hash = hashlib.sha256(f"{voice}:{speed}:{text}".encode("utf-8")).hexdigest()
+    req_hash = hashlib.sha256(f"{voice}:{speed}:{vocal_register or ''}:{text}".encode("utf-8")).hexdigest()
     path = os.path.join(out_dir, "vo_raw.mp3")
     if idempotency_key in ledger:
         prev = ledger[idempotency_key]
@@ -221,17 +240,23 @@ def elevenlabs(
         if os.path.isfile(path) and sha256_file(path) == prev.get("output_sha256"):
             return path
 
+    vs: dict[str, Any] = dict(
+        stability=0.45,
+        similarity_boost=0.8,
+        speed=max(0.7, min(1.2, speed)),
+    )
+    if vocal_register is not None:
+        from . import expression
+
+        vs.update(expression.provider_params(vocal_register, "elevenlabs"))
+
     req = urllib.request.Request(
         "https://api.elevenlabs.io/v1/text-to-speech/%s" % voice,
         data=json.dumps(
             dict(
                 text=text,
                 model_id="eleven_multilingual_v2",
-                voice_settings=dict(
-                    stability=0.45,
-                    similarity_boost=0.8,
-                    speed=max(0.7, min(1.2, speed)),
-                ),
+                voice_settings=vs,
             )
         ).encode(),
         headers={
@@ -270,6 +295,7 @@ def make(
     speed: float | None = None,
     *,
     lang: str | None = None,
+    vocal_register: str | None = None,
     idempotency_key: str | None = None,
     spend_cap: int | None = None,
     consent_ref: str | None = None,
@@ -302,13 +328,14 @@ def make(
             speed,
             out_dir,
             lang=lang_tag,
+            vocal_register=vocal_register,
             idempotency_key=idempotency_key,
             spend_cap=spend_cap,
             consent_ref=consent_ref,
             allow_external=allow_external,
         )
     else:
-        path = edge(text, v, speed, out_dir, lang=lang_tag, allow_external=allow_external)
+        path = edge(text, v, speed, out_dir, lang=lang_tag, vocal_register=vocal_register, allow_external=allow_external)
     return path
 
 

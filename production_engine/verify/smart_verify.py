@@ -87,7 +87,7 @@ STAGE_TIER_MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
     "standard": {
         "stage_1": ("schema", "bounds", "proxy_stills", "silhouette_iou_dice", "boundary_f_score"),
         "stage_2": ("weight_sum_1e-3", "clay_turnaround", "blink_yaw_occlusion", "uv_seam"),
-        "stage_3": ("cache_sha256", "audio_clip_probe", "exr_aovs_finite", "domain_box_wall", "ebur128"),
+        "stage_3": ("cache_sha256", "audio_clip_probe", "exr_aovs_finite", "domain_box_wall", "ebur128", "sfx_restraint_sync"),
         "stage_4": ("proxy_timeline", "frame_count", "cut_boundary_sheet", "critique_packet"),
     },
     "hero": {
@@ -113,8 +113,10 @@ STAGE_TIER_MATRIX: dict[str, dict[str, tuple[str, ...]]] = {
             "exr_aovs_finite",
             "domain_box_wall",
             "ebur128",
+            "sfx_restraint_sync",
             "weight_sum_1e-5",
             "light_shadow",
+            "contrast_mode_vocal_register",
         ),
         "stage_4": (
             "proxy_timeline",
@@ -388,6 +390,7 @@ def guide_reference_usage(
     *,
     anim_ref_dir: Path | str | None = None,
     perf_anchor_pack: dict[str, Any] | Path | str | None = None,
+    handoff_manifest: dict[str, Any] | Path | str | None = None,
     beat_function: str | None = None,
     departments: Sequence[str] | None = None,
     default_anim_ref_root: Path | None = None,
@@ -401,6 +404,24 @@ def guide_reference_usage(
     depts = _normalize_departments(stage, departments)
     ch_a_status, ch_a_refs = _scan_channel_a(anim_ref_dir, medium, depts, beat_function, default_anim_ref_root)
     ch_b_status, ch_b_refs = _validate_and_route_channel_b(perf_anchor_pack, medium, depts, beat_function)
+    handoff_bindings: dict[str, Any] | None = None
+    if handoff_manifest is not None:
+        hm = read_json_strict(handoff_manifest) if isinstance(handoff_manifest, (str, Path)) else dict(handoff_manifest)
+        need(isinstance(hm, dict), "handoff_manifest must be a dict or JSON path", exc=SchemaError)
+        h_schema = hm.get("schema")
+        need(h_schema == "studio-handoff/v1", f"Unsupported handoff_manifest schema: {h_schema!r}", exc=SchemaError)
+        files_map = hm.get("files") if isinstance(hm.get("files"), dict) else {}
+        ms_ref = hm.get("master_script_ref")
+        if ms_ref is None and isinstance(files_map.get("master_script"), dict):
+            ms_ref = files_map["master_script"].get("path")
+        sb_sha = hm.get("series_bible_sha256")
+        if sb_sha is None and isinstance(files_map.get("series_bible"), dict):
+            sb_sha = files_map["series_bible"].get("sha256")
+        handoff_bindings = {
+            "master_script_ref": ms_ref,
+            "series_bible_sha256": sb_sha,
+            "staging_planes_active": list(hm.get("staging_planes_active") or ()),
+        }
     selected = ch_a_refs + ch_b_refs
     mandatory = [c for c, st in (("A", ch_a_status), ("B", ch_b_status)) if st == "active"]
     verify_against = sorted({f"{r['channel']}:{r['ref_id']} ({r['department']})" for r in selected})
@@ -411,7 +432,7 @@ def guide_reference_usage(
         )
     else:
         instruction = "Both reference channels absent; proceed cleanly using StyleProfile and craft manuals."
-    return {
+    out: dict[str, Any] = {
         "schema": REFERENCE_GUIDANCE_SCHEMA,
         "stage": str(stage),
         "medium": str(medium),
@@ -425,6 +446,9 @@ def guide_reference_usage(
         "mandatory_citation_channels": mandatory,
         "instruction": instruction,
     }
+    if handoff_bindings is not None:
+        out["handoff_bindings"] = handoff_bindings
+    return out
 
 
 def _find_denied_json_keys(obj: Any, prefix: str = "") -> list[str]:
@@ -692,3 +716,162 @@ def verify(doc: Any, frames: Any, context: dict[str, Any] | None = None) -> dict
         "stage_plan": stage_plan,
         "verdict": verdict,
     }
+
+
+_CONTRAST_MODES = ("congruent", "ironic_counterpoint", "subversive_calm")
+_NON_DIEGETIC_SFX_CATEGORIES = frozenset({"transition_punctuation", "comic_sting", "censor_bleep"})
+
+
+def verify_expressive_audio(
+    cues: dict[str, Any],
+    *,
+    master_report: dict[str, Any] | None = None,
+    cut_frames: Sequence[int] = (),
+    sfx_restraint_budget: dict[str, Any] | None = None,
+    tolerance_frames: int = 1,
+    peak_dbfs_limit: float = -0.1,
+) -> dict[str, Any]:
+    """Domain 8 expressive audio craft verifier (non-breaking additive check).
+
+    Checks:
+      (a) SFX / sting frame-lock against supplied ``cut_frames`` or explicit ``target_frame`` (±tolerance_frames)
+      (b) offscreen cues carry valid ``occlusion_lpf_hz``
+      (c) hard music ``dropout_events[]`` satisfy ``cut_ms ∈ [0, 15]``
+      (d) intentional ``contrast_mode`` (``ironic_counterpoint`` / ``subversive_calm``) is preserved — never flagged as tone mismatch
+      (e) zero clipped shout peaks when ``master_report`` supplies ``peak_dbfs`` or ``true_peak_dbfs``
+      (f) ``sfx_restraint_budget`` respected without upward imports into Layer 3 ``audio_tools``
+    """
+    need(isinstance(cues, dict), "cues must be a dict", exc=SchemaError)
+    violations: list[dict[str, Any]] = []
+    warnings_out: list[str] = []
+
+    fps_raw = cues.get("fps") or 24
+    if isinstance(fps_raw, str) and "/" in fps_raw:
+        num, den = fps_raw.split("/", 1)
+        fps_val = float(num) / max(1.0, float(den))
+    else:
+        fps_val = float(fps_raw)
+    sr = int(cues.get("sample_rate") or 48000)
+
+    # (a) SFX / sting frame-lock
+    sfx_cues = list(cues.get("sfx_cues") or ())
+    cut_set = [int(f) for f in cut_frames]
+    for idx, sc in enumerate(sfx_cues):
+        start_s = sc.get("start_sample")
+        frame_pos = None
+        if start_s is not None and sr > 0:
+            frame_pos = (float(start_s) / float(sr)) * fps_val
+        elif sc.get("frame") is not None:
+            frame_pos = float(sc["frame"])
+        target_f = sc.get("target_frame")
+        if target_f is not None and frame_pos is not None:
+            if abs(frame_pos - float(target_f)) > float(tolerance_frames):
+                violations.append(
+                    {
+                        "check": "frame_lock",
+                        "index": idx,
+                        "cue_id": sc.get("cue_id"),
+                        "delta_frames": round(frame_pos - float(target_f), 3),
+                        "limit_frames": tolerance_frames,
+                    }
+                )
+        elif cut_set and sc.get("category") in ("transition_punctuation", "comic_sting") and frame_pos is not None:
+            nearest = min(cut_set, key=lambda c: abs(frame_pos - c))
+            if abs(frame_pos - nearest) > float(tolerance_frames):
+                warnings_out.append(
+                    f"sfx_cues[{idx}] ({sc.get('cue_id', 'unnamed')}) is {frame_pos - nearest:+.2f}f from nearest cut {nearest}"
+                )
+
+    # (b) Off-screen occlusion LPF validation
+    for group_name in ("foley", "sfx_cues"):
+        for idx, item in enumerate(cues.get(group_name) or ()):
+            if item.get("offscreen") is True:
+                lpf = item.get("occlusion_lpf_hz")
+                if not isinstance(lpf, (int, float)) or isinstance(lpf, bool) or not (100.0 <= float(lpf) <= 8000.0):
+                    violations.append(
+                        {
+                            "check": "offscreen_occlusion_lpf",
+                            "group": group_name,
+                            "index": idx,
+                            "occlusion_lpf_hz": lpf,
+                        }
+                    )
+
+    # (c) Hard music dropout_events[] (0-15 ms cut)
+    for idx, ev in enumerate(cues.get("dropout_events") or ()):
+        cut_ms = ev.get("cut_ms")
+        if not isinstance(cut_ms, (int, float)) or isinstance(cut_ms, bool) or not (0.0 <= float(cut_ms) <= 15.0):
+            violations.append({"check": "dropout_cut_ms", "index": idx, "cut_ms": cut_ms, "limit": [0.0, 15.0]})
+
+    # (d) Intentional contrast_mode preservation (never flag ironic_counterpoint/subversive_calm as tone mismatch)
+    honored_contrast_modes: list[str] = []
+    music_legacy = cues.get("music")
+    if isinstance(music_legacy, dict) and music_legacy.get("contrast_mode"):
+        cm = str(music_legacy["contrast_mode"])
+        if cm not in _CONTRAST_MODES:
+            violations.append({"check": "contrast_mode_invalid", "value": cm, "allowed": list(_CONTRAST_MODES)})
+        else:
+            honored_contrast_modes.append(cm)
+    for idx, mc in enumerate(cues.get("music_cues") or ()):
+        cm = str(mc.get("contrast_mode") or "congruent")
+        if cm not in _CONTRAST_MODES:
+            violations.append({"check": "contrast_mode_invalid", "index": idx, "value": cm, "allowed": list(_CONTRAST_MODES)})
+        else:
+            honored_contrast_modes.append(cm)
+
+    # (e) Zero clipped shout peaks
+    if isinstance(master_report, dict):
+        peak_val = master_report.get("true_peak_dbfs")
+        if peak_val is None:
+            peak_val = master_report.get("peak_dbfs")
+        if isinstance(peak_val, (int, float)) and not isinstance(peak_val, bool):
+            if float(peak_val) > float(peak_dbfs_limit):
+                violations.append(
+                    {"check": "shout_peak_clip", "peak_dbfs": float(peak_val), "limit_dbfs": float(peak_dbfs_limit)}
+                )
+
+    # (f) sfx_restraint_budget (Layer-2 pure check mirroring audio_tools.cues.audit_sfx_restraint_budget)
+    dur_s = float(cues.get("duration_s") or 0.0)
+    if dur_s <= 0.0:
+        n_samp = cues.get("duration_samples") or cues.get("exact_samples")
+        if isinstance(n_samp, (int, float)) and n_samp > 0 and sr > 0:
+            dur_s = float(n_samp) / float(sr)
+        elif isinstance(cues.get("duration_frames"), (int, float)) and fps_val > 0:
+            dur_s = float(cues["duration_frames"]) / fps_val
+        else:
+            dur_s = 60.0
+    eff_budget = sfx_restraint_budget if sfx_restraint_budget is not None else cues.get("sfx_restraint_budget")
+    total_sfx = len(sfx_cues)
+    non_diegetic = sum(1 for row in sfx_cues if row.get("category") in _NON_DIEGETIC_SFX_CATEGORIES)
+    per_min = total_sfx / max(1e-6, dur_s / 60.0)
+    ratio = (non_diegetic / float(total_sfx)) if total_sfx else 0.0
+    restraint_violations: list[str] = []
+    if isinstance(eff_budget, dict):
+        if eff_budget.get("max_per_min") is not None and per_min > float(eff_budget["max_per_min"]) + 1e-6:
+            restraint_violations.append(f"sfx_per_min {per_min:.2f} exceeds budget {float(eff_budget['max_per_min']):.2f}")
+        if eff_budget.get("max_non_diegetic_ratio") is not None and ratio > float(eff_budget["max_non_diegetic_ratio"]) + 1e-6:
+            restraint_violations.append(
+                f"non_diegetic_ratio {ratio:.3f} exceeds budget {float(eff_budget['max_non_diegetic_ratio']):.3f}"
+            )
+    restraint = {
+        "passed": len(restraint_violations) == 0,
+        "total_cues": total_sfx,
+        "non_diegetic_cues": non_diegetic,
+        "sfx_per_min": round(per_min, 3),
+        "non_diegetic_ratio": round(ratio, 4),
+        "budget": dict(eff_budget) if isinstance(eff_budget, dict) else None,
+        "violations": restraint_violations,
+    }
+    for msg in restraint_violations:
+        violations.append({"check": "sfx_restraint_budget", "detail": msg})
+
+    return {
+        "schema": "studio-expressive-audio-audit/v1",
+        "ok": len(violations) == 0,
+        "honored_contrast_modes": sorted(set(honored_contrast_modes)),
+        "tone_mismatch_flagged": False,
+        "sfx_restraint": restraint,
+        "violations": violations,
+        "warnings": warnings_out,
+    }
+

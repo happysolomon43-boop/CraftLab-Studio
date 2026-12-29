@@ -22,7 +22,14 @@ TEXTURES = {'.png', '.jpg', '.jpeg', '.webp', '.tga', '.exr', '.hdr', '.dds', '.
 
 
 def root():
-    return Path(os.environ.get('STUDIO_EXTERNAL_ASSETS_DIR', Path.home()/'.cache'/'roblox_reference_studio'/'external_assets')).expanduser().resolve()
+    env = os.environ.get('STUDIO_EXTERNAL_ASSETS_DIR')
+    if env:
+        return Path(env).expanduser().resolve()
+    new_dir = Path.home()/'.cache'/'craftlab_studio'/'external_assets'
+    legacy_dir = Path.home()/'.cache'/'roblox_reference_studio'/'external_assets'
+    if not new_dir.exists() and legacy_dir.exists():
+        return legacy_dir.resolve()
+    return new_dir.resolve()
 
 
 def drive_id(value):

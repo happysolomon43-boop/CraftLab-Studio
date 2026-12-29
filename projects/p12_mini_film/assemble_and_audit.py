@@ -138,6 +138,13 @@ def main() -> None:
         fps="24/1",
     )
 
+    import shutil
+    from production_engine.verify import refinement_loop
+
+    stale_pkt = work_dir / "verify" / "packet_p12_mini_film"
+    if stale_pkt.exists():
+        shutil.rmtree(stale_pkt)
+
     pkt = smart_verify.build_critique_packet(
         work_dir,
         "p12_mini_film",
@@ -162,6 +169,18 @@ def main() -> None:
             "audio_clips/audio_master.wav": audio_wav,
         },
     )
+    beat_timing_path = refinement_loop.export_beat_timing_report(
+        HERE,
+        shots=[
+            {"shot_id": "sh010", "start_frame": 0, "end_frame": 72, "beat_function": "establish_lamp_click", "duration_s": 3.0},
+            {"shot_id": "sh020", "start_frame": 72, "end_frame": 144, "beat_function": "warm_settle_closeup", "duration_s": 3.0},
+        ],
+        fps_rational="24/1",
+        cut_offsets_frames=(0,),
+        visual_refresh_median_s=3.0,
+        lufs=measured_lufs,
+        sfx_per_min=10.0,
+    )
     summary = {
         "mp4_path": str(mp4_path),
         "playable_sha256": sha256_file(mp4_path),
@@ -175,6 +194,7 @@ def main() -> None:
         },
         "visual_flags_count": len(flags),
         "critique_packet_dir": pkt["packet_dir"],
+        "beat_timing_report": str(beat_timing_path),
     }
     write_json_atomic(HERE / "assembly_report.json", summary, sort_keys=True)
     print(json.dumps(summary, indent=2))

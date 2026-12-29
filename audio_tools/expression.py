@@ -13,6 +13,67 @@ PRESETS={
     'urgent':(1.5,2.5,2.), 'tender':(-1.,-2.,-1.)
 }
 
+# P12 expressive vocal acting registers: DSP chains (FFmpeg filter strings) + provider-native mappings
+VOCAL_REGISTERS = {
+    'deadpan': {
+        'dsp_filters': ('acompressor=threshold=-20dB:ratio=3:attack=10:release=140', 'treble=g=-1.5:f=3200'),
+        'elevenlabs': {'stability': 0.85, 'style': 0.05},
+        'edge_ssml': {'rate': '-2%', 'pitch': '-2Hz'},
+    },
+    'manic': {
+        'dsp_filters': ('rubberband=tempo=1:pitch=1.059463:formant=preserved', 'treble=g=2.5:f=3000', 'acompressor=threshold=-22dB:ratio=4:attack=5:release=90'),
+        'elevenlabs': {'stability': 0.22, 'style': 0.82},
+        'edge_ssml': {'rate': '+14%', 'pitch': '+10Hz'},
+    },
+    'theatrical_villain': {
+        'dsp_filters': ('rubberband=tempo=1:pitch=0.943874:formant=preserved', 'equalizer=f=180:width_type=o:width=1.2:g=3.0', 'aecho=0.8:0.6:35:0.18'),
+        'elevenlabs': {'stability': 0.42, 'style': 0.72},
+        'edge_ssml': {'rate': '-8%', 'pitch': '-10Hz'},
+    },
+    'raspy_defensive': {
+        'dsp_filters': ('highpass=f=180', 'equalizer=f=1850:width_type=o:width=1.0:g=3.0', 'acompressor=threshold=-18dB:ratio=3.5:attack=6:release=100'),
+        'elevenlabs': {'stability': 0.35, 'style': 0.58},
+        'edge_ssml': {'rate': '+6%', 'pitch': '+3Hz'},
+    },
+    'whisper': {
+        'dsp_filters': ('highpass=f=240', 'acompressor=threshold=-28dB:ratio=5:attack=4:release=80', 'treble=g=4.0:f=5000', 'volume=-3.5dB'),
+        'elevenlabs': {'stability': 0.62, 'style': 0.35},
+        'edge_ssml': {'rate': '-10%', 'pitch': '-4Hz'},
+    },
+    'unhinged_shout': {
+        'dsp_filters': ('equalizer=f=2400:width_type=o:width=1.2:g=4.0', 'volume=3.5dB', 'alimiter=limit=0.89:attack=2:release=40', 'aecho=0.8:0.5:22:0.14'),
+        'elevenlabs': {'stability': 0.18, 'style': 0.92},
+        'edge_ssml': {'rate': '+16%', 'pitch': '+14Hz'},
+    },
+    'polite_menace': {
+        'dsp_filters': ('acompressor=threshold=-22dB:ratio=3:attack=8:release=130', 'equalizer=f=320:width_type=o:width=1.0:g=2.0', 'treble=g=1.5:f=4200'),
+        'elevenlabs': {'stability': 0.75, 'style': 0.40},
+        'edge_ssml': {'rate': '-6%', 'pitch': '-5Hz'},
+    },
+    'exhausted_foil': {
+        'dsp_filters': ('rubberband=tempo=1:pitch=0.971532:formant=preserved', 'treble=g=-2.5:f=3000', 'volume=-1.5dB'),
+        'elevenlabs': {'stability': 0.68, 'style': 0.25},
+        'edge_ssml': {'rate': '-10%', 'pitch': '-6Hz'},
+    },
+    'sarcastic': {
+        'dsp_filters': ('equalizer=f=1200:width_type=o:width=1.0:g=2.0', 'treble=g=1.5:f=3600', 'acompressor=threshold=-20dB:ratio=2.5:attack=10:release=120'),
+        'elevenlabs': {'stability': 0.48, 'style': 0.62},
+        'edge_ssml': {'rate': '-4%', 'pitch': '+2Hz'},
+    },
+}
+
+
+def provider_params(vocal_register, provider='elevenlabs'):
+    """Return provider-native synthesis parameters for an expressive vocal acting register."""
+    if vocal_register not in VOCAL_REGISTERS:
+        raise ValueError(f'Unknown vocal_register {vocal_register!r}; expected one of {tuple(VOCAL_REGISTERS)}')
+    reg = VOCAL_REGISTERS[vocal_register]
+    if provider == 'elevenlabs':
+        return dict(reg['elevenlabs'])
+    if provider == 'edge':
+        return dict(reg['edge_ssml'])
+    return {}
+
 
 def style(emotion,intensity):
     if emotion not in PRESETS or type(intensity) not in (int,float) or not math.isfinite(intensity) or not 0<=intensity<=1:raise ValueError('Invalid expressive voice style')
@@ -38,13 +99,18 @@ def _ffmpeg_filter_chunk(x, rate, filters):
 
 def transform(x, rate, spec, *, chunk_seconds=60.0):
     """Apply explicit prosody settings without changing the production sample clock (chunked, no 600 s cap)."""
-    if not isinstance(spec, dict) or set(spec) - {"emotion", "intensity"}:
+    if not isinstance(spec, dict) or set(spec) - {"emotion", "intensity", "vocal_register"}:
         raise ValueError("Invalid expressive stem specification")
     cfg = style(spec["emotion"], spec.get("intensity", 1.0))
+    vocal_reg = spec.get("vocal_register")
+    if vocal_reg is not None:
+        if vocal_reg not in VOCAL_REGISTERS:
+            raise ValueError(f"Unknown vocal_register {vocal_reg!r}")
+        cfg["vocal_register"] = vocal_reg
     x = np.asarray(x, dtype=np.float32)
     if x.ndim != 1 or len(x) == 0 or not np.isfinite(x).all() or type(rate) is not int or not 8000 <= rate <= 96000:
         raise ValueError("Invalid expressive audio")
-    if not any(cfg[k] for k in ("semitones", "gain_db", "treble_db")):
+    if vocal_reg is None and not any(cfg[k] for k in ("semitones", "gain_db", "treble_db")):
         return x.copy(), cfg
     ratio = 2 ** (cfg["semitones"] / 12)
     filters = []
@@ -54,6 +120,8 @@ def transform(x, rate, spec, *, chunk_seconds=60.0):
         filters.append(f"treble=g={cfg['treble_db']:.6f}:f=2800")
     if cfg["gain_db"]:
         filters.append(f"volume={cfg['gain_db']:.6f}dB")
+    if vocal_reg is not None:
+        filters.extend(VOCAL_REGISTERS[vocal_reg]["dsp_filters"])
 
     max_chunk = max(rate, int(round(chunk_seconds * rate)))
     if len(x) <= max_chunk:
@@ -128,9 +196,12 @@ def synthesize(spec, output):
     from . import make_voice
     import shutil
 
-    allowed = {"text", "provider", "voice", "emotion", "intensity", "speed", "allow_external", "lang", "idempotency_key", "spend_cap", "consent_ref"}
+    allowed = {"text", "provider", "voice", "emotion", "intensity", "vocal_register", "speed", "allow_external", "lang", "idempotency_key", "spend_cap", "consent_ref"}
     if not isinstance(spec, dict) or set(spec) - allowed:
         raise ValueError("Invalid speech recipe")
+    vocal_reg = spec.get("vocal_register")
+    if vocal_reg is not None and vocal_reg not in VOCAL_REGISTERS:
+        raise ValueError(f"Unknown vocal_register {vocal_reg!r}")
     text = spec["text"]
     provider = spec.get("provider", "espeak")
     cfg = style(spec["emotion"], spec.get("intensity", 1.0))
@@ -163,19 +234,23 @@ def synthesize(spec, output):
                 speed,
                 d,
                 lang=spec.get("lang"),
+                vocal_register=vocal_reg,
                 idempotency_key=spec.get("idempotency_key"),
                 spend_cap=spec.get("spend_cap"),
                 consent_ref=spec.get("consent_ref"),
                 allow_external=spec.get("allow_external", False),
             )
         elif provider == "edge":
-            raw = make_voice.edge(text, voice, speed, d, lang=spec.get("lang"), allow_external=spec.get("allow_external", False))
+            raw = make_voice.edge(text, voice, speed, d, lang=spec.get("lang"), vocal_register=vocal_reg, allow_external=spec.get("allow_external", False))
         else:
             raise ValueError("Unknown expressive synthesis provider")
         decoded = Path(d) / "decoded.wav"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(raw), "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", str(decoded)], check=True, capture_output=True)
         x, rate = sf.read(decoded, dtype="float32")
-        y, applied = transform(x, rate, {"emotion": cfg["emotion"], "intensity": cfg["intensity"]})
+        t_spec = {"emotion": cfg["emotion"], "intensity": cfg["intensity"]}
+        if vocal_reg is not None:
+            t_spec["vocal_register"] = vocal_reg
+        y, applied = transform(x, rate, t_spec)
     output.parent.mkdir(parents=True, exist_ok=True)
     sf.write(output, y, rate, subtype="PCM_24")
     import hashlib

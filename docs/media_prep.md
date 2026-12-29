@@ -71,3 +71,13 @@ Studio strictly isolates two optional reference channels routed by `production_e
 - **Optional if absent, mandatory if present:** Missing/empty channels record `"absent"` without failing. Active channels must be consulted and cited in `review_record.json` (`ERR_AVAILABLE_REF_IGNORED` if omitted).
 - **Elevate, never downgrade — zero identity theft:** Every Channel B slice carries explicit `upgrade_directives[]` instructing Studio to refine and elevate parent craft rather than dragging target medium polish down to raw source limits. `allow_face_likeness_from_parent` and `allow_voice_conditioning_on_parent` remain locked `False`, blocking face/likeness, voice timbre cloning, dialogue wording, exact set copies, and brand marks.
 
+## 8. Shared Google Drive Dual-Workspace Layout (`CraftLab_Studio_Workspace/` ↔ `CraftLab_Workspace/`)
+
+When exchanging bundles and telemetry with external companion workspaces (zero raw creator corpora in Studio Drive):
+
+- `01_Handoff_Inbox/` — pulled firewall-clean `studio-handoff/v1` bundles (`intent`, `screenplay`, optional `DIRECTORS_MASTER_SCRIPT.md`, `narrative_graph`, `series_bible`, `audio_cues`, `anchor_pack`).
+- `02_Animation_Ref_Library/` — Channel A animation medium references synced into local gitignored `assets/cache/ref_library/`.
+- `03_Shared_Assets_And_Worlds/` — reusable approved assets, props, and world kits.
+- `04_Active_Projects/` — active production directories (no raw creator footage).
+- `05_Renders_And_Reviews/` — `preview.mp4` / `out.mp4`, `review_record.json`, `beat_timing_report.json`, `studio_postmortem.json`, and `reinforcement_ledger.jsonl`.
+- `06_Release_And_Memory/` — paired edition manifests, parity reports, and release memory snapshots.

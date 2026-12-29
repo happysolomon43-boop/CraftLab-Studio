@@ -1,6 +1,6 @@
 # Agent Guide
 
-*Repository map, unified CLI, layer invariants, runtime safety, and verification commands for agents operating Roblox Reference Studio.*
+*Repository map, unified CLI, layer invariants, runtime safety, and verification commands for agents operating CraftLab Studio.*
 
 Pair this technical guide with [SHOWRUNNER.md](SHOWRUNNER.md) for creative craft and [docs/architecture.md](docs/architecture.md) for system contracts.
 
@@ -94,3 +94,14 @@ python3 production_studio.py verify regression /tmp/archive.tar.gz --suite tests
 ```
 
 When Blender is absent on a headless host, report Blender-dependent checks honestly as unavailable/skipped rather than mocking renders or claiming visual acceptance.
+
+## Shared Google Drive Dual-Workspace (`CraftLab_Studio_Workspace/` ↔ `CraftLab_Workspace/`)
+
+Clean, data-only Drive layout for companion handoffs and telemetry (zero raw creator corpora):
+
+- `01_Handoff_Inbox/` — firewall-clean `studio-handoff/v1` bundles (`intent`, `screenplay`, optional `DIRECTORS_MASTER_SCRIPT.md`, `narrative_graph`, `series_bible`, `audio_cues`, `anchor_pack`)
+- `02_Animation_Ref_Library/` — Channel A animation medium references synced to local gitignored `assets/cache/ref_library/`
+- `03_Shared_Assets_And_Worlds/` — reusable approved assets and world kits
+- `04_Active_Projects/` — active production workspaces
+- `05_Renders_And_Reviews/` — `preview.mp4` / `out.mp4`, `review_record.json`, `beat_timing_report.json`, `studio_postmortem.json`, `reinforcement_ledger.jsonl`
+- `06_Release_And_Memory/` — paired edition manifests, parity reports, and memory snapshots

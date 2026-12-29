@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline SHA-256 hash-locked dependency manager for Roblox Reference Studio.
+"""Offline SHA-256 hash-locked dependency manager for CraftLab Studio.
 
 Subcommands:
     generate --wheelhouse wheelhouse --lock requirements.lock

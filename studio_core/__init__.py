@@ -3,6 +3,9 @@
 Strictly zero imports from any ``*_engine`` or domain package.
 """
 
+STUDIO_BRAND_NAME = "CraftLab Studio"
+STUDIO_SLUG = "craftlab_studio"
+
 from .io import (
     EGLUnavailableError,
     ExternalAccessError,
@@ -52,6 +55,8 @@ from .types import (
 )
 
 __all__ = [
+    "STUDIO_BRAND_NAME",
+    "STUDIO_SLUG",
     "AssetRevision",
     "EGLUnavailableError",
     "EpistemicTag",

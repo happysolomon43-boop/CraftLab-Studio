@@ -6,15 +6,16 @@
     "pcm_passed": true,
     "true_peak_dbtp": -1.0
   },
+  "beat_timing_report": "/home/antigravity/happysolomon43-boop/roblox-reference-studio/projects/p12_mini_film/verify/beat_timing_report.json",
   "critique_packet_dir": "/home/antigravity/happysolomon43-boop/roblox-reference-studio/projects/p12_mini_film/work/verify/packet_p12_mini_film",
   "mp4_path": "/home/antigravity/happysolomon43-boop/roblox-reference-studio/projects/p12_mini_film/p12_mini_film.mp4",
-  "playable_sha256": "871eac503a051c74632dc0bfea54fd4c5519581dd8ffa78d6405e1a1b827d9e7",
+  "playable_sha256": "0eea191d5160ac4458359693b4c108fa549051d8bfedeebcf7a8966b3d5eb6fb",
   "video_report": {
     "audio_present": true,
     "decode_ok": true,
     "fps": "24",
     "frames": 144,
-    "sha256": "871eac503a051c74632dc0bfea54fd4c5519581dd8ffa78d6405e1a1b827d9e7",
+    "sha256": "0eea191d5160ac4458359693b4c108fa549051d8bfedeebcf7a8966b3d5eb6fb",
     "size": [
       1280,
       720

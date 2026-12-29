@@ -46,9 +46,9 @@ ROOT_CAUSE_DOMAINS: tuple[dict[str, Any], ...] = (
         "domain_id": 2,
         "name": "Pose / Blocking",
         "owner_module": "motion_engine/ / production_engine/runtime/scene_compiler.py",
-        "primary_action": "Retarget/IK clamp or path re-solve",
-        "keywords": ("pose", "blocking", "foot_slide", "hover", "teleport", "keep_out", "clearance"),
-        "metrics": ("foot_drift_m", "hover_m", "penetration_m", "keep_out_hit"),
+        "primary_action": "Retarget/IK clamp or path/plane re-solve",
+        "keywords": ("pose", "blocking", "foot_slide", "hover", "teleport", "keep_out", "clearance", "obscured_bg_gag_plane", "gag_plane"),
+        "metrics": ("foot_drift_m", "hover_m", "penetration_m", "keep_out_hit", "obscured_bg_gag_plane"),
     },
     {
         "domain_id": 3,
@@ -92,11 +92,11 @@ ROOT_CAUSE_DOMAINS: tuple[dict[str, Any], ...] = (
     },
     {
         "domain_id": 8,
-        "name": "Audio Mix",
-        "owner_module": "audio_tools/{cues,master}.py",
-        "primary_action": "Re-run two-pass loudnorm / clock lock",
-        "keywords": ("audio", "lufs", "dbtp", "drift", "pcm", "pump", "consent", "voice", "cadence"),
-        "metrics": ("lufs_err", "dbtp_over", "pcm_drift_samples"),
+        "name": "Audio Mix / Expressive Sound",
+        "owner_module": "audio_tools/{cues,master,expression,make_voice}.py",
+        "primary_action": "Re-run two-pass loudnorm, fix cue frame-lock, prune unmotivated SFX, or adjust vocal register DSP",
+        "keywords": ("audio", "lufs", "dbtp", "drift", "pcm", "pump", "consent", "voice", "cadence", "dropout", "sting", "sfx_restraint", "shout_clip", "vocal_register"),
+        "metrics": ("lufs_err", "dbtp_over", "pcm_drift_samples", "sfx_restraint_breach", "shout_clip", "dropout_lock_err"),
     },
 )
 
@@ -441,6 +441,7 @@ def graduate_house_anchor(
     row = {
         "shot_sha256": str(comparison_record["shot_sha256"]),
         "channel": ch,
+        "department": str(comparison_record.get("department") or "general"),
         "replaced_slot": str(comparison_record["replaced_slot"]),
         "blind_verdict": comparison_record["blind_verdict"],
         "q_min": comparison_record["q_min"],
@@ -474,6 +475,7 @@ def graduate_house_anchor(
         payload: dict[str, Any] = {
             "schema": "studio-house-anchor/v1",
             "channel": ch,
+            "department": row["department"],
             "replaced_slot": row["replaced_slot"],
             "shot_sha256": row["shot_sha256"],
             "qualifying_wins": qualifying_wins,
@@ -497,3 +499,103 @@ def graduate_house_anchor(
         "graduated": graduated,
         "promoted_path": promoted_path,
     }
+
+
+BEAT_TIMING_REPORT_SCHEMA = "studio-beat-timing-report/v1"
+STUDIO_POSTMORTEM_SCHEMA = "studio-postmortem/v1"
+
+
+def export_beat_timing_report(
+    project_dir: Path | str,
+    *,
+    shots: Sequence[dict[str, Any]],
+    fps_rational: str,
+    cut_offsets_frames: Sequence[int] = (),
+    visual_refresh_median_s: float | None = None,
+    lufs: float | None = None,
+    sfx_per_min: float | None = None,
+    output_path: Path | str | None = None,
+) -> Path:
+    """Emit ``<project>/verify/beat_timing_report.json`` for companion telemetry sync."""
+    proj = Path(project_dir).resolve()
+    out = Path(output_path).resolve() if output_path is not None else (proj / "verify" / "beat_timing_report.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    normalized_shots: list[dict[str, Any]] = []
+    total_frames = 0
+    for idx, sh in enumerate(shots):
+        sf = int(sh.get("start_frame", 0))
+        ef = int(sh.get("end_frame", sf))
+        dur = max(0, ef - sf)
+        total_frames += dur
+        row: dict[str, Any] = {
+            "shot_id": str(sh.get("shot_id") or f"sh{idx + 1:03d}"),
+            "start_frame": sf,
+            "end_frame": ef,
+            "duration_frames": dur,
+        }
+        if "beat_function" in sh and sh["beat_function"] is not None:
+            row["beat_function"] = str(sh["beat_function"])
+        if "duration_s" in sh and sh["duration_s"] is not None:
+            row["duration_s"] = round(float(sh["duration_s"]), 4)
+        normalized_shots.append(row)
+    payload: dict[str, Any] = {
+        "schema": BEAT_TIMING_REPORT_SCHEMA,
+        "project": proj.name,
+        "fps_rational": str(fps_rational),
+        "total_frames": total_frames,
+        "shot_count": len(normalized_shots),
+        "shots": normalized_shots,
+        "cut_offsets_frames": [int(x) for x in cut_offsets_frames],
+        "visual_refresh_median_s": round(float(visual_refresh_median_s), 4) if visual_refresh_median_s is not None else None,
+        "lufs": round(float(lufs), 3) if lufs is not None else None,
+        "sfx_per_min": round(float(sfx_per_min), 3) if sfx_per_min is not None else None,
+        "generated_utc": _utc_now(),
+    }
+    write_json_atomic(out, payload, sort_keys=True)
+    return out
+
+
+def export_studio_postmortem(
+    project_dir: Path | str,
+    *,
+    review_record: dict[str, Any],
+    failed_attempts: Sequence[dict[str, Any]] = (),
+    capability_gaps_hit: Sequence[str] = (),
+    peak_resources: dict[str, Any] | None = None,
+    output_path: Path | str | None = None,
+) -> Path:
+    """Emit redacted ``<project>/verify/studio_postmortem.json`` companion summary."""
+    proj = Path(project_dir).resolve()
+    out = Path(output_path).resolve() if output_path is not None else (proj / "verify" / "studio_postmortem.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    raw_scores = review_record.get("axis_scores") or {}
+    q_summary = {
+        str(k): int(v["score"]) if isinstance(v, dict) and "score" in v else v
+        for k, v in sorted(raw_scores.items())
+    }
+    redacted_attempts = [
+        {
+            "asset_or_shot_id": str(a.get("asset_or_shot_id", "")),
+            "scope_key": str(a.get("scope_key", "")),
+            "escalation_level": str(a.get("escalation_level", "")),
+            "root_cause": str(a.get("root_cause", "")),
+            "reason": str(a.get("reason", ""))[:240],
+        }
+        for a in failed_attempts
+    ]
+    payload: dict[str, Any] = {
+        "schema": STUDIO_POSTMORTEM_SCHEMA,
+        "project": proj.name,
+        "playable_sha256": str(review_record.get("playable_sha256") or ""),
+        "verdict": str(review_record.get("verdict") or "revise"),
+        "q_scores": q_summary,
+        "defect_count": len(review_record.get("defects") or ()),
+        "reference_citations": list(review_record.get("reference_citations") or ()),
+        "failed_attempts": redacted_attempts,
+        "capability_gaps_hit": [str(g) for g in capability_gaps_hit],
+        "peak_resources": dict(peak_resources or {"rss_mb": 0, "vram_mb": 0, "wall_sec": 0.0, "disk_mb": 0.0}),
+        "generated_utc": _utc_now(),
+    }
+    write_json_atomic(out, payload, sort_keys=True)
+    return out
+

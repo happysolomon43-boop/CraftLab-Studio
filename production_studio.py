@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified 12-verb production controller CLI for Roblox Reference Studio."""
+"""Unified 12-verb production controller CLI for CraftLab Studio."""
 from __future__ import annotations
 
 import argparse
@@ -261,8 +261,9 @@ def _build_parser() -> argparse.ArgumentParser:
     ps = vp.add_subparsers(dest="action", required=True)
     p = ps.add_parser("new", help="Create a new project workspace.")
     p.add_argument("name")
-    p.add_argument("--mode", choices=("reference", "script", "hybrid"), default="script")
-    p.add_argument("--source", required=True)
+    p.add_argument("--mode", choices=("reference", "script", "hybrid", "series"), default="script")
+    p.add_argument("--source", default=None)
+    p.add_argument("--handoff", default=None, help="Vendor-agnostic studio-handoff/v1 bundle directory (stops at G1 Scope Lock).")
     p.add_argument("--reference")
     p.add_argument("--full", action="store_true")
     p.add_argument("--vlm", action="store_true")
@@ -497,15 +498,15 @@ def _build_parser() -> argparse.ArgumentParser:
     p = relsub.add_parser("approve", help="Evaluate workflow.gate_release for a project.")
     p.add_argument("project")
     p = relsub.add_parser("package", help="Package edition archive and SHA-256 manifest after leak scan.")
-    p.add_argument("--bucket", choices=("latest", "rrs"), required=True)
+    p.add_argument("--bucket", choices=("latest", "rrs", "public"), required=True)
     p.add_argument("--output-dir", required=True)
     p.add_argument("--archive", action="store_true")
     p.add_argument("--materialize", action="store_true")
     p = relsub.add_parser("scan-leaks", help="Scan edition bucket or path for private leaks (exit 3 on hit).")
-    p.add_argument("--bucket", choices=("latest", "rrs"), default="rrs")
+    p.add_argument("--bucket", choices=("latest", "rrs", "public"), default="rrs")
     p.add_argument("--path", action="append", default=[])
     p = relsub.add_parser("edition", help="Emit edition manifest and run private-leak scan.")
-    p.add_argument("--bucket", choices=("latest", "rrs"), required=True)
+    p.add_argument("--bucket", choices=("latest", "rrs", "public"), required=True)
     p.add_argument("--output-dir")
     p.add_argument("--archive", action="store_true")
     p.add_argument("--materialize", action="store_true")
@@ -552,7 +553,20 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
         from production_engine import project_state, workflow
 
         if act == "new":
-            res = str(workflow.initialize(args.name, args.mode, args.source, args.reference, args.full, args.vlm, args.cuts))
+            if not args.handoff and not args.source:
+                raise SchemaError("project new requires --source (or --handoff <bundle_dir>)")
+            res = str(
+                workflow.initialize(
+                    args.name,
+                    args.mode,
+                    args.source,
+                    args.reference,
+                    args.full,
+                    args.vlm,
+                    args.cuts,
+                    handoff_dir=args.handoff,
+                )
+            )
             return True, {"project": res}, warnings
         if act == "resume":
             d = _resolve_project(args.project)

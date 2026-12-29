@@ -1,4 +1,4 @@
-# Roblox Reference Studio — Motion and Performance
+# CraftLab Studio — Motion and Performance
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 

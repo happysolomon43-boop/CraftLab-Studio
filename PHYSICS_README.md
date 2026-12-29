@@ -1,4 +1,4 @@
-# Roblox Reference Studio — Environmental Effects, Secondary Motion and Premium Assets
+# CraftLab Studio — Environmental Effects, Secondary Motion and Premium Assets
 
 Production authority: [Production Workflow](STUDIO_PROGRESSIVE_WORKFLOW.md). Apply these specialist methods within the registered production design. Candidate preparation and diagnostic evidence do not authorize film release.
 

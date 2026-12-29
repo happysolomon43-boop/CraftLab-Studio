@@ -245,7 +245,15 @@ def render_pre_master(
             if end_s > start_s:
                 vo_mm[start_s:end_s] += stereo[: end_s - start_s]
 
-        # 2. Metric contact foley
+        # Helper for off-screen spatial low-pass occlusion (2nd-order Butterworth LPF)
+        def _apply_lpf(stereo_arr: np.ndarray, cutoff_hz: float) -> np.ndarray:
+            from scipy.signal import butter, sosfilt
+
+            fc = max(80.0, min(float(cutoff_hz), 0.45 * SR))
+            sos = butter(2, fc / (0.5 * SR), btype="low", output="sos")
+            return sosfilt(sos, stereo_arr, axis=0).astype(np.float32)
+
+        # 2. Metric contact foley (+ optional off-screen low-pass occlusion)
         for item in cues.get("foley", []):
             src_ref = item.get("file") or item["sound"]
             p = _resolve_sfx_file(src_ref, base)
@@ -253,8 +261,51 @@ def render_pre_master(
                 continue
             mono = _read_audio_stereo(p, to_mono=True).reshape(-1) * float(item["gain"])
             stereo = _equal_power_stereo(mono, float(item.get("pan", 0.0)))
+            if item.get("offscreen") and item.get("occlusion_lpf_hz"):
+                stereo = _apply_lpf(stereo, float(item["occlusion_lpf_hz"]))
             a = int(item["start_sample"])
             z = min(total_samples, a + len(stereo))
+            if z > a:
+                vo_mm[a:z] += stereo[: z - a]
+
+        # 2b. Expressive 6-category sfx_cues[] (file or deterministic procedural sting fallback)
+        for item in cues.get("sfx_cues", []):
+            src_ref = item.get("file")
+            p = _resolve_sfx_file(str(src_ref), base) if src_ref else None
+            if p is not None:
+                mono = _read_audio_stereo(p, to_mono=True).reshape(-1) * float(item.get("gain", 0.7))
+                stereo = _equal_power_stereo(mono, float(item.get("pan", 0.0)))
+            else:
+                snd = str(item.get("sound") or item.get("category") or "")
+                kind = snd if snd in cues_mod.PROCEDURAL_STING_KINDS else ("censor_bleep" if item.get("category") == "censor_bleep" else "room_tone" if item.get("category") == "ambient_room_tone" else None)
+                if kind is None:
+                    continue
+                dur_s = (float(item["duration_samples"]) / SR) if item.get("duration_samples") else None
+                stereo = cues_mod.synthesize_procedural_sting(
+                    kind,
+                    duration_s=dur_s,
+                    sample_rate=SR,
+                    seed=int(item.get("seed", 0)),
+                    gain=min(1.0, max(0.0, float(item.get("gain", 0.65)))),
+                )
+            if item.get("offscreen") and item.get("occlusion_lpf_hz"):
+                stereo = _apply_lpf(stereo, float(item["occlusion_lpf_hz"]))
+            a = int(item["start_sample"])
+            z = min(total_samples, a + len(stereo))
+            if z > a:
+                target_mm = bed_mm if item.get("category") == "ambient_room_tone" else vo_mm
+                target_mm[a:z] += stereo[: z - a]
+
+        # 2c. Vocal FX cues (frame-locked to rigging_engine.facial.VOCAL_CHANNELS)
+        for item in cues.get("vocal_fx", []):
+            src_ref = item.get("file") or item.get("sound")
+            p = _resolve_sfx_file(str(src_ref), base) if src_ref else None
+            if p is None:
+                continue
+            mono = _read_audio_stereo(p, to_mono=True).reshape(-1) * float(item.get("gain", 0.85))
+            stereo = _equal_power_stereo(mono, float(item.get("pan", 0.0)))
+            a = int(item["start_sample"])
+            z = min(total_samples, min(int(item["end_sample"]), a + len(stereo)))
             if z > a:
                 vo_mm[a:z] += stereo[: z - a]
 
@@ -327,6 +378,32 @@ def render_pre_master(
                 take = min(len(m_arr), total_samples)
                 bed_mm[:take] += m_arr[:take] * gain
 
+        # 5b. Multi-cue music_cues[] (preserves contrast_mode metadata; fades cleanly)
+        for mc in cues.get("music_cues", []):
+            mp = Path(mc["file"]) if Path(mc["file"]).is_absolute() else (base / mc["file"])
+            need(mp.is_file(), f"Authorized music cue file missing: {mp}")
+            a = int(mc["start_sample"])
+            z = min(total_samples, int(mc["end_sample"]))
+            span = z - a
+            if span <= 0:
+                continue
+            m_arr = _read_audio_stereo(mp)
+            need(len(m_arr) > 0, "Music cue file contains zero samples")
+            gain = 10.0 ** (float(mc.get("gain_db", -18.0)) / 20.0)
+            if mc.get("loop", False):
+                seg = np.tile(m_arr, (1 + span // len(m_arr), 1))[:span].copy() * gain
+            else:
+                seg = np.zeros((span, 2), dtype=np.float32)
+                take = min(span, len(m_arr))
+                seg[:take] = m_arr[:take] * gain
+            fi = min(span // 2, int(round(float(mc.get("fade_in_ms", 120.0)) * 1e-3 * SR)))
+            fo = min(span // 2, int(round(float(mc.get("fade_out_ms", 180.0)) * 1e-3 * SR)))
+            if fi > 0:
+                seg[:fi] *= np.linspace(0.0, 1.0, fi, dtype=np.float32)[:, None]
+            if fo > 0:
+                seg[-fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)[:, None]
+            bed_mm[a:z] += seg
+
         # 6. Optional ambience beds
         for item in cues.get("ambience", []):
             ap = _resolve_sfx_file(item["file"], base)
@@ -347,6 +424,27 @@ def render_pre_master(
                 seg[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)[:, None]
                 seg[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)[:, None]
             bed_mm[a:z] += seg
+
+        # 6b. Hard music/bed dropout_events[] (0-15 ms cut overriding smooth ducking + optional exit sting)
+        dropout_events = list(cues.get("dropout_events", []))
+        for idx, de in enumerate(dropout_events):
+            at_s = int(de["at_sample"])
+            cut_n = max(0, min(int(round(0.015 * SR)), int(round(float(de.get("cut_ms", 0.0)) * 1e-3 * SR))))
+            res_s = min(total_samples, int(de.get("resume_sample", total_samples)))
+            if cut_n > 0 and at_s < total_samples:
+                ramp_end = min(total_samples, at_s + cut_n)
+                rlen = ramp_end - at_s
+                if rlen > 0:
+                    bed_mm[at_s:ramp_end] *= np.linspace(1.0, 0.0, rlen, dtype=np.float32)[:, None]
+            mute_start = min(total_samples, at_s + cut_n)
+            if res_s > mute_start:
+                bed_mm[mute_start:res_s] = 0.0
+            exit_sting = de.get("exit_sting")
+            if exit_sting and exit_sting in cues_mod.PROCEDURAL_STING_KINDS:
+                st = cues_mod.synthesize_procedural_sting(exit_sting, sample_rate=SR, seed=idx, gain=0.65)
+                sz = min(total_samples, at_s + len(st))
+                if sz > at_s:
+                    vo_mm[at_s:sz] += st[: sz - at_s]
 
         vo_mm.flush()
         bed_mm.flush()
