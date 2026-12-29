@@ -1,0 +1,81 @@
+{
+  "schema": "vfx-cache/v1",
+  "graph_sha256": "054c6b755455933d6745f1bebad93b31db6c8a5b9ed0affb6babbd469c9853bb",
+  "node_id": "layer_1_volumetric",
+  "blender_version": "5.3.1",
+  "solver_kind": "mantaflow",
+  "resolution": [
+    8,
+    8,
+    8
+  ],
+  "substeps": 2,
+  "seed": 3865015697,
+  "collider_hashes": {
+    "wall_a": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "frame_range": [
+    10,
+    16
+  ],
+  "fps_rational": [
+    24,
+    1
+  ],
+  "frames": {
+    "10": {
+      "rel_path": "caches/layer_1_volumetric/f_0010.vdb",
+      "sha256": "d3ea07935bbb751f62eddbc02035db1ab4136e8e6e6e24c142c8c52f508325e3",
+      "data_sha256": "000000000000000000000000000000000000000000000000000000000000000a",
+      "bytes": 91,
+      "format": "vdb"
+    },
+    "11": {
+      "rel_path": "caches/layer_1_volumetric/f_0011.vdb",
+      "sha256": "4ee1417526934c06071bd34843744dead47741c696de3dc9df07164f9be8a9fa",
+      "data_sha256": "000000000000000000000000000000000000000000000000000000000000000b",
+      "bytes": 91,
+      "format": "vdb"
+    },
+    "12": {
+      "rel_path": "caches/layer_1_volumetric/f_0012.vdb",
+      "sha256": "0ae472df8ca15a0c5293b684ac9e8afaed27282accbfc1551707542f030cf56a",
+      "data_sha256": "000000000000000000000000000000000000000000000000000000000000000c",
+      "bytes": 91,
+      "format": "vdb"
+    },
+    "13": {
+      "rel_path": "caches/layer_1_volumetric/f_0013.vdb",
+      "sha256": "cfe7362b4f8b53bada7049e5b38606c40038479974f8124e61fd43bad14e4c7e",
+      "data_sha256": "000000000000000000000000000000000000000000000000000000000000000d",
+      "bytes": 91,
+      "format": "vdb"
+    },
+    "14": {
+      "rel_path": "caches/layer_1_volumetric/f_0014.vdb",
+      "sha256": "d113d0c5b2bf6af0c55e83275a80bc01d18799bf6dba9baa2adcd07c15ada163",
+      "data_sha256": "000000000000000000000000000000000000000000000000000000000000000e",
+      "bytes": 91,
+      "format": "vdb"
+    },
+    "15": {
+      "rel_path": "caches/layer_1_volumetric/f_0015.vdb",
+      "sha256": "a612ff44f8ee2abd70c4b2a05ff2091984496b63e2d7d8e4b69225ff8198624a",
+      "data_sha256": "000000000000000000000000000000000000000000000000000000000000000f",
+      "bytes": 91,
+      "format": "vdb"
+    }
+  },
+  "domain_bounds_m": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      2.0,
+      2.0,
+      2.0
+    ]
+  ]
+}

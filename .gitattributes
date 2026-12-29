@@ -9,3 +9,5 @@
 *.mp4 binary
 *.ttf binary
 *.onnx binary
+*.vdb binary
+*.abc binary
