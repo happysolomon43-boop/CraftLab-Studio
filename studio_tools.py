@@ -226,7 +226,6 @@ def main(argv=None):
     p=s.add_parser('convex-bodies',help='Simulate convex mesh contact and publish native mesh sequence');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('break-block',help='Construct and simulate prepartitioned block breakup');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('liquid',help='Simulate particle liquid and publish changing-topology mesh sequence');p.add_argument('recipe');p.add_argument('output')
-    p=s.add_parser('impact-break',help='Trigger prepartitioned block breakup at a qualifying floor impact');p.add_argument('recipe');p.add_argument('output')
     p=s.add_parser('apply-simulation',help='Attach registered simulation cache range to a native beat');p.add_argument('name');p.add_argument('beat',type=int);p.add_argument('spec',help='JSON cache placement including optional source start_frame and material')
     p=s.add_parser('measure-rig',help='Measure registered articulated mesh bounds with Blender');p.add_argument('asset');p.add_argument('output');p.add_argument('--head-bone');p.add_argument('--primary-root',help='Framing bone for headless rigs');p.add_argument('--extremity',action='append',default=[],help='Extremity bone to sample');p.add_argument('--fps',type=str,default=None,help='Rational FPS (e.g. 24, 24000/1001) or project_snapshot active_fps');p.add_argument('--anchor',action='append',default=[],help='NAME:BONE:head|tail or NAME:BONE:socket[:16 numbers]')
     p=s.add_parser('fit-garment-sequence',help='Fit sampled garment poses against closed animated body meshes and publish native cache');p.add_argument('recipe');p.add_argument('output')
@@ -604,9 +603,6 @@ def main(argv=None):
         result=apply_simulation(project(x.name),x.beat,read(x.spec))
     elif c=='liquid':
         from physics_engine.liquid import publish
-        result=publish(read(x.recipe),x.output)
-    elif c=='impact-break':
-        from physics_engine.fracture import publish
         result=publish(read(x.recipe),x.output)
     elif c=='soft-body':
         from physics_engine.softbody import publish

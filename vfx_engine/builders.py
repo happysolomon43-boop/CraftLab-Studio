@@ -2083,6 +2083,7 @@ NPR_PARAMS = {
     'streaks': (0.35, num(0, 1)),
     'origin_m': ((0.0, 0.0, 0.0), triple), 'radius_m': (1.0, num(0.001, 1e4)), 'normal': ((0.0, -1.0, 0.0), triple),
     'strokes': (14, whole(3, 200)), 'width_m': (0.02, num(0.0001, 10)), 'boil': (True, boolean),
+    'profile': ('streaks', choice('streaks', 'star')),
 }
 DEFAULT_TONES, DEFAULT_THRESHOLDS = (0.22, 0.55, 1.0), (0.12, 0.45)
 
@@ -2255,15 +2256,20 @@ def _build_burst(bpy, node, p, name, envelope, frame_offset, fps):
         progress = (start - first + p['hold_frames']) / (stop - first + p['hold_frames'])
         reach = p['radius_m'] * (1 - (1 - progress) ** 3) + speed * (start - first) / fps
         rng = np.random.default_rng([node['seed_derived'], index if p['boil'] else 0])
-        angles = math.tau * (np.arange(count) + rng.uniform(-0.3, 0.3, count)) / count
-        lengths = rng.uniform(0.6, 1.0, count)
+        star = p['profile'] == 'star'
+        jitter = 0.0 if star else rng.uniform(-0.3, 0.3, count)
+        angles = math.tau * (np.arange(count) + jitter) / count
+        lengths = np.ones(count) if star else rng.uniform(0.6, 1.0, count)
         drawing.add_strokes([3] * count)
         drawing.strokes                                       # refresh the slice after resizing
         for stroke, angle, length in zip(drawing.strokes, angles, lengths):
             direction = across * math.cos(angle) + up * math.sin(angle)
             outer = reach * (0.75 + 0.25 * length)
             inner = outer * min(0.92, 0.2 + 0.75 * progress)
-            for point, distance, width in zip(stroke.points, (inner, (inner + outer) / 2, outer), (0.0, 1.0, 0.15)):
+            widths = (0.0, 1.0, 0.15)
+            if star:                              # solid rays from the centre, sharp at the tips
+                inner, outer, widths = 0.0, p['radius_m'] * min(1.0, level), (1.0, 0.3, 0.0)
+            for point, distance, width in zip(stroke.points, (inner, inner + (outer - inner) * (0.3 if star else 0.5), outer), widths):
                 point.position = tuple(float(v) for v in np.array(p['origin_m']) + direction * distance)
                 point.radius = p['width_m'] * width * level
                 point.opacity = min(1.0, level * 1.5)
@@ -2279,7 +2285,8 @@ def build_npr_fx(bpy, node, targets=None, *, style_profile=None, envelope=None, 
 
     ``bands`` restyles copies of the targets' materials (EEVEE only: Cycles has no
     Shader to RGB). ``smear`` draws a stretched trail behind moving targets.
-    ``burst`` draws Grease Pencil strokes around ``origin_m``.
+    ``burst`` draws Grease Pencil strokes around ``origin_m``:
+    expanding ``streaks``, or a held ``star`` of rays from the centre.
     """
     claim(bpy, node)
     p = read_params(node, NPR_PARAMS)

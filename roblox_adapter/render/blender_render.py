@@ -34,6 +34,7 @@ from blender_runtime import require_version
 require_version(bpy.app.version)
 import rbx_import  # noqa: E402
 import sets as bsets  # noqa: E402  (roblox_adapter/stages/sets.py)
+import event_fx  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 bake_path, outdir = os.path.abspath(argv[0]), os.path.abspath(argv[1])
@@ -711,7 +712,6 @@ def _apply_frame(scn, *_):
         for o in rigs[role]['collection'].objects:
             o.hide_render = True
     update_physics(scn.frame_current)
-    bsets.update_effects(scn.frame_current, data, fr)
     bsets.update_cutaways(fr["cam"]["pos"], fr["cam"].get("target"))
     bsets.apply_shot_hides(fr.get("cut", 0), (scn.frame_current - 1) / data["fps"])   # per shot, never mid-shot
 
@@ -753,7 +753,7 @@ if data.get('requirement_bindings'):
         loaded.append({'id':row['id'],'kind':kind,'instance':instance,'asset_id':asset,'revision':actual})
     CINE_REPORT['required_features_loaded']=loaded
 
-bsets.build_effects(data)
+event_fx.build_event_fx(bpy, data, bsets.billboard)
 bsets.precompute_shot_hides(frames, data["fps"])
 HOLE_Z = {}                         # (actor, frame) -> floor height under that actor's hole
 for _fi, _fr in enumerate(frames):

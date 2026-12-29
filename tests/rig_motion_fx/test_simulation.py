@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import numpy as np
-from physics_engine import liquid, fracture, mesh_cache, runtime
+from physics_engine import liquid, mesh_cache, runtime
 from rigging_engine import bounds, native_armature
 from reference_engine.common import read, write, digest
 from roblox_adapter.adapter import story_module as town
@@ -14,10 +14,6 @@ from studio_tools import apply_simulation
 
 def liquid_recipe():
     return {'frames':10,'fps':30,'spacing':.25,'domain':[[-1,-1,0],[1,1,2]],'fill':[[-.5,-.5,.75],[.5,.5,1.5]],'surface_resolution':24,'substeps':6}
-
-
-def fracture_recipe():
-    return {'size':[1,1,1],'center':[0,0,1.1],'mass':2,'frames':16,'fps':30,'break_energy':3,'fragment_energy_fraction':.08,'substeps':16}
 
 
 class Liquid(unittest.TestCase):
@@ -52,21 +48,6 @@ class Liquid(unittest.TestCase):
             self.assertFalse((p/'bad').exists());self.assertFalse(any(x.name.startswith('.simulation-') for x in p.iterdir()))
 
 
-class Breakup(unittest.TestCase):
-    def test_impact_threshold_and_mass_energy(self):
-        d=fracture_recipe();r=list(fracture.simulate(d));s=r[-1][1];self.assertEqual(len(r),d['frames']);self.assertEqual(s['break_frame'],11);self.assertAlmostEqual(s['impact_normal_energy'],11.772);self.assertEqual(s['fragment_mass_total'],2);self.assertLessEqual(s['fragment_launch_energy'],s['impact_normal_energy']);self.assertFalse(r[10][1]['broken']);self.assertTrue(r[11][1]['broken']);self.assertEqual(s['body_count'],8)
-    def test_threshold_not_met_keeps_intact(self):
-        d={**fracture_recipe(),'break_energy':1000};r=list(fracture.simulate(d));self.assertTrue(all(not s['broken'] and s['body_count']==1 for _,s in r));self.assertIsNone(r[-1][1]['break_frame'])
-    def test_impact_outside_clock(self):
-        d={**fracture_recipe(),'frames':3};r=list(fracture.simulate(d));self.assertTrue(all(not s['broken'] for _,s in r))
-    def test_no_impact_zero_gravity(self):
-        r=list(fracture.simulate({**fracture_recipe(),'gravity':0}));self.assertIsNone(r[-1][1]['impact_time_seconds']);self.assertFalse(r[-1][1]['broken'])
-    def test_invalid_energy_allocation(self):
-        with self.assertRaises(ValueError):fracture.prepare({**fracture_recipe(),'restitution':.9,'fragment_energy_fraction':.8})
-    def test_break_on_final_frame(self):
-        r=list(fracture.simulate({**fracture_recipe(),'frames':12}));self.assertEqual(len(r),12);self.assertTrue(r[-1][1]['broken']);self.assertEqual(r[-1][1]['break_frame'],11)
-
-
 class IntegratedCache(unittest.TestCase):
     def test_native_liquid_material_and_subrange(self):
         with tempfile.TemporaryDirectory() as td:
@@ -94,10 +75,10 @@ class IntegratedCache(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'name collides'):s.bake(30)
     def test_hash_tampering_blocks_bake(self):
         with tempfile.TemporaryDirectory() as td:
-            p=Path(td);fracture.publish({**fracture_recipe(),'frames':3},p/'sequence')
+            p=Path(td);liquid.publish({**liquid_recipe(),'frames':3},p/'sequence')
             with patch.object(mesh_cache,'LIB',p/'library'):
-                mesh_cache.register('block',p/'sequence','CC0-1.0','Test','Generated test recipe');(p/'library/block/000002.json').write_text('{}')
-                with self.assertRaises(ValueError):mesh_cache.compile_entry({'asset':'block'},3,30)
+                mesh_cache.register('water',p/'sequence','CC0-1.0','Test','Generated test recipe');(p/'library/water/000002.json').write_text('{}')
+                with self.assertRaises(ValueError):mesh_cache.compile_entry({'asset':'water'},3,30)
 
 
 class Grounding(unittest.TestCase):
