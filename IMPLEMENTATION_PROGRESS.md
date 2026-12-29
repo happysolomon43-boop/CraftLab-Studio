@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.4` part 2d-2 — debris `state-delta/v1` emission, v1 migration timing fix, §5 assertion tests
-- **Next Active:** `P10` disposition-table remainders (prop loader, binary mesh-cache playback), exit record
-- **Active Sub-Step:** managed prop loader move
+- **Last Completed:** `P10.4` part 2e — prop loader moved to `production_engine/`, pinned binary mesh-sequence playback
+- **Next Active:** Mantaflow gas/liquid bake on the Blender application, then `P10` exit
+- **Active Sub-Step:** Mantaflow verification script and exit record
 - **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
 - **Last Updated (UTC):** 2026-12-29
 
@@ -63,6 +63,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.4` part 2c-1: a `vfx_briefs` intent with a `recipe` compiles to one `vfx-brief/v1` placed on every beat it covers (shot style sets cadence and profile); status is derived (`awaiting_recipe`/`compiled`); uncached simulated layers fail closed with the bake command | `vfx_engine/recipe.py`, `director_engine/creative/atelier.py`, `docs/directing_contract.md`, `tests/rig_motion_fx/test_vfx_atelier.py` | `bpy` `5.3.1`: `test_vfx_atelier` + P04/atelier/editorial/feature-binding/layer-DAG modules `113/113` | The bake command named in the error message lands in the next commit |
 | 2026-12-29 | `P10` | `P10.4` part 2d-1: `physics bake` (score+context or placed entry; managed Blender; per-layer reuse, fail-closed on damage or input drift, `--rebake`, `--write`, collider hashing) and `physics verify`; fixed the `physics` verb dropping its action | `physics_engine/vfx_bake.py`, `production_studio.py`, `director_engine/creative/atelier.py`, `vfx_engine/builders.py`, `tests/rig_motion_fx/test_vfx_bake.py` | `bpy` `5.3.1`: `test_vfx_{bake,atelier,graph_build}` + `test_layer_dag` `39/39`; `run_managed` path run with a `bpy`-backed Blender shim | Mantaflow bake still unrun (no Blender application) |
 | 2026-12-29 | `P10` | `P10.4` part 2d-2: `state_delta_out` now written (resting debris + tracked removals) and proven on a next-shot scene; v1→v2 migration keeps legacy frame windows instead of `[0, 1]`; tests for repeated-bake determinism, legacy refusal, 1,200-particle cap. `Beta-Blox` notice KEPT: `beta_street` in `roblox_adapter/worlds/recipes.py` still derives from it | `physics_engine/vfx_bake.py`, `director_engine/creative/atelier.py`, `production_studio.py`, `tests/rig_motion_fx/*` | `bpy` `5.3.1`: `test_vfx_{recipe,caches,placement,atelier,graph_build,bake,compositor}`, `test_{simulation,physics,layer_dag,p04_creative_and_registry,cli_and_editions,documentation}` all OK | — |
+| 2026-12-29 | `P10` | `P10.4` part 2e: `premium_prop`/`modeled_prop` moved out of `physics_engine/`; `physics pin-sequence` and Alembic streaming for `mesh_caches` (legacy JSON read-only fallback). Loader sits in its own module because `asset_registry.py`/`native_scene_blender.py` may not import upward (layer DAG) | `production_engine/runtime/prop_loader_blender.py`, `physics_engine/{mesh_cache,blender_backend,vfx_bake}.py`, `reference_engine/render.py`, `production_studio.py` | `bpy` `5.3.1`: `test_{binary_sequence,prop_loader,simulation,metric_caches,physics,vfx_bake,vfx_placement,vfx_graph_build,layer_dag,cli_and_editions,documentation}` OK | `test_native_publication` not run (fixture renders exceed this CPU) |
 
 ---
 

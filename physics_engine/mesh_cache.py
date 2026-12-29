@@ -1,5 +1,9 @@
 """Integrity-bound evaluated mesh sequences from Blender or authored simulation.
 Each frame may have different topology. Publication is independent of live simulation.
+
+Playback streams a hash-pinned Alembic copy made by :func:`pin_binary`. A sequence
+that was never pinned still plays through the legacy per-frame JSON swap, which is
+kept read-only for older projects.
 """
 import math, os, shutil, tempfile
 from pathlib import Path
@@ -70,12 +74,75 @@ def frame_at(directory,manifest,index):
     return validate_frame(read(p))
 
 
+def binary_dir(name):
+    """Beside the library, never inside a sequence: its file inventory is closed."""
+    identifier(name)
+    return LIB/'.binary'/name
+
+
+def binary(name):
+    """``(abc path, sha256)`` of the pinned binary copy, ``None`` if never pinned; stale or damaged raises."""
+    from .alembic_cache import verify_receipt
+    folder=binary_dir(name)
+    if not folder.exists():return None
+    record=read(folder/'receipt.json')
+    if record.get('source_manifest_sha256')!=digest(LIB/name/'manifest.json'):raise ValueError('Binary simulation cache was made from a different sequence')
+    return verify_receipt(folder,record),record['sha256']
+
+
+def pin_binary(bpy,name):
+    """Write sequence ``name`` as one proven Alembic file plus its receipt (inside Blender)."""
+    from production_engine.workspace import reservation
+    from studio_core.io import write_json_atomic
+    from .alembic_cache import export_alembic
+    get(name)
+    folder=binary_dir(name);folder.parent.mkdir(parents=True,exist_ok=True)
+    with reservation(folder.parent/('.'+name+'.lock')):
+        found=binary(name)
+        if found is None:
+            stage=Path(tempfile.mkdtemp(dir=folder.parent,prefix='.pin-'))
+            try:
+                record=export_alembic(bpy,name,stage/(name+'.abc'));write_json_atomic(stage/'receipt.json',record);os.rename(stage,folder)
+            finally:
+                if stage.exists():shutil.rmtree(stage)
+            found=binary(name)
+    path,sha=found
+    return {'asset':name,'file':str(path),'sha256':sha}
+
+
 def compile_entry(spec,frames,fps):
     d,m=get(spec['asset'])
     # Exact clock: do not silently interpolate changing topology or loop a short simulation.
     start=spec.get('start_frame',0)
     if type(start) is not int or start<0 or type(frames) is not int or frames<1 or clock(m['fps']).rate!=clock(fps).rate or m['frame_count']<start+frames:raise ValueError('Simulation cache must cover the requested source range at the exact beat frame rate')
-    return {**spec,'manifest_sha256':digest(d/'manifest.json'),'frame_count':frames}
+    entry={**spec,'manifest_sha256':digest(d/'manifest.json'),'frame_count':frames}
+    pinned=binary(spec['asset'])
+    if pinned:entry['binary_sha256']=pinned[1]
+    return entry
+
+
+def _stream(bpy,scene,c,mat,path):
+    """One object whose geometry Blender reads from the Alembic file as frames change."""
+    before=set(bpy.data.objects);files=set(bpy.data.cache_files)
+    if 'FINISHED' not in bpy.ops.wm.alembic_import(filepath=str(path),as_background_job=False,set_frame_range=False,scale=1.0):raise ValueError('Alembic import failed')
+    made=set(bpy.data.objects)-before;meshes=[o for o in made if o.type=='MESH']
+    if len(meshes)!=1:raise ValueError('Binary simulation cache must hold exactly one mesh')
+    obj=meshes[0];world=obj.matrix_world.copy();obj.parent=None;obj.matrix_world=world
+    for other in made-{obj}:bpy.data.objects.remove(other,do_unlink=True)
+    for collection in list(obj.users_collection):collection.objects.unlink(obj)
+    scene.collection.objects.link(obj)
+    obj.name=c['name'];obj.location=c['pos'];obj.scale=(c['scale'],)*3;obj.rotation_mode='XYZ';obj.rotation_euler=(0,0,math.radians(c['yaw']))
+    # Scene frame 1 shows the first requested source frame.
+    for cache_file in set(bpy.data.cache_files)-files:cache_file.frame_offset=-c.get('start_frame',0)
+    obj.data.materials.clear();obj.data.materials.append(mat)
+    # The importer infers shading from normals; the authored flag decides instead.
+    tree=bpy.data.node_groups.new(c['name']+'_shading','GeometryNodeTree')
+    for side in ('INPUT','OUTPUT'):tree.interface.new_socket('Geometry',in_out=side,socket_type='NodeSocketGeometry')
+    source=tree.nodes.new('NodeGroupInput');shade=tree.nodes.new('GeometryNodeSetShadeSmooth');sink=tree.nodes.new('NodeGroupOutput')
+    shade.inputs['Shade Smooth'].default_value=bool(c.get('smooth',False))
+    tree.links.new(source.outputs[0],shade.inputs['Geometry']);tree.links.new(shade.outputs[0],sink.inputs[0])
+    obj.modifiers.new('studio_shading','NODES').node_group=tree
+    return obj
 
 
 def install(bpy,scene,caches):
@@ -84,6 +151,10 @@ def install(bpy,scene,caches):
         d,m=get(c['asset'],verify=False)
         if digest(d/'manifest.json')!=c['manifest_sha256']:raise ValueError('Simulation cache changed after native bake')
         mat=bpy.data.materials.new(c['name']+'_surface');mat.diffuse_color=(*c['color'],1);mat.use_nodes=True;bs=mat.node_tree.nodes.get('Principled BSDF');bs.inputs['Base Color'].default_value=(*c['color'],1);bs.inputs['Roughness'].default_value=c['roughness'];bs.inputs['Transmission Weight'].default_value=c.get('transmission',0);bs.inputs['IOR'].default_value=c.get('ior',1.45)
+        if c.get('binary_sha256'):
+            pinned=binary(c['asset'])
+            if not pinned or pinned[1]!=c['binary_sha256']:raise ValueError('Binary simulation cache changed after native bake')
+            _stream(bpy,scene,c,mat,pinned[0]);continue
         mesh=bpy.data.meshes.new(c['name']+'_mesh');obj=bpy.data.objects.new(c['name'],mesh);scene.collection.objects.link(obj);obj.location=c['pos'];obj.scale=(c['scale'],)*3;obj.rotation_euler=(0,0,math.radians(c['yaw']));records.append((obj,mat,d,m,c))
     def update(frame):
         for obj,mat,d,m,c in records:

@@ -34,6 +34,7 @@ python3 production_studio.py physics verify vfx_caches/<brief_id>-<graph>/<layer
 - A destruction brief with `state_delta_out` also writes the resting debris as `state-delta/v1` into `--delta-root <project folder>`. A broken object tagged `studio_entity_id` is listed as removed for the next shot.
 - `--entry entry.json --fps 24` bakes a placed effect taken from a plan beat.
 - Caches live under `vfx_caches/` (untracked) and must stay inside the studio.
+- Registered mesh sequences (`mesh_caches`): run `python3 production_studio.py physics pin-sequence <asset>` once. Playback then streams a hash-pinned `.abc`; unpinned sequences still play from their legacy JSON frames.
 
 ## Authoring
 

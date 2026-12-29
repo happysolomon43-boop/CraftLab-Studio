@@ -236,6 +236,10 @@ def _worker(job_path, result_path):
             raise SchemaError(f'Expected {JOB_SCHEMA}')
         if job['mode'] == 'colliders':
             data = {'colliders': K.hash_colliders(bpy, job['names'])}
+        elif job['mode'] == 'sequence':
+            from physics_engine import mesh_cache
+
+            data = mesh_cache.pin_binary(bpy, job['name'])
         else:
             data = bake_entry(bpy, job['entry'], job['fps'], root=job['root'], out=job['out'],
                               domains=job['domains'], rebake=job['rebake'], delta_root=job['delta_root'],
@@ -303,6 +307,17 @@ def collider_hashes(names, *, blend, root=None, executable=None, runner=None) ->
     log.parent.mkdir(parents=True, exist_ok=True)
     job = {'schema': JOB_SCHEMA, 'mode': 'colliders', 'names': names}
     return _run_job(job, blend=blend, log_path=log, executable=executable, timeout_s=1800.0, runner=runner)
+
+
+def pin_sequence(name, *, root=None, executable=None, runner=None) -> dict:
+    """Give a registered mesh sequence its binary, hash-pinned playback copy in managed Blender."""
+    from physics_engine import mesh_cache
+
+    mesh_cache.get(name)                                   # refuse an unknown sequence before starting Blender
+    log = Path(root or studio_root()).resolve() / 'vfx_caches' / 'sequence.log'
+    log.parent.mkdir(parents=True, exist_ok=True)
+    return _run_job({'schema': JOB_SCHEMA, 'mode': 'sequence', 'name': name}, blend=None, log_path=log,
+                    executable=executable, timeout_s=1800.0, runner=runner)
 
 
 def parse_domains(values) -> dict:

@@ -386,6 +386,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--write", action="store_true", help="Record the cache paths on the brief in --score/--entry.")
     p = phsub.add_parser("verify", help="Fail closed unless pinned caches are present and unchanged.")
     p.add_argument("manifests", nargs="+", help="vfx-cache/v1 manifest.json files.")
+    p = phsub.add_parser("pin-sequence", help="Binary playback copy of a registered mesh sequence (requires Blender).")
+    p.add_argument("asset", help="Simulation library ID.")
     p = phsub.add_parser("smoke", help="Physics smoke operation.")
     p.add_argument("args", nargs=argparse.REMAINDER)
 
@@ -744,6 +746,10 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             from vfx_engine.caches import verify_cache
 
             return True, {"caches": [{"manifest": m, **verify_cache(m)} for m in args.manifests]}, warnings
+        if act == "pin-sequence":
+            from physics_engine import vfx_bake
+
+            return True, vfx_bake.pin_sequence(args.asset, root=ROOT), warnings
         rest = args.args[1:] if args.args[:1] == ["--"] else args.args
         return True, _delegate_py("physics_studio.py", ["smoke", *rest]), warnings
 
