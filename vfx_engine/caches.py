@@ -480,11 +480,21 @@ def extract_energy_curve(cache_path, manifest: CacheManifest, *, decoder=None, b
 
 # ---- decoding (Blender's bundled libraries) --------------------------------------
 def _openvdb():
-    for name in ('openvdb', 'pyopenvdb'):
-        try:
-            return __import__(name)
-        except ImportError:
-            continue
+    for attempt in range(2):
+        for name in ('openvdb', 'pyopenvdb'):
+            try:
+                return __import__(name)
+            except ImportError:
+                continue
+        bpy = sys.modules.get('bpy')
+        if attempt or bpy is None:
+            break
+        # The ``bpy`` wheel ships the bindings but leaves their folder off the path.
+        bundled = (Path(bpy.utils.resource_path('LOCAL')) / 'python' / 'lib'
+                   / f'python{sys.version_info[0]}.{sys.version_info[1]}' / 'site-packages')
+        if not bundled.is_dir():
+            break
+        sys.path.append(str(bundled))
     raise RuntimeError('OpenVDB is not importable; run inside Blender, which bundles it')
 
 
@@ -666,13 +676,20 @@ def _export_frame(bpy, scene, objects, path):
     mesh.update()
     proxy = bpy.data.objects.new('vfx_export', mesh)
     scene.collection.objects.link(proxy)
+    # ``selected=True`` reads real selection state, not a context override.
+    layer = bpy.context.view_layer
+    selected = [o for o in layer.objects if o.select_get()]
     try:
-        with bpy.context.temp_override(scene=scene, active_object=proxy, object=proxy, selected_objects=[proxy]):
-            result = bpy.ops.wm.alembic_export(filepath=str(path), start=scene.frame_current,
-                                               end=scene.frame_current, selected=True, flatten=True,
-                                               as_background_job=False)
+        for other in selected:
+            other.select_set(False)
+        proxy.select_set(True)
+        need(proxy.select_get(), 'The export proxy could not be selected; export from the active view layer')
+        result = bpy.ops.wm.alembic_export(filepath=str(path), start=scene.frame_current, end=scene.frame_current,
+                                           selected=True, flatten=True, as_background_job=False)
         need('FINISHED' in result and path.is_file(), 'Blender did not finish the Alembic export')
     finally:
+        for other in selected:
+            other.select_set(True)
         bpy.data.objects.remove(proxy, do_unlink=True)
         bpy.data.meshes.remove(mesh)
     return vertices, triangles
@@ -689,6 +706,9 @@ def bake_and_pin(bpy, graph: VFXGraph, out_dir, *, collider_snapshot: dict, sour
     """
     node = _bake_node(graph, node_id)
     solver = SIMULATED[node['type']]
+    # Inside the ``bpy`` module Mantaflow aborts the whole process, so refuse before touching a domain.
+    need(solver != 'mantaflow' or bpy.app.binary_path != '',
+         'Mantaflow bakes need the Blender application; it cannot run inside the bpy Python module')
     check_collider_snapshot(graph, collider_snapshot)
     need(type(substeps) is int and 1 <= substeps <= 100, 'substeps is 1..100')
     objects = list(source) if isinstance(source, (list, tuple)) else [source]
