@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.3` part 4 — `build_destruction_fx` (live `bpy` `5.3.1`)
-- **Next Active:** `P10.3` — `build_npr_fx`, then `P10.4` compositor and `raincloud` retirement
-- **Active Sub-Step:** `P10` in progress
+- **Last Completed:** `P10.3` part 5 — `build_npr_fx`; all `P10.3` builders done (live `bpy` `5.3.1`)
+- **Next Active:** `P10.4` — `vfx_engine/compositor.py`, then `raincloud`/legacy effect retirement
+- **Active Sub-Step:** `P10.4`
 - **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
 - **Last Updated (UTC):** 2026-12-29
 
@@ -56,6 +56,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.3` part 2: shared force fields (`forces[]` in brief/graph; uniform, radial with moving front, vortex, divergence-free turbulence) evaluated identically in Python and geometry nodes, solver effectors, foliage/hair bend deformer; `build_geonodes_fx` simulation zone (particles or socket-history ribbon, swept collider deflection, pinned `.abc` playback) | `vfx_engine/{recipe,builders}.py`, `tests/rig_motion_fx/{test_vfx_recipe,test_vfx_builders,vfx_fixtures}.py` | live `bpy` `5.3.1`: `test_vfx_{recipe,builders,caches}` + `test_layer_dag` `53/53` | Solver effectors use Blender falloff: same direction/window/front, not numerically identical |
 | 2026-12-29 | `P10` | `P10.3` part 3: `build_optical_fx` (rim shell, refraction shimmer writing the `vfx_displace` AOV, spreading wet/scorch/wear and cellular dissolve on object-level material copies; masters never edited) | `vfx_engine/builders.py`, `look_engine/materials.py`, `tests/rig_motion_fx/test_vfx_builders.py` | live `bpy` `5.3.1`: `Optical` `5/5` rendered checks + `test_layer_dag` `8/8` | — |
 | 2026-12-29 | `P10` | `P10.3` part 4: `build_destruction_fx` (seeded Voronoi cells cut by the Exact solver, interior material, breakable Bullet bonds sized by shared area, emitter anchors, pinned `.abc` playback with face sets and UVs, `rest_anchors` for `state-delta/v1` debris and scuffs) | `vfx_engine/{builders,caches}.py`, `tests/rig_motion_fx/test_vfx_builders.py` | live `bpy` `5.3.1`: `Destruction` `5/5`; `test_vfx_{builders,caches,recipe}` + `test_layer_dag` `63/63` | Cells are convex-hull bodies; a destruction bake must keep the substep count its bonds were built for |
+| 2026-12-29 | `P10` | `P10.3` part 5: `build_npr_fx` (Shader-to-RGB cel bands on material copies, velocity-aligned smear shape keys, Grease Pencil v3 bursts, all held on the style cadence); `claim()` now also refuses to override the same slots twice | `vfx_engine/builders.py`, `tests/rig_motion_fx/test_vfx_builders.py` | live `bpy` `5.3.1`: `NonPhotoreal` `4/4` with EEVEE renders; `test_vfx_{builders,caches,recipe}` + `test_layer_dag` `67/67` | Cel bands need EEVEE (Cycles has no Shader to RGB) |
 
 ---
 

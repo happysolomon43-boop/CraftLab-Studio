@@ -13,6 +13,7 @@ except ImportError:
 from vfx_engine import builders as B
 from vfx_engine import caches as C
 from vfx_engine import recipe as R
+from look_engine import materials as M
 from tests.rig_motion_fx import vfx_fixtures as F
 
 BOUNDS = [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]]
@@ -602,3 +603,120 @@ class Destruction(unittest.TestCase):
             B.build_destruction_fx(bpy, node, [solid], graph['anchors'])
         with self.assertRaises(ValueError):
             B.build_destruction_fx(bpy, node, [], graph['anchors'])
+
+
+ON_TWOS = {'animation_rules': {'exposure_cadence': 'on-2s'}}
+
+
+@unittest.skipUnless(bpy, 'needs Blender')
+class NonPhotoreal(unittest.TestCase):
+    def made(self, params, *, end=13, speed=0.0, style=ON_TWOS):
+        F.empty_scene(bpy, end=end)
+        bpy.context.scene.render.engine = 'BLENDER_EEVEE'
+        graph = F.graph({'9': {'builder': 'npr', 'scale_m': 1.0, 'speed_mps': speed, 'params': params}}, end=end,
+                        style='stylized_npr', style_profile=style)
+        return graph, graph.nodes[0]
+
+    def shot(self, *, size=64):
+        """Render the current scene through EEVEE with a linear view."""
+        scene = bpy.context.scene
+        F.camera(bpy, ortho=2.4, size=size)
+        scene.render.engine = 'BLENDER_EEVEE'
+        scene.view_settings.view_transform = 'Standard'
+        return lambda frame: F.render(bpy, frame)
+
+    def test_bands_quantise_light_and_leave_the_master_alone(self):
+        import bmesh
+
+        _, node = self.made({'mode': 'bands', 'colors': ['#101010', '#606060', '#e0e0e0'],
+                             'thresholds': [0.2, 0.55]})
+        mesh = bpy.data.meshes.new('ball')
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1.0)
+        bm.to_mesh(mesh)
+        bm.free()
+        for polygon in mesh.polygons:
+            polygon.use_smooth = True
+        ball_ = bpy.data.objects.new('ball', mesh)
+        bpy.context.scene.collection.objects.link(ball_)
+        master = M.build_principled(bpy, 'master', '#808080')
+        mesh.materials.append(master)
+        sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+        sun.data.energy, sun.rotation_euler = 3.0, (np.radians(60), np.radians(35), 0)
+        bpy.context.scene.collection.objects.link(sun)
+        before = len(master.node_tree.nodes)
+
+        ref = B.build_npr_fx(bpy, node, [ball_], style_profile=ON_TWOS)
+        self.assertEqual(len(master.node_tree.nodes), before)
+        self.assertNotEqual(ball_.material_slots[0].material, master)
+        pixels = self.shot(size=96)(2)
+        inside = pixels[..., 3] > 0.999 if pixels[..., 3].min() < 0.5 else luminance(pixels) > 0.001
+        yy, xx = np.mgrid[0:96, 0:96]
+        core = inside & ((xx - 47.5) ** 2 + (yy - 47.5) ** 2 < 34 ** 2)
+        lum = luminance(pixels)[core]
+        levels = np.array([((int(h, 16) / 255 + 0.055) / 1.055) ** 2.4 for h in ('10', '60', 'e0')])
+        near = np.min(np.abs(lum[:, None] - levels[None]), axis=1) < 0.012
+        self.assertGreater(near.mean(), 0.9, 'light falls in the three authored steps, not a gradient')
+        self.assertGreaterEqual(sum(((np.abs(lum - v) < 0.012).mean() > 0.04) for v in levels), 3)
+
+        with self.assertRaisesRegex(ValueError, 'already built'):
+            B.build_npr_fx(bpy, node, [ball_])
+        B.remove_built(bpy, node['id'])
+        self.assertEqual(ball_.material_slots[0].material, master)
+
+    def test_smear_trails_behind_motion_and_holds_on_twos(self):
+        _, node = self.made({'mode': 'smear', 'length_s': 0.1, 'streaks': 0.0, 'min_speed_mps': 0.5})
+        cube = F.box(bpy, 'cube', (0.4, 0.4, 0.4))
+        for frame, x in ((0, 0.0), (4, 0.0), (5, 0.25), (12, 2.0)):
+            cube.location.x = x
+            cube.keyframe_insert('location', frame=frame)
+        ref = B.build_npr_fx(bpy, node, [cube], style_profile=ON_TWOS)
+        smear, scene = ref.object(bpy), bpy.context.scene
+
+        def shape(frame):
+            scene.frame_set(frame)
+            evaluated = smear.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            mesh = evaluated.to_mesh()
+            xs = np.array([v.co.x for v in mesh.vertices])
+            evaluated.to_mesh_clear()
+            return xs, smear.hide_render, cube.matrix_world.translation.x
+
+        self.assertTrue(shape(1)[1], 'a still object has no smear')
+        xs, hidden, at = shape(7)
+        self.assertFalse(hidden)
+        self.assertLess(xs.min(), at - 0.2 - 0.3, 'the back is drawn out behind')
+        self.assertLess(xs.max(), at + 0.2 + 1e-3, 'nothing leads the object')
+        np.testing.assert_allclose(shape(7)[0], shape(8)[0], atol=1e-6)    # one drawing, two frames
+        self.assertGreater(np.abs(shape(9)[0] - shape(8)[0]).max(), 0.05)
+        self.assertTrue(shape(13)[1])
+        self.assertTrue(all((f - 1) % 2 == 0 for f in ref.extra['smeared_frames']))
+
+    def test_burst_draws_on_cadence_grows_and_ends(self):
+        _, node = self.made({'mode': 'burst', 'strokes': 12, 'radius_m': 1.0, 'width_m': 0.03,
+                             'color': '#ffffff'})
+        ref = B.build_npr_fx(bpy, node, style_profile=ON_TWOS)
+        layer = ref.object(bpy).data.layers[0]
+        frames = [f.frame_number for f in layer.frames]
+        self.assertEqual(frames, [1, 3, 5, 7, 9, 11, 13])
+        reach = [max(np.linalg.norm(np.array(p.position)) for s in f.drawing.strokes for p in s.points)
+                 for f in layer.frames if len(f.drawing.strokes)]
+        self.assertTrue(all(b > a * 0.9 for a, b in zip(reach, reach[1:])) and reach[-1] > 2 * reach[0])
+        self.assertEqual(len(layer.frames[-1].drawing.strokes), 0)
+        take = self.shot(size=96)
+        first, held, later, after = (luminance(take(f)) for f in (3, 4, 9, 13))
+        self.assertGreater((first > 0.2).sum(), 10, 'the strokes reach the picture')
+        np.testing.assert_allclose(first, held, atol=0.02)
+        self.assertGreater(np.abs(later - first).max(), 0.3)
+        self.assertLess(after.max(), 0.05)
+
+    def test_bad_requests_fail_closed(self):
+        _, node = self.made({'mode': 'bands'})
+        bpy.context.scene.render.engine = 'CYCLES'
+        cube = F.box(bpy, 'cube', (1, 1, 1))
+        with self.assertRaisesRegex(ValueError, 'EEVEE'):
+            B.build_npr_fx(bpy, node, [cube])
+        with self.assertRaisesRegex(ValueError, 'cadence'):
+            B.build_npr_fx(bpy, node, [cube], style_profile={'framerate_cadence': 'on-3s'})
+        _, node = self.made({'mode': 'smear'})
+        with self.assertRaises(ValueError):
+            B.build_npr_fx(bpy, node, [])

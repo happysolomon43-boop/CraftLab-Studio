@@ -25,7 +25,7 @@ from look_engine import color as C
 from look_engine import materials as M
 from studio_core.types import need
 from vfx_engine import caches as K
-from vfx_engine.recipe import PhaseEnvelope, turbulence_phases
+from vfx_engine.recipe import STEPPED, PhaseEnvelope, turbulence_phases
 
 COMMON = ('scale_m', 'speed_mps', 'freq_hz')
 EDGE_MARGIN = 0.12
@@ -149,7 +149,8 @@ def tag(datablock, node, kind=None):
 
 def claim(bpy, node):
     """A node is built once. Call :func:`remove_built` to rebuild it."""
-    need(not any(o.get('vfx_node_id') == node['id'] for o in bpy.data.objects),
+    # A node that only restyled existing objects owns none, but leaves its saved slots on them.
+    need(not any(o.get('vfx_node_id') == node['id'] or 'vfx_slots_' + node['id'] in o for o in bpy.data.objects),
          f'{node["id"]} is already built; remove_built() first')
 
 
@@ -2054,3 +2055,255 @@ def rest_anchors(bpy, ref: ObjectRef, *, colliders=None, frame: int | None = Non
     marks.sort(key=lambda m: (-m[0], m[1]))
     decals = [{'id': f'{ref.node_id}_scuff_{i:02d}', **row} for i, (_, _, row) in enumerate(marks[:limit])]
     return {'transforms': transforms, 'decals': decals}
+
+
+# ---- 6. non-photoreal ------------------------------------------------------------
+def thresholds(value, label):
+    need(isinstance(value, list) and 1 <= len(value) <= 5, f'{label} lists one to five values')
+    out = [num(0, 1)(v, label) for v in value]
+    need(all(b > a for a, b in zip(out, out[1:])), f'{label} must increase')
+    return out
+
+
+def boolean(value, label):
+    need(type(value) is bool, f'{label} is true or false')
+    return value
+
+
+NPR_PARAMS = {
+    'mode': ('bands', choice('bands', 'smear', 'burst')), 'hold_frames': (1, whole(1, 12)),
+    'color': (C.hex_to_linear('#ffffff')[:3], colour), 'colors': (None, colours),
+    'thresholds': (None, thresholds), 'light_gain': (1.0, num(0.01, 100)),
+    'min_speed_mps': (0.5, num(0, 1e4)), 'length_s': (0.08, num(0.001, 2)), 'max_length_m': (None, num(0.001, 1e4)),
+    'streaks': (0.35, num(0, 1)),
+    'origin_m': ((0.0, 0.0, 0.0), triple), 'radius_m': (1.0, num(0.001, 1e4)), 'normal': ((0.0, -1.0, 0.0), triple),
+    'strokes': (14, whole(3, 200)), 'width_m': (0.02, num(0.0001, 10)), 'boil': (True, boolean),
+}
+DEFAULT_TONES, DEFAULT_THRESHOLDS = (0.22, 0.55, 1.0), (0.12, 0.45)
+
+
+def exposures(node, hold: int, frame_offset: int = 0) -> list:
+    """``[(first_frame, stop_frame)]`` scene frames of each drawing held on ``hold``."""
+    first, stop = window(node, frame_offset)
+    return [(start, min(start + hold, stop)) for start in range(first, stop, hold)]
+
+
+def _constant(datablock, path):
+    for curve in _fcurves(datablock):
+        if curve.data_path == path:
+            for point in curve.keyframe_points:
+                point.interpolation = 'CONSTANT'
+
+
+def _flat_material(bpy, node, name, rgb):
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    tree = material.node_tree
+    tree.nodes.clear()
+    emission = shader(tree, 'ShaderNodeEmission', {'Color': (*rgb, 1.0)})
+    shader(tree, 'ShaderNodeOutputMaterial', {'Surface': emission.outputs[0]})
+    return tag(material, node)
+
+
+def _band_material(bpy, node, p, source, name):
+    """A copy of ``source`` lit in hard steps: light -> Shader to RGB -> constant ramp."""
+    if source is None:
+        material = bpy.data.materials.new(name)
+        material.use_nodes = True
+    else:
+        material = source.copy()
+        material.name = name
+    need(material.node_tree is not None, f'{name}: the source material has no node tree')
+    tree = material.node_tree
+    surface = next((n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    base = (0.8, 0.8, 0.8, 1.0)
+    if surface is not None:
+        socket = surface.inputs['Base Color']
+        base = socket.links[0].from_socket if socket.is_linked else tuple(socket.default_value)
+
+    diffuse = shader(tree, 'ShaderNodeBsdfDiffuse', {'Color': (1.0, 1.0, 1.0, 1.0)})
+    lit = shader(tree, 'ShaderNodeShaderToRGB', {0: diffuse.outputs[0]}).outputs[0]
+    level = shader(tree, 'ShaderNodeRGBToBW', {0: lit}).outputs[0]
+    level = maths(tree, 'MULTIPLY', level, p['light_gain'])
+    colors = p['colors'] or [(t, t, t) for t in DEFAULT_TONES]
+    stops = p['thresholds']
+    if stops is None:
+        stops = list(DEFAULT_THRESHOLDS) if len(colors) == 3 else [i / len(colors) for i in range(1, len(colors))]
+    need(len(stops) == len(colors) - 1, f'{node["id"]}: give one threshold fewer than colours')
+    ramp = shader(tree, 'ShaderNodeValToRGB', {'Fac': level})
+    ramp.name = 'vfx_bands'
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    elements = ramp.color_ramp.elements
+    while len(elements) > 1:
+        elements.remove(elements[-1])
+    elements[0].position, elements[0].color = 0.0, (*colors[0], 1.0)
+    for position, rgb in zip(stops, colors[1:]):
+        elements.new(position).color = (*rgb, 1.0)
+    result = ramp.outputs['Color']
+    if p['colors'] is None:                      # tones shade whatever colour or texture the master has
+        result = vmaths(tree, 'MULTIPLY', result, base if hasattr(base, 'is_linked') else base[:3])
+    emission = shader(tree, 'ShaderNodeEmission', {'Color': result})
+    output = next((n for n in tree.nodes if n.type == 'OUTPUT_MATERIAL' and n.is_active_output), None) \
+        or shader(tree, 'ShaderNodeOutputMaterial')
+    tree.links.new(emission.outputs[0], output.inputs['Surface'])
+    return tag(material, node)
+
+
+def _world_surface(bpy, obj):
+    """``(vertices, normals, faces)`` of the evaluated mesh in world space."""
+    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = evaluated.to_mesh()
+    try:
+        count = len(mesh.vertices)
+        points, normals = np.empty(count * 3), np.empty(count * 3)
+        mesh.vertices.foreach_get('co', points)
+        mesh.vertex_normals.foreach_get('vector', normals)
+        faces = [tuple(f.vertices) for f in mesh.polygons]
+    finally:
+        evaluated.to_mesh_clear()
+    matrix = np.array(evaluated.matrix_world)
+    points = points.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+    normals = normals.reshape(-1, 3) @ np.linalg.inv(matrix[:3, :3])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None]
+    return points, normals, faces
+
+
+def _build_smear(bpy, node, p, target, name, frame_offset, fps):
+    """A trailing copy whose back side is drawn out along the motion, one shape per drawing."""
+    need(target.type == 'MESH', f'{node["id"]}: {target.name} is not a mesh')
+    scene = bpy.context.scene
+    drawings, previous_frame = [], scene.frame_current
+    rng = np.random.default_rng(node['seed_derived'])
+    noise, faces = None, None
+    try:
+        for start, stop in exposures(node, p['hold_frames'], frame_offset):
+            scene.frame_set(start - 1)
+            before = _world_surface(bpy, target)[0]
+            scene.frame_set(start)
+            points, normals, found = _world_surface(bpy, target)
+            need(len(points) == len(before) and (faces is None or len(found) == len(faces)),
+                 f'{node["id"]}: {target.name} changes topology, so it cannot be smeared')
+            if faces is None:
+                faces = found
+                noise = rng.random(len(points))
+                size = float(np.linalg.norm(points.max(0) - points.min(0)))
+            velocity = (points - before) * fps
+            speed = np.linalg.norm(velocity, axis=1)
+            heading = velocity / np.maximum(speed, 1e-9)[:, None]
+            trailing = np.clip(-np.einsum('ij,ij->i', normals, heading), 0, 1)
+            length = speed * p['length_s']
+            if p['max_length_m'] is not None:
+                length = np.minimum(length, p['max_length_m'])
+            stretch = length * trailing * np.clip(1 + p['streaks'] * (noise * 2 - 1), 0, 2)
+            # Sunk slightly inside the original so the unstretched front never fights it.
+            shape = points - normals * size * 0.004 - heading * stretch[:, None]
+            drawings.append((start, stop, shape, bool(speed.max() >= p['min_speed_mps'])))
+    finally:
+        scene.frame_set(previous_frame)
+
+    mesh = new_mesh(bpy, name, drawings[0][2], faces, node)
+    mesh.materials.append(_flat_material(bpy, node, name + '_ink', p['color']))
+    obj = link(bpy, name, mesh, node, 'smear')
+    obj.shape_key_add(name='base', from_mix=False)
+    for start, stop, shape, _ in drawings:
+        key = obj.shape_key_add(name=f'f{start}', from_mix=False)
+        key.data.foreach_set('co', np.asarray(shape, np.float32).ravel())
+        for frame, value in ((start - 1, 0.0), (start, 1.0), (stop, 0.0)):
+            key.value = value
+            key.keyframe_insert('value', frame=frame)
+    for curve in _fcurves(mesh.shape_keys):
+        for point in curve.keyframe_points:
+            point.interpolation = 'CONSTANT'
+    first, stop = window(node, frame_offset)
+    changes = [(first - 1, True)] + [(start, not moving) for start, _, _, moving in drawings] + [(stop, True)]
+    for path in ('hide_render', 'hide_viewport'):
+        key_values(obj, path, changes)
+    return obj, [start for start, _, _, moving in drawings if moving]
+
+
+def _build_burst(bpy, node, p, name, envelope, frame_offset, fps):
+    """Hand-drawn style speed strokes radiating from a point, redrawn on the style's cadence."""
+    normal = np.array(p['normal'], float)
+    need(np.linalg.norm(normal) > 1e-9, f'{node["id"]}: normal cannot be zero')
+    normal /= np.linalg.norm(normal)
+    helper = (0.0, 0.0, 1.0) if abs(normal[2]) < 0.9 else (1.0, 0.0, 0.0)
+    across = np.cross(helper, normal)
+    across /= np.linalg.norm(across)
+    up = np.cross(normal, across)
+
+    pencil = tag(bpy.data.grease_pencils.new(name), node)
+    ink = bpy.data.materials.new(name + '_ink')
+    bpy.data.materials.create_gpencil_data(ink)
+    ink.grease_pencil.color = (*p['color'], 1.0)
+    ink.grease_pencil.show_stroke, ink.grease_pencil.show_fill = True, False
+    pencil.materials.append(tag(ink, node))
+    layer = pencil.layers.new('burst')
+    layer.use_lights = False
+
+    first, stop = window(node, frame_offset)
+    count, speed = p['strokes'], p['speed_mps']
+    for index, (start, _) in enumerate(exposures(node, p['hold_frames'], frame_offset)):
+        drawing = layer.frames.new(start).drawing
+        level = 1.0 if envelope is None else float(envelope.intensity(start - frame_offset))
+        if level <= 0.01:
+            continue
+        progress = (start - first + p['hold_frames']) / (stop - first + p['hold_frames'])
+        reach = p['radius_m'] * (1 - (1 - progress) ** 3) + speed * (start - first) / fps
+        rng = np.random.default_rng([node['seed_derived'], index if p['boil'] else 0])
+        angles = math.tau * (np.arange(count) + rng.uniform(-0.3, 0.3, count)) / count
+        lengths = rng.uniform(0.6, 1.0, count)
+        drawing.add_strokes([3] * count)
+        drawing.strokes                                       # refresh the slice after resizing
+        for stroke, angle, length in zip(drawing.strokes, angles, lengths):
+            direction = across * math.cos(angle) + up * math.sin(angle)
+            outer = reach * (0.75 + 0.25 * length)
+            inner = outer * min(0.92, 0.2 + 0.75 * progress)
+            for point, distance, width in zip(stroke.points, (inner, (inner + outer) / 2, outer), (0.0, 1.0, 0.15)):
+                point.position = tuple(float(v) for v in np.array(p['origin_m']) + direction * distance)
+                point.radius = p['width_m'] * width * level
+                point.opacity = min(1.0, level * 1.5)
+            stroke.material_index = 0
+    layer.frames.new(stop)                                    # an empty drawing ends the burst
+    obj = link(bpy, name, pencil, node, 'burst')
+    key_window(obj, first, stop)
+    return obj
+
+
+def build_npr_fx(bpy, node, targets=None, *, style_profile=None, envelope=None, frame_offset: int = 0) -> ObjectRef:
+    """Cel bands, motion smears or drawn bursts, held on the style's exposure cadence.
+
+    ``bands`` restyles copies of the targets' materials (EEVEE only: Cycles has no
+    Shader to RGB). ``smear`` draws a stretched trail behind moving targets.
+    ``burst`` draws Grease Pencil strokes around ``origin_m``.
+    """
+    claim(bpy, node)
+    p = read_params(node, NPR_PARAMS)
+    p['speed_mps'] = float(node['params']['speed_mps'])
+    if style_profile is not None:
+        cadence = (style_profile.get('animation_rules') or {}).get(
+            'exposure_cadence', style_profile.get('framerate_cadence', 'on-1s'))
+        need(STEPPED.get(cadence, 1) == p['hold_frames'],
+             f'{node["id"]}: the style cadence {cadence!r} differs from the one the graph was compiled with')
+    need(len(exposures(node, p['hold_frames'])) <= MAX_SEQUENCE_FRAMES, f'{node["id"]}: too many drawings')
+    targets = _resolve_targets(bpy, node, targets or [])
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+    extra = {'mode': p['mode'], 'hold_frames': p['hold_frames']}
+
+    if p['mode'] == 'bands':
+        need(targets, f'{node["id"]}: bands needs at least one target')
+        need(scene.render.engine != 'CYCLES', f'{node["id"]}: cel bands need EEVEE; Cycles has no Shader to RGB')
+        for obj in targets:
+            _override_slots(bpy, node, obj, lambda source, name: _band_material(bpy, node, p, source, name))
+        return ObjectRef(node['id'], node['layer'], 'bands', tuple(o.name for o in targets),
+                         {**extra, 'overrides': True})
+
+    if p['mode'] == 'smear':
+        need(targets, f'{node["id"]}: smear needs at least one moving target')
+        built = [_build_smear(bpy, node, p, obj, f'vfx_{node["id"]}_{i}', frame_offset, fps)
+                 for i, obj in enumerate(targets)]
+        return ObjectRef(node['id'], node['layer'], 'smear', tuple(o.name for o, _ in built),
+                         {**extra, 'smeared_frames': sorted({f for _, frames in built for f in frames})})
+
+    obj = _build_burst(bpy, node, p, f'vfx_{node["id"]}', envelope, frame_offset, fps)
+    return ObjectRef(node['id'], node['layer'], 'burst', (obj.name,), extra)
