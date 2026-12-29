@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from fabrication_engine.contracts import fields, integer, number, require, text, vector
-from studio_core.types import parse_fps
+from studio_core.types import parse_fps, token
 
 BRIEF_SCHEMA = 'vfx-brief/v1'
 GRAPH_SCHEMA = 'vfx-graph/v1'
@@ -522,3 +522,57 @@ def compile_recipe(brief, clock, style_profile=None) -> VFXGraph:
         graph['forces'] = data['forces']
     graph['graph_sha256'] = sha256_of(graph)
     return VFXGraph(graph)
+
+
+# ---- an effect placed in a shot ----------------------------------------------------
+# What a plan beat stores under ``physics.vfx``: the brief, where it sits on the film
+# clock and which pinned caches its simulated layers stream.
+def _relative(path, label):
+    value = text(path, label, 512)
+    parts = value.split('/')
+    require(not value.startswith('/') and '..' not in parts and '\\' not in value and ':' not in value,
+            f'{label} is a relative path inside the studio')
+    return value
+
+
+def scene_effect(raw) -> dict:
+    """Validated ``{brief, caches, segment_start_frame, cadence}``.
+
+    Brief frames are film frames; ``segment_start_frame`` is where this shot
+    segment begins on that clock, so a cut keeps the effect's phase.
+    """
+    fields(raw, ('brief',), ('caches', 'segment_start_frame', 'cadence'), 'vfx entry')
+    brief = VFXBrief.from_dict(raw['brief'])
+    caches = raw.get('caches', {})
+    require(isinstance(caches, dict) and len(caches) <= 10, 'vfx caches maps layer node ids to manifest paths')
+    out = {'brief': copy.deepcopy(raw['brief']),
+           'caches': {text(k, 'cache node id', 64): _relative(v, f'cache of {k}') for k, v in sorted(caches.items())},
+           'segment_start_frame': integer(raw.get('segment_start_frame', 0), 0, MAX_FRAMES, 'segment_start_frame'),
+           'cadence': raw.get('cadence', 'on-1s')}
+    require(out['cadence'] in STEPPED, f'cadence is one of {", ".join(STEPPED)}')
+    require(brief.id == out['brief']['id'], 'brief id changed')
+    return out
+
+
+def compile_scene_effect(entry: dict, fps) -> VFXGraph:
+    """The graph for one placed effect. Every shot that shows it compiles the same graph."""
+    brief = VFXBrief.from_dict(entry['brief'])
+    end = brief.data['envelope']['end_frame']
+    return compile_recipe(brief, {'fps': fps, 'start': 0, 'end': end},
+                          {'framerate_cadence': entry.get('cadence', 'on-1s')})
+
+
+def capabilities(graph: VFXGraph) -> list:
+    """What a requirement may ask of a compiled effect."""
+    out = {node['role'] for node in graph.nodes}
+    out.add('anchored_effect' if graph['anchors'].get('emitter') else 'world_space_effect')
+    role = graph['light_role']
+    if role and role['casts_shadows'] and any(node['type'] == 'light' for node in graph.nodes):
+        out.add('shadow_casting_light')
+    return sorted(out)
+
+
+def effect_revision(graph: VFXGraph, cache_digests: dict) -> str:
+    """Changes when the recipe or any pinned cache changes. ``cache_digests``: node id -> manifest SHA-256."""
+    return token({'algorithm': 'studio-vfx/v1', 'graph_sha256': graph.sha256,
+                  'caches': {k: v for k, v in sorted(cache_digests.items())}})

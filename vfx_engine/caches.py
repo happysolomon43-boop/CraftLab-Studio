@@ -847,3 +847,15 @@ def _vector(values):
     from mathutils import Vector
 
     return Vector(values)
+
+
+# ---- caches of a placed effect -----------------------------------------------------
+def load_scene_caches(root, paths: dict, graph: VFXGraph, *, blender_version=None) -> dict:
+    """``{node_id: CacheManifest}`` for manifest paths relative to ``root``, each verified against ``graph``."""
+    root, out = Path(root), {}
+    for node_id, relative in sorted(paths.items()):
+        path = _inside(root.resolve(), relative)
+        report = verify_cache(path, expected_graph=graph, blender_version=blender_version)
+        _check(report['node_id'] == node_id, 'INVALID_MANIFEST', f'{relative} is the cache of {report["node_id"]}')
+        out[node_id] = CacheManifest.load(path)
+    return out

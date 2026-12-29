@@ -10,9 +10,11 @@ Graph frame ``n`` is scene frame ``n + frame_offset``, as in
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -282,7 +284,7 @@ def verified_cache(bpy, node, cache: K.CacheManifest, formats) -> K.CacheManifes
     K.verify_cache(cache.path, blender_version=bpy.app.version_string)
     fresh = K.CacheManifest.load(cache.path)
     need(fresh.sha256 == cache.sha256, f'{node["id"]}: the manifest changed after it was loaded')
-    need(fresh.node_id == node['id'], f'cache {fresh.node_id} is not the cache of {node["id"]}')
+    need(fresh.node_id == node.get('cache_id', node['id']), f'cache {fresh.node_id} is not the cache of {node["id"]}')
     if fresh['frame_range'] != [node['start_frame'], node['end_frame']]:
         raise K.CacheVerificationError('CLOCK_MISMATCH', f'cache covers {fresh["frame_range"]}, node runs '
                                        f'[{node["start_frame"]}, {node["end_frame"]})')
@@ -2310,3 +2312,178 @@ def build_npr_fx(bpy, node, targets=None, *, style_profile=None, envelope=None, 
 
     obj = _build_burst(bpy, node, p, f'vfx_{node["id"]}', envelope, frame_offset, fps)
     return ObjectRef(node['id'], node['layer'], 'burst', (obj.name,), extra)
+
+
+# ---- whole graphs ----------------------------------------------------------------
+LIGHT_PARAMS = {
+    'light': ('point', choice('point', 'area')), 'reference_power_w': (REFERENCE_POWER_W, num(0.001, 1e6)),
+    'origin_m': (None, triple),
+}
+STREAMED_ONLY = ('volumetric', 'liquid')      # solver output; there is nothing to simulate here
+LIVE_SIMULATED = ('geonodes', 'destruction')  # can also play live while being authored or baked
+
+
+def scope_of(graph) -> str:
+    """Short stable prefix, so two effects with the same layer layout can share one scene."""
+    return 'g' + hashlib.sha256(graph['brief_id'].encode()).hexdigest()[:8]
+
+
+def scoped_node(graph, node) -> dict:
+    return {**node, 'id': f'{scope_of(graph)}_{node["id"]}', 'cache_id': node['id']}
+
+
+def compositor_nodes(graph) -> list:
+    """Ids of the nodes that only show once :func:`vfx_engine.compositor.install_vfx_compositor` runs."""
+    return [n['id'] for n in graph.nodes
+            if n['type'] == 'compositor' or (n['type'] == 'optical' and n['params'].get('mode') == 'shimmer')]
+
+
+def _light_track(bpy, graph, node, params, caches):
+    """The first baked input's energy curve; without one, the phase envelope at a fixed point."""
+    frames = range(node['start_frame'], node['end_frame'])
+    for source in node['inputs']:
+        if source in caches:
+            cache = caches[source]
+            curve = K.extract_energy_curve(cache.base_dir, cache, bpy=bpy)
+            if curve.peak > 0:
+                return K.ScalarTrack(tuple(curve.at(n) for n in frames), curve.radiance_source)
+    where = params['origin_m']
+    if where is None:
+        emitter = graph['anchors'].get('emitter')
+        need(emitter is not None, f'{node["id"]}: give the light origin_m, an emitter anchor or a baked input')
+        target = bpy.data.objects.get(emitter['object_id'])
+        need(target is not None, f'{node["id"]}: emitter object {emitter["object_id"]!r} is not in the scene')
+        bpy.context.view_layer.update()
+        where = tuple(target.matrix_world.translation)
+    return envelope_track(graph.envelope, frames.start, frames.stop, where, params['scale_m'])
+
+
+def _build_node(bpy, graph, node, caches, frame_offset, style_profile):
+    kind, envelope = node['type'], graph.envelope
+    anchors, cache = graph['anchors'], caches.get(node['cache_id'])
+    targets = anchors.get('targets', [])
+    common = {'envelope': envelope, 'frame_offset': frame_offset}
+    if kind == 'volumetric':
+        return [build_volumetric(bpy, node, cache, **common)]
+    if kind == 'liquid':
+        return [build_liquid(bpy, node, cache, **common)]
+    if kind == 'geonodes':
+        return [build_geonodes_fx(bpy, node, anchors, forces=graph.data.get('forces'), cache=cache, **common)]
+    if kind == 'optical':
+        return build_optical_fx(bpy, node, targets, **common)
+    if kind == 'destruction':
+        return [build_destruction_fx(bpy, node, targets, anchors, cache=cache, **common)]
+    if kind == 'npr':
+        return [build_npr_fx(bpy, node, targets, style_profile=style_profile, **common)]
+    if kind == 'light':
+        params = read_params(node, LIGHT_PARAMS)
+        need(graph['light_role'] is not None, f'{node["id"]}: a light layer needs light_role')
+        track = _light_track(bpy, graph, node, params, caches)
+        return [build_interactive_lights(bpy, graph['light_role'], track, node=node, kind=params['light'].upper(),
+                                         reference_power_w=params['reference_power_w'], frame_offset=frame_offset)]
+    return []                                  # audio cues are mixed, compositor layers are installed once
+
+
+def _force_node(graph, node):
+    scope = scope_of(graph)
+    return {'id': f'{scope}_forces', 'layer': node['layer'], 'seed_derived': node['seed_derived'], 'params': {}}
+
+
+def build_graph(bpy, graph, caches=None, *, frame_offset: int = 0, style_profile=None, live: bool = False,
+                composite: bool = True, look_profile=None, shot_id=None, exr_root=None) -> dict:
+    """Every node of ``graph`` in dependency order, or nothing at all.
+
+    ``caches`` maps node ids to :class:`~vfx_engine.caches.CacheManifest`. Volumes
+    and liquids always need one. Particles and destruction need one too unless
+    ``live`` is set, which is for authoring and baking: a live simulation depends
+    on every earlier frame, so it cannot render a shot that starts mid-effect.
+    ``composite=False`` is for a render path with its own compositor; a graph
+    with compositing layers is then refused rather than silently flattened.
+    """
+    caches = dict(caches or {})
+    simulated = {n['id']: n for n in graph.nodes if n['type'] in STREAMED_ONLY + LIVE_SIMULATED}
+    stray = sorted(set(caches) - set(simulated))
+    need(not stray, f'{graph["brief_id"]}: no simulated layer is called {", ".join(stray)}')
+    for node_id, node in simulated.items():
+        if node_id in caches:
+            if caches[node_id]['graph_sha256'] != graph.sha256:
+                raise K.CacheVerificationError('HASH_MISMATCH', f'{node_id}: the recipe changed since the bake')
+        else:
+            need(node['type'] in LIVE_SIMULATED and live,
+                 f'{graph["brief_id"]}/{node_id}: a {node["type"]} layer needs a pinned cache')
+    wants_compositor = compositor_nodes(graph)
+    need(composite or not wants_compositor,
+         f'{graph["brief_id"]}: this render path cannot apply compositing layers ({", ".join(wants_compositor)})')
+
+    built, rows, installed = [], [], False
+    try:
+        for plain in graph.nodes:
+            node = scoped_node(graph, plain)
+            claim(bpy, node)
+            built.append(node['id'])
+            refs = _build_node(bpy, graph, node, caches, frame_offset, style_profile)
+            cache = caches.get(plain['id'])
+            rows.append({'id': plain['id'], 'scoped': node['id'], 'type': plain['type'], 'layer': plain['layer'],
+                         'objects': [name for ref in refs for name in ref.names],
+                         'cache_sha256': cache.sha256 if cache is not None else None})
+        forces = graph.data.get('forces')
+        solver = next((n for n in graph.nodes if n['type'] == 'destruction' and n['id'] not in caches), None)
+        if forces and solver is not None:
+            node = _force_node(graph, solver)
+            built.append(node['id'])
+            build_force_effectors(bpy, node, node_forces(solver, forces), frame_offset=frame_offset)
+        if wants_compositor:
+            from vfx_engine.compositor import install_vfx_compositor
+
+            install_vfx_compositor(bpy, bpy.context.scene, graph, look_profile, shot_id=shot_id, exr_root=exr_root,
+                                   envelope=graph.envelope, frame_offset=frame_offset)
+            installed = True
+    except BaseException:
+        for node_id in reversed(built):
+            remove_built(bpy, node_id)
+        raise
+    return {'brief_id': graph['brief_id'], 'graph_sha256': graph.sha256, 'scope': scope_of(graph),
+            'frame_offset': frame_offset, 'nodes': rows, 'audio_cues': graph['audio_cues'],
+            'built': built, 'compositor': installed}
+
+
+def remove_graph(bpy, report: dict) -> int:
+    """Undo one :func:`build_graph`, newest first so stacked material changes unwind correctly."""
+    if report['compositor']:
+        from vfx_engine.compositor import remove_vfx_compositor
+
+        remove_vfx_compositor(bpy, bpy.context.scene)
+    return sum(remove_built(bpy, node_id) for node_id in reversed(report['built']))
+
+
+def bake_graph(bpy, graph, out_dir, *, collider_snapshot=None, frame_offset: int = 0, residue_material=None) -> dict:
+    """Simulate and pin every particle and destruction layer, one at a time, into ``out_dir/<node id>``.
+
+    Run this with the shot's set already loaded. Mantaflow volumes and liquids
+    are baked from their authored domains with :func:`vfx_engine.caches.bake_and_pin`.
+    Returns ``{node_id: CacheManifest}``.
+    """
+    names = [row['object_id'] for row in graph['anchors']['colliders']]
+    snapshot = K.hash_colliders(bpy, names) if collider_snapshot is None else collider_snapshot
+    K.check_collider_snapshot(graph, snapshot)
+    baked = {}
+    for plain in graph.nodes:
+        if plain['type'] not in LIVE_SIMULATED:
+            continue
+        node = scoped_node(graph, plain)
+        built = [node['id']]
+        try:
+            claim(bpy, node)
+            ref = _build_node(bpy, graph, node, {}, frame_offset, None)[0]
+            forces = graph.data.get('forces')
+            if forces and plain['type'] == 'destruction':
+                helper = _force_node(graph, plain)
+                built.append(helper['id'])
+                build_force_effectors(bpy, helper, node_forces(plain, forces), frame_offset=frame_offset)
+            baked[plain['id']] = K.bake_and_pin(
+                bpy, graph, Path(out_dir) / plain['id'], collider_snapshot=snapshot, node_id=plain['id'],
+                source=ref.objects(bpy), frame_offset=frame_offset, residue_material=residue_material)
+        finally:
+            for node_id in reversed(built):
+                remove_built(bpy, node_id)
+    return baked
