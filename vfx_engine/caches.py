@@ -811,7 +811,10 @@ def bake_and_pin(bpy, graph: VFXGraph, out_dir, *, collider_snapshot: dict, sour
                 result = bpy.ops.fluid.bake_all()
             need('FINISHED' in result, 'Mantaflow did not finish the bake')
             if gas:
-                resolution = [int(v) for v in settings.domain_resolution]
+                evaluated = domain.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                resolution = [int(v) for v in _domain(evaluated).domain_resolution]
+                if not all(v > 0 for v in resolution):
+                    resolution = [int(v) for v in settings.domain_resolution]
                 baked = {int(m.group(1)): p for p in (stage / 'manta' / 'data').glob('*.vdb')
                          if (m := re.search(r'(\d+)$', p.stem))}
                 for number in range(node['start_frame'], node['end_frame']):
