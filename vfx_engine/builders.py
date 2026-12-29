@@ -1219,3 +1219,187 @@ def build_geonodes_fx(bpy, node, anchors=None, *, forces=None, envelope=None, fr
     return ObjectRef(node['id'], node['layer'], 'geonodes', (obj.name,),
                      {'mode': p['mode'], 'fields': [f['id'] for f in fields_],
                       'colliders': [c.name for c in colliders], 'emitter': emitter.name})
+
+
+# ---- 4. optical ------------------------------------------------------------------
+DISPLACE_AOV = 'vfx_displace'
+OPTICAL_PARAMS = {
+    'mode': ('rim', choice('rim', 'shimmer', 'surface', 'dissolve')),
+    'origin_m': ((0.0, 0.0, 0.0), triple), 'radius_m': (0.5, num(0.001, 1000)),
+    'offset_m': (0.01, num(0, 10)), 'color': (C.hex_to_linear('#9fd8ff')[:3], colour),
+    'strength': (2.0, num(0, 10000)), 'facing_power': (2.0, num(0.1, 16)), 'noise_scale_m': (0.25, num(0.001, 100)),
+    'displace_px': (2.0, num(0, 64)),
+    'tint_amount': (0.0, num(0, 1)), 'roughness_to': (None, num(0, 1)), 'coat_add': (0.0, num(0, 1)),
+    'edge_m': (0.15, num(0.001, 100)), 'breakup': (0.5, num(0, 2)), 'persist': (True, lambda v, label: v is True),
+    'cells_per_m': (12.0, num(0.1, 1000)),
+}
+
+
+def _progress_pairs(node, envelope, frame_offset, persist):
+    """Keys that rise from zero to one: monotonic for residue, else following the envelope."""
+    first, stop = window(node, frame_offset)
+    levels = frame_levels(node, envelope, frame_offset)
+    if envelope is None:
+        span = max(stop - first - 1, 1)
+        return [(frame, (frame - first) / span) for frame, _ in levels]
+    reached, out = 0.0, [(first - 1, 0.0)]
+    for frame, level in levels:
+        reached = max(reached, level) if persist else level
+        out.append((frame, reached))
+    return out
+
+
+def _resolve_targets(bpy, node, targets):
+    out = []
+    for target in targets:
+        obj = bpy.data.objects.get(target) if isinstance(target, str) else target
+        need(obj is not None, f'{node["id"]}: target {target!r} is not in the scene')
+        out.append(obj)
+    return out
+
+
+def _override_slots(bpy, node, obj, make):
+    """Swap each material slot for a variant, at object level so instances and masters are untouched."""
+    need(obj.type in ('MESH', 'CURVES', 'CURVE', 'FONT', 'META'), f'{obj.name} takes no materials')
+    need(len(obj.material_slots) > 0, f'{node["id"]}: {obj.name} needs a material slot for a surface response')
+    key = 'vfx_slots_' + node['id']
+    saved = []
+    for index, slot in enumerate(obj.material_slots):
+        source = slot.material
+        saved.append([index, slot.link, source.name if source is not None and slot.link == 'OBJECT' else None])
+        variant = make(source, f'vfx_{node["id"]}_{obj.name}_{index}')
+        slot.link = 'OBJECT'
+        slot.material = variant
+    obj[key] = json.dumps(saved)
+    return saved
+
+
+def _shell_mesh(bpy, node, p, target, name):
+    """A thin copy of the target pushed out along its normals, or a sphere at the origin."""
+    if target is None:
+        mesh = icosphere(bpy, name, p['radius_m'], node, subdivisions=4)
+        obj = link(bpy, name, mesh, node, 'optical')
+        obj.location = p['origin_m']
+    else:
+        need(target.type == 'MESH', f'{target.name}: a shell needs a mesh target')
+        mesh = tag(bpy.data.meshes.new_from_object(
+            target.evaluated_get(bpy.context.evaluated_depsgraph_get())), node)
+        mesh.materials.clear()
+        for vertex, normal in zip(mesh.vertices, [n.vector.copy() for n in mesh.vertex_normals]):
+            vertex.co += normal * p['offset_m']
+        obj = link(bpy, name, mesh, node, 'optical')
+        obj.matrix_world = target.matrix_world.copy()
+        follow = obj.constraints.new('COPY_TRANSFORMS')
+        follow.target = target
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    obj.visible_shadow = False
+    return obj
+
+
+def _view_facing(tree, power):
+    weight = shader(tree, 'ShaderNodeLayerWeight', {'Blend': 0.5}).outputs['Facing']
+    return maths(tree, 'POWER', weight, power)
+
+
+def _rim_material(bpy, node, p, levels):
+    material = blank_material(bpy, f'vfx_{node["id"]}_rim', node)
+    tree = material.node_tree
+    level = shader(tree, 'ShaderNodeValue')
+    level.name = 'vfx_level'
+    key_values(level.outputs[0], 'default_value', levels)
+    coverage = maths(tree, 'MULTIPLY', _view_facing(tree, p['facing_power']), level.outputs[0])
+    clear = shader(tree, 'ShaderNodeBsdfTransparent').outputs[0]
+    glow = shader(tree, 'ShaderNodeEmission', {'Color': (*p['color'], 1.0), 'Strength': p['strength']}).outputs[0]
+    mixed = shader(tree, 'ShaderNodeMixShader', {0: coverage, 1: clear, 2: glow}).outputs[0]
+    shader(tree, 'ShaderNodeOutputMaterial', {'Surface': mixed})
+    material.surface_render_method = 'BLENDED'
+    return material
+
+
+def _shimmer_material(bpy, node, p, levels, frame_offset, fps):
+    """Invisible in the beauty pass; writes a screen displacement vector for the compositor."""
+    material = blank_material(bpy, f'vfx_{node["id"]}_shimmer', node)
+    tree = material.node_tree
+    level = shader(tree, 'ShaderNodeValue')
+    level.name = 'vfx_level'
+    key_values(level.outputs[0], 'default_value', levels)
+    position = shader(tree, 'ShaderNodeNewGeometry').outputs['Position']
+    first, stop = window(node, frame_offset)
+    drift = shader(tree, 'ShaderNodeCombineXYZ')
+    key_values(drift.inputs['Z'], 'default_value',
+               ((first, 0.0), (stop, -node['params']['speed_mps'] * (stop - first) / fps)))
+    noise = shader(tree, 'ShaderNodeTexNoise', {'Vector': vmaths(tree, 'ADD', position, drift.outputs[0]),
+                                                'Scale': 1.0 / p['noise_scale_m'], 'Detail': 2.0}).outputs['Color']
+    vector = vmaths(tree, 'SUBTRACT', noise, (0.5, 0.5, 0.5))
+    # Fade to nothing at the silhouette so the refraction has no visible outline.
+    inward = maths(tree, 'SUBTRACT', 1.0, _view_facing(tree, 1.0))
+    amount = maths(tree, 'MULTIPLY', maths(tree, 'MULTIPLY', inward, level.outputs[0]), 2.0 * p['displace_px'])
+    aov = shader(tree, 'ShaderNodeOutputAOV', {'Color': vmaths(tree, 'SCALE', vector, scale=amount)})
+    aov.aov_name = DISPLACE_AOV
+    clear = shader(tree, 'ShaderNodeBsdfTransparent').outputs[0]
+    shader(tree, 'ShaderNodeOutputMaterial', {'Surface': clear})
+    material.surface_render_method = 'BLENDED'
+    return material
+
+
+def ensure_aov(view_layer, name, kind='COLOR'):
+    found = view_layer.aovs.get(name)
+    if found is None:
+        found = view_layer.aovs.add()
+        found.name, found.type = name, kind
+    return found
+
+
+def build_optical_fx(bpy, node, targets=None, *, envelope=None, frame_offset: int = 0) -> list:
+    """View-dependent shells and reversible surface changes.
+
+    ``rim`` and ``shimmer`` add a thin shell around each target (or a sphere at
+    ``origin_m``). ``surface`` spreads wetness, scorch or wear over the targets
+    and ``dissolve`` removes them cell by cell, both on copies of their materials.
+    """
+    claim(bpy, node)
+    p = read_params(node, OPTICAL_PARAMS)
+    p['speed_mps'] = float(node['params']['speed_mps'])
+    mode = p['mode']
+    targets = _resolve_targets(bpy, node, targets or [])
+    first, stop = window(node, frame_offset)
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+    refs = []
+
+    if mode in ('surface', 'dissolve'):
+        need(targets, f'{node["id"]}: {mode} needs at least one target')
+        pairs = _progress_pairs(node, envelope, frame_offset, p['persist'])
+        for obj in targets:
+            def make(source, name):
+                material, value = M.build_surface_delta(
+                    bpy, source, name, origin_m=p['origin_m'], radius_m=p['radius_m'], edge_m=p['edge_m'],
+                    breakup=p['breakup'], tint=p['color'], tint_amount=p['tint_amount'],
+                    roughness_to=p['roughness_to'], coat_add=p['coat_add'],
+                    alpha_cells=p['cells_per_m'] if mode == 'dissolve' else None)
+                key_values(value.outputs[0], 'default_value', pairs)
+                return tag(material, node)
+
+            _override_slots(bpy, node, obj, make)
+            refs.append(ObjectRef(node['id'], node['layer'], mode, (obj.name,), {'overrides': True}))
+        return refs
+
+    levels = frame_levels(node, envelope, frame_offset)
+    if mode == 'rim':
+        material = _rim_material(bpy, node, p, levels)
+    else:
+        material = _shimmer_material(bpy, node, p, levels, frame_offset, fps)
+        ensure_aov(bpy.context.view_layer, DISPLACE_AOV)
+    for index, target in enumerate(targets or [None]):
+        obj = _shell_mesh(bpy, node, p, target, f'vfx_{node["id"]}_{index}')
+        obj.data.materials.append(material)
+        if mode == 'shimmer':
+            obj['optical_displace_pass'] = True
+        if target is None and p['speed_mps'] > 0:
+            grown = 1.0 + p['speed_mps'] * (stop - first) / fps / p['radius_m']
+            key_values(obj, 'scale', ((first, (1.0, 1.0, 1.0)), (stop, (grown,) * 3)))
+        key_window(obj, first, stop)
+        refs.append(ObjectRef(node['id'], node['layer'], mode, (obj.name,),
+                              {'displace_aov': DISPLACE_AOV if mode == 'shimmer' else None}))
+    return refs

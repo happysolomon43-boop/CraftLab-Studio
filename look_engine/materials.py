@@ -436,3 +436,75 @@ def build_hair_shader(bpy, name, melanin=.55, roughness=.3, *, redness=.3, rando
                     'Tangent': tangent}, target='EEVEE')
     made['studio_hair'] = True
     return made
+
+
+# ---- reversible surface response -------------------------------------------------
+def build_surface_delta(bpy, source, name, *, origin_m=(0, 0, 0), radius_m=1.0, edge_m=0.15, breakup=0.5,
+                        tint='#202020', tint_amount=0.0, roughness_to=None, coat_add=0.0, alpha_cells=None):
+    """A copy of ``source`` with a spreading wet, scorched or worn region, or a cellular dissolve.
+
+    The source material is never edited. The region grows from ``origin_m`` (world
+    space) to ``radius_m`` as the returned value node goes from 0 to 1, so the
+    caller keys one number. ``alpha_cells`` (cells per metre) instead removes the
+    surface cell by cell as that value rises.
+    """
+    need(radius_m > 0 and edge_m > 0, 'radius_m and edge_m must be positive')
+    if source is None:
+        made = _material(bpy, name, None)
+        _surface(made.node_tree, {'Base Color': (*C.light_colour('#808080'), 1.0), 'Roughness': 0.6})
+    else:
+        made = source.copy()
+        made.name = name
+    need(made.node_tree is not None, f'{name}: the source material has no node tree')
+    tree = made.node_tree
+    surface = next((n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    need(surface is not None, f'{name}: a surface response needs a Principled BSDF')
+
+    coverage = _node(tree, 'ShaderNodeValue')
+    coverage.name = 'vfx_coverage'
+    coverage.outputs[0].default_value = 0.0
+    position = _node(tree, 'ShaderNodeNewGeometry').outputs['Position']
+
+    if alpha_cells is not None:
+        cells = _node(tree, 'ShaderNodeTexVoronoi', {'Vector': position, 'Scale': float(alpha_cells)})
+        pick = _node(tree, 'ShaderNodeSeparateColor', {0: cells.outputs['Color']}).outputs[0]
+        # A cell survives while its random value is at or above the dissolve progress.
+        keep = _maths(tree, 'GREATER_THAN', pick, _maths(tree, 'SUBTRACT', coverage.outputs[0], 1e-5))
+        old = surface.inputs['Alpha']
+        before = old.links[0].from_socket if old.is_linked else old.default_value
+        tree.links.new(_maths(tree, 'MULTIPLY', keep, before), old)
+        made.surface_render_method = 'DITHERED'
+        return made, coverage
+
+    offset = _node(tree, 'ShaderNodeVectorMath', {0: position, 1: tuple(map(float, origin_m))},
+                   operation='SUBTRACT').outputs[0]
+    distance = _node(tree, 'ShaderNodeVectorMath', {0: offset}, operation='LENGTH').outputs['Value']
+    noise = _node(tree, 'ShaderNodeTexNoise', {'Vector': position, 'Scale': 3.0 / radius_m, 'Detail': 4.0}).outputs[0]
+    ragged = _maths(tree, 'ADD', distance,
+                    _maths(tree, 'MULTIPLY', _maths(tree, 'SUBTRACT', noise, 0.5), float(breakup * radius_m)))
+    reach = _maths(tree, 'MULTIPLY', coverage.outputs[0], float(radius_m + edge_m))
+    mask = _node(tree, 'ShaderNodeMapRange',
+                 {'Value': _maths(tree, 'SUBTRACT', reach, ragged), 'From Min': 0.0, 'From Max': float(edge_m)},
+                 interpolation_type='SMOOTHSTEP', clamp=True).outputs['Result']
+
+    def current(socket_name):
+        socket = surface.inputs[socket_name]
+        return (socket.links[0].from_socket if socket.is_linked else socket.default_value), socket
+
+    if tint_amount > 0:
+        before, socket = current('Base Color')
+        amount = _maths(tree, 'MULTIPLY', mask, float(tint_amount))
+        before = before if hasattr(before, 'is_linked') else tuple(before)
+        tree.links.new(_mix_colour(tree, amount, before, (*C.light_colour(tint), 1.0)), socket)
+    for socket_name, goal in (('Roughness', roughness_to),
+                              ('Coat Weight', None if coat_add == 0 else float(coat_add))):
+        if goal is None:
+            continue
+        before, socket = current(socket_name)
+        if socket_name == 'Coat Weight':
+            after = _maths(tree, 'ADD', before, _maths(tree, 'MULTIPLY', mask, goal))
+        else:
+            after = _maths(tree, 'ADD', before,
+                           _maths(tree, 'MULTIPLY', mask, _maths(tree, 'SUBTRACT', float(goal), before)))
+        tree.links.new(after, socket)
+    return made, coverage

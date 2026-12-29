@@ -4,8 +4,8 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P10.3` part 2 — shared force fields + `build_geonodes_fx` (live `bpy` `5.3.1`)
-- **Next Active:** `P10.3` — `build_optical_fx`, `build_destruction_fx`, `build_npr_fx`
+- **Last Completed:** `P10.3` part 3 — `build_optical_fx` (live `bpy` `5.3.1`)
+- **Next Active:** `P10.3` — `build_destruction_fx`, `build_npr_fx`
 - **Active Sub-Step:** `P10` in progress
 - **Open Blockers:** Mantaflow needs the Blender app (aborts inside the `bpy` module)
 - **Last Updated (UTC):** 2026-12-29
@@ -54,6 +54,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-29 | `P10` | `P10.2`: `vfx-cache/v1` manifests pinning per-frame `.vdb`/`.abc` (file `sha256` + decoded `data_sha256`), fail-closed `verify_cache`, `scalar-track/v1` energy curves, mesh-residue hand-off to `state-delta/v1`, Mantaflow / simulation-stepping `bake_and_pin` | `vfx_engine/caches.py`, `tests/rig_motion_fx/{test_vfx_caches.py,fixtures/sample_cache/}`, `.gitattributes` | `test_vfx_caches`+`test_vfx_recipe`+`test_layer_dag` `31/31` (no `bpy`); §5 `verify_cache` command PASS | `bake_and_pin`, `.vdb`/`.abc` decoding and `hash_colliders` NOT yet run under Blender |
 | 2026-12-29 | `P10` | `P10.3` part 1: shared node/tag/cache helpers, `build_volumetric`, `build_liquid` (streamed `.abc`, foam, spray), `build_interactive_lights`. Fixed two `P10.2` defects found by the first live run: `_export_frame` wrote **empty** `.abc` files (selection state was never set), and OpenVDB was not importable from the `bpy` wheel. Mantaflow bakes now refuse cleanly inside the `bpy` module instead of aborting it | `vfx_engine/{builders,caches}.py`, `tests/rig_motion_fx/{test_vfx_builders.py,vfx_fixtures.py}` | live `bpy` `5.3.1`: `test_vfx_builders` `8/8` (renders: shadow contrast, wall mask, window, removal) | Mantaflow itself cannot run in the `bpy` module (`LevelsetGrid.setConst` abort, also `5.2.5`); needs the Blender app. Wall mask: outer 4% <= 1% of core for a field at 30% at the walls; 1.8% for a fully saturated box (0.24% at the wall column) |
 | 2026-12-29 | `P10` | `P10.3` part 2: shared force fields (`forces[]` in brief/graph; uniform, radial with moving front, vortex, divergence-free turbulence) evaluated identically in Python and geometry nodes, solver effectors, foliage/hair bend deformer; `build_geonodes_fx` simulation zone (particles or socket-history ribbon, swept collider deflection, pinned `.abc` playback) | `vfx_engine/{recipe,builders}.py`, `tests/rig_motion_fx/{test_vfx_recipe,test_vfx_builders,vfx_fixtures}.py` | live `bpy` `5.3.1`: `test_vfx_{recipe,builders,caches}` + `test_layer_dag` `53/53` | Solver effectors use Blender falloff: same direction/window/front, not numerically identical |
+| 2026-12-29 | `P10` | `P10.3` part 3: `build_optical_fx` (rim shell, refraction shimmer writing the `vfx_displace` AOV, spreading wet/scorch/wear and cellular dissolve on object-level material copies; masters never edited) | `vfx_engine/builders.py`, `look_engine/materials.py`, `tests/rig_motion_fx/test_vfx_builders.py` | live `bpy` `5.3.1`: `Optical` `5/5` rendered checks + `test_layer_dag` `8/8` | — |
 
 ---
 

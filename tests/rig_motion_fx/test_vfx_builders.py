@@ -372,5 +372,89 @@ class Simulation(unittest.TestCase):
                 self.built(graph)
 
 
+@unittest.skipUnless(bpy, 'needs Blender')
+class Optical(unittest.TestCase):
+    def setUp(self):
+        F.empty_scene(bpy)
+        self.wall = F.box(bpy, 'wall', (2, 0.1, 2))
+        self.master = bpy.data.materials.new('paint')
+        self.master.use_nodes = True
+        surface = next(n for n in self.master.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        surface.inputs['Base Color'].default_value = (0.8, 0.8, 0.8, 1)
+        surface.inputs['Roughness'].default_value = 0.9
+        self.wall.data.materials.append(self.master)
+
+    def node(self, **params):
+        graph = F.graph({'7': {'builder': 'optical', 'scale_m': 1.0, 'params': params}})
+        return graph.nodes[0]
+
+    def lit_render(self, frame):
+        sun = bpy.data.objects.get('sun')
+        if sun is None:
+            data = bpy.data.lights.new('sun', 'SUN')
+            data.energy = 3.0
+            sun = bpy.data.objects.new('sun', data)
+            sun.rotation_euler = (0.9, 0, 0.3)
+            bpy.context.scene.collection.objects.link(sun)
+            F.camera(bpy, ortho=2.0, size=64, samples=16)
+        return luminance(F.render(bpy, frame))
+
+    def test_scorch_spreads_from_its_origin_and_never_edits_the_master(self):
+        before = self.lit_render(6)
+        node = self.node(mode='surface', color='#050505', tint_amount=1.0, radius_m=0.5, breakup=0,
+                         origin_m=[0, -0.05, 0])
+        B.build_optical_fx(bpy, node, ['wall'])
+        start, end = self.lit_render(1), self.lit_render(6)
+        centre, corner = (slice(28, 36), slice(28, 36)), (slice(2, 10), slice(2, 10))
+        np.testing.assert_allclose(start[centre].mean(), before[centre].mean(), rtol=0.05)
+        self.assertLess(end[centre].mean(), 0.4 * before[centre].mean())
+        np.testing.assert_allclose(end[corner].mean(), before[corner].mean(), rtol=0.05)
+        surface = next(n for n in self.master.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        self.assertFalse(surface.inputs['Base Color'].is_linked)
+        self.assertEqual(self.wall.material_slots[0].link, 'OBJECT')
+        B.remove_built(bpy, node['id'])
+        self.assertEqual(self.wall.material_slots[0].material, self.master)
+        self.assertEqual(self.wall.material_slots[0].link, 'DATA')
+        self.assertEqual([m.name for m in bpy.data.materials], ['paint'])
+
+    def test_dissolve_removes_the_surface(self):
+        bpy.data.objects.remove(self.wall)
+        mesh = bpy.data.meshes.new('sheet')                      # one layer, so holes show the background
+        mesh.from_pydata([(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)], [], [(0, 1, 2, 3)])
+        mesh.materials.append(self.master)
+        sheet = bpy.data.objects.new('sheet', mesh)
+        bpy.context.scene.collection.objects.link(sheet)
+        node = self.node(mode='dissolve', cells_per_m=16)
+        B.build_optical_fx(bpy, node, [sheet])
+        light = [float(self.lit_render(f).mean()) for f in (1, 3, 6)]
+        self.assertGreater(light[0], 0.05)
+        self.assertAlmostEqual(light[1] / light[0], 0.6, delta=0.08)     # frame 3 of 1..6 is 40 % dissolved
+        self.assertLess(light[2] / light[0], 0.02)
+
+    def test_rim_shell_brightens_the_silhouette_only_inside_its_window(self):
+        bpy.data.objects.remove(self.wall)
+        node = self.node(mode='rim', radius_m=0.7, strength=5, facing_power=3)
+        refs = B.build_optical_fx(bpy, node)
+        F.camera(bpy, ortho=2.0, size=64, samples=24)
+        inside = luminance(F.render(bpy, 3))
+        self.assertGreater(inside[32, 11], 4 * max(inside[32, 32], 1e-3))     # edge far brighter than centre
+        self.assertEqual(luminance(F.render(bpy, 9)).max(), 0.0)
+        self.assertFalse(refs[0].object(bpy).visible_shadow)
+
+    def test_shimmer_leaves_beauty_alone_and_registers_its_pass(self):
+        before = self.lit_render(3)
+        node = self.node(mode='shimmer', offset_m=0.3, displace_px=3)
+        ref, = B.build_optical_fx(bpy, node, ['wall'])
+        np.testing.assert_allclose(self.lit_render(3), before, atol=0.02)
+        self.assertTrue(ref.object(bpy)['optical_displace_pass'])
+        self.assertIn(B.DISPLACE_AOV, bpy.context.view_layer.aovs)
+
+    def test_targets_are_required_and_must_exist(self):
+        with self.assertRaisesRegex(ValueError, 'needs at least one target'):
+            B.build_optical_fx(bpy, self.node(mode='surface'))
+        with self.assertRaisesRegex(ValueError, 'not in the scene'):
+            B.build_optical_fx(bpy, self.node(mode='rim'), ['nothing'])
+
+
 if __name__ == '__main__':
     unittest.main()
