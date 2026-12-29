@@ -184,6 +184,91 @@ def envelope(e, t):
     return e['intensity'] * min(1., (t - e['at']) / a if a else 1., (e['until'] - t) / b if b else 1.)
 
 
+# ---- shared force fields ----------------------------------------------------------
+# One field is one analytic function of position and time. The same definition drives
+# geometry-node particles, deformers and (through effectors) solver bodies.
+FIELD_SHAPES = ('uniform', 'radial', 'vortex', 'turbulence')
+_FIELD_REQUIRED = ('id', 'shape', 'strength_mps2')
+_FIELD_OPTIONAL = ('origin_m', 'direction', 'radius_m', 'falloff', 'front_speed_mps', 'front_width_m',
+                   'scale_m', 'freq_hz', 'start_frame', 'end_frame')
+
+
+def _force(raw, start, end):
+    fields(raw, _FIELD_REQUIRED, _FIELD_OPTIONAL, 'force')
+    require(isinstance(raw['id'], str) and ID_RE.match(raw['id']), 'force id must match ^[a-z0-9][a-z0-9_-]{1,63}$')
+    label = 'force ' + raw['id']
+    require(raw['shape'] in FIELD_SHAPES, f'{label}: shape is one of {", ".join(FIELD_SHAPES)}')
+    direction = vector(raw.get('direction', [0, 0, 1]), 3, -1e6, 1e6, f'{label}.direction')
+    norm = math.sqrt(sum(c * c for c in direction))
+    require(norm > 1e-9, f'{label}: direction cannot be zero')
+    out = {'id': raw['id'], 'shape': raw['shape'],
+           'strength_mps2': number(raw['strength_mps2'], -1e4, 1e4, f'{label}.strength_mps2'),
+           'origin_m': vector(raw.get('origin_m', [0, 0, 0]), 3, -1e6, 1e6, f'{label}.origin_m'),
+           'direction': [c / norm for c in direction],
+           'radius_m': number(raw.get('radius_m', 0), 0, 1e6, f'{label}.radius_m'),
+           'falloff': number(raw.get('falloff', 1), 0, 4, f'{label}.falloff'),
+           'front_speed_mps': number(raw.get('front_speed_mps', 0), 0, 1e5, f'{label}.front_speed_mps'),
+           'front_width_m': number(raw.get('front_width_m', 1), 1e-3, 1e5, f'{label}.front_width_m'),
+           'scale_m': number(raw.get('scale_m', 1), 1e-3, 1e5, f'{label}.scale_m'),
+           'freq_hz': number(raw.get('freq_hz', 0), 0, 1e3, f'{label}.freq_hz'),
+           'start_frame': integer(raw.get('start_frame', start), 0, MAX_FRAMES, f'{label}.start_frame'),
+           'end_frame': integer(raw.get('end_frame', end), 1, MAX_FRAMES, f'{label}.end_frame')}
+    require(out['end_frame'] > out['start_frame'], f'{label}: window must be half-open and non-empty')
+    require(not out['front_speed_mps'] or out['shape'] == 'radial', f'{label}: only a radial field has a front')
+    return out
+
+
+def turbulence_phases(field_id: str) -> tuple:
+    """Three fixed phase offsets per field, so equal shapes with different ids differ."""
+    digest = hashlib.sha256(field_id.encode()).digest()
+    return tuple(int.from_bytes(digest[i:i + 2], 'big') / 65536 * math.tau for i in (0, 2, 4))
+
+
+def field_acceleration(force: dict, position, seconds: float, elapsed: float | None = None) -> tuple:
+    """Acceleration in m/s² that one compiled force applies at ``position``.
+
+    ``seconds`` is the time since the field's ``start_frame``; the caller decides
+    whether the window is open. ``elapsed`` overrides the age of a moving front.
+    """
+    p = [float(a) - float(b) for a, b in zip(position, force['origin_m'])]
+    axis, strength, radius = force['direction'], force['strength_mps2'], force['radius_m']
+    distance = math.sqrt(sum(c * c for c in p))
+
+    def fade(r):
+        return max(0.0, 1.0 - r / radius) ** force['falloff'] if radius > 0 else 1.0
+
+    shape = force['shape']
+    if shape == 'uniform':
+        w = strength * fade(distance)
+        return tuple(w * c for c in axis)
+    if shape == 'radial':
+        if distance < 1e-9:
+            return (0.0, 0.0, 0.0)
+        if force['front_speed_mps'] > 0:
+            front = force['front_speed_mps'] * (seconds if elapsed is None else elapsed)
+            u = (distance - front) / (force['front_width_m'] / 2)
+            w = strength * max(0.0, 1.0 - u * u) ** 2 * fade(distance)
+        else:
+            w = strength * fade(distance)
+        return tuple(w * c / distance for c in p)
+    if shape == 'vortex':
+        t = (axis[1] * p[2] - axis[2] * p[1], axis[2] * p[0] - axis[0] * p[2], axis[0] * p[1] - axis[1] * p[0])
+        r = math.sqrt(sum(c * c for c in t))           # distance from the axis
+        if r < 1e-9:
+            return (0.0, 0.0, 0.0)
+        w = strength * fade(r)
+        return tuple(w * c / r for c in t)
+    # Divergence-free ABC flow: swirls without sources or sinks.
+    k = math.tau / force['scale_m']
+    drift = math.tau * force['freq_hz'] * seconds
+    a, b, c = (phase + drift for phase in turbulence_phases(force['id']))
+    x, y, z = (k * v for v in p)
+    w = strength * fade(distance) / 2
+    return (w * (math.sin(z + a) + math.cos(y + c)),
+            w * (math.sin(x + b) + math.cos(z + a)),
+            w * (math.sin(y + c) + math.cos(x + b)))
+
+
 # ---- the brief -------------------------------------------------------------------
 def _param(value, label):
     if isinstance(value, bool):
@@ -274,7 +359,7 @@ class VFXBrief:
     @classmethod
     def from_dict(cls, raw):
         fields(raw, ('schema', 'id', 'driver', 'style_profile', 'scale_m', 'seed', 'time_span', 'layers'),
-               ('anchors', 'light_role', 'omitted_layers', 'state_delta_out', 'phases'), 'vfx brief')
+               ('anchors', 'light_role', 'omitted_layers', 'state_delta_out', 'phases', 'forces'), 'vfx brief')
         require(raw['schema'] == BRIEF_SCHEMA, f'Expected {BRIEF_SCHEMA}')
         require(isinstance(raw['id'], str) and ID_RE.match(raw['id']), 'id must match ^[a-z0-9][a-z0-9_-]{1,63}$')
         driver = text(raw['driver'], 'driver', 2000)
@@ -298,6 +383,10 @@ class VFXBrief:
             require(str(int(key)) == key, f'Write slot {key} without leading zeros')
             layers[key] = _layer(int(key), value)
         anchors = _anchors(raw.get('anchors', {}))
+        forces = raw.get('forces', [])
+        require(isinstance(forces, list) and len(forces) <= 16, 'forces is a list of at most 16 fields')
+        forces = [_force(f, env.start, env.end) for f in forces]
+        require(len({f['id'] for f in forces}) == len(forces), 'Force ids must be unique')
         role = _light_role(raw['light_role']) if 'light_role' in raw else None
         require('6' not in layers or role is not None, 'Layer 6 (interactive light) needs light_role')
         require(all(v['builder'] == 'light' for k, v in layers.items() if k == '6'), 'Layer 6 is built by "light"')
@@ -308,12 +397,15 @@ class VFXBrief:
             out = text(out, 'state_delta_out', 512)
             require(not out.startswith('/') and '..' not in out.split('/') and '\\' not in out and ':' not in out,
                     'state_delta_out is a relative path inside the project')
-        return cls({'schema': BRIEF_SCHEMA, 'id': raw['id'], 'driver': driver, 'style_profile': style,
+        data = ({'schema': BRIEF_SCHEMA, 'id': raw['id'], 'driver': driver, 'style_profile': style,
                     'scale_m': scale, 'seed': integer(raw['seed'], 0, 2 ** 32 - 1, 'seed'),
                     'fps_num': rate.num, 'fps_den': rate.den, 'envelope': env.to_dict(), 'layers': layers,
                     'anchors': anchors, 'light_role': role,
                     'omitted_layers': {str(k): text(v, 'omission reason', 400) for k, v in omitted.items()},
                     'state_delta_out': out})
+        if forces:                  # absent when unused, so field-free recipes keep their hashes
+            data['forces'] = forces
+        return cls(data)
 
 
 # ---- the graph -------------------------------------------------------------------
@@ -426,5 +518,7 @@ def compile_recipe(brief, clock, style_profile=None) -> VFXGraph:
              'style': {'profile': data['style_profile'], 'cadence': cadence, 'hold_frames': hold},
              'envelope': env, 'anchors': data['anchors'], 'light_role': data['light_role'], 'nodes': nodes,
              'audio_cues': cues, 'state_delta_out': data['state_delta_out']}
+    if data.get('forces'):
+        graph['forces'] = data['forces']
     graph['graph_sha256'] = sha256_of(graph)
     return VFXGraph(graph)

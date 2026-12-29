@@ -20,7 +20,7 @@ from look_engine import color as C
 from look_engine import materials as M
 from studio_core.types import need
 from vfx_engine import caches as K
-from vfx_engine.recipe import PhaseEnvelope
+from vfx_engine.recipe import PhaseEnvelope, turbulence_phases
 
 COMMON = ('scale_m', 'speed_mps', 'freq_hz')
 EDGE_MARGIN = 0.12
@@ -181,10 +181,10 @@ def shader(tree, kind, inputs=None, **settings):
         setattr(node, name, value)
     for key, value in (inputs or {}).items():
         socket = node.inputs[key]
-        if isinstance(value, (bool, int, float, str, tuple, list)):
-            socket.default_value = value
-        else:
+        if hasattr(value, 'is_linked'):          # another node's output socket
             tree.links.new(value, socket)
+        else:                                    # a constant, vector or datablock
+            socket.default_value = value
     return node
 
 
@@ -222,6 +222,20 @@ def remove_built(bpy, node_id: str) -> int:
             if was_link == 'OBJECT':
                 slot.material = bpy.data.materials.get(material_name) if material_name else None
         del obj['vfx_slots_' + node_id]
+    for obj in bpy.data.objects:
+        added = obj.get('vfx_mods_' + node_id)
+        if added is not None:
+            for name in json.loads(added):
+                modifier = obj.modifiers.get(name)
+                if modifier is not None:
+                    obj.modifiers.remove(modifier)
+            del obj['vfx_mods_' + node_id]
+        hidden = obj.get('vfx_hidden_' + node_id)
+        if hidden is not None:
+            for path, value in json.loads(hidden).items():
+                _drop_keys(obj, path)
+                setattr(obj, path, value)
+            del obj['vfx_hidden_' + node_id]
     doomed = [o for o in bpy.data.objects if o.get('vfx_node_id') == node_id]
     count = len(doomed)
     if doomed:
@@ -597,3 +611,611 @@ def build_interactive_lights(bpy, light_role: dict, energy_track: K.ScalarTrack,
     return ObjectRef(node['id'], node['layer'], 'light', (obj.name,),
                      {'casts_shadows': data.use_shadow, 'peak_power_w': reference * 2.0 ** light_role['exposure_ev'],
                       'radiance_source': energy_track.radiance_source})
+
+
+def _drop_keys(obj, path):
+    """Remove the animation this module keyed on ``obj.path``."""
+    if obj.animation_data and obj.animation_data.action:
+        for frame in _keyed_frames(obj, path):
+            obj.keyframe_delete(path, frame=frame)
+
+
+def _fcurves(obj):
+    data = obj.animation_data
+    if not data or not data.action:
+        return []
+    action = data.action
+    if hasattr(action, 'layers'):          # 4.4+ slotted actions
+        return [curve for layer in action.layers for strip in layer.strips
+                for bag in strip.channelbags if bag.slot_handle == data.action_slot_handle
+                for curve in bag.fcurves]
+    return list(action.fcurves)
+
+
+def _keyed_frames(obj, path):
+    return sorted({point.co.x for curve in _fcurves(obj) if curve.data_path == path
+                   for point in curve.keyframe_points})
+
+
+def hide_source(bpy, obj, node, first, stop):
+    """Hide an object the node did not create on ``[first, stop)``; :func:`remove_built` restores it."""
+    paths = ('hide_render', 'hide_viewport')
+    need(not any(_keyed_frames(obj, path) for path in paths),
+         f'{node["id"]}: {obj.name} already animates its visibility')
+    obj['vfx_hidden_' + node['id']] = json.dumps({path: bool(getattr(obj, path)) for path in paths})
+    for path in paths:
+        key_values(obj, path, ((first - 1, bool(getattr(obj, path))), (first, True), (stop, False)))
+
+
+def add_modifier(obj, node, name, kind):
+    """A modifier on an existing object, remembered so :func:`remove_built` takes it off again."""
+    key = 'vfx_mods_' + node['id']
+    modifier = obj.modifiers.new(name, kind)
+    obj[key] = json.dumps(json.loads(obj.get(key, '[]')) + [modifier.name])
+    return modifier
+
+
+# ---- shared force fields ---------------------------------------------------------
+def node_forces(node, forces) -> list:
+    """The graph fields one node listens to: all of them unless ``params.forces`` names some."""
+    forces = list(forces or ())
+    wanted = node['params'].get('forces')
+    if wanted is None:
+        return forces
+    wanted = [wanted] if isinstance(wanted, str) else wanted
+    by_id = {f['id']: f for f in forces}
+    missing = [w for w in wanted if w not in by_id]
+    need(not missing, f'{node["id"]}: no force field named {", ".join(map(str, missing))}')
+    return [by_id[w] for w in wanted]
+
+
+def _field_sum(tree, forces, position, frame, fps):
+    """Nodes for :func:`vfx_engine.recipe.field_acceleration` summed over ``forces``."""
+    total = None
+    for force in forces:
+        strength, radius, axis = force['strength_mps2'], force['radius_m'], tuple(force['direction'])
+        seconds = maths(tree, 'DIVIDE', maths(tree, 'SUBTRACT', frame, float(force['start_frame'])), float(fps))
+        open_ = maths(tree, 'MULTIPLY', maths(tree, 'GREATER_THAN', frame, force['start_frame'] - 0.5),
+                      maths(tree, 'LESS_THAN', frame, force['end_frame'] - 0.5))
+        p = vmaths(tree, 'SUBTRACT', position, tuple(force['origin_m']))
+
+        def fade(distance):
+            if radius <= 0:
+                return 1.0
+            base = maths(tree, 'MAXIMUM', maths(tree, 'SUBTRACT', 1.0, maths(tree, 'DIVIDE', distance, radius)), 0.0)
+            return maths(tree, 'POWER', base, force['falloff'])
+
+        weight = maths(tree, 'MULTIPLY', open_, strength)
+        shape = force['shape']
+        if shape == 'uniform':
+            weight = maths(tree, 'MULTIPLY', weight, fade(vmaths(tree, 'LENGTH', p)))
+            vector = vmaths(tree, 'SCALE', axis, scale=weight)
+        elif shape == 'radial':
+            distance = vmaths(tree, 'LENGTH', p)
+            weight = maths(tree, 'MULTIPLY', weight, fade(distance))
+            if force['front_speed_mps'] > 0:
+                front = maths(tree, 'MULTIPLY', seconds, force['front_speed_mps'])
+                u = maths(tree, 'DIVIDE', maths(tree, 'SUBTRACT', distance, front), force['front_width_m'] / 2)
+                shell = maths(tree, 'MAXIMUM', maths(tree, 'SUBTRACT', 1.0, maths(tree, 'MULTIPLY', u, u)), 0.0)
+                weight = maths(tree, 'MULTIPLY', weight, maths(tree, 'MULTIPLY', shell, shell))
+            vector = vmaths(tree, 'SCALE', vmaths(tree, 'NORMALIZE', p), scale=weight)
+        elif shape == 'vortex':
+            tangent = vmaths(tree, 'CROSS_PRODUCT', axis, p)
+            weight = maths(tree, 'MULTIPLY', weight, fade(vmaths(tree, 'LENGTH', tangent)))
+            vector = vmaths(tree, 'SCALE', vmaths(tree, 'NORMALIZE', tangent), scale=weight)
+        else:                                   # turbulence: divergence-free ABC flow
+            k = math.tau / force['scale_m']
+            drift = maths(tree, 'MULTIPLY', seconds, math.tau * force['freq_hz'])
+            a, b, c = (maths(tree, 'ADD', drift, phase) for phase in turbulence_phases(force['id']))
+            scaled = shader(tree, 'ShaderNodeSeparateXYZ', {0: vmaths(tree, 'SCALE', p, scale=k)}).outputs
+            x, y, z = scaled[0], scaled[1], scaled[2]
+
+            def pair(u, phase_u, v, phase_v):
+                return maths(tree, 'ADD', maths(tree, 'SINE', maths(tree, 'ADD', u, phase_u)),
+                             maths(tree, 'COSINE', maths(tree, 'ADD', v, phase_v)))
+
+            flow = shader(tree, 'ShaderNodeCombineXYZ', {0: pair(z, a, y, c), 1: pair(x, b, z, a),
+                                                         2: pair(y, c, x, b)}).outputs[0]
+            weight = maths(tree, 'MULTIPLY', maths(tree, 'MULTIPLY', weight, fade(vmaths(tree, 'LENGTH', p))), 0.5)
+            vector = vmaths(tree, 'SCALE', flow, scale=weight)
+        total = vector if total is None else vmaths(tree, 'ADD', total, vector)
+    return total
+
+
+def force_group(bpy, node, forces, fps):
+    """A node group mapping ``(Position, Frame)`` to the summed acceleration of ``forces``."""
+    tree = tag(bpy.data.node_groups.new(f'vfx_{node["id"]}_field', 'GeometryNodeTree'), node)
+    for name, direction, kind in (('Position', 'INPUT', 'NodeSocketVector'), ('Frame', 'INPUT', 'NodeSocketFloat'),
+                                  ('Acceleration', 'OUTPUT', 'NodeSocketVector')):
+        tree.interface.new_socket(name, in_out=direction, socket_type=kind)
+    source = shader(tree, 'NodeGroupInput').outputs
+    total = _field_sum(tree, forces, source['Position'], source['Frame'], fps)
+    result = shader(tree, 'NodeGroupOutput')
+    if total is None:
+        result.inputs['Acceleration'].default_value = (0.0, 0.0, 0.0)
+    else:
+        tree.links.new(total, result.inputs['Acceleration'])
+    result.is_active_output = True
+    return tree
+
+
+def build_force_effectors(bpy, node, forces, *, frame_offset: int = 0) -> ObjectRef:
+    """Blender effector objects so smoke, cloth, hair and rigid bodies feel the same fields.
+
+    Solver effectors use Blender's own falloff model, so they follow each field's
+    direction, strength, window and moving front but are not numerically identical
+    to the analytic field that particles and deformers evaluate.
+    """
+    claim(bpy, node)
+    need(forces, f'{node["id"]}: no force fields to build')
+    kinds = {'uniform': 'WIND', 'radial': 'FORCE', 'vortex': 'VORTEX', 'turbulence': 'TURBULENCE'}
+    names = []
+    for force in forces:
+        from mathutils import Vector
+
+        before = set(bpy.data.objects)
+        need('FINISHED' in bpy.ops.object.effector_add(type=kinds[force['shape']], location=force['origin_m']),
+             f'Blender could not create a {kinds[force["shape"]]} effector')
+        obj = (set(bpy.data.objects) - before).pop()
+        obj.name = f'vfx_{node["id"]}_{force["id"]}'
+        tag(obj, node, 'effector')
+        obj.rotation_mode = 'QUATERNION'
+        obj.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector(force['direction']))
+        field_ = obj.field
+        if force['radius_m'] > 0:
+            field_.use_max_distance, field_.distance_max = True, force['radius_m']
+            field_.falloff_power = force['falloff']
+        if force['shape'] == 'turbulence':
+            field_.size = force['scale_m'] / 2
+            field_.seed = node['seed_derived'] % 100 + 1
+        first, stop = force['start_frame'] + frame_offset, force['end_frame'] + frame_offset
+        key_values(field_, 'strength', ((first - 1, 0.0), (first, force['strength_mps2']),
+                                        (stop - 1, force['strength_mps2']), (stop, 0.0)))
+        if force['front_speed_mps'] > 0:
+            fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+            half = force['front_width_m'] / 2
+            field_.use_min_distance = field_.use_max_distance = True
+            for frame in range(first, stop):
+                front = force['front_speed_mps'] * (frame - first) / fps
+                key_values(field_, 'distance_min', ((frame, max(0.0, front - half)),))
+                key_values(field_, 'distance_max', ((frame, front + half),))
+        names.append(obj.name)
+    return ObjectRef(node['id'], node['layer'], 'effector', tuple(names), {'fields': [f['id'] for f in forces]})
+
+
+def bind_deformer(bpy, node, obj, forces, *, stiffness: float = 20.0, frame_offset: int = 0):
+    """Bend a mesh (foliage, cloth strips) or curves (hair) along the shared fields.
+
+    Displacement is ``acceleration / stiffness`` weighted by the square of the
+    height above the object's base (meshes) or of the distance along each strand
+    (curves), so roots stay put. The source geometry is never edited.
+    """
+    need(forces, f'{node["id"]}: no force fields to bind')
+    stiffness = num(0.01, 1e6)(stiffness, 'stiffness')
+    need(obj.type in ('MESH', 'CURVES'), f'{obj.name}: only meshes and hair curves can be deformed')
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+    tree = tag(bpy.data.node_groups.new(f'vfx_{node["id"]}_bend_{obj.name}', 'GeometryNodeTree'), node)
+    for name, direction in (('Geometry', 'INPUT'), ('Geometry', 'OUTPUT')):
+        tree.interface.new_socket(name, in_out=direction, socket_type='NodeSocketGeometry')
+    geometry = shader(tree, 'NodeGroupInput').outputs['Geometry']
+    frame = maths(tree, 'SUBTRACT', shader(tree, 'GeometryNodeInputSceneTime').outputs['Frame'], float(frame_offset))
+    group = shader(tree, 'GeometryNodeGroup')
+    group.node_tree = force_group(bpy, node, forces, fps)
+    # Fields live in world space; vertices live in object space.
+    world = shader(tree, 'GeometryNodeSelfObject').outputs[0]
+    info = shader(tree, 'GeometryNodeObjectInfo', {'Object': world}, transform_space='ORIGINAL').outputs
+    local = shader(tree, 'GeometryNodeInputPosition').outputs[0]
+    placed = shader(tree, 'FunctionNodeTransformPoint', {'Vector': local, 'Transform': info['Transform']}).outputs[0]
+    tree.links.new(placed, group.inputs['Position'])
+    tree.links.new(frame, group.inputs['Frame'])
+    inverse = shader(tree, 'FunctionNodeInvertMatrix', {0: info['Transform']}).outputs[0]
+    push = shader(tree, 'FunctionNodeTransformDirection',
+                  {'Direction': group.outputs['Acceleration'], 'Transform': inverse}).outputs[0]
+    if obj.type == 'CURVES':
+        along = shader(tree, 'GeometryNodeSplineParameter').outputs['Factor']
+    else:
+        zs = [v.co.z for v in obj.data.vertices]
+        low, span = min(zs), max(max(zs) - min(zs), 1e-6)
+        z = shader(tree, 'ShaderNodeSeparateXYZ', {0: local}).outputs['Z']
+        along = maths(tree, 'DIVIDE', maths(tree, 'SUBTRACT', z, float(low)), float(span))
+    weight = maths(tree, 'DIVIDE', maths(tree, 'MULTIPLY', along, along), stiffness)
+    moved = shader(tree, 'GeometryNodeSetPosition', {'Geometry': geometry,
+                                                     'Offset': vmaths(tree, 'SCALE', push, scale=weight)})
+    result = shader(tree, 'NodeGroupOutput', {'Geometry': moved.outputs[0]})
+    result.is_active_output = True
+    add_modifier(obj, node, f'vfx_bend_{node["id"]}', 'NODES').node_group = tree
+    return tree
+
+
+# ---- 3. geometry-node simulation -------------------------------------------------
+GEONODES_PARAMS = {
+    'mode': ('particles', choice('particles', 'ribbon')), 'emit_from': ('disk', choice('disk', 'surface')),
+    'origin_m': ((0.0, 0.0, 0.0), triple), 'direction': ((0.0, 0.0, 1.0), triple),
+    'spread_deg': (20.0, num(0, 180)), 'emit_radius_m': (0.05, num(0, 1000)),
+    'rate_per_s': (200.0, num(0, 100000)), 'max_particles': (4000, whole(1, 100000)),
+    'life_s': (1.2, num(0.02, 600)), 'life_jitter': (0.25, num(0, 0.95)),
+    'gravity_mps2': (9.81, num(-100, 100)), 'drag_per_s': (0.4, num(0, 100)), 'inherit_velocity': (0.0, num(0, 1)),
+    'restitution': (0.35, num(0, 1)), 'friction': (0.25, num(0, 1)),
+    'size_m': (0.015, num(0.0001, 100)), 'stretch_s': (0.0, num(0, 1)),
+    'trail_s': (0.6, num(0.02, 60)), 'taper': (1.0, num(0, 8)),
+    'color': (C.hex_to_linear('#d8d2c8')[:3], colour), 'emission_strength': (0.0, num(0, 10000)),
+    'forces': (None, lambda value, label: value),
+}
+
+
+def _socket_frame(bpy, node, anchors, origin):
+    """``(object, created)`` the emitter follows: an object, its child or bone socket, or a fixed point."""
+    emitter = (anchors or {}).get('emitter')
+    if emitter is None:
+        empty = link(bpy, f'vfx_{node["id"]}_origin', None, node, 'anchor')
+        empty.location = origin
+        return empty
+    target = bpy.data.objects.get(emitter['object_id'])
+    need(target is not None, f'{node["id"]}: emitter object {emitter["object_id"]!r} is not in the scene')
+    socket = emitter.get('socket')
+    if socket is None:
+        return target
+    child = next((c for c in target.children if c.name == socket), None)
+    if child is not None:
+        return child
+    need(target.type == 'ARMATURE' and socket in target.data.bones,
+         f'{node["id"]}: {target.name} has no child or bone socket {socket!r}')
+    empty = link(bpy, f'vfx_{node["id"]}_socket', None, node, 'anchor')
+    follow = empty.constraints.new('COPY_TRANSFORMS')
+    follow.target, follow.subtarget = target, socket
+    return empty
+
+
+def _collider_objects(bpy, node, anchors):
+    out = []
+    for row in (anchors or {}).get('colliders', []):
+        name = row['object_id'] if isinstance(row, dict) else row
+        obj = bpy.data.objects.get(name)
+        need(obj is not None, f'{node["id"]}: collider {name!r} is not in the scene')
+        need(obj.type == 'MESH', f'{node["id"]}: collider {name!r} is not a mesh')
+        out.append(obj)
+    return out
+
+
+def _glow_material(bpy, node, p, fade_attribute='vfx_fade'):
+    """Principled surface whose emission and opacity follow the per-point fade."""
+    material = M.build_principled(bpy, f'vfx_{node["id"]}_points', p['color'], roughness=0.6)
+    tag(material, node)
+    tree = material.node_tree
+    surface = next(n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    fade = shader(tree, 'ShaderNodeAttribute', attribute_name=fade_attribute, attribute_type='GEOMETRY').outputs['Fac']
+    if p['emission_strength'] > 0:
+        surface.inputs['Emission Color'].default_value = (*p['color'], 1.0)
+        tree.links.new(maths(tree, 'MULTIPLY', fade, p['emission_strength']), surface.inputs['Emission Strength'])
+    tree.links.new(fade, surface.inputs['Alpha'])
+    return material
+
+
+class _Graph:
+    """Short-hand for wiring one geometry node tree."""
+
+    def __init__(self, tree):
+        self.tree = tree
+
+    def node(self, kind, inputs=None, **settings):
+        return shader(self.tree, kind, inputs, **settings)
+
+    def math(self, op, a, b=None, c=None):
+        return maths(self.tree, op, a, b, c)
+
+    def vmath(self, op, a, b=None, **kw):
+        return vmaths(self.tree, op, a, b, **kw)
+
+    def get(self, name, kind='FLOAT'):
+        return self.node('GeometryNodeInputNamedAttribute', {'Name': name}, data_type=kind).outputs['Attribute']
+
+    def store(self, geometry, name, value, kind='FLOAT', selection=None):
+        inputs = {'Geometry': geometry, 'Name': name}
+        if selection is not None:
+            inputs['Selection'] = selection
+        node = self.node('GeometryNodeStoreNamedAttribute', None, data_type=kind, domain='POINT')
+        for key, val in {**inputs, 'Value': value}.items():
+            socket = node.inputs[key]
+            if isinstance(val, (bool, int, float, str, tuple, list)):
+                socket.default_value = val
+            else:
+                self.tree.links.new(val, socket)
+        return node.outputs['Geometry']
+
+    def random(self, low, high, seed, ident=None, kind='FLOAT'):
+        node = self.node('FunctionNodeRandomValue', None, data_type=kind)
+        sockets = [s for s in node.inputs if s.enabled]
+        values = {'Min': low, 'Max': high, 'Seed': seed, **({'ID': ident} if ident is not None else {})}
+        for socket in sockets:
+            if socket.name in values:
+                value = values[socket.name]
+                if isinstance(value, (int, float, tuple)):
+                    socket.default_value = value
+                else:
+                    self.tree.links.new(value, socket)
+        return next(s for s in node.outputs if s.enabled)
+
+    def choose(self, kind, switch, false, true):
+        node = self.node('GeometryNodeSwitch', None, input_type=kind)
+        for socket, value in zip(node.inputs, (switch, false, true)):
+            if isinstance(value, (bool, int, float, tuple)):
+                socket.default_value = value
+            else:
+                self.tree.links.new(value, socket)
+        return node.outputs[0]
+
+    def join(self, *pieces):
+        node = self.node('GeometryNodeJoinGeometry')
+        for piece in pieces:
+            self.tree.links.new(piece, node.inputs[0])
+        return node.outputs[0]
+
+
+def _cone_basis(direction):
+    d = np.array(direction, float)
+    need(np.linalg.norm(d) > 1e-9, 'direction cannot be zero')
+    d /= np.linalg.norm(d)
+    u = np.cross(d, (1.0, 0.0, 0.0) if abs(d[0]) < 0.9 else (0.0, 1.0, 0.0))
+    u /= np.linalg.norm(u)
+    return tuple(map(float, d)), tuple(map(float, u)), tuple(map(float, np.cross(d, u)))
+
+
+def _particle_tree(bpy, node, p, emitter, colliders, forces, material, fps, frame_offset, surface):
+    tree = tag(bpy.data.node_groups.new(f'vfx_{node["id"]}_sim', 'GeometryNodeTree'), node)
+    for name, direction, kind in (('Geometry', 'INPUT', 'NodeSocketGeometry'), ('Level', 'INPUT', 'NodeSocketFloat'),
+                                  ('Geometry', 'OUTPUT', 'NodeSocketGeometry')):
+        tree.interface.new_socket(name, in_out=direction, socket_type=kind)
+    g = _Graph(tree)
+    group_in = g.node('NodeGroupInput').outputs
+    ribbon = p['mode'] == 'ribbon'
+    seed = node['seed_derived'] & 0x3FFFFFFF
+
+    sim_in = g.node('GeometryNodeSimulationInput')
+    sim_out = g.node('GeometryNodeSimulationOutput')
+    need(sim_in.pair_with_output(sim_out), 'Blender could not pair the simulation zone')
+    sim_out.state_items.new('FLOAT', 'Carry')           # fractional particles owed to later frames
+    sim_out.state_items.new('VECTOR', 'Last')           # emitter position on the previous step
+    sim_out.state_items.new('BOOLEAN', 'Started')
+    state, delta = sim_in.outputs['Geometry'], sim_in.outputs['Delta Time']
+    scene_frame = g.node('GeometryNodeInputSceneTime').outputs['Frame']
+    frame = g.math('SUBTRACT', scene_frame, float(frame_offset))
+    frame_int = g.node('FunctionNodeFloatToInt', {0: scene_frame}).outputs[0]
+
+    info = g.node('GeometryNodeObjectInfo', {'Object': emitter}, transform_space='ORIGINAL').outputs
+    here, turn = info['Location'], info['Rotation']
+    if emitter.constraints or emitter.parent:
+        # Object Info's decomposed sockets follow the evaluated world matrix.
+        here = g.node('FunctionNodeSeparateTransform', {0: info['Transform']}).outputs['Translation']
+        turn = g.node('FunctionNodeSeparateTransform', {0: info['Transform']}).outputs['Rotation']
+    last = g.choose('VECTOR', sim_in.outputs['Started'], here, sim_in.outputs['Last'])
+    emitter_velocity = g.vmath('SCALE', g.vmath('SUBTRACT', here, last), scale=g.math('DIVIDE', 1.0, delta))
+
+    # ---- age and move the survivors
+    age = g.math('ADD', g.get('vfx_age'), delta)
+    old = g.store(state, 'vfx_age', age)
+    expired = g.node('FunctionNodeCompare', None, data_type='FLOAT', operation='GREATER_EQUAL')
+    tree.links.new(g.get('vfx_age'), expired.inputs[0])
+    tree.links.new(g.get('vfx_life'), expired.inputs[1])
+    old = g.node('GeometryNodeDeleteGeometry', {'Geometry': old, 'Selection': expired.outputs[0]}).outputs[0]
+
+    position = g.node('GeometryNodeInputPosition').outputs[0]
+    velocity = g.get('vfx_vel', 'FLOAT_VECTOR')
+    acceleration = (0.0, 0.0, -p['gravity_mps2'])
+    if forces:
+        field_node = g.node('GeometryNodeGroup')
+        field_node.node_tree = force_group(bpy, node, forces, fps)
+        tree.links.new(position, field_node.inputs['Position'])
+        tree.links.new(frame, field_node.inputs['Frame'])
+        acceleration = g.vmath('ADD', field_node.outputs['Acceleration'], acceleration)
+    # Semi-implicit Euler with exact exponential drag, stable at any frame rate.
+    damp = g.math('POWER', math.e, g.math('MULTIPLY', delta, -p['drag_per_s']))
+    pushed = g.vmath('ADD', velocity, g.vmath('SCALE', acceleration, scale=delta))
+    new_velocity = g.vmath('SCALE', pushed, scale=damp)
+    step = g.vmath('SCALE', new_velocity, scale=delta)
+    target = g.vmath('ADD', position, step)
+    radius = p['size_m'] if not ribbon else p['size_m'] * 0.5
+
+    if colliders:
+        geometry = [g.node('GeometryNodeObjectInfo', {'Object': c}, transform_space='RELATIVE').outputs['Geometry']
+                    for c in colliders]
+        solid = g.join(*geometry)
+        length = g.vmath('LENGTH', step)
+        ray = g.node('GeometryNodeRaycast', {'Target Geometry': solid, 'Source Position': position,
+                                             'Ray Direction': g.vmath('NORMALIZE', step),
+                                             'Ray Length': g.math('ADD', length, radius)}).outputs
+        normal = ray['Hit Normal']
+        # Face the normal against the motion, so either side of a thin wall stops the particle.
+        against = g.math('GREATER_THAN', g.vmath('DOT_PRODUCT', new_velocity, normal), 0.0)
+        normal = g.choose('VECTOR', against, normal, g.vmath('SCALE', normal, scale=-1.0))
+        into = g.vmath('DOT_PRODUCT', new_velocity, normal)
+        upright = g.vmath('SCALE', normal, scale=into)
+        along = g.vmath('SUBTRACT', new_velocity, upright)
+        bounced = g.vmath('SUBTRACT', g.vmath('SCALE', along, scale=1.0 - p['friction']),
+                          g.vmath('SCALE', upright, scale=p['restitution']))
+        rest = g.vmath('ADD', ray['Hit Position'], g.vmath('SCALE', normal, scale=radius))
+        target = g.choose('VECTOR', ray['Is Hit'], target, rest)
+        new_velocity = g.choose('VECTOR', ray['Is Hit'], new_velocity, bounced)
+        # Keep resting particles their own radius off the surface.
+        near = g.node('GeometryNodeProximity', {'Target': solid, 'Source Position': target},
+                      target_element='FACES').outputs
+        away = g.vmath('NORMALIZE', g.vmath('SUBTRACT', target, near['Position']))
+        lifted = g.vmath('ADD', near['Position'], g.vmath('SCALE', away, scale=radius))
+        close = g.math('MULTIPLY', g.math('LESS_THAN', near['Distance'], radius),
+                       g.math('GREATER_THAN', near['Distance'], 1e-6))
+        target = g.choose('VECTOR', close, target, lifted)
+
+    # The new position and velocity both derive from the old velocity, so hold the position
+    # in an attribute before the velocity attribute is overwritten.
+    old = g.store(old, 'vfx_next', target, 'FLOAT_VECTOR')
+    old = g.store(old, 'vfx_vel', new_velocity, 'FLOAT_VECTOR')
+    old = g.node('GeometryNodeSetPosition', {'Geometry': old,
+                                             'Position': g.get('vfx_next', 'FLOAT_VECTOR')}).outputs[0]
+
+    # ---- emit
+    level = group_in['Level']
+    if ribbon:
+        per_frame = 4.0
+        count_float = g.math('MULTIPLY', per_frame, g.math('GREATER_THAN', level, 1e-4))
+    else:
+        count_float = g.math('ADD', sim_in.outputs['Carry'],
+                             g.math('MULTIPLY', g.math('MULTIPLY', level, p['rate_per_s']), delta))
+    count_floor = g.math('FLOOR', g.math('ADD', count_float, 1e-4))
+    carry = g.math('MAXIMUM', g.math('SUBTRACT', count_float, count_floor), 0.0)
+    count = g.node('FunctionNodeFloatToInt', {0: count_floor}, rounding_mode='ROUND').outputs[0]
+    index = g.node('GeometryNodeInputIndex').outputs[0]
+    frame_seed = g.node('FunctionNodeIntegerMath', {0: frame_int, 1: 1009}, operation='MULTIPLY').outputs[0]
+
+    def salt(k):
+        return g.node('FunctionNodeIntegerMath', {0: frame_seed, 1: (seed + k * 7919) & 0x3FFFFFFF},
+                      operation='ADD').outputs[0]
+
+    born = g.node('GeometryNodePoints', {'Count': count}).outputs[0]
+    # Spread births over the step so fast emitters leave a continuous stream, not clumps.
+    if ribbon:
+        when = g.math('DIVIDE', g.math('ADD', index, 1.0), per_frame)
+    else:
+        when = g.random(0.0, 1.0, salt(1), index)
+    origin = g.vmath('ADD', last, g.vmath('SCALE', g.vmath('SUBTRACT', here, last), scale=when))
+    direction, side_u, side_v = _cone_basis(p['direction'])
+    if ribbon:
+        aimed, start = direction, origin
+    else:
+        cos_max = math.cos(math.radians(p['spread_deg']))
+        cos_t = g.random(cos_max, 1.0, salt(2), index)
+        sin_t = g.math('SQRT', g.math('MAXIMUM', g.math('SUBTRACT', 1.0, g.math('MULTIPLY', cos_t, cos_t)), 0.0))
+        phi = g.random(0.0, math.tau, salt(3), index)
+        aimed = g.vmath('ADD', g.vmath('SCALE', direction, scale=cos_t),
+                        g.vmath('ADD', g.vmath('SCALE', side_u, scale=g.math('MULTIPLY', sin_t, g.math('COSINE', phi))),
+                                g.vmath('SCALE', side_v, scale=g.math('MULTIPLY', sin_t, g.math('SINE', phi)))))
+        disk_r = g.math('MULTIPLY', g.math('SQRT', g.random(0.0, 1.0, salt(4), index)), p['emit_radius_m'])
+        disk_a = g.random(0.0, math.tau, salt(5), index)
+        offset = g.vmath('ADD', g.vmath('SCALE', side_u, scale=g.math('MULTIPLY', disk_r, g.math('COSINE', disk_a))),
+                         g.vmath('SCALE', side_v, scale=g.math('MULTIPLY', disk_r, g.math('SINE', disk_a))))
+        start = g.vmath('ADD', origin, g.node('FunctionNodeRotateVector', {0: offset, 1: turn}).outputs[0])
+    aimed = g.node('FunctionNodeRotateVector', {0: aimed, 1: turn}).outputs[0]
+    if surface is not None:
+        mesh = g.node('GeometryNodeObjectInfo', {'Object': surface}, transform_space='RELATIVE').outputs['Geometry']
+        scatter = g.node('GeometryNodeDistributePointsOnFaces', {'Mesh': mesh, 'Density': 400.0, 'Seed': salt(6)})
+        total = g.node('GeometryNodeAttributeDomainSize', {'Geometry': scatter.outputs['Points']},
+                       component='POINTCLOUD').outputs['Point Count']
+        pick = g.random(0, 1 << 30, salt(7), index, kind='INT')
+        pick = g.node('FunctionNodeIntegerMath', {0: pick, 1: total}, operation='MODULO').outputs[0]
+        start = g.node('GeometryNodeSampleIndex',
+                       {'Geometry': scatter.outputs['Points'], 'Value': position, 'Index': pick},
+                       data_type='FLOAT_VECTOR').outputs[0]
+    speed = g.math('MULTIPLY', p['speed_mps'], g.random(0.85, 1.15, salt(8), index))
+    launch = g.vmath('ADD', g.vmath('SCALE', aimed, scale=speed),
+                     g.vmath('SCALE', emitter_velocity, scale=p['inherit_velocity']))
+    life_s = p['trail_s'] if ribbon else p['life_s']
+    jitter = 0.0 if ribbon else p['life_jitter']
+    born = g.store(born, 'vfx_vel', launch, 'FLOAT_VECTOR')
+    born = g.store(born, 'vfx_age', g.math('MULTIPLY', g.math('SUBTRACT', 1.0, when), delta))
+    born = g.store(born, 'vfx_life', g.math('MULTIPLY', life_s,
+                                            g.random(1.0 - jitter, 1.0 + jitter, salt(9), index)))
+    born = g.node('GeometryNodeSetPosition', {'Geometry': born, 'Position': start}).outputs[0]
+    merged = g.join(old, born)
+    # Oldest points come first, so trimming the front keeps the newest within budget.
+    size = g.node('GeometryNodeAttributeDomainSize', {'Geometry': merged}, component='POINTCLOUD').outputs[0]
+    excess = g.node('FunctionNodeIntegerMath', {0: size, 1: p['max_particles']}, operation='SUBTRACT').outputs[0]
+    over = g.node('FunctionNodeCompare', None, data_type='INT', operation='LESS_THAN')
+    ints = [s for s in over.inputs if s.enabled]
+    tree.links.new(index, ints[0])
+    tree.links.new(excess, ints[1])
+    merged = g.node('GeometryNodeDeleteGeometry', {'Geometry': merged, 'Selection': over.outputs[0]}).outputs[0]
+
+    for source, name in ((merged, 'Geometry'), (carry, 'Carry'), (here, 'Last')):
+        tree.links.new(source, sim_out.inputs[name])
+    sim_out.inputs['Started'].default_value = True
+
+    # ---- draw
+    points = sim_out.outputs['Geometry']
+    u = g.math('MINIMUM', g.math('DIVIDE', g.get('vfx_age'), g.math('MAXIMUM', g.get('vfx_life'), 1e-6)), 1.0)
+    ease_in = g.node('ShaderNodeMapRange', {'Value': u, 'From Max': 0.08}, interpolation_type='SMOOTHSTEP',
+                     clamp=True).outputs['Result']
+    ease_out = g.node('ShaderNodeMapRange', {'Value': u, 'From Min': 0.55, 'To Min': 1.0, 'To Max': 0.0},
+                      interpolation_type='SMOOTHSTEP', clamp=True).outputs['Result']
+    fade = ease_out if ribbon else g.math('MULTIPLY', ease_in, ease_out)
+    points = g.store(points, 'vfx_fade', fade)
+
+    if ribbon:
+        curve = g.node('GeometryNodePointsToCurves', {'Points': points}).outputs[0]
+        arc = g.node('GeometryNodeSplineParameter').outputs['Length']
+        curve = g.node('GeometryNodeStoreNamedAttribute', {'Geometry': curve, 'Name': 'vfx_uv', 'Value': arc},
+                       data_type='FLOAT', domain='POINT').outputs[0]
+        profile = g.node('GeometryNodeCurvePrimitiveCircle', {'Radius': p['size_m'], 'Resolution': 8}).outputs[0]
+        remain = g.math('MAXIMUM', g.math('SUBTRACT', 1.0, g.math('DIVIDE', g.get('vfx_age'), p['trail_s'])), 0.02)
+        shape = g.node('GeometryNodeCurveToMesh', {'Curve': curve, 'Profile Curve': profile,
+                                                   'Scale': g.math('POWER', remain, p['taper']),
+                                                   'Fill Caps': True}).outputs['Mesh']
+    else:
+        ball = g.node('GeometryNodeMeshIcoSphere', {'Radius': p['size_m'], 'Subdivisions': 1}).outputs['Mesh']
+        heading = g.get('vfx_vel', 'FLOAT_VECTOR')
+        facing = g.node('FunctionNodeAlignRotationToVector', {'Vector': heading}, axis='Z').outputs[0]
+        length = g.math('ADD', 1.0, g.math('DIVIDE', g.math('MULTIPLY', g.vmath('LENGTH', heading), p['stretch_s']),
+                                           p['size_m']))
+        width = g.get('vfx_fade')
+        scale = g.node('ShaderNodeCombineXYZ', {0: width, 1: width,
+                                                2: g.math('MULTIPLY', width, length)}).outputs[0]
+        instances = g.node('GeometryNodeInstanceOnPoints', {'Points': points, 'Instance': ball, 'Rotation': facing,
+                                                            'Scale': scale}).outputs[0]
+        shape = g.node('GeometryNodeRealizeInstances', {'Geometry': instances}).outputs[0]
+    painted = g.node('GeometryNodeSetMaterial', {'Geometry': shape})
+    painted.inputs['Material'].default_value = material
+    g.node('NodeGroupOutput', {'Geometry': painted.outputs[0]}).is_active_output = True
+    return tree
+
+
+def build_geonodes_fx(bpy, node, anchors=None, *, forces=None, envelope=None, frame_offset: int = 0,
+                      cache: K.CacheManifest | None = None) -> ObjectRef:
+    """Particles or a trailing ribbon, advected by the shared fields and deflected by colliders.
+
+    Without ``cache`` this is a live simulation zone: play it forward from the
+    node's first frame, then record it with ``bake_and_pin(..., source=[obj])``.
+    With ``cache`` the pinned ``.abc`` frames are streamed instead, which is what
+    final renders use.
+    """
+    claim(bpy, node)
+    p = read_params(node, GEONODES_PARAMS)
+    p['speed_mps'] = float(node['params']['speed_mps'])
+    material = _glow_material(bpy, node, p)
+    if cache is not None:
+        cache = verified_cache(bpy, node, cache, ('abc',))
+        objects = mesh_sequence(bpy, f'vfx_{node["id"]}', node, cache, material, frame_offset=frame_offset,
+                                kind='geonodes')
+        # Alembic frames carry geometry only; fade is already baked into each instance's size.
+        for obj in objects:
+            obj['vfx_fade'] = 1.0
+        next(n for n in material.node_tree.nodes if n.type == 'ATTRIBUTE').attribute_type = 'OBJECT'
+        return ObjectRef(node['id'], node['layer'], 'geonodes', tuple(o.name for o in objects),
+                         {'cache_sha256': cache.sha256})
+
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+    emitter = _socket_frame(bpy, node, anchors, p['origin_m'])
+    surface = None
+    if p['emit_from'] == 'surface':
+        need(emitter.type == 'MESH', f'{node["id"]}: surface emission needs a mesh emitter')
+        surface = emitter
+    colliders = _collider_objects(bpy, node, anchors)
+    fields_ = node_forces(node, forces)
+    tree = _particle_tree(bpy, node, p, emitter, colliders, fields_, material, fps, frame_offset, surface)
+
+    holder = tag(bpy.data.meshes.new(f'vfx_{node["id"]}'), node)
+    obj = link(bpy, f'vfx_{node["id"]}', holder, node, 'geonodes')
+    holder.materials.append(material)
+    modifier = obj.modifiers.new('vfx_sim', 'NODES')
+    modifier.node_group = tree
+    first, stop = window(node, frame_offset)
+    level = modifier_input(modifier, tree, 'Level')
+    for frame, value in frame_levels(node, envelope, frame_offset):
+        level.value = value
+        level.keyframe_insert('value', frame=frame)
+    # The zone starts and stops with the node, whatever range the scene plays.
+    bake = modifier.bakes[0]
+    bake.use_custom_simulation_frame_range = True
+    bake.frame_start, bake.frame_end = first, stop - 1
+    key_window(obj, first, stop, viewport=False)
+    return ObjectRef(node['id'], node['layer'], 'geonodes', (obj.name,),
+                     {'mode': p['mode'], 'fields': [f['id'] for f in fields_],
+                      'colliders': [c.name for c in colliders], 'emitter': emitter.name})

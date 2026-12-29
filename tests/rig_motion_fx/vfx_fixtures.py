@@ -10,7 +10,7 @@ from vfx_engine import recipe as R
 
 
 def graph(layers, *, start=1, end=7, fps=24, seed=11, anchors=None, light_role=None, style='cinematic_pbr',
-          phases=None, style_profile=None, brief_id='fx_test'):
+          phases=None, style_profile=None, brief_id='fx_test', forces=None):
     brief = {'schema': 'vfx-brief/v1', 'id': brief_id, 'driver': 'a measured physical test case',
              'style_profile': style, 'scale_m': 1.0, 'seed': seed,
              'time_span': {'start_frame': start, 'end_frame': end, 'fps_num': fps, 'fps_den': 1},
@@ -21,6 +21,8 @@ def graph(layers, *, start=1, end=7, fps=24, seed=11, anchors=None, light_role=N
         brief['light_role'] = light_role
     if phases:
         brief['phases'] = phases
+    if forces:
+        brief['forces'] = forces
     return R.compile_recipe(brief, FrameClock(fps, 0, 240), style_profile)
 
 

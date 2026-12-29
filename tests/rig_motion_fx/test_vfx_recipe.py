@@ -2,6 +2,8 @@
 import copy
 import unittest
 
+import numpy as np
+
 from production_engine.time_contracts import FrameClock
 from vfx_engine import recipe as R
 
@@ -140,6 +142,66 @@ class CacheInputs(unittest.TestCase):
         names = {p.as_posix() for p in cache.shared_inputs()}
         for tail in ('/vfx_engine/recipe.py', '/look_engine/lighting.py'):
             self.assertTrue(any(n.endswith(tail) for n in names), tail)
+
+
+class ForceFields(unittest.TestCase):
+    def brief(self, forces):
+        brief = {'schema': 'vfx-brief/v1', 'id': 'fx_field', 'driver': 'a measured push', 'scale_m': 1.0, 'seed': 3,
+                 'style_profile': 'cinematic_pbr',
+                 'time_span': {'start_frame': 1, 'end_frame': 49, 'fps_num': 24, 'fps_den': 1},
+                 'layers': {'2': {'builder': 'geonodes', 'scale_m': 1.0}}}
+        if forces is not None:
+            brief['forces'] = forces
+        return R.compile_recipe(brief, FrameClock(24, 0, 100))
+
+    def field(self, **values):
+        return self.brief([{'id': 'f1', 'shape': 'uniform', 'strength_mps2': 4.0, **values}])['forces'][0]
+
+    def test_recipes_without_fields_keep_their_hash_and_fields_change_it(self):
+        plain, empty = self.brief(None), self.brief([])
+        self.assertNotIn('forces', plain.data)
+        self.assertEqual(plain.sha256, empty.sha256)
+        pushed = self.brief([{'id': 'f1', 'shape': 'uniform', 'strength_mps2': 1.0}])
+        self.assertNotEqual(plain.sha256, pushed.sha256)
+        self.assertEqual(R.VFXGraph.from_dict(pushed.to_dict()).sha256, pushed.sha256)
+
+    def test_bad_fields_fail_closed(self):
+        ok = {'id': 'f1', 'shape': 'uniform', 'strength_mps2': 1.0}
+        for bad in ([{**ok, 'shape': 'gale'}], [{**ok, 'direction': [0, 0, 0]}], [ok, ok], [{**ok, 'power': 2}],
+                    [{**ok, 'front_speed_mps': 3.0}], [{**ok, 'start_frame': 9, 'end_frame': 9}]):
+            with self.assertRaises(ValueError, msg=bad):
+                self.brief(bad)
+
+    def test_uniform_direction_is_normalised_and_radius_bounds_it(self):
+        field = self.field(direction=[3, 4, 0], radius_m=10, falloff=1)
+        np.testing.assert_allclose(R.field_acceleration(field, (0, 0, 0), 0), (2.4, 3.2, 0))
+        np.testing.assert_allclose(R.field_acceleration(field, (0, 0, 5), 0), (1.2, 1.6, 0))
+        np.testing.assert_allclose(R.field_acceleration(field, (0, 0, 11), 0), (0, 0, 0))
+
+    def test_a_radial_front_reaches_a_point_when_distance_equals_speed_times_time(self):
+        field = self.field(shape='radial', front_speed_mps=10, front_width_m=1)
+        at = lambda seconds: R.field_acceleration(field, (5, 0, 0), seconds)[0]
+        self.assertEqual(at(0.0), 0.0)
+        self.assertAlmostEqual(at(0.5), 4.0)
+        self.assertEqual(at(0.8), 0.0)
+
+    def test_vortex_is_tangential(self):
+        field = self.field(shape='vortex', direction=[0, 0, 1])
+        acceleration = R.field_acceleration(field, (2, 0, 7), 0)
+        np.testing.assert_allclose(acceleration, (0, 4, 0), atol=1e-12)
+
+    def test_turbulence_is_divergence_free_and_evolves(self):
+        field = self.field(shape='turbulence', scale_m=1.7, freq_hz=0.5)
+        rng, h = np.random.RandomState(4), 1e-5
+        for point in rng.uniform(-3, 3, (20, 3)):
+            divergence = 0.0
+            for axis in range(3):
+                step = np.eye(3)[axis] * h
+                divergence += (R.field_acceleration(field, point + step, 0.3)[axis]
+                               - R.field_acceleration(field, point - step, 0.3)[axis]) / (2 * h)
+            self.assertLess(abs(divergence), 1e-5)
+        self.assertFalse(np.allclose(R.field_acceleration(field, (1, 1, 1), 0),
+                                     R.field_acceleration(field, (1, 1, 1), 0.4)))
 
 
 if __name__ == '__main__':

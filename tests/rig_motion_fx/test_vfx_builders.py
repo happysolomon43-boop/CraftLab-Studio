@@ -198,5 +198,179 @@ class InteractiveLight(unittest.TestCase):
         np.testing.assert_allclose(ref.object(bpy).data.color, color.kelvin_to_linear_rgb(3000), atol=1e-6)
 
 
+def evaluated_mesh(obj):
+    return obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+
+
+def positions(obj):
+    mesh = evaluated_mesh(obj)
+    return np.array([v.co for v in mesh.vertices]).reshape(-1, 3)
+
+
+def play(first, last):
+    for frame in range(first, last + 1):
+        bpy.context.scene.frame_set(frame)
+
+
+PARTICLES = {'origin_m': [0, 0, 1.0], 'rate_per_s': 240, 'life_s': 5, 'life_jitter': 0, 'size_m': 0.02,
+             'drag_per_s': 0.0}
+
+
+def sim_graph(params, *, speed=2.0, end=49, **extra):
+    return F.graph({'2': {'builder': 'geonodes', 'scale_m': 1.0, 'speed_mps': speed, 'params': params}},
+                   end=end, **extra)
+
+
+@unittest.skipUnless(bpy, 'needs Blender')
+class SharedFields(unittest.TestCase):
+    FIELDS = [
+        {'id': 'steady', 'shape': 'uniform', 'strength_mps2': 3, 'direction': [1, 1, 0], 'radius_m': 9,
+         'falloff': 1.5},
+        {'id': 'front', 'shape': 'radial', 'strength_mps2': 40, 'front_speed_mps': 3, 'front_width_m': 1.5,
+         'start_frame': 2},
+        {'id': 'swirl', 'shape': 'vortex', 'strength_mps2': 5, 'radius_m': 5},
+        {'id': 'eddies', 'shape': 'turbulence', 'strength_mps2': 4, 'scale_m': 1.3, 'freq_hz': 0.7,
+         'origin_m': [0.2, 0, 0]},
+    ]
+
+    def test_node_field_matches_the_analytic_field(self):
+        F.empty_scene(bpy)
+        forces = [R._force(f, 0, 100) for f in self.FIELDS]
+        node = {'id': 'layer_2_field', 'layer': 2, 'params': {}, 'seed_derived': 5}
+        points = np.random.RandomState(1).uniform(-3, 3, (60, 3))
+        mesh = bpy.data.meshes.new('probe')
+        mesh.from_pydata(points.tolist(), [], [])
+        obj = bpy.data.objects.new('probe', mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        host = bpy.data.node_groups.new('host', 'GeometryNodeTree')
+        for way in ('INPUT', 'OUTPUT'):
+            host.interface.new_socket('Geometry', in_out=way, socket_type='NodeSocketGeometry')
+        geometry = B.shader(host, 'NodeGroupInput').outputs[0]
+        group = B.shader(host, 'GeometryNodeGroup')
+        group.node_tree = B.force_group(bpy, node, forces, 24)
+        host.links.new(B.shader(host, 'GeometryNodeInputPosition').outputs[0], group.inputs['Position'])
+        host.links.new(B.shader(host, 'GeometryNodeInputSceneTime').outputs['Frame'], group.inputs['Frame'])
+        moved = B.shader(host, 'GeometryNodeSetPosition',
+                         {'Geometry': geometry, 'Position': group.outputs['Acceleration']})
+        B.shader(host, 'NodeGroupOutput', {'Geometry': moved.outputs[0]}).is_active_output = True
+        obj.modifiers.new('n', 'NODES').node_group = host
+        for frame in (0, 2, 9, 30, 101):
+            bpy.context.scene.frame_set(frame)
+            wanted = [sum((np.array(R.field_acceleration(f, v.co, (frame - f['start_frame']) / 24))
+                           for f in forces if f['start_frame'] <= frame < f['end_frame']), np.zeros(3))
+                      for v in mesh.vertices]
+            np.testing.assert_allclose(positions(obj), wanted, atol=1e-3)
+
+    def test_one_field_bends_foliage_from_the_root_and_comes_off(self):
+        F.empty_scene(bpy)
+        stem = F.box(bpy, 'stem', (0.1, 0.1, 2.0), (0, 0, 1.0))
+        rest = [v.co.copy() for v in stem.data.vertices]
+        graph = sim_graph(PARTICLES, forces=[{'id': 'push', 'shape': 'uniform', 'strength_mps2': 8,
+                                               'direction': [1, 0, 0]}])
+        node = graph.nodes[0]
+        B.bind_deformer(bpy, node, stem, graph['forces'], stiffness=16)
+        bpy.context.scene.frame_set(3)
+        moved = positions(stem) - np.array(rest)
+        top = np.array(rest)[:, 2] > 0
+        np.testing.assert_allclose(moved[top, 0], 0.5, atol=1e-5)       # 8 / 16 at the tip
+        np.testing.assert_allclose(moved[~top], 0, atol=1e-6)            # the root holds
+        self.assertEqual([tuple(v.co) for v in stem.data.vertices], [tuple(v) for v in rest])
+        B.remove_built(bpy, node['id'])
+        self.assertFalse(len(stem.modifiers) or len(bpy.data.node_groups))
+
+    def test_solver_effectors_share_direction_and_window(self):
+        scene = F.empty_scene(bpy)
+        graph = sim_graph(PARTICLES, forces=[{'id': 'push', 'shape': 'uniform', 'strength_mps2': 6,
+                                               'direction': [1, 0, 0], 'start_frame': 3, 'end_frame': 6}])
+        ref = B.build_force_effectors(bpy, graph.nodes[0], graph['forces'])
+        obj = ref.object(bpy)
+        self.assertEqual(obj.field.type, 'WIND')
+        scene.frame_set(4)
+        np.testing.assert_allclose(obj.matrix_world.to_3x3().col[2], (1, 0, 0), atol=1e-6)
+        for frame, strength in ((2, 0), (3, 6), (5, 6), (6, 0)):
+            scene.frame_set(frame)
+            self.assertAlmostEqual(obj.field.strength, strength, places=5)
+
+
+@unittest.skipUnless(bpy, 'needs Blender')
+class Simulation(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.out = Path(temp.name)
+        F.empty_scene(bpy, end=60)
+
+    def built(self, graph, **kw):
+        node = graph.nodes[0]
+        return node, B.build_geonodes_fx(bpy, node, graph['anchors'], forces=graph.data.get('forces'), **kw)
+
+    def test_emits_at_the_asked_rate_and_collides_without_tunnelling(self):
+        floor = F.box(bpy, 'floor', (20, 20, 0.02), (0, 0, -0.01))
+        graph = sim_graph(PARTICLES, anchors={'colliders': [{'object_id': 'floor', 'hash': '0' * 64}]})
+        _, ref = self.built(graph)
+        obj = ref.object(bpy)
+        play(1, 48)
+        points = positions(obj)
+        self.assertEqual(len(points) // 12, 47 * 10)            # 240/s at 24 fps, 47 steps
+        self.assertGreaterEqual(points[:, 2].min(), -1e-4)       # balls rest on the floor, never through it
+        self.assertLess(points[:, 2].min(), 0.01)
+        self.assertEqual(len(floor.modifiers), 0)
+
+    def test_shared_field_moves_particles(self):
+        params = {**PARTICLES, 'gravity_mps2': 0, 'emit_radius_m': 0, 'rate_per_s': 24}
+        graph = sim_graph(params, speed=0.0, end=26, forces=[{'id': 'push', 'shape': 'uniform',
+                                                              'strength_mps2': 4, 'direction': [1, 0, 0]}])
+        _, ref = self.built(graph)
+        play(1, 25)
+        self.assertAlmostEqual(positions(ref.object(bpy))[:, 0].max(), 1.93, delta=0.08)
+
+    def test_ribbon_follows_the_recent_socket_path(self):
+        tip = bpy.data.objects.new('tip', None)
+        bpy.context.scene.collection.objects.link(tip)
+        for frame, x in ((1, 0.0), (24, 2.0)):
+            tip.location = (x, 0, 1)
+            tip.keyframe_insert('location', frame=frame)
+        graph = sim_graph({'mode': 'ribbon', 'size_m': 0.05, 'trail_s': 0.5, 'gravity_mps2': 0, 'drag_per_s': 0},
+                          speed=0.0, end=25, anchors={'emitter': {'object_id': 'tip'}})
+        node, ref = self.built(graph)
+        play(1, 24)
+        points = positions(ref.object(bpy))
+        self.assertAlmostEqual(points[:, 0].max(), 2.0, delta=0.01)
+        self.assertAlmostEqual(points[:, 0].min(), 2.0 - 2.0 * 12 / 23, delta=0.12)     # half a second of travel
+        self.assertIn('vfx_uv', evaluated_mesh(ref.object(bpy)).attributes)
+        B.remove_built(bpy, node['id'])
+        self.assertEqual([o.name for o in bpy.data.objects], ['tip'])
+        self.assertFalse(len(bpy.data.node_groups) or len(bpy.data.materials) or len(bpy.data.meshes))
+
+    def test_pinned_bake_is_repeatable_and_streams_back(self):
+        graph = sim_graph({**PARTICLES, 'rate_per_s': 96}, end=9)
+        digests = []
+        for run in ('a', 'b'):
+            F.empty_scene(bpy, end=20)
+            node, ref = self.built(graph)
+            manifest = C.bake_and_pin(bpy, graph, self.out / run, collider_snapshot={}, source=ref.object(bpy))
+            digests.append([manifest['frames'][str(n)]['data_sha256'] for n in manifest.frame_numbers])
+        self.assertEqual(digests[0], digests[1])
+        self.assertEqual(len(set(digests[0])), len(digests[0]))              # every frame differs
+        B.remove_built(bpy, node['id'])
+        streamed = B.build_geonodes_fx(bpy, node, cache=manifest)
+        self.assertEqual(len(streamed.names), 8)
+        bpy.context.scene.frame_set(8)
+        visible = [o for o in streamed.objects(bpy) if not o.hide_render]
+        self.assertEqual(len(visible), 1)
+        self.assertGreater(len(positions(visible[0])), 12)
+
+    def test_missing_anchor_field_or_collider_fails_closed(self):
+        for graph, message in (
+                (sim_graph(PARTICLES, anchors={'emitter': {'object_id': 'nozzle'}}), 'not in the scene'),
+                (sim_graph(PARTICLES, anchors={'colliders': [{'object_id': 'wall', 'hash': '0' * 64}]}),
+                 'collider'),
+                (sim_graph({**PARTICLES, 'forces': ['ghost']}), 'no force field named ghost'),
+                (sim_graph({**PARTICLES, 'colour': '#fff'}), 'unknown parameter colour')):
+            F.empty_scene(bpy)
+            with self.assertRaisesRegex(ValueError, message):
+                self.built(graph)
+
+
 if __name__ == '__main__':
     unittest.main()
