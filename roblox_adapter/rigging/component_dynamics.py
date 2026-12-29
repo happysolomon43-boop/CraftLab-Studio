@@ -47,7 +47,7 @@ def spring_samples(matrices,frames,role,fps,spec,wind_tracks=()):
     Output displacement is measured in world studs along the component's local X/Y axes.
     """
     import numpy as np
-    from physics_engine.effects import envelope
+    from vfx_engine.recipe import envelope
     require(len(matrices)==len(frames) and finite(fps) and 0<fps<=240,'invalid secondary clock')
     dt=1/fps;steps=max(1,math.ceil(dt*240));h=dt/steps;pos=np.zeros(2);vel=np.zeros(2);prev=None;last_v=np.zeros(3);last_R=None;last_cut=None;last_visible=False;out=[]
     for i,(m,fr) in enumerate(zip(matrices,frames)):

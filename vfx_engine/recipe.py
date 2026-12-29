@@ -1,0 +1,430 @@
+"""``vfx-brief/v1`` to deterministic ``vfx-graph/v1``: phases, layers and seeds. Pure Python."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import re
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+from fabrication_engine.contracts import fields, integer, number, require, text, vector
+from studio_core.types import parse_fps
+
+BRIEF_SCHEMA = 'vfx-brief/v1'
+GRAPH_SCHEMA = 'vfx-graph/v1'
+PHASES = ('anticipation', 'release', 'peak', 'sustain', 'dissipation', 'residue')
+CURVES = ('smoothstep', 'bezier', 'stepped')
+# Overall level at the end of each phase; anticipation starts from zero.
+LEVELS = {'anticipation': 0.15, 'release': 1.0, 'peak': 1.0, 'sustain': 0.7, 'dissipation': 0.15, 'residue': 0.0}
+DEFAULT_SPLIT = (0.1, 0.2, 0.3, 0.6, 0.8, 0.95)
+# Slot number -> what that slot contributes to the picture or sound.
+LAYER_ROLES = {1: 'primary_volume', 2: 'advection_trail', 3: 'core_emitter', 4: 'ballistic_secondary',
+               5: 'optical_distortion', 6: 'interactive_light', 7: 'surface_response', 8: 'persistent_residue',
+               9: 'compositing', 10: 'audio_cue'}
+BUILDERS = ('volumetric', 'liquid', 'geonodes', 'optical', 'destruction', 'npr', 'light', 'compositor', 'audio_cue')
+# Slots whose inputs default to the baked results of other slots when those are present.
+DEFAULT_INPUTS = {6: (1, 2, 3), 7: (1, 2, 3, 4), 8: (4,), 9: (1, 2, 3, 4, 5, 6), 10: (1, 3, 4, 6)}
+STYLE_PROFILES = ('cinematic_pbr', 'stylized_npr', 'voxel_brick', 'hybrid_2d5')
+STEPPED = {'on-1s': 1, 'on-2s': 2, 'on-3s': 3}
+ID_RE = re.compile(r'[a-z0-9][a-z0-9_-]{1,63}\Z')
+MAX_FRAMES = 1_000_000
+
+
+def canonical(value) -> str:
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+
+
+def sha256_of(value) -> str:
+    return hashlib.sha256(canonical(value).encode('utf-8')).hexdigest()
+
+
+def seed_for(seed: int, node_id: str) -> int:
+    return int.from_bytes(hashlib.sha256(f'{seed}:{node_id}'.encode()).digest()[:4], 'big')
+
+
+def smoothstep(u: float) -> float:
+    u = min(1.0, max(0.0, u))
+    return u * u * (3 - 2 * u)
+
+
+# ---- phases ---------------------------------------------------------------------
+@dataclass(frozen=True)
+class PhaseEnvelope:
+    """Six ordered phases on a half-open ``[start, end)`` clock.
+
+    ``bounds[i]`` is the frame where ``PHASES[i]`` ends; anticipation begins at
+    ``start`` and the effect is silent from ``bounds[5]`` to ``end``.
+    """
+
+    start: int
+    end: int
+    bounds: tuple
+    curves: tuple = tuple({'kind': 'smoothstep'} for _ in PHASES)
+    loop: bool = False
+
+    @classmethod
+    def build(cls, start, end, bounds=None, curves=None, loop=False):
+        start, end = integer(start, 0, MAX_FRAMES, 'start_frame'), integer(end, 1, MAX_FRAMES, 'end_frame')
+        require(end > start, 'Effect window must be half-open and non-empty')
+        require(type(loop) is bool, 'loop must be true or false')
+        if bounds is None:
+            span = end - start
+            bounds = [start + int(round(span * f)) for f in DEFAULT_SPLIT]
+            if not loop:       # a short window still needs a visible onset and tail
+                bounds[0] = max(bounds[0], start + 1)
+                bounds[5] = max(bounds[5], bounds[4] + 1)
+                for i in range(1, 6):
+                    bounds[i] = max(bounds[i], bounds[i - 1])
+        require(isinstance(bounds, (list, tuple)) and len(bounds) == len(PHASES), 'Give one end frame per phase')
+        bounds = tuple(integer(b, 0, MAX_FRAMES, 'phase bound') for b in bounds)
+        previous = start
+        for name, bound in zip(PHASES, bounds):
+            require(bound >= previous, f'Phase {name} ends before it begins')
+            previous = bound
+        require(bounds[-1] <= end, 'Phases run past end_frame')
+        if not loop:
+            require(bounds[0] > start and bounds[5] > bounds[4],
+                    'A one-shot effect needs anticipation and residue frames (loop trims them)')
+        require(bounds[-1] > start, 'Effect has no active frames')
+        raw = curves or {}
+        require(isinstance(raw, dict) and set(raw) <= set(PHASES), 'Unknown phase in curves')
+        resolved = []
+        for name in PHASES:
+            curve = dict(raw.get(name, {'kind': 'smoothstep'}))
+            kind = curve.get('kind')
+            require(kind in CURVES, f'{name}: curve kind is one of {", ".join(CURVES)}')
+            if kind == 'bezier':
+                fields(curve, ('kind', 'c'), label='bezier curve')
+                c1, c2 = vector(curve['c'], 2, 0, 1, f'{name}.c')
+                require(c1 <= c2, f'{name}: bezier needs 0 <= c1 <= c2 <= 1 to stay monotonic')
+                curve = {'kind': kind, 'c': [c1, c2]}
+            elif kind == 'stepped':
+                fields(curve, ('kind', 'on_n'), label='stepped curve')
+                curve = {'kind': kind, 'on_n': integer(curve['on_n'], 1, 12, 'on_n')}
+            else:
+                fields(curve, ('kind',), label='curve')
+            resolved.append(curve)
+        return cls(start, end, bounds, tuple(resolved), loop)
+
+    def _span(self, index):
+        return (self.start if index == 0 else self.bounds[index - 1]), self.bounds[index]
+
+    def _progress(self, index, frame):
+        a, b = self._span(index)
+        if frame >= b:
+            return 1.0
+        if frame < a:
+            return 0.0
+        curve = self.curves[index]
+        if curve['kind'] == 'stepped':
+            held = a + (frame - a) // curve['on_n'] * curve['on_n']
+            return (held - a) / (b - a)
+        u = (frame - a) / (b - a)
+        if curve['kind'] == 'bezier':
+            c1, c2 = curve['c']
+            return 3 * (1 - u) ** 2 * u * c1 + 3 * (1 - u) * u * u * c2 + u ** 3
+        return smoothstep(u)
+
+    def phase_at(self, frame):
+        frame = self._wrap(frame)
+        if frame is None:
+            return None
+        for i, name in enumerate(PHASES):
+            a, b = self._span(i)
+            if a <= frame < b:
+                return name
+        return None
+
+    def _wrap(self, frame):
+        if self.loop:
+            return self.start + (frame - self.start) % (self.bounds[-1] - self.start)
+        return frame if self.start <= frame < self.end else None
+
+    def evaluate(self, frame: int) -> dict:
+        """Each phase's progress (0 before, curved while active, 1 after) and the overall ``intensity``."""
+        wrapped = self._wrap(frame)
+        if wrapped is None:
+            return {**{p: 0.0 for p in PHASES}, 'intensity': 0.0}
+        weights = {name: self._progress(i, wrapped) for i, name in enumerate(PHASES)}
+        level, previous = 0.0, 0.0
+        for i, name in enumerate(PHASES):
+            a, b = self._span(i)
+            if a <= wrapped < b:
+                level = previous + (LEVELS[name] - previous) * weights[name]
+                break
+            previous = LEVELS[name]
+        weights['intensity'] = level if wrapped < self.bounds[-1] else 0.0
+        return weights
+
+    def intensity(self, frame: int) -> float:
+        return self.evaluate(frame)['intensity']
+
+    def to_dict(self):
+        return {'start_frame': self.start, 'end_frame': self.end, 'bounds': list(self.bounds),
+                'curves': {name: curve for name, curve in zip(PHASES, self.curves)}, 'loop': self.loop}
+
+    @classmethod
+    def from_dict(cls, value):
+        return cls.build(value['start_frame'], value['end_frame'], value['bounds'], value['curves'], value['loop'])
+
+
+def envelope(e, t):
+    """Fade weight at time ``t`` for a ``{at, until, fade_in, fade_out, intensity}`` window.
+
+    Used by secondary motion and component dynamics. A :class:`PhaseEnvelope`
+    may be passed instead, with ``t`` as a frame number.
+    """
+    if isinstance(e, PhaseEnvelope):
+        return e.intensity(int(math.floor(t)))
+    if not e['at'] <= t < e['until']:
+        return 0.
+    a, b = e['fade_in'], e['fade_out']
+    return e['intensity'] * min(1., (t - e['at']) / a if a else 1., (e['until'] - t) / b if b else 1.)
+
+
+# ---- the brief -------------------------------------------------------------------
+def _param(value, label):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return number(value, -1e9, 1e9, label)
+    if isinstance(value, str):
+        return text(value, label, 256)
+    require(isinstance(value, list) and len(value) <= 16, f'{label}: parameters are numbers, text or short lists')
+    return [_param(v, label) for v in value]
+
+
+def _layer(slot, raw):
+    label = f'layer {slot}'
+    fields(raw, ('builder', 'scale_m'), ('speed_mps', 'freq_hz', 'params', 'phases', 'inputs'), label)
+    require(raw['builder'] in BUILDERS, f'{label}: builder is one of {", ".join(BUILDERS)}')
+    scale = number(raw['scale_m'], 0, 1e4, f'{label}.scale_m')
+    require(scale > 0, f'{label}: scale_m must be positive')
+    params = raw.get('params', {})
+    require(isinstance(params, dict) and len(params) <= 64, f'{label}: params must be a small object')
+    out = {'builder': raw['builder'], 'scale_m': scale,
+           'speed_mps': number(raw.get('speed_mps', 0), 0, 1e4, f'{label}.speed_mps'),
+           'freq_hz': number(raw.get('freq_hz', 0), 0, 1e4, f'{label}.freq_hz'),
+           'params': {text(k, f'{label}.param name', 64): _param(v, f'{label}.{k}') for k, v in params.items()}}
+    if 'phases' in raw:
+        require(isinstance(raw['phases'], list) and raw['phases'] and set(raw['phases']) <= set(PHASES),
+                f'{label}: phases lists phase names')
+        out['phases'] = [p for p in PHASES if p in raw['phases']]
+    if 'inputs' in raw:
+        require(isinstance(raw['inputs'], list), f'{label}: inputs lists slot numbers')
+        out['inputs'] = sorted({integer(i, 1, 10, f'{label}.input') for i in raw['inputs']})
+        require(slot not in out['inputs'], f'{label} cannot feed itself')
+    return out
+
+
+def _anchors(raw):
+    fields(raw, (), ('emitter', 'colliders', 'targets'), 'anchors')
+    out = {}
+    if 'emitter' in raw:
+        emitter = fields(raw['emitter'], ('object_id',), ('socket',), 'emitter')
+        out['emitter'] = {k: text(v, f'emitter.{k}', 128) for k, v in emitter.items()}
+    colliders = raw.get('colliders', [])
+    require(isinstance(colliders, list) and len(colliders) <= 64, 'colliders is a list of at most 64')
+    seen = set()
+    for row in colliders:
+        fields(row, ('object_id', 'hash'), label='collider')
+        name = text(row['object_id'], 'collider.object_id', 128)
+        require(name not in seen, 'Duplicate collider ' + name)
+        seen.add(name)
+        require(re.fullmatch(r'(sha256:)?[0-9a-f]{64}', str(row['hash'])) is not None,
+                f'collider {name}: hash is the sha256 of its evaluated geometry')
+    out['colliders'] = sorted(({'object_id': r['object_id'], 'hash': r['hash'].removeprefix('sha256:')}
+                               for r in colliders), key=lambda r: r['object_id'])
+    targets = raw.get('targets', [])
+    require(isinstance(targets, list) and len(targets) <= 64, 'targets is a list of names')
+    out['targets'] = [text(t, 'target', 128) for t in targets]
+    return out
+
+
+def _light_role(raw):
+    fields(raw, ('casts_shadows', 'peak_kelvin_or_rgb', 'spill_radius_m', 'exposure_ev'), label='light_role')
+    require(type(raw['casts_shadows']) is bool, 'casts_shadows must be true or false')
+    color = raw['peak_kelvin_or_rgb']
+    require(isinstance(color, dict) and len(color) == 1 and set(color) <= {'kelvin', 'rgb'},
+            'peak_kelvin_or_rgb is {"kelvin": K} or {"rgb": [r, g, b]}')
+    color = ({'kelvin': number(color['kelvin'], 1000, 40000, 'kelvin')} if 'kelvin' in color
+             else {'rgb': vector(color['rgb'], 3, 0, 1, 'rgb')})
+    ev = number(raw['exposure_ev'], -10, 16, 'exposure_ev')
+    require(raw['casts_shadows'] or ev <= 0.05, 'A light brighter than 0.05 EV must cast shadows')
+    radius = number(raw['spill_radius_m'], 0, 1e4, 'spill_radius_m')
+    require(radius > 0, 'spill_radius_m must be positive')
+    return {'casts_shadows': raw['casts_shadows'], 'peak_kelvin_or_rgb': color, 'spill_radius_m': radius,
+            'exposure_ev': ev}
+
+
+@dataclass(frozen=True)
+class VFXBrief:
+    data: dict = field(repr=False)
+
+    @property
+    def id(self):
+        return self.data['id']
+
+    @property
+    def envelope(self):
+        return PhaseEnvelope.from_dict(self.data['envelope'])
+
+    @classmethod
+    def from_dict(cls, raw):
+        fields(raw, ('schema', 'id', 'driver', 'style_profile', 'scale_m', 'seed', 'time_span', 'layers'),
+               ('anchors', 'light_role', 'omitted_layers', 'state_delta_out', 'phases'), 'vfx brief')
+        require(raw['schema'] == BRIEF_SCHEMA, f'Expected {BRIEF_SCHEMA}')
+        require(isinstance(raw['id'], str) and ID_RE.match(raw['id']), 'id must match ^[a-z0-9][a-z0-9_-]{1,63}$')
+        driver = text(raw['driver'], 'driver', 2000)
+        require(driver.strip(), 'driver describes the physical cause in words')
+        style = text(raw['style_profile'], 'style_profile', 80)
+        require(style in STYLE_PROFILES or (style.startswith('custom:') and ID_RE.match(style[7:])),
+                'style_profile is a known profile or custom:<id>')
+        scale = number(raw['scale_m'], 0, 1e4, 'scale_m')
+        require(scale > 0, 'scale_m must be positive')
+        span = fields(raw['time_span'], ('start_frame', 'end_frame', 'fps_num', 'fps_den'), ('loop',), 'time_span')
+        num, den = integer(span['fps_num'], 1, 1_000_000, 'fps_num'), integer(span['fps_den'], 1, 100_000, 'fps_den')
+        rate = parse_fps(Fraction(num, den))
+        phases = raw.get('phases', {})
+        fields(phases, (), ('bounds', 'curves'), 'phases')
+        env = PhaseEnvelope.build(span['start_frame'], span['end_frame'], phases.get('bounds'),
+                                  phases.get('curves'), span.get('loop', False))
+        require(isinstance(raw['layers'], dict) and raw['layers'], 'layers needs at least one slot')
+        layers = {}
+        for key, value in raw['layers'].items():
+            require(isinstance(key, str) and key.isdigit() and 1 <= int(key) <= 10, 'Layer slots are "1".."10"')
+            require(str(int(key)) == key, f'Write slot {key} without leading zeros')
+            layers[key] = _layer(int(key), value)
+        anchors = _anchors(raw.get('anchors', {}))
+        role = _light_role(raw['light_role']) if 'light_role' in raw else None
+        require('6' not in layers or role is not None, 'Layer 6 (interactive light) needs light_role')
+        require(all(v['builder'] == 'light' for k, v in layers.items() if k == '6'), 'Layer 6 is built by "light"')
+        omitted = raw.get('omitted_layers', {})
+        require(isinstance(omitted, dict) and not set(omitted) & set(layers), 'A slot cannot be used and omitted')
+        out = raw.get('state_delta_out')
+        if out is not None:
+            out = text(out, 'state_delta_out', 512)
+            require(not out.startswith('/') and '..' not in out.split('/') and '\\' not in out and ':' not in out,
+                    'state_delta_out is a relative path inside the project')
+        return cls({'schema': BRIEF_SCHEMA, 'id': raw['id'], 'driver': driver, 'style_profile': style,
+                    'scale_m': scale, 'seed': integer(raw['seed'], 0, 2 ** 32 - 1, 'seed'),
+                    'fps_num': rate.num, 'fps_den': rate.den, 'envelope': env.to_dict(), 'layers': layers,
+                    'anchors': anchors, 'light_role': role,
+                    'omitted_layers': {str(k): text(v, 'omission reason', 400) for k, v in omitted.items()},
+                    'state_delta_out': out})
+
+
+# ---- the graph -------------------------------------------------------------------
+@dataclass(frozen=True)
+class VFXGraph:
+    data: dict = field(repr=False)
+
+    def __getitem__(self, key):
+        return self.data[key]
+
+    @property
+    def nodes(self):
+        return self.data['nodes']
+
+    def node(self, node_id):
+        for row in self.data['nodes']:
+            if row['id'] == node_id:
+                return row
+        raise KeyError(node_id)
+
+    @property
+    def envelope(self):
+        return PhaseEnvelope.from_dict(self.data['envelope'])
+
+    @property
+    def sha256(self):
+        return self.data['graph_sha256']
+
+    def to_dict(self):
+        return copy.deepcopy(self.data)
+
+    def to_json(self):
+        return canonical(self.data)
+
+    @classmethod
+    def from_dict(cls, value):
+        require(isinstance(value, dict) and value.get('schema') == GRAPH_SCHEMA, f'Expected {GRAPH_SCHEMA}')
+        body = {k: v for k, v in value.items() if k != 'graph_sha256'}
+        require(value.get('graph_sha256') == sha256_of(body), 'VFX graph differs from its hash')
+        return cls(copy.deepcopy(value))
+
+
+def _order(layers):
+    """Slots in dependency order (ties by slot number). Missing inputs are dropped."""
+    needs = {}
+    for key, layer in layers.items():
+        slot = int(key)
+        wanted = layer.get('inputs', DEFAULT_INPUTS.get(slot, ()))
+        if 'inputs' in layer:
+            missing = [i for i in wanted if str(i) not in layers]
+            require(not missing, f'Layer {slot} reads missing layers {missing}')
+        needs[slot] = sorted(i for i in wanted if str(i) in layers and i != slot)
+    done, order = set(), []
+    while len(order) < len(needs):
+        ready = sorted(s for s in needs if s not in done and set(needs[s]) <= done)
+        require(ready, 'Layer inputs form a cycle')
+        order.append(ready[0])
+        done.add(ready[0])
+    return order, needs
+
+
+def compile_recipe(brief, clock, style_profile=None) -> VFXGraph:
+    """Deterministic graph for one brief on one shot clock.
+
+    ``clock`` is a :class:`production_engine.time_contracts.FrameClock` or a
+    mapping with ``fps``, ``start`` and ``end``.
+    """
+    if not isinstance(brief, VFXBrief):
+        brief = VFXBrief.from_dict(brief)
+    data = brief.data
+    rate = parse_fps(clock['fps'])
+    require((rate.num, rate.den) == (data['fps_num'], data['fps_den']),
+            f'Effect runs at {data["fps_num"]}/{data["fps_den"]} fps but the clock is {rate.num}/{rate.den}')
+    env = data['envelope']
+    require(clock['start'] <= env['start_frame'] and env['end_frame'] <= clock['end'],
+            f'Effect frames [{env["start_frame"]}, {env["end_frame"]}) leave the clock '
+            f'[{clock["start"]}, {clock["end"]})')
+    style = style_profile or {}
+    cadence = (style.get('animation_rules') or {}).get('exposure_cadence', style.get('framerate_cadence', 'on-1s'))
+    hold = STEPPED.get(cadence, 1)
+    envelope_ = PhaseEnvelope.from_dict(env)
+    order, needs = _order(data['layers'])
+    identity = {slot: f'layer_{slot}_{data["layers"][str(slot)]["builder"]}' for slot in order}
+    nodes, cues = [], []
+    for slot in order:
+        layer = data['layers'][str(slot)]
+        node_id = identity[slot]
+        phases = layer.get('phases', list(PHASES))
+        spans = [envelope_._span(PHASES.index(p)) for p in phases]
+        start = min(a for a, _ in spans)
+        end = env['end_frame'] if 'residue' in phases else max(b for _, b in spans)
+        if envelope_.loop:
+            start, end = env['start_frame'], env['end_frame']
+        require(end > start, f'Layer {slot} is active for no frames')
+        node = {'id': node_id, 'layer': slot, 'role': LAYER_ROLES[slot], 'type': layer['builder'],
+                'inputs': [identity[i] for i in needs[slot]], 'seed_derived': seed_for(data['seed'], node_id),
+                'start_frame': start, 'end_frame': end, 'phases': phases,
+                'params': {'scale_m': layer['scale_m'], 'speed_mps': layer['speed_mps'],
+                           'freq_hz': layer['freq_hz'], **layer['params']}}
+        if layer['builder'] == 'npr':
+            node['params']['hold_frames'] = hold
+        nodes.append(node)
+        if layer['builder'] == 'audio_cue':
+            cues.append({'id': node_id, 'start_frame': start, 'end_frame': end,
+                         'gain_source': next((identity[i] for i in needs[slot] if i == 6), None),
+                         'asset': node['params'].get('asset')})
+    graph = {'schema': GRAPH_SCHEMA, 'brief_id': data['id'], 'brief_sha256': sha256_of(data),
+             'driver': data['driver'], 'clock': {'fps_num': data['fps_num'], 'fps_den': data['fps_den']},
+             'seed': data['seed'], 'scale_m': data['scale_m'],
+             'style': {'profile': data['style_profile'], 'cadence': cadence, 'hold_frames': hold},
+             'envelope': env, 'anchors': data['anchors'], 'light_role': data['light_role'], 'nodes': nodes,
+             'audio_cues': cues, 'state_delta_out': data['state_delta_out']}
+    graph['graph_sha256'] = sha256_of(graph)
+    return VFXGraph(graph)

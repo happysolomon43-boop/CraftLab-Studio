@@ -141,6 +141,8 @@ def _core_code_files() -> list[Path]:
         ROOT / "rigging_engine",
         ROOT / "world_engine",
         ROOT / "fabrication_engine",
+        ROOT / "look_engine",
+        ROOT / "vfx_engine",
     ]
     if adapter_on:
         scan_dirs.extend([

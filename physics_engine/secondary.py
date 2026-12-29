@@ -4,7 +4,7 @@ import math
 from .metric import clock
 
 def spring_track(frames,actor,part,fps,spec,wind_tracks=()):
-    from .effects import envelope
+    from vfx_engine.recipe import envelope
     # Local bend response to root/part movement, plus deterministic wind. Explicitly stylized, not cloth FEM.
     timing=clock(fps);dt=1/timing.fps;steps=timing.substeps;h=timing.step;pos=[0.,0.];vel=[0.,0.];prev=None;last_v=[0.,0.];last_angles=None;last_cut=None;out=[]
     for i,fr in enumerate(frames):
