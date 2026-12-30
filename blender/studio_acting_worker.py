@@ -518,6 +518,10 @@ def run(bpy: Any, job: dict[str, Any]) -> dict[str, Any]:
         rigs[subject] = (armature, profile, names)
         base = sample_base(bpy, armature, spec, names)
         acting = acting_pass.compose(spec, subject, base)
+        amp = float(job.get("breath_amp", 1.0))              # a studio release scales the breath only
+        if amp != 1.0:
+            acting["scales"] = {bone: {f: [1.0 + (v - 1.0) * amp for v in value] for f, value in frames.items()}
+                                for bone, frames in acting["scales"].items()}
         if acting["scales"] and not _detach_chest_scale(armature, names):
             acting["scales"] = {}
             not_applied.append({"subject": subject, "what": "breath", "why": "linked armature data is read-only"})

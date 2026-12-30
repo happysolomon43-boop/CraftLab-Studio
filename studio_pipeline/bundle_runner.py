@@ -32,7 +32,7 @@ from studio_core import wire
 from studio_core.io import (GateFailureError, IntegrityError, ResourceLimitError, SchemaError, StudioError,
                             read_json_strict, safe_file, sha256_file, studio_root, write_json_atomic)
 from studio_core.types import need
-from studio_pipeline import bundle_plan, channel_a, masters as show_masters
+from studio_pipeline import bundle_plan, channel_a, masters as show_masters, releases as studio_releases
 from studio_pipeline.backends import BlenderBackend, ShotBackend, frame_name
 from studio_registry.executors import resolve_blanks
 
@@ -125,7 +125,8 @@ class BundleRun:
                  engine_subtree_fn: Callable[[], str] | None = None,
                  blender_digest_fn: Callable[[], str] | None = None, ffmpeg: str = "ffmpeg",
                  allow_texture_clamp: bool = False, heartbeat_interval_s: float = HB.INTERVAL_S,
-                 disk_usage: Callable[[str], Any] = shutil.disk_usage):
+                 disk_usage: Callable[[str], Any] = shutil.disk_usage,
+                 memory_root: Path | str | None = None, governance_lock: Path | str | None = None):
         need(bool(run_id) and all(c.isalnum() or c in "._-" for c in run_id) and not run_id.startswith("."),
              f"--run must be a plain name: {run_id!r}", exc=SchemaError)
         need(isinstance(epoch, int) and epoch >= 1, "--epoch is a positive integer", exc=SchemaError)
@@ -152,6 +153,8 @@ class BundleRun:
         self.session = uuid.uuid4().hex
         self.allow_texture_clamp, self.heartbeat_interval_s = bool(allow_texture_clamp), heartbeat_interval_s
         self.disk_usage = disk_usage
+        self.memory_root = Path(memory_root or studio_root() / "studio_memory").resolve()
+        self.governance_lock = governance_lock
         self.heartbeat: HB.Heartbeat | None = None
 
     # ---- job state -------------------------------------------------------------------------------
@@ -325,11 +328,15 @@ class BundleRun:
         pins_of_style = channel_a.confirmed(self._show_view())
         plan, registry, ledger = bundle_plan.plan_bundle(self.bundle, self._documents(),     # nets 1 and 2
                                                          pins=pins_of_style)
+        releases = studio_releases.load(self.bundle["studio_lock"]["studio_releases"], self._show_view(),
+                                        self.memory_root, lock_path=self.governance_lock)
+        releases.check_engines(plan.shots)
+        releases.apply_acting(plan.shots)
         stage = self.work / "build_stage"
         shutil.rmtree(stage, ignore_errors=True)
         audio = stage / "audio"
         audio.mkdir(parents=True)
-        mix = plan.mix_spec()
+        mix = releases.apply_mix(plan.mix_spec())
         _write(audio / "mix.json", mix)
         LM.render_linked_master(mix, self.bundle_dir, audio, ffmpeg=self.ffmpeg)
         frame_offset = self.bundle["frame_offset"]
@@ -346,6 +353,7 @@ class BundleRun:
                 raise GateFailureError(f"{shot['id']}: this backend cannot key the directed acting "
                                        "(it needs a show master and an acting pass)", code="ERR_CAPABILITY")
         show_masters.check(self.bundle_dir, pins_of_masters)
+        releases.apply_records(records)                               # before the still and previs read them
         by_id = {r["id"]: r for r in records}
         still = self._build_still(plan.still, records, stage, (resolution[0], resolution[1]))
 
@@ -366,7 +374,7 @@ class BundleRun:
             {"id": f"acting:{r['id']}:{n['subject']}:{n['what']}", "reason": n["why"]}
             for r in records for n in r.get("acting", {}).get("not_applied", [])]
         ledger["capability_gaps"] += channel_a.gaps(pins_of_style)
-        ledger["parameters"] = channel_a.ledger_rows(pins_of_style, plan.shots)
+        ledger["parameters"] = channel_a.ledger_rows(pins_of_style, plan.shots) + releases.ledger_rows()
         ledger["authority"], ledger["gates"] = "bundle", {
             "ST-G1": "bundle", "ST-G2": "bundle", "ST-G3": "bundle", "ST-G4": "deferred_to_producer"}
         _write(stage / "execution_ledger.json", ledger)

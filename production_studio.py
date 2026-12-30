@@ -457,6 +457,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", choices=("local", "drive"), default="local")
     p.add_argument("--store-root", default=None)
     p.add_argument("--jobs-root", default=None)
+    p.add_argument("--memory-root", default=None, help="Studio memory holding the pinned releases.")
     p.add_argument("--go-watch", default="file:/content/go.json", help="Comma list of file:<path> and/or drive.")
     p.add_argument("--go-timeout", type=float, default=1200.0)
     p.add_argument("--chunk-format", choices=("png8", "png16", "exr16"), default="png8")
@@ -881,7 +882,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
         result = bundle_runner.run_bundle(
             bundle_runner.resolve_bundle(args.bundle, store=args.store, store_root=args.store_root),
             run_id=args.run, epoch=args.epoch, store=args.store, store_root=args.store_root,
-            jobs_root=args.jobs_root, chunk_format=args.chunk_format, go_timeout=args.go_timeout,
+            jobs_root=args.jobs_root, chunk_format=args.chunk_format, go_timeout=args.go_timeout, memory_root=args.memory_root,
             allow_texture_clamp=args.allow_texture_clamp,
             go_watch=tuple(s for s in (part.strip() for part in args.go_watch.split(",")) if s),
         )

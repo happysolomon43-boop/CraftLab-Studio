@@ -132,6 +132,12 @@ class Office:
                 raise ChampionError(f"{name}: history does not start at one v0 baseline")
         return seen
 
+    def was_champion(self, scope: Mapping[str, str], release_sha: str) -> bool:
+        """True if the owner ever signed this release for this scope (a later rollback keeps it valid)."""
+        scope = _check_scope(scope)
+        return any(event["payload"]["release"] == release_sha
+                   for event in self._history(stream("champion", scope)).values())
+
     def champion(self, scope: Mapping[str, str]) -> Champion | None:
         name = stream("champion", scope)
         head = self.ledger.current(name)                     # two heads raise ERR_FORK

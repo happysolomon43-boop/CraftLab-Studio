@@ -449,6 +449,9 @@ def graduate_house_anchor(
         "identity_clean": comparison_record["identity_clean"],
         "timestamp_iso": comparison_record.get("timestamp_iso") or _utc_now(),
     }
+    in_bundle = os.environ.get("STUDIO_BUNDLE_MODE") == "1"      # evidence is kept; nothing graduates
+    if in_bundle:
+        row["bundle_mode"] = True
     _append_jsonl(l_path, row)
 
     qualifying_wins = 0
@@ -463,10 +466,11 @@ def graduate_house_anchor(
             and int(item.get("q_min", 0)) >= 3
             and int(item.get("h3_score", 0)) == 4
             and item.get("identity_clean") is True
+            and not item.get("bundle_mode")
         ):
             qualifying_wins += 1
 
-    graduated = qualifying_wins >= 2 and row["identity_clean"] is True
+    graduated = not in_bundle and qualifying_wins >= 2 and row["identity_clean"] is True
     promoted_path: str | None = None
     if graduated:
         dest_dir = c_root / ("house_refs" if ch == "A" else "house_anchors")

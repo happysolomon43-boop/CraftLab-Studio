@@ -96,7 +96,8 @@ def build_bundle(dest: Path, *, docs: dict[str, Any] | None = None, rows: list[d
                  engine_sha: str = F.ENGINE_SHA, extra_assets: dict[str, bytes] | None = None,
                  extra_takes: dict[str, bytes] | None = None, frames: int = FRAMES, samples: int = SAMPLES,
                  size: tuple[int, int] = SIZE, purpose: str = "episode", view: dict[str, Any] | None = None,
-                 refs_a: list[dict[str, str]] | None = None) -> Path:
+                 refs_a: list[dict[str, str]] | None = None,
+                 releases: dict[str, str] | None = None) -> Path:
     lock_protocol = wire.protocol_lock_sha256()
     files: dict[str, tuple[str, bytes]] = {
         "stems/L001.wav": ("take_stem", wav_bytes(1.5, 190, 0.4, syllables=True)),
@@ -107,7 +108,7 @@ def build_bundle(dest: Path, *, docs: dict[str, Any] | None = None, rows: list[d
             "schema": wire.STUDIO_LOCK_SCHEMA, "studio_commit": "test", "engine_subtree_sha256": engine_sha,
             "protocol": lock_protocol, "blender_digest": F.BLENDER_DIGEST, "capability_report": None,
             "lab_remeasured_probes": None, "frame_offset": 240, "engines": ["BLENDER_EEVEE", "CYCLES"],
-            "enums": {}, "verb_durations": {}, "features": {}, "studio_releases": {}})),
+            "enums": {}, "verb_durations": {}, "features": {}, "studio_releases": releases or {}})),
         "intent_ledger.json": ("intent_ledger", _j({
             "schema": wire.INTENT_LEDGER_SCHEMA, "episode": "ep_test", "read": "sha256:" + "1" * 64,
             "intents": rows if rows is not None else intents()})),

@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P13.6c`
-- **Next Active:** `P13` release application
-- **Active Sub-Step:** apply pinned `studio_releases` in bundle runs; bundle-mode house graduation off
+- **Last Completed:** `P13.6d` — pinned `studio_releases` applied in bundle runs; bundle-mode house graduation off
+- **Next Active:** `P13` release render hooks (`lighting`, `look_comp`, `linework`, `camera`, `vfx`, rest of `motion`)
+- **Active Sub-Step:** finish-parameter hooks in the render and acting workers
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -74,6 +74,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-30 | `P13.6a` | Studio memory: content-addressed, hash-linked `studio-event/v1` ledger (set streams merge, register forks raise `ERR_FORK`), verified wave packs, evidence/feedback ingest, `project memory` CLI | `production_engine/memory/ledger.py`, `production_studio.py`, `tests/core/test_p13_memory.py` | `test_p13_memory` `6/6` (incl. `P13-T12`), `test_layer_dag`, `test_documentation` OK | Wave packs are `.tar.xz` on Python `<3.14` (no `zstandard` dependency); Drive sync is a manual copy of the pack |
 | 2026-12-30 | `P13.6b` | `Studio-RSI` core: eight hard unit locks, blind sheet with catch units, anytime-valid sequential test, brightness compensation, frozen `v0` variety reel guard, `governance.lock`, Ed25519 owner-signed baseline/promote/rollback (`T08`, `T10`, `T11`, `T13`) | `production_engine/memory/{ed25519,governance,trials,variety,champions}.py`, `governance.lock`, `tests/core/test_p13_rsi.py` | `test_p13_rsi` + `test_p13_memory` + `test_layer_dag` `32/32`; null promotion rate `3.3%`; baseline suites not run (owner instruction) | Owner must run `keygen` once before anything can be promoted; picks are unsigned, so the owner signature is the approval |
 | 2026-12-30 | `P13.6c` | Duel runner and CLI: triage (defects never become trials, 3-episode finish symptoms propose one change), measurement from render files, brightness compensation gate, auto-generated catch renders, self-contained resumable blind picker, `project memory keygen|baseline|triage|duel|pick|trial|promote|rollback` | `studio_pipeline/rsi.py`, `production_studio.py`, `tests/core/test_p13_rsi_runner.py` | `test_p13_rsi*` + `test_p13_memory` + `test_layer_dag` + `test_documentation` `44/44`; baseline suites not run (owner instruction) | Duel renders are supplied through the manifest (no automatic unit renderer); picker page not opened in a real browser |
+| 2026-12-30 | `P13.6d` | Pinned releases apply in bundle runs: digest-checked, owner-signed, exact scope; hooks for music ducking, breath amplitude and exposure compensation (picture and motion only on shots of the proven engine); other parameters fail closed (`ERR_CAPABILITY`); bundle mode never graduates house anchors | `studio_pipeline/{releases,bundle_runner}.py`, `production_engine/{memory/champions,verify/refinement_loop}.py`, `blender/studio_acting_worker.py`, `production_studio.py` (`--memory-root`) | `test_p13_releases` + bundle runner, RSI, memory, registry, channel A/B and layer tests `111/111` | Lock keys are departments; `show_view` must give `show` and a medium. Breath hook not yet exercised under Blender |
 
 ---
 
