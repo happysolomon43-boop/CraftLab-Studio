@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P13.6d` — pinned `studio_releases` applied in bundle runs; bundle-mode house graduation off
-- **Next Active:** `P13` release render hooks (`lighting`, `look_comp`, `linework`, `camera`, `vfx`, rest of `motion`)
-- **Active Sub-Step:** finish-parameter hooks in the render and acting workers
+- **Last Completed:** `P13.6e` (`P13` complete — all 16 finish release params & 5 Channel A pins hooked, A/B turntables, `sources_sha256` governance lock, live Blender `5.3.1` `13/13` probes & `5/5` live bundle tests verified)
+- **Next Active:** none (`P01–P13` + `M1` complete; ready for CraftLab `C00` / Episode 1)
+- **Active Sub-Step:** complete
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -31,7 +31,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | `P10` | Composable VFX (`vfx_engine/`), Caches & EXR AOVs | `done` | Live Blender `5.3.1`: `verify_mantaflow_bake.py` `MANTAFLOW_OK` (gas `8f/688KB`, liquid `8f/2.0MB`, reuse+playback OK), `test_vfx_*` `86/86` (`0` skip; host `113/113`); baseline: `core` `363` (`4` skip), `docs_contracts` `10`, `editorial_audio` `117`, `worlds_look` `369` (`4` skip), `rig_motion_fx` `291` (`86` skip), `roblox_adapter/tests` `73` (`1` skip); `check_single_owner` `0`; `scan-leaks rrs` `0` hits / `3,087` files | `LICENSES/Beta-Blox-MIT.md` retained (`beta_street` derives from it); ready for `P11` | 2026-12-29 |
 | `P11` | Cinematography, `edl.py`, Streaming Audio & Render Bundles | `done` | Live Blender `5.3.1` + FFmpeg: `test_p11_camera_edl_audio` `16/17` (`1` skip), `test_sequence_runner` `5/5`; baseline: `core` `370` (`3` skip), `docs_contracts` `10/10`, `editorial_audio` `134` (`1` skip), `worlds_look` `375/377` (`4` skip) + `test_cinematic` `21/21`, `rig_motion_fx` `291` (`86` skip), `roblox_adapter/tests` `73` (`1` skip), `assets` (`test_characters`+`test_absorbed_integration`) `45/45`; `check_single_owner` `0`; `scan-leaks rrs` `0` hits / `3,083` files | `-14.0 ± 0.5 LUFS`, `0`-sample PCM drift, SIGKILL resume, ready for `P12` | 2026-12-29 |
 | `P12` | Smart Verify, Critique Packet, Slices & Paired Release | `done` | `verify regression` `ok:true` (`core` `407`/`3` skip, `docs_contracts` `10/10`, `tests_slices` `14/14`); `test_p12_expressive_audio` `5/5` (`editorial_audio` `138` pass/`1` skip live-net), `test_p12_addendum` `5/5`, `test_layer_dag` `10/10`, `test_verify_p12` `12/12`; `verify release-parity` `3,273` shared/`0` mismatch; `scan-leaks rrs`/`public` `0` hits; v2 Colab T4 GPU Blender `5.3.1` mini-film proof (`144f`, `OPTIX`+GPU OIDN, `-14.2 LUFS`, `0` drift, `beat_timing_report.json` + `studio_postmortem.json`, honest `review_record.json` `revise`) | `P01–P12` complete (incl. `4b574de` addendum & `CraftLab Studio` rebrand) | 2026-12-29 |
-| `P13` | Full Bundle Runner, L2 Probes, Active Refs/Living Holds/Pinned Masters, T4 Linked-Gain Parity & `Studio-RSI` | `in_progress` | `P13-T01..T24` + `test_layer_dag` + `verify regression` + `verify release-parity` (`0` leaks) | `P13.0` done (T02/T05/T07 + partial T03/T04); Mechanisms `15–18` (`P13.1–P13.6`) remain; zero `craftlab` imports; `protocol.lock` aligned w/ CraftLab `v4.0` | 2026-12-30 |
+| `P13` | Full Bundle Runner, L2 Probes, Active Refs/Living Holds/Pinned Masters, T4 Linked-Gain Parity & `Studio-RSI` | `done` | `P13.6e`: `13/13` probes `honored` (Blender `5.3.1`, `egl_available:true`, `netns`), `STUDIO_LIVE_BLENDER=1 test_p13_live_blender.py` `5/5`, `hooks_and_governance` `5/5`, `releases` `6/6`, `channel_a` `6/6`, `rsi*` `19/19`, `bundle_runner`+`render_once`+`chunks` `61` OK (`2` skip), `layer_dag`+`documentation` `19/19`, `check_single_owner` `0`, `scan-leaks rrs` `0` hits / `3,177` files | `P13.0–P13.6e` complete: all 16 finish params & 5 Channel A pins hooked, A/B turntables, `sources_sha256` governance lock, zero `craftlab` imports; baseline `verify regression` / `release-parity` deferred per owner request | 2026-12-30 |
 
 ---
 
