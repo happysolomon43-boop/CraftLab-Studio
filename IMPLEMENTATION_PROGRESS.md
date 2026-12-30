@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P13.6a` — studio memory ledger
+- **Last Completed:** `P13.6b`
 - **Next Active:** `P13.6` remainder
-- **Active Sub-Step:** `Studio-RSI` trials, governance lock and `v0` Variety Reel guard
+- **Active Sub-Step:** `Studio-RSI` triage, duel kit, CLI; release application in bundle runs
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -72,6 +72,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-30 | `P13.5h` | Channel A in the runner: `kit_proof` measures every `refs_a` clip and publishes unconfirmed pin proposals; confirmed `show_view.channel_a_pins` cadence fills bundle silence; other pins are declared gaps | `studio_pipeline/{channel_a,bundle_runner,bundle_plan}.py`, `tests/core/test_p13_channel_a.py` | `test_p13_channel_a`, `test_p13_bundle_runner`, `test_p13_registry`, `test_layer_dag` OK (`ffmpeg`, Pillow backend) | Shade bands, line width, softness and bloom are not applied by the renderer; A/B turntables not built; not calibrated on real footage |
 | 2026-12-30 | `P13.5i` | Show Master packer in the runner: `kit_proof` packs each cited actor and set (script-free, self-contained, digest-named), checks declared actor heights to `1 cm`, publishes `final/masters/` with `masters.json` | `blender/studio_master_worker.py`, `studio_pipeline/{masters,backends,bundle_runner}.py` | `test_p13_*` with `bpy` `5.3.1` `173` run, `1` skip, OK (includes live kit proof) | Packed bytes are not reproducible across saves; the owner copies them into the show folder; Channel A turntables still not built |
 | 2026-12-30 | `P13.6a` | Studio memory: content-addressed, hash-linked `studio-event/v1` ledger (set streams merge, register forks raise `ERR_FORK`), verified wave packs, evidence/feedback ingest, `project memory` CLI | `production_engine/memory/ledger.py`, `production_studio.py`, `tests/core/test_p13_memory.py` | `test_p13_memory` `6/6` (incl. `P13-T12`), `test_layer_dag`, `test_documentation` OK | Wave packs are `.tar.xz` on Python `<3.14` (no `zstandard` dependency); Drive sync is a manual copy of the pack |
+| 2026-12-30 | `P13.6b` | `Studio-RSI` core: eight hard unit locks, blind sheet with catch units, anytime-valid sequential test, brightness compensation, frozen `v0` variety reel guard, `governance.lock`, Ed25519 owner-signed baseline/promote/rollback (`T08`, `T10`, `T11`, `T13`) | `production_engine/memory/{ed25519,governance,trials,variety,champions}.py`, `governance.lock`, `tests/core/test_p13_rsi.py` | `test_p13_rsi` + `test_p13_memory` + `test_layer_dag` `32/32`; null promotion rate `3.3%`; baseline suites not run (owner instruction) | Owner must run `keygen` once before anything can be promoted; picks are unsigned, so the owner signature is the approval |
 
 ---
 
