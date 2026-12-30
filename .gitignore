@@ -35,3 +35,6 @@ vfx_caches/
 
 # Temporary edition parity staging output
 dist/
+
+# Local studio memory (P13.6)
+studio_memory/

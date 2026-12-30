@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P13.5i` — Show Master packer at `kit_proof`
-- **Next Active:** `P13.6`
-- **Active Sub-Step:** `P13.6` studio memory Event-DAG, then `Studio-RSI` trials and `v0` Variety Reel guard
+- **Last Completed:** `P13.6a` — studio memory ledger
+- **Next Active:** `P13.6` remainder
+- **Active Sub-Step:** `Studio-RSI` trials, governance lock and `v0` Variety Reel guard
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -71,6 +71,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-30 | `P13.5g` | Render-once for `true_freeze` holds: still runs are proven from camera, transforms, geometry, `hide_render` and every evaluated animated value, then copied byte-for-byte; time-driven inputs disable it | `blender/studio_scene_render_worker.py`, `studio_pipeline/backends.py`, `tests/core/test_p13_render_once.py` | `test_p13_*` with `bpy` `5.3.1` `164` run, `1` skip, OK; `test_layer_dag` `10/10`; frozen shot `23` of `24` frames duplicated | Each chunk renders its own first still frame; not run on GPU |
 | 2026-12-30 | `P13.5h` | Channel A in the runner: `kit_proof` measures every `refs_a` clip and publishes unconfirmed pin proposals; confirmed `show_view.channel_a_pins` cadence fills bundle silence; other pins are declared gaps | `studio_pipeline/{channel_a,bundle_runner,bundle_plan}.py`, `tests/core/test_p13_channel_a.py` | `test_p13_channel_a`, `test_p13_bundle_runner`, `test_p13_registry`, `test_layer_dag` OK (`ffmpeg`, Pillow backend) | Shade bands, line width, softness and bloom are not applied by the renderer; A/B turntables not built; not calibrated on real footage |
 | 2026-12-30 | `P13.5i` | Show Master packer in the runner: `kit_proof` packs each cited actor and set (script-free, self-contained, digest-named), checks declared actor heights to `1 cm`, publishes `final/masters/` with `masters.json` | `blender/studio_master_worker.py`, `studio_pipeline/{masters,backends,bundle_runner}.py` | `test_p13_*` with `bpy` `5.3.1` `173` run, `1` skip, OK (includes live kit proof) | Packed bytes are not reproducible across saves; the owner copies them into the show folder; Channel A turntables still not built |
+| 2026-12-30 | `P13.6a` | Studio memory: content-addressed, hash-linked `studio-event/v1` ledger (set streams merge, register forks raise `ERR_FORK`), verified wave packs, evidence/feedback ingest, `project memory` CLI | `production_engine/memory/ledger.py`, `production_studio.py`, `tests/core/test_p13_memory.py` | `test_p13_memory` `6/6` (incl. `P13-T12`), `test_layer_dag`, `test_documentation` OK | Wave packs are `.tar.xz` on Python `<3.14` (no `zstandard` dependency); Drive sync is a manual copy of the pack |
 
 ---
 

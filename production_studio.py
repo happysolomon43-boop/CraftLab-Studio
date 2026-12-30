@@ -279,6 +279,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("project")
     p.add_argument("output")
 
+    p = ps.add_parser("memory", help="Studio memory: ingest evidence/feedback, status, wave packs.")
+    p.add_argument("operation", choices=("ingest", "status", "export", "import"))
+    p.add_argument("path", nargs="?", help="ingest: evidence.jsonl or feedback .json; export: folder; import: pack")
+    p.add_argument("--root", default=None, help="Memory folder (default: ./studio_memory).")
+
     # 2. intake
     vi = sub.add_parser("intake", help="Source intake, frame extraction, tracking, observations.")
     isub = vi.add_subparsers(dest="action", required=True)
@@ -555,6 +560,26 @@ def _parse_frames_arg(raw: str | None) -> list[int] | None:
     return [0, int(text)]
 
 
+def _memory(args: argparse.Namespace) -> dict[str, Any]:
+    from production_engine.memory.ledger import Ledger
+
+    ledger = Ledger(args.root or ROOT / "studio_memory")
+    if args.operation == "status":
+        return ledger.status()
+    if not args.path:
+        raise SchemaError(f"project memory {args.operation} needs a path")
+    if args.operation == "export":
+        return {"pack": str(ledger.export_pack(args.path))}
+    source = Path(args.path)
+    if not source.is_file():
+        raise SchemaError(f"no such file: {source}")
+    if args.operation == "import":
+        return {"added": ledger.import_pack(source)}
+    if source.suffix == ".jsonl":
+        return {"evidence_rows": ledger.ingest_evidence(source)}
+    return {"feedback_items": ledger.ingest_feedback(source)}
+
+
 def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
     verb, act = args.verb, args.action
     warnings: list[str] = []
@@ -568,6 +593,9 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             raise SchemaError(f"Adapter command unavailable: {adapter_cmd}")
         rest = args.args[1:] if args.args[:1] == ["--"] else args.args
         return True, fn(rest), warnings
+
+    if verb == "project" and act == "memory":
+        return True, _memory(args), warnings
 
     if verb == "project":
         from production_engine import project_state, workflow
