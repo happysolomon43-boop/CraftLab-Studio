@@ -6,7 +6,7 @@
 
 - **Last Completed:** `P13.4` — tar-packed epoch-fenced chunks, seam proof with `void_e`, heartbeat/stall watchdog, OOM ladder, sim bake, `editions.py` exclusions; tested with a Pillow backend and fakes, **not run under Blender**
 - **Next Active:** `P13.5` — Living Holds, Action-Port choreography, pinned `.blend` Show Masters, Channel A pins, Channel B operators
-- **Active Sub-Step:** `P13.5` (living holds, Channel B and show masters done; Channel A remains)
+- **Active Sub-Step:** `P13.5` (P13.5 libraries done; runner keying of holds and Channel B remains)
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -64,6 +64,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-30 | `P13.4` | `frames.tar` chunks + `void_e` seam proof, epoch fencing, heartbeat/stall restart, 5-step OOM ladder (also covers the thumbnail), build-time sim bake, `--allow-texture-clamp`; fixed: `run_managed` rejected `cancel_check`; render worker ignored ladder settings, `png16`, freeze seed and unbaked-sim guard; fluid caches went to a temp dir | `production_engine/runtime/{chunk_ledger,job_state,heartbeat,resource_broker}.py`, `blender_runtime.py`, `blender/{studio_scene_render_worker,studio_sim_bake_worker}.py`, `studio_pipeline/{bundle_runner,backends}.py`, `production_engine/editions.py`, `tests/core/test_p13_chunks.py` | `test_p13_*` `114` OK (`1` skip); `test_layer_dag`+`test_documentation`+`test_scene_compiler` `25` OK (`1` skip); baseline suites not run (owner instruction); test-only WAV stand-in for `soundfile` | No Blender on host: sim bake, ladder settings and seam tolerances unproven on real renders; `exr16` not implemented; `sequence_runner.py` not changed (chunk fingerprints live in `chunk_ledger`) |
 | 2026-12-30 | `P13.5a` | Living holds (episode-clock breath/blink/weight shift with IK-planted feet, hold motion gate, `true_freeze` render plan) and the six Channel B operators, fail-closed on injected cuts/sounds | `motion_engine/living_hold.py`, `director_engine/creative/channel_b.py` | `test_p13_holds_channel_b` `9/9` (pure Python; not run under Blender) | Not yet keyed by the bundle runner |
 | 2026-12-30 | `P13.5b` | Pinned Show Masters: digest pins checked before/after build, before previs and at the receipt; script/driver audit and `pack` for kit proof | `studio_pipeline/{masters,bundle_runner}.py` | `test_p13_masters` `4/4`; runner edits compile only (bundle runner suite not run) | `audit` not yet called from the Blender scene worker |
+| 2026-12-30 | `P13.5c` | Channel A: cited clip (digest-checked) to `studio-ref-a-profile/v1` scalars only: hold cadence, shade bands, contour width, terminator softness, bloom | `reference_engine/ref_a.py` | `test_p13_ref_a` `5/5` on synthetic and FFmpeg-encoded clips | Not calibrated on real reference footage; owner turntable comparison not built |
 
 ---
 
