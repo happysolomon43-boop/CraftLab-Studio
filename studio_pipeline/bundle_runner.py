@@ -32,7 +32,7 @@ from studio_core import wire
 from studio_core.io import (GateFailureError, IntegrityError, ResourceLimitError, SchemaError, StudioError,
                             read_json_strict, safe_file, sha256_file, studio_root, write_json_atomic)
 from studio_core.types import need
-from studio_pipeline import bundle_plan, masters as show_masters
+from studio_pipeline import bundle_plan, channel_a, masters as show_masters
 from studio_pipeline.backends import BlenderBackend, ShotBackend, frame_name
 from studio_registry.executors import resolve_blanks
 
@@ -304,9 +304,12 @@ class BundleRun:
         return record, package_store.package_ref(complete)
 
     # ---- build -----------------------------------------------------------------------------------
+    def _show_view(self) -> Any:
+        path = next(rel for rel, e in self.bundle["files"].items() if e["role"] == "show_view")
+        return read_json_strict(safe_file(self.bundle_dir, path))
+
     def _documents(self) -> dict[str, Any]:
-        view_path = next(rel for rel, e in self.bundle["files"].items() if e["role"] == "show_view")
-        view = read_json_strict(safe_file(self.bundle_dir, view_path))
+        view = self._show_view()
         manifest = self.bundle["manifest"]
         context = {"source_token": manifest["read"], "breakdown_sha256": manifest["read"].split(":", 1)[1],
                    "style_profile_id": view.get("style_profile_id") if isinstance(view, dict) else None,
@@ -319,7 +322,9 @@ class BundleRun:
         found = self._existing("build", "build.json", pins)
         if found is not None:
             return found[0], found[1], self.packages / "build"
-        plan, registry, ledger = bundle_plan.plan_bundle(self.bundle, self._documents())   # nets 1 and 2
+        pins_of_style = channel_a.confirmed(self._show_view())
+        plan, registry, ledger = bundle_plan.plan_bundle(self.bundle, self._documents(),     # nets 1 and 2
+                                                         pins=pins_of_style)
         stage = self.work / "build_stage"
         shutil.rmtree(stage, ignore_errors=True)
         audio = stage / "audio"
@@ -360,9 +365,16 @@ class BundleRun:
         ledger["capability_gaps"] += [
             {"id": f"acting:{r['id']}:{n['subject']}:{n['what']}", "reason": n["why"]}
             for r in records for n in r.get("acting", {}).get("not_applied", [])]
+        ledger["capability_gaps"] += channel_a.gaps(pins_of_style)
+        ledger["parameters"] = channel_a.ledger_rows(pins_of_style, plan.shots)
         ledger["authority"], ledger["gates"] = "bundle", {
             "ST-G1": "bundle", "ST-G2": "bundle", "ST-G3": "bundle", "ST-G4": "deferred_to_producer"}
         _write(stage / "execution_ledger.json", ledger)
+        if self.bundle["purpose"] == "kit_proof" and self.bundle["manifest"]["refs_a"]:
+            profiles = channel_a.measure(self.bundle_dir, self.bundle, ffmpeg=self.ffmpeg,
+                                         ffprobe=_ffprobe_beside(self.ffmpeg))
+            _write(stage / "ref_a_profiles.json", {"profiles": profiles, "proposed_pins": channel_a.propose(profiles),
+                                                   "confirmed": False})
         _write(stage / "capability_gaps.json", {"gaps": ledger["capability_gaps"]})
         deltas = []
         for shot in plan.shots:
@@ -625,6 +637,8 @@ class BundleRun:
             "chunks": rendered["chunks"], "devices": sorted(set(rendered["devices"]))})
         shutil.copyfile(build_dir / "hold_regions.json", stage / "studio" / "hold_regions.json")
         shutil.copyfile(build_dir / "state_deltas.json", stage / "studio" / "state_deltas.json")
+        if (build_dir / "ref_a_profiles.json").is_file():
+            shutil.copyfile(build_dir / "ref_a_profiles.json", stage / "studio" / "ref_a_profiles.json")
         (stage / "studio" / "evidence.jsonl").write_text(
             "".join(json.dumps({"intent": r["id"], "kind": r["kind"], "status": r["status"],
                                 "verified": r["verified"], "measured": r.get("measured")}, sort_keys=True) + "\n"
@@ -706,6 +720,12 @@ class BundleRun:
                                  frames_dir, rendered)
         self._save("publish", "DONE", final=final_ref)
         return self._result("DONE", EXIT_OK, build=build_ref, previs=previs_ref, final=final_ref)
+
+
+def _ffprobe_beside(ffmpeg: str) -> str:
+    """The ``ffprobe`` shipped with the chosen ``ffmpeg``, so both come from one build."""
+    path = Path(ffmpeg)
+    return str(path.with_name(path.name.replace("ffmpeg", "ffprobe")))
 
 
 def run_bundle(bundle_dir: Path | str, **options: Any) -> dict[str, Any]:

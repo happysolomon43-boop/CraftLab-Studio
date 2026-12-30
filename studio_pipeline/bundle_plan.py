@@ -14,6 +14,7 @@ from typing import Any
 
 from director_engine.creative import channel_b
 from motion_engine import acting_pass, choreography
+from studio_pipeline import channel_a
 from studio_core.io import GateFailureError, SchemaError, safe_file
 from studio_core.types import ident
 from studio_registry import action_ports as A
@@ -94,6 +95,8 @@ class BuildPlan:
         self.room: dict[str, Any] | None = None
         self.anchor_pack: dict[str, Any] | None = None
         self.actions: list[dict[str, Any]] = []
+        self.default_step = 1                 # exposure cadence where the bundle is silent
+        self.step_source = "default"
         self._claimed: set[str] = set()
         # set after the build, for the verifiers
         self.audio_dir: Path | None = None
@@ -317,7 +320,8 @@ def _shot(intent, contracts, plan: BuildPlan):
     shot = {"id": sid, "start_frame": start, "end_frame": end, "engine": row["engine"],
             "samples": _integer(row["samples"], f"{sid}.samples", 1, 4096), "cameras": cameras,
             "masters": masters, "world": world, "true_freeze": freeze, "heaviest_frame": heavy,
-            "exposure_step": _integer(row.get("exposure_step", 1), f"{sid}.exposure_step", 1, 3),
+            "exposure_step": _integer(row.get("exposure_step", plan.default_step), f"{sid}.exposure_step", 1, 3),
+            "cadence_source": "bundle" if "exposure_step" in row else plan.step_source,
             "holds": _spans(row.get("holds") or [], ("subject_id",), ("true_freeze",), f"{sid}.holds", start, end),
             "beats": _spans(row.get("beats") or [], ("id", "function", "actor"), ("authored",), f"{sid}.beats",
                             start, end)}
@@ -486,10 +490,12 @@ def registry() -> E.ExecutorRegistry:
     return reg
 
 
-def plan_bundle(bundle: dict[str, Any], documents: dict[str, Any]):
+def plan_bundle(bundle: dict[str, Any], documents: dict[str, Any], *, pins: Mapping[str, Any] | None = None):
     """Net 1 + net 2: run every intent and refuse unread contract fields. Returns (plan, registry, ledger)."""
     contracts = E.Contracts(documents, informational=INFORMATIONAL)
     plan = BuildPlan(bundle)
+    if pins and type(pins.get("style.cadence")) is int:
+        plan.default_step, plan.step_source = channel_a.exposure_step(pins), channel_a.PINS_KEY
     reg = registry()
     ledger = reg.dispatch(bundle["intent_ledger"]["intents"], contracts, plan, require_full_read=False)
     plan.finalize(contracts)
