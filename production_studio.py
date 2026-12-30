@@ -455,6 +455,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cues", type=str, default=None)
     p.add_argument("--out", type=str, default=None)
     p.add_argument("--base-dir", type=str, default=".")
+    p.add_argument("--linked-gain", action="store_true",
+                   help="Bundle mastering: --cues is a studio-linked-mix/v1 spec and --out a directory.")
     p.add_argument("args", nargs=argparse.REMAINDER)
     p = ausub.add_parser("check", help="Verify decoded PCM rate/channels/drift of a media file.")
     p.add_argument("media")
@@ -953,6 +955,12 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             with workflow.lock(d):
                 run_checked([sys.executable, str(ROOT / "make_video.py"), "voice", args.project, "--target", str(args.target)], cwd=ROOT)
             return True, {"status": "prepared", "project": str(d)}, warnings
+        if act == "mix" and args.linked_gain:
+            if not args.cues or not args.out:
+                raise SchemaError("--linked-gain needs --cues <studio-linked-mix/v1> and --out <dir>")
+            from audio_tools.linked_master import master_from_file
+
+            return True, master_from_file(args.cues, args.base_dir, args.out), warnings
         if act == "mix" and args.cues:
             if not args.out:
                 raise SchemaError("--out is required when --cues is specified")
