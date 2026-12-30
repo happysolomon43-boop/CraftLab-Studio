@@ -375,6 +375,8 @@ class BundleRun:
                                          ffprobe=_ffprobe_beside(self.ffmpeg))
             _write(stage / "ref_a_profiles.json", {"profiles": profiles, "proposed_pins": channel_a.propose(profiles),
                                                    "confirmed": False})
+        if self.bundle["purpose"] == "kit_proof":
+            self._pack_show_masters(plan.shots, stage)
         _write(stage / "capability_gaps.json", {"gaps": ledger["capability_gaps"]})
         deltas = []
         for shot in plan.shots:
@@ -394,6 +396,16 @@ class BundleRun:
         _write(stage / "build.json", record)
         ref = self._publish("build", stage)
         return record, ref, self.packages / "build"
+
+    def _pack_show_masters(self, shots: list[dict[str, Any]], stage: Path) -> None:
+        if not any(s.get("masters") or s.get("world") for s in shots):
+            return
+        pack_one = getattr(self.backend, "pack_master", None)
+        if pack_one is None:
+            raise GateFailureError("this backend cannot pack show masters", code="ERR_CAPABILITY")
+        packed = show_masters.pack_show(self.bundle_dir, shots, self._show_view(), stage, pack_one)
+        _write(stage / "masters.json", packed["manifest"])
+        _write(stage / "masters_report.json", {"masters": packed["notes"]})
 
     def _build_still(self, spec: dict[str, Any] | None, records: list[dict], stage: Path,
                      resolution: tuple[int, int]) -> dict[str, Any]:
@@ -639,6 +651,14 @@ class BundleRun:
         shutil.copyfile(build_dir / "state_deltas.json", stage / "studio" / "state_deltas.json")
         if (build_dir / "ref_a_profiles.json").is_file():
             shutil.copyfile(build_dir / "ref_a_profiles.json", stage / "studio" / "ref_a_profiles.json")
+        if (build_dir / "masters.json").is_file():
+            packed = read_json_strict(build_dir / "masters.json")
+            (stage / "masters").mkdir()
+            for row in packed["masters"]:
+                shutil.copyfile(build_dir / row["path"], stage / row["path"])
+            show_masters.verify_show(stage, packed)                    # names and digests, after the copy
+            shutil.copyfile(build_dir / "masters.json", stage / "masters.json")
+            shutil.copyfile(build_dir / "masters_report.json", stage / "studio" / "masters_report.json")
         (stage / "studio" / "evidence.jsonl").write_text(
             "".join(json.dumps({"intent": r["id"], "kind": r["kind"], "status": r["status"],
                                 "verified": r["verified"], "measured": r.get("measured")}, sort_keys=True) + "\n"

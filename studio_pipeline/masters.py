@@ -69,6 +69,43 @@ def verify_show(root: Path | str, manifest: dict[str, Any],
     return out
 
 
+def pack_show(root: Path | str, shots: list[dict[str, Any]], view: Any, stage: Path | str,
+              pack_one) -> dict[str, Any] | None:
+    """Kit proof: pack every master the shots link into ``stage/masters/`` and describe the set.
+
+    ``pack_one(source, sha256, out_dir)`` returns the worker receipt. An actor whose height differs
+    from ``show_view["identity.height_m.<id>"]`` by more than 1 cm is refused; an undeclared height
+    is recorded as measured, for the owner to lock.
+    """
+    cited: dict[tuple[str, str], dict[str, str]] = {}
+    for shot in shots:
+        for master in shot.get("masters", ()):
+            cited[("actor", master["subject_id"])] = master
+        if shot.get("world"):
+            world = shot["world"]
+            cited[("set", world["collection"])] = world
+    if not cited:
+        return None
+    view = view if isinstance(view, dict) else {}
+    folder = Path(stage) / "masters"
+    rows, heights, notes = [], {}, []
+    for (kind, name), source in sorted(cited.items()):
+        receipt = pack_one(safe_file(root, source["path"]), source["sha256"], folder)
+        declared = view.get(f"identity.height_m.{name}") if kind == "actor" else None
+        measured = receipt["height_m"]
+        if kind == "actor":
+            heights[name] = measured
+        rows.append({"id": name, "kind": kind, "path": f"masters/{receipt['sha256']}.blend",
+                     "sha256": receipt["sha256"],
+                     "height_m": (measured if declared is None else declared) if kind == "actor" else None})
+        notes.append({"id": name, "source_sha256": source["sha256"], "removed_texts": receipt["removed_texts"],
+                      "removed_drivers": receipt["removed_drivers"], "measured_height_m": measured,
+                      "height_declared": declared is not None})
+    manifest = {"schema": wire.SHOW_MASTERS_SCHEMA, "show": str(view.get("show") or "unnamed"), "masters": rows}
+    verify_show(stage, manifest, heights)
+    return {"manifest": manifest, "notes": notes}
+
+
 def _scripted_drivers(bpy):
     """Every ``(owner, animation data, driver curve)`` that would evaluate Python, each curve once.
 

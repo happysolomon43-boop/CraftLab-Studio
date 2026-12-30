@@ -110,7 +110,8 @@ def build_blends(out_dir: Path) -> None:
     build_world(bpy, out_dir / "room.blend")
 
 
-def build_live_bundle(dest: Path, blends: Path, *, freeze_second: bool = False) -> Path:
+def build_live_bundle(dest: Path, blends: Path, *, freeze_second: bool = False,
+                      purpose: str = "episode") -> Path:
     from tests.core import p13_runner_fixtures as R
 
     camera = [{"id": "CAM_PROD_main", "location": [-0.3, -3.2, 1.15], "rotation_euler": [1.5707963, 0, 0],
@@ -142,7 +143,7 @@ def build_live_bundle(dest: Path, blends: Path, *, freeze_second: bool = False) 
             R._intent("I005", "still_spec", "studio_contracts/still.json#/still", 0)]
     extra = {f"assets/{name}.blend": (blends / f"{name}.blend").read_bytes() for name in ("hero", "room")}
     return R.build_bundle(dest, docs=docs, rows=rows, extra_assets=extra, frames=FRAMES, samples=SAMPLES,
-                          size=SIZE)
+                          size=SIZE, purpose=purpose)
 
 
 if __name__ == "__main__":

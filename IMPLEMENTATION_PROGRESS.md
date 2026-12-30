@@ -4,9 +4,9 @@
 
 ## Resume Pointer
 
-- **Last Completed:** `P13.5h` — Channel A pins at `kit_proof`
-- **Next Active:** `P13.5` remainder, then `P13.6`
-- **Active Sub-Step:** Show Master packer in the runner; then `P13.6`
+- **Last Completed:** `P13.5i` — Show Master packer at `kit_proof`
+- **Next Active:** `P13.6`
+- **Active Sub-Step:** `P13.6` studio memory Event-DAG, then `Studio-RSI` trials and `v0` Variety Reel guard
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -70,6 +70,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-30 | `P13.5f` | First real Blender `5.3.1` end-to-end bundle run (intake → build → acting → previs → go → final). Fixed what only a real run exposed: static camera `location`/`rotation_euler`/`lens`/`dof` were silently dropped by `SceneRevision` (film rendered black while all gates passed); master script audit crashed on non-ID structs; `pack` removed one driver twice; holds went dead between weight shifts (added IK-planted postural sway; motion floor gated to Hero-size holds); camera placement now verified post-build | `production_engine/runtime/scene_compiler.py`, `blender/studio_{scene,acting}_worker.py`, `motion_engine/{living_hold,acting_pass}.py`, `studio_pipeline/{masters,backends}.py`, `tests/core/{p13_live_fixtures,test_p13_live_blender,test_p13_acting}.py` | `discover test_p13_*` `158` OK (`4` skip); `test_layer_dag`+`test_scene_compiler`+`test_documentation` `25` OK (`1` skip); `STUDIO_LIVE_BLENDER=1` `3/3` (contact gap `0.42 mm`, door carried across cut, A/V parity lag `0`); baseline suites not run (owner instruction) | Live run used Cycles CPU via the `bpy 5.3.1` module at `160x90`; EEVEE, GPU and `1080p` not exercised |
 | 2026-12-30 | `P13.5g` | Render-once for `true_freeze` holds: still runs are proven from camera, transforms, geometry, `hide_render` and every evaluated animated value, then copied byte-for-byte; time-driven inputs disable it | `blender/studio_scene_render_worker.py`, `studio_pipeline/backends.py`, `tests/core/test_p13_render_once.py` | `test_p13_*` with `bpy` `5.3.1` `164` run, `1` skip, OK; `test_layer_dag` `10/10`; frozen shot `23` of `24` frames duplicated | Each chunk renders its own first still frame; not run on GPU |
 | 2026-12-30 | `P13.5h` | Channel A in the runner: `kit_proof` measures every `refs_a` clip and publishes unconfirmed pin proposals; confirmed `show_view.channel_a_pins` cadence fills bundle silence; other pins are declared gaps | `studio_pipeline/{channel_a,bundle_runner,bundle_plan}.py`, `tests/core/test_p13_channel_a.py` | `test_p13_channel_a`, `test_p13_bundle_runner`, `test_p13_registry`, `test_layer_dag` OK (`ffmpeg`, Pillow backend) | Shade bands, line width, softness and bloom are not applied by the renderer; A/B turntables not built; not calibrated on real footage |
+| 2026-12-30 | `P13.5i` | Show Master packer in the runner: `kit_proof` packs each cited actor and set (script-free, self-contained, digest-named), checks declared actor heights to `1 cm`, publishes `final/masters/` with `masters.json` | `blender/studio_master_worker.py`, `studio_pipeline/{masters,backends,bundle_runner}.py` | `test_p13_*` with `bpy` `5.3.1` `173` run, `1` skip, OK (includes live kit proof) | Packed bytes are not reproducible across saves; the owner copies them into the show folder; Channel A turntables still not built |
 
 ---
 

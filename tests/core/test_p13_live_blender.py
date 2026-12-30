@@ -18,6 +18,7 @@ LIVE = os.environ.get("STUDIO_LIVE_BLENDER") == "1"
 @unittest.skipUnless(LIVE, "set STUDIO_LIVE_BLENDER=1 to render with a real Blender")
 class LiveBundleTests(unittest.TestCase):
     freeze_second = False
+    purpose = "episode"
 
     @classmethod
     def setUpClass(cls):
@@ -33,7 +34,7 @@ class LiveBundleTests(unittest.TestCase):
         blends = root / "blends"
         blender_runtime.run_managed(Path(L.__file__), [blends], project_dir=root / "managed",
                                     executable=settings.blender_exe(required=True))
-        bundle = L.build_live_bundle(root / "bundle", blends, freeze_second=cls.freeze_second)
+        bundle = L.build_live_bundle(root / "bundle", blends, freeze_second=cls.freeze_second, purpose=cls.purpose)
         options = R.run_options(root, BlenderBackend(root / "work", netns=False))
         first = bundle_runner.run_bundle(bundle, **options)
         assert first["state"] == "WAITING_GO", first
@@ -75,6 +76,26 @@ class LiveFrozenShotTests(unittest.TestCase):
         receipt = json.loads(next(root.rglob("sh_b_final_000048.receipt.json")).read_text())
         self.assertEqual(receipt["static_frames_duplicated"], 23, receipt.get("static_unproven"))
         self.assertEqual(len(set(receipt["sha256_manifest"].values())), 1)
+
+
+@unittest.skipUnless(LIVE, "set STUDIO_LIVE_BLENDER=1 to render with a real Blender")
+class LiveKitProofTests(unittest.TestCase):
+    """A kit proof publishes packed, script-free masters that are stored under their own digests."""
+
+    def test_kit_proof_publishes_the_packed_show_masters(self):
+        class Kit(LiveBundleTests):
+            purpose = "kit_proof"
+
+        Kit.setUpClass()
+        self.addCleanup(Kit.doClassCleanups)
+        final = Kit.packages / "final"
+        manifest = json.loads((final / "masters.json").read_text())
+        from studio_pipeline import masters
+
+        masters.verify_show(final, manifest)
+        rows = {r["id"]: r for r in manifest["masters"]}
+        self.assertEqual(sorted(rows), ["WORLD_room", "hero"])
+        self.assertAlmostEqual(rows["hero"]["height_m"], 1.8, delta=0.15)
 
 
 if __name__ == "__main__":

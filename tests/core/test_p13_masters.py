@@ -56,5 +56,43 @@ class MasterTests(unittest.TestCase):
                 masters.audit(types.SimpleNamespace(data=data))
 
 
+class PackShowTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root, self.stage = Path(temp.name), Path(temp.name) / "stage"
+        (self.root / "hero.blend").write_bytes(b"hero")
+        (self.root / "room.blend").write_bytes(b"room")
+        source = lambda name: {"path": f"{name}.blend", "sha256": hashlib.sha256(name.encode()).hexdigest()}
+        self.shots = [{"masters": [{"subject_id": "hero", **source("hero")}],
+                       "world": {"collection": "WORLD_room", **source("room")}}] * 2
+        self.calls = []
+
+    def pack_one(self, source, sha256, out_dir):
+        self.calls.append(source.name)
+        data = b"packed " + source.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / f"{digest}.blend").write_bytes(data)
+        return {"sha256": digest, "height_m": 1.8, "removed_texts": [], "removed_drivers": []}
+
+    def test_each_master_is_packed_once_under_its_digest(self):
+        packed = masters.pack_show(self.root, self.shots, {"show": "s"}, self.stage, self.pack_one)
+        self.assertEqual(sorted(self.calls), ["hero.blend", "room.blend"])
+        rows = {r["id"]: r for r in packed["manifest"]["masters"]}
+        self.assertEqual((rows["hero"]["height_m"], rows["WORLD_room"]["height_m"]), (1.8, None))
+        self.assertFalse(packed["notes"][1]["height_declared"])
+
+    def test_an_actor_of_the_wrong_height_is_refused(self):
+        for declared, ok in ((1.805, True), (1.82, False)):
+            view = {"identity.height_m.hero": declared}
+            with self.subTest(declared=declared):
+                run = lambda: masters.pack_show(self.root, self.shots, view, self.stage, self.pack_one)
+                if ok:
+                    run()
+                else:
+                    self.assertRaises(masters.MasterDriftError, run)
+
+
 if __name__ == "__main__":
     unittest.main()

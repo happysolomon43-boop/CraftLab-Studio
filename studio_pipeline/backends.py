@@ -23,6 +23,7 @@ SCENE_WORKER = ROOT / "blender" / "studio_scene_worker.py"
 RENDER_WORKER = ROOT / "blender" / "studio_scene_render_worker.py"
 BAKE_WORKER = ROOT / "blender" / "studio_sim_bake_worker.py"
 ACTING_WORKER = ROOT / "blender" / "studio_acting_worker.py"
+MASTER_WORKER = ROOT / "blender" / "studio_master_worker.py"
 ACTING_JOB_SCHEMA = "studio-acting-job/v1"
 BAKE_JOB_SCHEMA = "studio-sim-bake-job/v1"
 SIM_PREROLL = 240
@@ -223,6 +224,17 @@ class BlenderBackend:
             **({} if acted is None else {"acting": {k: acted[k] for k in ("actions", "hold_regions",
                                                                          "objects", "not_applied")}}),
         }
+
+    # ---- show masters --------------------------------------------------------------------------
+    def pack_master(self, source: Path, sha256: str, out_dir: Path) -> dict[str, Any]:
+        job = {"schema": "show-master-job/v1", "blend_path": str(source), "blend_sha256": sha256,
+               "out_dir": str(Path(out_dir).resolve())}
+        stem = self.work / "jobs" / f"master_{sha256[:16]}"
+        receipt = self._run(MASTER_WORKER, job, stem, f"bundle_master_{sha256[:16]}")
+        packed = Path(out_dir).resolve() / f"{receipt['sha256']}.blend"
+        need(packed.is_file() and sha256_file(packed) == receipt["sha256"],
+             "packed show master differs from its receipt", exc=GateFailureError)
+        return receipt
 
     # ---- render --------------------------------------------------------------------------------
     def render(self, record, *, build_dir, frames, out_dir, resolution, quality, overrides=None,
