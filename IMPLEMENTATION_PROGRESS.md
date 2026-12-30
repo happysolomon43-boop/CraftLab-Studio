@@ -6,7 +6,7 @@
 
 - **Last Completed:** `P13.4` — tar-packed epoch-fenced chunks, seam proof with `void_e`, heartbeat/stall watchdog, OOM ladder, sim bake, `editions.py` exclusions; tested with a Pillow backend and fakes, **not run under Blender**
 - **Next Active:** `P13.5` — Living Holds, Action-Port choreography, pinned `.blend` Show Masters, Channel A pins, Channel B operators
-- **Active Sub-Step:** `P13.5` (Action-Port contact solver landed; runner keying of holds, Channel B and actions remains)
+- **Active Sub-Step:** `P13.5` (holds, Channel B and actions are keyed by the runner; next: end-to-end run under real Blender `5.3.1`, `true_freeze` render-once, Channel A pins at `kit_proof`, Show Master packer; then `P13.6`)
 - **Open Blockers:** none (Blender `5.3.1` installed, `ffmpeg`+4 filters, 10/10 core deps; note Google Drive API HTTP 403 quota limit on RC2 archive fetch, optional P03 ML deps absent on VM, and headless VM cannot play continuous A/V aloud)
 - **Last Updated (UTC):** 2026-12-30
 
@@ -66,6 +66,7 @@ Status values: `todo` · `in_progress` · `done` · `blocked`
 | 2026-12-30 | `P13.5b` | Pinned Show Masters: digest pins checked before/after build, before previs and at the receipt; script/driver audit and `pack` for kit proof | `studio_pipeline/{masters,bundle_runner}.py` | `test_p13_masters` `4/4`; runner edits compile only (bundle runner suite not run) | `audit` not yet called from the Blender scene worker |
 | 2026-12-30 | `P13.5c` | Channel A: cited clip (digest-checked) to `studio-ref-a-profile/v1` scalars only: hold cadence, shade bands, contour width, terminator softness, bloom | `reference_engine/ref_a.py` | `test_p13_ref_a` `5/5` on synthetic and FFmpeg-encoded clips | Not calibrated on real reference footage; owner turntable comparison not built |
 | 2026-12-30 | `P13.5d` | Action-Port choreography: per-phase hand goals, cue-exact contact on stepped cadence, `<= 2 mm` gap gate (`ERR_CONTACT_GAP`), `state-delta/v1` emission and independent check, `solve_chain` adapter | `motion_engine/choreography.py`, `tests/core/test_p13_choreography.py` | `test_p13_choreography` `9/9` (injected solver, core-module stand-ins) | `ik_solver` adapter not yet run against a real rig |
+| 2026-12-30 | `P13.5e` | Acting wired into the bundle build (holds, Channel B, hand actions, door/prop motion, cross-shot carry, `state_deltas.json`/`hold_regions.json`); rebuilt `motion_engine/choreography.py` (missing from patch 08); fixed rig profile not stored on armatures, `DEF_`/`MCH_` bone names, chest breath scaling the arms, and `masters` script audit crashing under real Blender | `motion_engine/{choreography,acting_pass}.py`, `blender/studio_acting_worker.py`, `studio_pipeline/{bundle_plan,backends,bundle_runner,masters}.py`, `rigging_engine/profiles.py` | `test_p13_*` run with fakes; baseline suites not run (owner request) | Acting worker not yet run end to end under Blender; no unit tests yet for door/prop motion or `acting_pass` |
 
 ---
 

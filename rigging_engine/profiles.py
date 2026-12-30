@@ -15,6 +15,7 @@ and runs without Blender.
 from __future__ import annotations
 
 import copy
+import json
 import math
 from pathlib import Path
 from typing import Any
@@ -683,6 +684,7 @@ def build_armature(profile: dict[str, Any], collection: Any, *, name: str | None
         empty["studio_socket"] = sname
 
     arm["studio_rig_profile"] = profile["rig_id"]
+    arm["studio_rig_profile_json"] = json.dumps(profile, sort_keys=True)   # IK and weight shift need the bones
     arm["studio_rig_archetype"] = profile["archetype"]
     view.update()
     return arm

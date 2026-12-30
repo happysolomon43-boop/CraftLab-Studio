@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SCENE_WORKER = ROOT / "blender" / "studio_scene_worker.py"
 RENDER_WORKER = ROOT / "blender" / "studio_scene_render_worker.py"
 BAKE_WORKER = ROOT / "blender" / "studio_sim_bake_worker.py"
+ACTING_WORKER = ROOT / "blender" / "studio_acting_worker.py"
+ACTING_JOB_SCHEMA = "studio-acting-job/v1"
 BAKE_JOB_SCHEMA = "studio-sim-bake-job/v1"
 SIM_PREROLL = 240
 LOG_TAIL_BYTES = 8000
@@ -168,8 +170,20 @@ class BlenderBackend:
         sc.validate_build_receipt(receipt, expected_masters=[m["subject_id"] for m in masters], world=world)
         need(blend.is_file() and sha256_file(blend) == receipt["out_blend_sha256"],
              f"{sid}: saved scene differs from the build receipt", exc=GateFailureError)
+        # Acting is keyed before the bake so that cloth and hair follow it. It also audits masters for scripts.
+        acting = shot.get("acting") or {"step": 1, "holds": [], "direction": [], "actions": []}
+        scene_sha, acted = receipt["out_blend_sha256"], None
+        if masters or world or acting.get("carry"):
+            acted = self._run(ACTING_WORKER, {"schema": ACTING_JOB_SCHEMA, "blend_path": str(blend), "shot": sid,
+                                              "blend_sha256": scene_sha, "fps": list(fps),
+                                              "frame_offset": frame_offset, "start_frame": shot["start_frame"],
+                                              "end_frame": shot["end_frame"], **acting},
+                              shots_dir / f"{sid}.acting", f"bundle_acting_{sid}")
+            scene_sha = acted["out_blend_sha256"]
+            need(sha256_file(blend) == scene_sha, f"{sid}: scene differs from the acting receipt",
+                 exc=GateFailureError)
         baked = self._run(BAKE_WORKER, {"schema": BAKE_JOB_SCHEMA, "blend_path": str(blend), "shot": sid,
-                                        "blend_sha256": receipt["out_blend_sha256"], "bundle_ref": bundle_ref,
+                                        "blend_sha256": scene_sha, "bundle_ref": bundle_ref,
                                         "preroll": SIM_PREROLL},
                           shots_dir / f"{sid}.bake", f"bundle_bake_{sid}")
         need(sha256_file(blend) == baked["out_blend_sha256"], f"{sid}: scene differs from the bake receipt",
@@ -182,6 +196,8 @@ class BlenderBackend:
             "seed": shot_seed(bundle_ref, sid), "true_freeze": shot["true_freeze"],
             "heaviest_frame": shot["heaviest_frame"], "fps": list(fps),
             "color": dict(revision.color),
+            **({} if acted is None else {"acting": {k: acted[k] for k in ("actions", "hold_regions",
+                                                                         "objects", "not_applied")}}),
         }
 
     # ---- render --------------------------------------------------------------------------------

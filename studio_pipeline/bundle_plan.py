@@ -12,8 +12,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from director_engine.creative import channel_b
+from motion_engine import acting_pass, choreography
 from studio_core.io import GateFailureError, SchemaError, safe_file
 from studio_core.types import ident
+from studio_registry import action_ports as A
 from studio_registry import executors as E
 
 SR = 48_000
@@ -89,11 +92,14 @@ class BuildPlan:
         self.still: dict[str, Any] | None = None
         self.ducking: dict[str, Any] | None = None
         self.room: dict[str, Any] | None = None
+        self.anchor_pack: dict[str, Any] | None = None
+        self.actions: list[dict[str, Any]] = []
         self._claimed: set[str] = set()
         # set after the build, for the verifiers
         self.audio_dir: Path | None = None
         self.verify_shot = None
         self.verify_still = None
+        self.verify_action = None
 
     def asset(self, rel: Any, roles: tuple[str, ...], label: str) -> dict[str, Any]:
         """A digest-pinned bundle file of an allowed role."""
@@ -136,6 +142,48 @@ class BuildPlan:
         if cursor != self.frames:
             raise GateFailureError(f"shots cover [0, {cursor}) but the episode has {self.frames} frames",
                                    code="ERR_SHOT_COVERAGE")
+        if SHOTS_DOC in contracts.names:
+            doc = contracts.document(SHOTS_DOC)
+            if "anchor_pack" in doc and doc["anchor_pack"] is not None:
+                self.anchor_pack = channel_b.load_pack(_deep(doc["anchor_pack"]))
+        self._assign_acting()
+
+    def _assign_acting(self) -> None:
+        """Give every shot its holds, its matched Channel B rows and its hand actions."""
+        num, den = self.fps
+        for shot in self.shots:
+            beats = [{"id": b["id"], "function": b["function"], "actor": b["actor"], "authored": b["authored"],
+                      "start_s": b["start_frame"] * den / num, "end_s": b["end_frame"] * den / num}
+                     for b in shot.pop("beats")]
+            direction = channel_b.plan(self.anchor_pack, beats) if beats and self.anchor_pack else []
+            shot["acting"] = {"step": shot.pop("exposure_step"), "holds": shot.pop("holds"),
+                              "direction": direction, "actions": []}
+        seen: set[str] = set()
+        busy: dict[str, int] = {}
+        for action in sorted(self.actions, key=lambda a: (a["start_frame"], str(a["id"]))):
+            shot = next((s for s in self.shots if s["start_frame"] <= action["start_frame"]
+                         and action["end_frame"] <= s["end_frame"]), None)
+            if shot is None:
+                raise GateFailureError(f"action {action['id']} must lie inside one shot", code="ERR_SHOT_COVERAGE")
+            if str(action["id"]) in seen:
+                _fail(f"duplicate action id {action['id']!r}")
+            seen.add(str(action["id"]))
+            if action["actor"] not in {m["subject_id"] for m in shot["masters"]}:
+                _fail(f"action {action['id']}: {action['actor']!r} has no master in {shot['id']}",
+                      "ERR_CONTRACT_TARGET")
+            if action["start_frame"] < busy.get(action["actor"], 0):
+                raise GateFailureError(f"action {action['id']}: {action['actor']} still has the right hand busy",
+                                       code="ERR_ACTION_INFEASIBLE")
+            busy[action["actor"]] = action["end_frame"]
+            shot["acting"]["actions"].append(action)
+        carried: dict[str, dict[str, Any]] = {}
+        for shot in self.shots:                  # an opened door stays open in the next shot
+            shot["acting"]["carry"] = [carried[k] for k in sorted(carried)]
+            pairs = [(a["plan"], a) for a in shot["acting"]["actions"]]
+            if pairs:
+                delta = choreography.state_delta(pairs, shot_id=shot["id"], end_frame=shot["end_frame"],
+                                                 fps=self.fps)
+                carried = choreography.carry_forward(carried, delta, pairs)
 
     def cuts(self) -> list[int]:
         return [s["start_frame"] for s in self.shots[1:]]
@@ -211,6 +259,20 @@ def _bleep(intent, contracts, plan: BuildPlan):
     return spec
 
 
+def _spans(rows: Any, required: tuple[str, ...], optional: tuple[str, ...], label: str,
+           start: int, end: int) -> list[dict[str, Any]]:
+    """Closed rows carrying a ``[start_frame, end_frame)`` window inside the shot."""
+    if not isinstance(rows, list):
+        _fail(f"{label}: expected a list")
+    out = []
+    for i, value in enumerate(rows):
+        row = _closed(value, (*required, "start_frame", "end_frame"), optional, f"{label}[{i}]")
+        _integer(row["start_frame"], f"{label}[{i}].start_frame", start, end - 1)
+        _integer(row["end_frame"], f"{label}[{i}].end_frame", row["start_frame"] + 1, end)
+        out.append(dict(row))
+    return out
+
+
 def _camera(value: Any, plan: BuildPlan, label: str) -> dict[str, Any]:
     cam = _closed(value, ("id",), ("active", "location", "rotation_euler", "quat_wxyz", "lens", "dof", "track"), label)
     if not str(cam["id"]).startswith("CAM_PROD_"):
@@ -225,7 +287,7 @@ def _camera(value: Any, plan: BuildPlan, label: str) -> dict[str, Any]:
 def _shot(intent, contracts, plan: BuildPlan):
     row = _row(contracts, intent["target"], SHOTS_DOC, "shots",
                ("id", "start_frame", "end_frame", "engine", "samples", "cameras"),
-               ("masters", "world", "true_freeze", "heaviest_frame"))
+               ("masters", "world", "true_freeze", "heaviest_frame", "holds", "beats", "exposure_step"))
     plan.claim(intent["target"])
     sid = ident(row["id"], label="shot id")
     if any(s["id"] == sid for s in plan.shots):
@@ -254,7 +316,20 @@ def _shot(intent, contracts, plan: BuildPlan):
     heavy = _integer(row.get("heaviest_frame", (start + end - 1) // 2), f"{sid}.heaviest_frame", start, end - 1)
     shot = {"id": sid, "start_frame": start, "end_frame": end, "engine": row["engine"],
             "samples": _integer(row["samples"], f"{sid}.samples", 1, 4096), "cameras": cameras,
-            "masters": masters, "world": world, "true_freeze": freeze, "heaviest_frame": heavy}
+            "masters": masters, "world": world, "true_freeze": freeze, "heaviest_frame": heavy,
+            "exposure_step": _integer(row.get("exposure_step", 1), f"{sid}.exposure_step", 1, 3),
+            "holds": _spans(row.get("holds") or [], ("subject_id",), ("true_freeze",), f"{sid}.holds", start, end),
+            "beats": _spans(row.get("beats") or [], ("id", "function", "actor"), ("authored",), f"{sid}.beats",
+                            start, end)}
+    cast = {m["subject_id"] for m in masters}
+    for hold in shot["holds"]:
+        hold["true_freeze"] = bool(hold.get("true_freeze", freeze))
+        hold["seed"] = acting_pass.actor_seed(plan.bundle["bundle_ref"], hold["subject_id"])
+    for beat in shot["beats"]:
+        beat.setdefault("authored", [])
+    strangers = sorted(({h["subject_id"] for h in shot["holds"]} | {b["actor"] for b in shot["beats"]}) - cast)
+    if strangers:
+        _fail(f"{sid}: holds or beats name actors with no master in this shot: {strangers}", "ERR_CONTRACT_TARGET")
     plan.shots.append(shot)
     return {"id": sid, "start_frame": start, "end_frame": end}
 
@@ -273,6 +348,27 @@ def _still(intent, contracts, plan: BuildPlan):
     plan.still = {"source_frame": _integer(row["source_frame"], "still.source_frame", 0, plan.frames - 1),
                   "overlay_text": text, "zone": zone, "scale": float(scale)}
     return dict(plan.still)
+
+
+def _action(intent, contracts, plan: BuildPlan):
+    """A physical interaction. Planning it here is the CPU dry run: too short a window stops the build."""
+    optional = ("cue_sample", "walk_m", "receiver", "end_pos_m", "end_quat_wxyz", "angle_rad")
+    row = _row(contracts, intent["target"], SHOTS_DOC, "actions",
+               ("id", "subject_id", "verb", "object_class", "object_id", "socket", "start_frame", "end_frame"),
+               optional)
+    plan.claim(intent["target"])
+    start = _integer(row["start_frame"], "action.start_frame", 0, plan.frames - 1)
+    end = _integer(row["end_frame"], "action.end_frame", start + 1, plan.frames)
+    num, den = plan.fps
+    first, last = (start * SR * den + num - 1) // num, min((end * SR * den) // num, plan.samples)
+    cue = row.get("cue_sample")
+    if cue is not None and cue != intent["sample"]:
+        _fail(f"action {row['id']}: cue_sample differs from the intent sample {intent['sample']}", "ERR_CLOCK")
+    port = A.find_port(A.DEFAULT_PORTS, "humanoid", row["verb"], row["object_class"])
+    choreography.check_request(port, {**row, "actor": row["subject_id"]})
+    contact = A.plan_contact(port, first, last, fps=plan.fps, walk_m=row.get("walk_m", 0.0), cue_sample=cue)
+    plan.actions.append({**row, "actor": row["subject_id"], "plan": contact})
+    return {"id": str(row["id"]), "contact_frame": contact["contact_frame"]}
 
 
 # ---- verifiers (measure the built files) -----------------------------------------------------------
@@ -368,6 +464,10 @@ def _verify_still(intent, result, plan: BuildPlan):
     return plan.verify_still(result)
 
 
+def _verify_action(intent, result, plan: BuildPlan):
+    return plan.verify_action(result["id"])
+
+
 KINDS = {
     "dialogue_take": (_dialogue_take, _verify_take),
     "sound_cue": (_sound_cue, _verify_cue),
@@ -375,6 +475,7 @@ KINDS = {
     "bleep": (_bleep, _verify_bleep),
     "shot": (_shot, _verify_shot),
     "still_spec": (_still, _verify_still),
+    "action": (_action, _verify_action),
 }
 
 

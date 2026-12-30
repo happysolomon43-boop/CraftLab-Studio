@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Sequence
 
 from audio_tools import linked_master as LM
+from motion_engine import choreography
 from production_engine import handoff_intake
 from production_engine.runtime import chunk_ledger as CL
 from production_engine.runtime import heartbeat as HB
@@ -335,6 +336,10 @@ class BundleRun:
             records.append(self.backend.build(shot, bundle_dir=self.bundle_dir, build_dir=stage, fps=plan.fps,
                                               resolution=(resolution[0], resolution[1]),
                                               frame_offset=frame_offset, bundle_ref=self.bundle_ref))
+            directed = shot.get("acting") or {}
+            if any(directed.get(k) for k in ("holds", "direction", "actions", "carry")) and "acting" not in records[-1]:
+                raise GateFailureError(f"{shot['id']}: this backend cannot key the directed acting "
+                                       "(it needs a show master and an acting pass)", code="ERR_CAPABILITY")
         show_masters.check(self.bundle_dir, pins_of_masters)
         by_id = {r["id"]: r for r in records}
         still = self._build_still(plan.still, records, stage, (resolution[0], resolution[1]))
@@ -342,11 +347,34 @@ class BundleRun:
         plan.audio_dir = audio
         plan.verify_shot = lambda sid: self.backend.verify(by_id[sid], build_dir=stage)
         plan.verify_still = lambda result: self._verify_still(stage, (resolution[0], resolution[1]))
+        solved = {a["id"]: a["metrics"] for r in records for a in r.get("acting", {}).get("actions", [])}
+
+        def verify_action(action_id: str) -> tuple[bool, Any]:
+            metrics = solved.get(action_id)
+            ok = metrics is not None and max(metrics["max_gap_m"],
+                                             metrics.get("measured_max_gap_m", 0.0)) <= metrics["limit_m"] + 1e-9
+            return ok, metrics or {"missing": action_id}
+
+        plan.verify_action = verify_action
         ledger = registry.verify(self.bundle["intent_ledger"]["intents"], ledger, plan)     # net 3
+        ledger["capability_gaps"] += [
+            {"id": f"acting:{r['id']}:{n['subject']}:{n['what']}", "reason": n["why"]}
+            for r in records for n in r.get("acting", {}).get("not_applied", [])]
         ledger["authority"], ledger["gates"] = "bundle", {
             "ST-G1": "bundle", "ST-G2": "bundle", "ST-G3": "bundle", "ST-G4": "deferred_to_producer"}
         _write(stage / "execution_ledger.json", ledger)
         _write(stage / "capability_gaps.json", {"gaps": ledger["capability_gaps"]})
+        deltas = []
+        for shot in plan.shots:
+            pairs = [(a["plan"], a) for a in (shot.get("acting") or {}).get("actions", [])]
+            if pairs:
+                delta = choreography.state_delta(pairs, shot_id=shot["id"], end_frame=shot["end_frame"],
+                                                 fps=plan.fps)
+                choreography.verify_state_delta(delta, pairs, fps=plan.fps)
+                deltas.append(delta)
+        _write(stage / "state_deltas.json", {"deltas": deltas})
+        _write(stage / "hold_regions.json", {"regions": [
+            row for r in records for row in r.get("acting", {}).get("hold_regions", [])]})
         record = {"schema": BUILD_SCHEMA, **pins, "fps": list(plan.fps), "frames": plan.frames,
                   "samples": plan.samples, "resolution": list(resolution), "frame_offset": frame_offset,
                   "shots": records, "cuts": plan.cuts(), "still": still,
@@ -595,7 +623,8 @@ class BundleRun:
         _write(stage / "studio" / "studio_postmortem.json", {
             "t_frame_s": previs["t_frame_s"], "shot_render_s": rendered["elapsed_s"],
             "chunks": rendered["chunks"], "devices": sorted(set(rendered["devices"]))})
-        _write(stage / "studio" / "hold_regions.json", {"regions": []})
+        shutil.copyfile(build_dir / "hold_regions.json", stage / "studio" / "hold_regions.json")
+        shutil.copyfile(build_dir / "state_deltas.json", stage / "studio" / "state_deltas.json")
         (stage / "studio" / "evidence.jsonl").write_text(
             "".join(json.dumps({"intent": r["id"], "kind": r["kind"], "status": r["status"],
                                 "verified": r["verified"], "measured": r.get("measured")}, sort_keys=True) + "\n"

@@ -73,7 +73,7 @@ def _scripted_drivers(bpy):
     """Every ``(owner animation data, driver curve)`` that would evaluate Python."""
     for name in dir(bpy.data):
         collection = getattr(bpy.data, name)
-        if not hasattr(collection, "values") or name.startswith("_"):
+        if name.startswith("_") or name in ("bl_rna", "rna_type") or not hasattr(collection, "values"):
             continue
         for block in collection.values():
             for owner in (block, getattr(block, "shape_keys", None), getattr(block, "node_tree", None)):

@@ -375,6 +375,9 @@ class FakeBlender:
             receipt = {"schema": sc.SCENE_BUILD_RECEIPT_SCHEMA, "out_blend_sha256": sha256_file(blend),
                        "linked_masters": [f"//../masters/{m['sha256']}.blend" for m in revision["masters"]],
                        "frame_range": revision["frame_range"], "camera_matrix": [[1.0]]}
+        elif job["schema"] == backends.ACTING_JOB_SCHEMA:
+            receipt = {"schema": "studio-acting-receipt/v1", "keyed": [], "actions": [], "hold_regions": [],
+                       "objects": [], "not_applied": [], "out_blend_sha256": sha256_file(job["blend_path"])}
         elif job["schema"] == backends.BAKE_JOB_SCHEMA:
             receipt = {"schema": "studio-sim-bake-receipt/v1", "baked": [],
                        "out_blend_sha256": sha256_file(job["blend_path"])}
@@ -425,6 +428,11 @@ class BlenderBackendTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / "build/masters").glob("*.blend"))), 1)
         ok, measured = self.backend.verify(record, build_dir=self.root / "build")
         self.assertTrue(ok, measured)
+
+    def test_acting_is_keyed_after_the_scene_and_before_the_bake(self):
+        self.build()
+        self.assertEqual([j["schema"] for j in self.fake.jobs],
+                         [sc.SCENE_BUILD_JOB_SCHEMA, backends.ACTING_JOB_SCHEMA, backends.BAKE_JOB_SCHEMA])
 
     def test_render_jobs_stay_canonical(self):
         record = self.build()
