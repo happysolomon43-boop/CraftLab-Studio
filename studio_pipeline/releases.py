@@ -81,11 +81,17 @@ class Releases:
             changed["release_ms"] = max(0.0, min(5000.0, duck.get("release_ms", 250.0) * release))
         return {**spec, "ducking": changed}
 
-    def apply_acting(self, shots: list[dict[str, Any]]) -> None:
+    def apply_acting(self, shots: list[dict[str, Any]]) -> list[dict[str, str]]:
+        """Returns the gaps: a breath change that reached no shot with an acting pass."""
+        wanted = reached = False
         for shot in shots:
             amp = self._product("motion.breath_amp", shot.get("engine"))
-            if amp != 1.0 and shot.get("acting"):
-                shot["acting"]["breath_amp"] = amp
+            wanted |= any(name == "motion.breath_amp" for _, name, _ in self._params())
+            acting = shot.get("acting")
+            if amp != 1.0 and acting and (shot.get("masters") or shot.get("world") or acting.get("carry")):
+                acting["breath_amp"], reached = amp, True
+        return [] if reached or not wanted else [
+            {"id": "release:motion.breath_amp", "reason": "no shot on the proven engine has an acting pass"}]
 
     def apply_records(self, records: list[dict[str, Any]]) -> None:
         """Brightness compensation travels with its release into the colour settings of its shots."""

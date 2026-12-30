@@ -331,7 +331,7 @@ class BundleRun:
         releases = studio_releases.load(self.bundle["studio_lock"]["studio_releases"], self._show_view(),
                                         self.memory_root, lock_path=self.governance_lock)
         releases.check_engines(plan.shots)
-        releases.apply_acting(plan.shots)
+        release_gaps = releases.apply_acting(plan.shots)
         stage = self.work / "build_stage"
         shutil.rmtree(stage, ignore_errors=True)
         audio = stage / "audio"
@@ -373,7 +373,7 @@ class BundleRun:
         ledger["capability_gaps"] += [
             {"id": f"acting:{r['id']}:{n['subject']}:{n['what']}", "reason": n["why"]}
             for r in records for n in r.get("acting", {}).get("not_applied", [])]
-        ledger["capability_gaps"] += channel_a.gaps(pins_of_style)
+        ledger["capability_gaps"] += channel_a.gaps(pins_of_style) + release_gaps
         ledger["parameters"] = channel_a.ledger_rows(pins_of_style, plan.shots) + releases.ledger_rows()
         ledger["authority"], ledger["gates"] = "bundle", {
             "ST-G1": "bundle", "ST-G2": "bundle", "ST-G3": "bundle", "ST-G4": "deferred_to_producer"}

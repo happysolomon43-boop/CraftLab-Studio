@@ -97,7 +97,8 @@ def compose(spec: Mapping[str, Any], subject: str, base: Mapping[int, Mapping[st
         if "chest" in bones:
             # Only the chest is keyed. The worker stops its children inheriting scale, so the ribcage
             # swells while the head stays put and a hand holding something does not drift with the breath.
-            grow = {f: 1.0 + per_frame[f]["chest_scale"] for f in base}
+            amp = float(spec.get("breath_amp", 1.0))             # a studio release scales the breath, not the pose
+            grow = {f: 1.0 + amp * per_frame[f]["chest_scale"] for f in base}
             scales["chest"] = {f: [base[f]["scales"]["chest"][0] * grow[f], base[f]["scales"]["chest"][1],
                                    base[f]["scales"]["chest"][2] * grow[f]] for f in base}
         else:

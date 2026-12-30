@@ -94,8 +94,11 @@ class Loading(Memory):
         spec = {"ducking": {"duck_db": -40.0}, "takes": []}
         self.assertEqual(loaded.apply_mix(spec)["ducking"], {"duck_db": -48.0, "release_ms": 500.0})
         self.assertEqual(spec["ducking"], {"duck_db": -40.0})
-        shots = [{"engine": "BLENDER_EEVEE", "acting": {"step": 1}}, {"engine": "CYCLES", "acting": {"step": 1}}]
-        loaded.apply_acting(shots)
+        shots = [{"engine": "BLENDER_EEVEE", "world": True, "acting": {"step": 1}},
+                 {"engine": "CYCLES", "world": True, "acting": {"step": 1}}]
+        self.assertEqual(loaded.apply_acting(shots), [])
+        self.assertEqual([g["id"] for g in loaded.apply_acting([{"engine": "EEVEE", "acting": {"step": 1}}])],
+                         ["release:motion.breath_amp"])
         self.assertEqual([s["acting"].get("breath_amp") for s in shots], [0.5, None])
         records = [{"engine": "EEVEE", "color": {"exposure": 0.2}}, {"engine": "CYCLES"}]
         loaded.apply_records(records)

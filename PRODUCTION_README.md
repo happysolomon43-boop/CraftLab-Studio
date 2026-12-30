@@ -64,3 +64,12 @@ Typed `requirements[]` may bind exact authored content on a named surface or arc
 ### Content-bearing production dependencies
 
 T13 is the agent's per-scene surface/content register; T11 supplies the executable `requirements[].content` assertions. New creative compilation rejects placed authored text/image props and named architectural mounts lacking an exact assertion in that scene; display tracks require complete visible state coverage. Use the actual instance or mount, surface, text/image fingerprint or photograph revision/role map and state when applicable. Use a source-bound architecture recipe for graphics embedded in a set, not a direct anonymous primitive placement. Protect exact content windows from incompatible optical edits/retimes/replacements. At preview and final, inspect required full-resolution samples and actual encoded content/action windows; a native material receipt is not readability. Revised artwork, photo, geometry or fit requires new publication, adoption and renewed evidence. See Protocol §9.7 and `VISUAL_FABRICATION.md`.
+
+## Studio releases in bundle runs
+
+A Studio Lock may pin proven `finish` changes in `studio_releases`, keyed by department. The bundle run reads each
+`studio-release/v1` blob from studio memory (`--memory-root`, default `./studio_memory`) before building anything, and stops
+unless the digest matches, the owner signed it as champion, and its medium and show match `show_view` (which must name both).
+Picture and motion changes apply only to shots rendered on the proven engine. Render hooks exist for
+`audio.music_duck_db`, `audio.duck_release_ms`, `motion.breath_amp` and `compensation.exposure_ev`; any other changed
+parameter fails with `ERR_CAPABILITY`. Bundle runs never graduate house anchors.

@@ -41,6 +41,15 @@ class ActingPassTests(unittest.TestCase):
         self.assertTrue(any(row[0] > 1.0 for row in out["scales"]["chest"].values()))
         self.assertEqual(out["missing"], [])
 
+    def test_breath_amp_scales_the_breath_and_not_the_authored_pose(self):
+        posed = base()
+        for row in posed.values():
+            row["scales"]["chest"] = [1.2, 1.0, 1.2]
+        full = acting_pass.compose(spec(), "mia", posed)["scales"]["chest"]
+        half = acting_pass.compose({**spec(), "breath_amp": 0.5}, "mia", posed)["scales"]["chest"]
+        for frame, row in full.items():
+            self.assertAlmostEqual(half[frame][0] - 1.2, (row[0] - 1.2) * 0.5)
+
     def test_a_shot_boundary_does_not_ramp_but_a_mid_shot_hold_does(self):
         full = acting_pass.offsets(spec(), "mia", 0)
         inner = spec(holds=[{**spec()["holds"][0], "start_frame": 12, "end_frame": 36}])
