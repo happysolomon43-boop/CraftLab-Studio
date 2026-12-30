@@ -31,7 +31,7 @@ from studio_core import wire
 from studio_core.io import (GateFailureError, IntegrityError, ResourceLimitError, SchemaError, StudioError,
                             read_json_strict, safe_file, sha256_file, studio_root, write_json_atomic)
 from studio_core.types import need
-from studio_pipeline import bundle_plan
+from studio_pipeline import bundle_plan, masters as show_masters
 from studio_pipeline.backends import BlenderBackend, ShotBackend, frame_name
 from studio_registry.executors import resolve_blanks
 
@@ -328,12 +328,14 @@ class BundleRun:
         LM.render_linked_master(mix, self.bundle_dir, audio, ffmpeg=self.ffmpeg)
         frame_offset = self.bundle["frame_offset"]
         resolution = self.bundle["manifest"]["resolution"]
+        pins_of_masters = show_masters.pin(self.bundle_dir, plan.shots)
         records = []
         for shot in plan.shots:
             self.check_stop()
             records.append(self.backend.build(shot, bundle_dir=self.bundle_dir, build_dir=stage, fps=plan.fps,
                                               resolution=(resolution[0], resolution[1]),
                                               frame_offset=frame_offset, bundle_ref=self.bundle_ref))
+        show_masters.check(self.bundle_dir, pins_of_masters)
         by_id = {r["id"]: r for r in records}
         still = self._build_still(plan.still, records, stage, (resolution[0], resolution[1]))
 
@@ -347,7 +349,8 @@ class BundleRun:
         _write(stage / "capability_gaps.json", {"gaps": ledger["capability_gaps"]})
         record = {"schema": BUILD_SCHEMA, **pins, "fps": list(plan.fps), "frames": plan.frames,
                   "samples": plan.samples, "resolution": list(resolution), "frame_offset": frame_offset,
-                  "shots": records, "cuts": plan.cuts(), "still": still}
+                  "shots": records, "cuts": plan.cuts(), "still": still,
+                  "masters": pins_of_masters}
         _write(stage / "build.json", record)
         ref = self._publish("build", stage)
         return record, ref, self.packages / "build"
@@ -407,6 +410,7 @@ class BundleRun:
 
     # ---- previs ----------------------------------------------------------------------------------
     def previs(self, build: dict, build_ref: str, build_dir: Path) -> tuple[dict[str, Any], str]:
+        show_masters.check(self.bundle_dir, build.get("masters", {}))
         found = self._existing("previs", "previs.json", {"bundle": self.bundle_ref, "build": build_ref})
         if found is not None:
             return found
@@ -604,7 +608,8 @@ class BundleRun:
             "device": "+".join(sorted(set(rendered["devices"]))), "blender": lock["blender_digest"],
             "capability": lock["capability_report"], "build": build_ref, "previs": previs_ref,
             "go": f"sha256:{go_sha}", "frame_offset": build["frame_offset"], "frames": frames,
-            "samples": build["samples"], "releases": lock["studio_releases"], "masters": {},
+            "samples": build["samples"], "releases": lock["studio_releases"],
+            "masters": show_masters.check(self.bundle_dir, build.get("masters", {})),
             "epochs": sorted({h["epoch"] for h in self.state["history"]} | rendered["epochs"]),
             "net_isolation": self.backend.net_isolation, "workspace_isolation": "sandbox_allowlist",
             "degradations": build["still"].get("degradations", []) + rendered["degradations"],
