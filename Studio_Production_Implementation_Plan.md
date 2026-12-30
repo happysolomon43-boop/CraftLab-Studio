@@ -12,7 +12,7 @@
 | Verified **RC2** counts, keep/refactor/move/retire decisions | [`§1`](#1-rc2-baseline-verified-restructuring-ledger--migration-policy) | Baseline metrics, Master Restructuring Ledger, 6 invariants |
 | Target 10-layer DAG, new-module map, schemas, CLI, docs rework | [`§2`](#2-canonical-architecture-shared-schemas-unified-cli--manual-rework-map) | Module DAG, 13 YAML/JSON contracts, 12-verb CLI, manual map |
 | Normative craft ladders (`S0–S5`, `W0–W6`), VFX, 4-gate verify | [`§3`](#3-craft-standards--verification-rules-normative-reference) | Asset, world, driver-agnostic VFX, and smart verification specs |
-| Phased build order, acceptance checks, rollback rules | `§4` (Parts 2–4) | Execution phases `P01–P12` and exit criteria |
+| Phased build order, acceptance checks, rollback rules | `§4` (Parts 2–4) | Execution phases `P01–P13` and exit criteria |
 | External libraries, Blender add-ons, Python packages, sandboxing | `§5` (Part 4) | Verified tooling stack, licensing, pin matrix |
 
 ## Precision Glossary
@@ -520,7 +520,7 @@ Single authoritative entry point replacing scattered root scripts (temporary for
 
 ---
 
-## 4. Implementation Phases (P01–P12)
+## 4. Implementation Phases (P01–P13)
 
 Every phase builds strictly on verified exit gates from its dependencies. No phase weakens an existing contract, skips a migration caller, or leaves a dead shim behind. All module paths are relative to the repository root (`Roblox_Reference_Studio/`).
 
@@ -539,6 +539,7 @@ Every phase builds strictly on verified exit gates from its dependencies. No pha
 | **P10** | Element-agnostic composable 4-module `vfx_engine/`, `.vdb`/`.abc` hash-pinned caches, interactive lights & multilayer EXR AOV compositing | `vfx_engine/{recipe,caches,builders,compositor}.py`; refactor `director_engine/creative/requirements.py` | Retire `physics_engine/{effects,raincloud,fracture}.py`, `bounce/render/sets.py:build_effects`, `LICENSES/Beta-Blox-MIT.md`; keep `physics_engine/liquid.py` as optional fallback | P05, P08, P09 |
 | **P11** | Bounds-aware cinematography, unified `edl.py`, Cut-Boundary Continuity Sheets, streaming `-14 LUFS` audio & crash-resumable `ShotRenderBundle` | `director_engine/creative/edl.py`, `audio_tools/{cues,master}.py`, `production_engine/runtime/sequence_runner.py` | Fold `director_engine/creative/{sequence,editorial,media,policy,audio_edit,compositing}.py`, `continuity.py`, `cinematic_engine/preflight.py`; retire `audio_tools/{mix,voice,tts,narrate}.py` | P06–P10 |
 | **P12** | Diagnostic `metrics.py`, 4-gate `smart_verify.py` + Unbiased Critique Packet, diagnose-first `refinement_loop.py`, 6 unseen slices + 8 negative controls & paired release | `production_engine/verify/{metrics,smart_verify,refinement_loop}.py`, `tests_slices/`, `tests/regression_runner.py` | Retire remaining legacy shims; verify `Latest`/`RRS` 3-bucket parity & `LICENSES/` retention | P01–P11 |
+| **P13** | Full `craftlab.bundle/v1` 2-phase headless execution, L2-probed capability surface, active Channel A/B + living holds + action-port `T_min` + pinned `.blend` Show Masters, tar-packed T4 chunks + linked-gain stem-sum parity & bounded `Studio-RSI` (`Mechanisms 15–18`) | `studio_core/wire/{protocol.py,protocol.lock}`, `studio_registry/{params,action_ports,executors}.py`, `production_engine/runtime/{package_store,job_state,chunk_ledger,heartbeat}.py`, `production_engine/memory/{ledger,trials,variety}.py`, `reference_engine/ref_a.py`, `director_engine/creative/channel_b.py`, `motion_engine/{living_hold,choreography}.py`, `audio_tools/linked_master.py`, `studio_pipeline/{bundle_runner,probe,rsi}.py` | Isolate bundle jobs under `jobs/<run>/` (disable shared `assets/cache/` ref scan & auto-graduation in bundle mode); unify canonical `b = f + K` frame map & dynamic Blender `5.x` engine RNA probe | P01–P12 |
 
 ### Lightweight Progress Tracker (`IMPLEMENTATION_PROGRESS.md` — Update After Every Major Implementation)
 
@@ -566,6 +567,7 @@ Resume Pointer (3 lines max — update at phase exit):
 | `P10` | `todo` | — | *(optional `M1` VFX refresh)* | — |
 | `P11` | `todo` | — | — | — |
 | `P12` | `todo` | — | — | — |
+| `P13` | `todo` | — | Full `craftlab.bundle/v1` runner, L2 probes, living holds, T4 linked-gain & `Studio-RSI` | — |
 
 ### Early Proof Film (`Milestone M1` — First Editable Scene, Run Immediately After `P02`)
 
@@ -2287,6 +2289,165 @@ python3 production_studio.py verify release-parity --latest dist/latest --rrs di
   6. Additive expressive audio polish passes all existing `P11` tests with zero regressions, produces deterministic `censor_bleep` / `vhs_static` / `tape_stop` stings + occluded off-screen cues, honors `music_cues[].contrast_mode == "ironic_counterpoint"` without false tone-mismatch rejection in `smart_verify.py`, enforces `sfx_restraint_budget`, executes hard `0–15 ms` `dropout_events[]`, and aligns `vocal_fx[]` with `rigging_engine/facial.py:VOCAL_CHANNELS`.
   7. `production_studio.py project new --mode series --handoff <bundle>` validates `studio-handoff/v1` SHA-256/path-safety fail-closed, pins `SeriesBible.sha256()` (with `arcs[]`, `relationships[]`, and cross-episode state carryover), stops at `G1` Scope Lock, and keeps zero `craftlab` imports anywhere in Studio.
   8. `CraftLab Studio` brand constant updates docs/banners cleanly while preserving all core package names, `roblox_adapter/` isolation, immutable `CINEMATIC_ATELIER.md` (`577L`) / `model_contract.md` (`311L`), `AGENTS.md == CLAUDE.md`, CAS digests, and `"rrs"` backward-compatible bucket alias (`test_cli_and_editions.py` green).
+
+---
+
+### Phase P13 — Full Bundle Execution, L2-Probed Capability Surface, Active Dual-Channel References, Living Holds, Pinned Show Masters, T4 Linked-Gain Parity & Bounded `Studio-RSI` (`Mechanisms 15–18`)
+
+#### 1. Goal & Dependencies
+- **Goal:** Complete **`CraftLab Studio`**'s final production & evolution architecture so any sealed upstream directing bundle (`craftlab.bundle/v1`) executes deterministically end-to-end across local or ephemeral Colab T4 GPUs without losing a single intent, altering approved dialogue takes, or importing external companion code — while upgrading Dual-Channel References (`A` & `B`) from passive post-render critique into active scene/acting generation, adding continuous episode-time **Living & Moving Holds**, physics-bounded **Action-Port `T_min` choreography**, SHA-256-pinned **3D Show Masters**, tar-packed epoch-fenced **T4 chunk resumption**, algebraically exact **Linked-Gain Stem-Sum Mastering**, and an isolated cross-chat **`Studio-RSI`** visual/audio finish evolution engine.
+- **Hard Prerequisites:** Phases **`P01–P12` complete (`8ec688b`)** — `handoff_intake.py`, `smart_verify.py`, `refinement_loop.py`, `sequence_runner.py`, `studio_scene_render_worker.py`, `audio_tools/{cues,master}.py`, `vfx_engine/`, `edl.py`, `editions.py`, and T4 Cycles `OPTIX` + GPU `OPENIMAGEDENOISE` defaults all landed and green.
+
+#### 2. Exact File Disposition & 10-Layer Downward DAG Table
+
+All new and extended modules preserve `tests/core/test_layer_dag.py` (`studio_core/` stdlib-only; `production_engine/` zero upward imports of `FORBIDDEN_UPWARD`), keep the exact 12-verb `production_studio.py` CLI (`tests/docs_contracts/test_documentation.py`), and block `craftlab` imports at both static AST and runtime `sys.meta_path` levels (`ERR_FORBIDDEN_TRANSFER`).
+
+| Layer | Action | Module Path | Responsibility & Landed `P01–P12` Adaptation (`S1–S14`) |
+| --- | --- | --- | --- |
+| `L0` | **CREATE** | `studio_core/wire/{__init__,protocol}.py`, `studio_core/wire/protocol.lock` | Pure-stdlib vendored wire schemas (`craftlab.bundle/v1`, `craftlab.intent-ledger/v1`, `studio-capability/v1`, `craftlab.go/v1`, `craftlab.stop/v1`, `craftlab.receipt/v1`, `studio-av-parity/v1`, `craftlab.studio-feedback/v1`, `studio-show-masters/v1`, `studio-ref-a-profile/v1`, `studio-action-port/v1`, `studio-anchor-pack/v2`), `protocol.lock` verifier (`ERR_PROTOCOL_DRIFT`), and runtime `sys.meta_path` `craftlab`-import blocker (`S14`). |
+| `L0` | **EXTEND** | `studio_core/shot_style.py` | Add `held_frame_anchored(frame, anchors, step)` resetting the `on-2s`/`on-3s` hold grid at shot starts, contact frames, and cue anchors so hand/prop contacts land on exact foley frames. |
+| `L1` | **CREATE** | `studio_registry/{params,action_ports,executors}.py` | Closed `finish` parameter registry for `Studio-RSI`, physics-derived `studio-action-port/v1` + `T_min` table (`S11`), and downward `Executor` registration interface + tracing contract wrapper (`ERR_UNKNOWN_INTENT`, `ERR_UNCONSUMED_FIELD`). |
+| `L2` | **CREATE** | `production_engine/runtime/{package_store,job_state,chunk_ledger,heartbeat}.py` | Idempotent MD5-checked `COMPLETE.json`-last local/Drive package publisher & consumer (with `.tar` chunk frame packing), per-job `jobs/<run_id>/` sandbox (`S2`), epoch-fenced chunk ledger + `void_e<epoch>.json`, and external `30 s` `studio-heartbeat/v1` supervisor. |
+| `L2` | **CREATE** | `production_engine/memory/{__init__,ledger,trials,variety}.py` | Isolated `studio_memory` CAS blobs + hash-linked `Set`/`Register` Event-DAG + `.tar.zst` Drive wave-pack sync, sequential e-value lookdev/audio micro-duel evaluator (`e >= 20`), and 3-part frozen `v0` Variety Reel guard. |
+| `L2` | **EXTEND** | `production_engine/handoff_intake.py`, `production_engine/editions.py`, `production_engine/verify/smart_verify.py`, `production_engine/runtime/sequence_runner.py` | **`S1`:** Schema dispatch in `handoff_intake.py` (`studio-handoff/v1` legacy stop-at-`ST-G1` untouched; `craftlab.bundle/v1` full P13 pipeline). **`S6–S8`:** In bundle mode, `smart_verify.py` operates strictly as diagnostic claim output (`ST-G4` human fields `deferred_to_producer`), checks `execution_ledger.json` for `ERR_AVAILABLE_REF_IGNORED`, and disables `P12` auto-house-graduation. **`S9`:** Wire chunk/epoch/seam fingerprints into `sequence_runner.py`. **`S13`:** Exclude `"jobs/"` and `"studio_memory/"` in `editions.py`. |
+| `L4` | **CREATE** | `reference_engine/ref_a.py` | Active Channel A scalar look profiler (`studio-ref-a-profile/v1`: cadence, shade bands, `1080p` line px, terminator softness, bloom) for `kit_proof` A/B turntable pinning. |
+| `L5` | **CREATE** | `director_engine/creative/channel_b.py` | Zero-pixel Channel B direction-operator compiler (`moving_hold, reaction_own_beat, gaze_lead, anticipate, settle, listener_micro` + group-median dynamics scalars) active strictly where the bundle is silent. |
+| `L8` | **CREATE** | `motion_engine/{living_hold,choreography}.py` | Two-layer baked Living & Moving Holds (episode-time continuous breath/blink/IK-pinned weight shift + gaze-lead hold choreography + `true_freeze` lock + `hold_regions.json`) and 5-phase Action-Port contact solver (`<= 2 mm` gap). |
+| `L9` | **CREATE** | `audio_tools/linked_master.py`, `audio_tools/master.py` (**EXTEND**) | **`S4–S5`:** 6-stem linked-gain BS.1770-4 + inline-C99/`ctypes` `4×` true-peak lookahead limiter (`G[n] = g · a[n]`, exact stem-sum identity, untouched `48 kHz` `take_stem` pass-through, post-AAC lag & true-peak parity); legacy `two_pass_loudnorm` preserved as default for non-bundle projects. |
+| `L9` | **CREATE** | `studio_pipeline/{__init__,bundle_runner,probe,rsi}.py` | Top-level `L9` orchestrator (registers upper-layer executors into `L1`), CPU + `160×90` Blender marker capability probe suite, two-phase `verify -> build -> previs -> wait_go -> render -> assemble -> publish` runner, `kit_proof` Show Master packer, and `Studio-RSI` duel runner. |
+| `Worker / CLI` | **EXTEND** | `blender/studio_scene_render_worker.py`, `production_studio.py` | **`S3, S10, S12`:** Fix `studio_scene_render_worker.py:L90–93,171` to read `actual_engine = scene.render.engine` (`"BLENDER_EEVEE"` on Blender `5.x`) and query RNA engine enums dynamically; enforce canonical `b = f + K` (`K = 240`) frame mapping + `true_freeze` static-seed reuse; add `render bundle`, `project memory`, `verify capabilities --probe-*`, and `audio mix --linked-gain` inside the existing 12 top-level verbs. |
+
+#### 3. Architectural Laws, 5-Class Authority Hierarchy & Frame/Clock Invariants
+
+1. **Five Non-Negotiable Execution Laws:**
+   - *One Chain of Digests:* `bundle → build → previs → go → chunks → final`, every artifact pinning its predecessor's SHA-256.
+   - *Build Once, Render Many:* Project staging, `$blank` score resolution, Show Master linking, simulation bakes, acting keyframe bakes, and linked-gain audio mastering execute **once** in `build/` before `previs/` and are never rebuilt by later chunk sessions.
+   - *Nothing Vanishes:* Every intent in `intent_ledger.json` terminates in `execution_ledger.json` as `executed` (`native`), `placed` (`baked`), or a declared `should`-priority `gap` (`must` gaps fail intake).
+   - *Producer Owns Meaning; Studio Owns Finish:* Studio never alters words, word boundaries, cut frames, cue timestamps, or approved `take_stem` waveforms.
+   - *Data Crosses; Code Never Crosses:* Zero `craftlab` imports anywhere in Studio; shared wire schemas verify against `studio_core/wire/protocol.lock`.
+
+2. **Deterministic Five-Class Parameter Resolver (`studio_registry/params.py`):**
+   Every parameter belongs to **one** authority class so sources never collide, logging `(value, winning_source)` into `execution_ledger.json`:
+   ```python
+   AUTHORITY_CHAIN = {
+       "binding":  ("bundle",),                                   # words, timing, cuts, cues, marks (required)
+       "identity": ("bundle", "show_view"),                       # heights, palette, outfits, voice IDs
+       "style":    ("bundle", "channel_a_pins", "style_profile"), # cadence, shade bands, linework
+       "finish":   ("bundle", "show_view", "style_profile", "studio_release"),  # rim gain, bloom, overshoot, duck dB
+       "feel":     ("bundle", "show_view", "channel_b"),          # gaze_lead_ms, reaction_delay_ms, settle_damping
+   }
+   ```
+   A bundle contradicting a `show_view` `identity` fact aborts with `ERR_SHOW_LOCK_CONFLICT`.
+
+3. **Canonical `48 kHz` Sample Clock & Internal Blender Pre-Roll Offset (`K = 240`):**
+   - Canonical episode frames are `0`-indexed half-open `f ∈ [0, F)` with exact `48,000 Hz` master sample count `S = (F * 48_000 * den) // num` (`F = 1630` at `[24000, 1001]` → `S = 3,263,260`).
+   - **Inside `.blend` scenes only**, scene frames shift by `b = f + K` (`K = 240` default, giving cloth/hair/Mantaflow/TAA `10 s` of positive-frame pre-roll without negative Blender frames). A canonical shot `[s, e)` configures Blender `frame_start = K + s`, `frame_end = K + e - 1`, renders worker loop `for b in range(K + s, K + e):`, and writes canonical filenames `frame_{b - K:06d}.png` (or `.exr`). `K` is recorded as `frame_offset` in `studio-capability/v1` and `craftlab.receipt/v1`, settling the `P11` frame-index convention permanently.
+
+#### 4. Work Packages (`P13.1`–`P13.4` — Complete Specifications of Mechanisms 15–18)
+
+##### `P13.1` — Mechanism 15 (`FOR THE STUDIO`): Bundle Intake, 3-Net Intent Coverage, Locked Stems, Probed Capabilities & Two-Phase Render
+
+1. **Dual-Schema Intake & Per-Job Sandbox (`handoff_intake.py`, `bundle_runner.py`):**
+   - `handoff_intake.py` dispatches on `manifest["schema"]`: `"studio-handoff/v1"` retains `P12`'s exact 7-key validation stopping at `ST-G1`; `"craftlab.bundle/v1"` routes to `bundle_runner.accept_bundle()` inside an isolated per-job directory `jobs/<run_id>/` (`HOME`, `TMPDIR`, `BLENDER_USER_CONFIG`, and cache isolated; shared `assets/cache/ref_library/` discovery disabled).
+   - Verifies `COMPLETE.json`, `manifest.json` SHA-256, `protocol == PROTOCOL_LOCK_SHA256` (`ERR_PROTOCOL_DRIFT`), `samples == (frames * 48_000 * den) // num` (`ERR_CLOCK`), `studio_lock.engine_subtree_sha256 == compute_engine_subtree_sha256()` (`ERR_STUDIO_DRIFT`), `studio_lock.blender_digest == compute_blender_digest()[0]` (`ERR_BLENDER_DRIFT`), `48,000 Hz` sample rate on every `take_stem`, and digest-verified fetches of `studio_releases`, `show_view.masters`, and `refs_a`.
+   - Supports `purpose: "episode" | "kit_proof"` and renders the promised thumbnail from the typed `still_spec` intent (`set`, `zone`, `camera_scale`, frozen `cast_poses` from specified item frames, and `overlay_text`) into `final/still.png`.
+
+2. **Three-Net Zero-Vanishing Intent Accounting (`executors.py`):**
+   - *Net 1 (Bijective Executor Registry):* Every `intent.kind` maps to one registered executor (`ERR_UNKNOWN_INTENT` on unmapped kind).
+   - *Net 2 (Tracing Contract Reader):* Executors wrap all `role == "contract"` JSON trees in `TracingDict`; any leaf key not read by an executor and not listed as informational raises `ERR_UNCONSUMED_FIELD`.
+   - *Net 3 (Independent Post-Build Verifier):* Separate verification functions reopen saved `.blend` scenes and `master.wav`/`stems/*.wav` to verify physical realization (`native` → execute & verify; `baked` → place pre-cut asset at exact sample & verify without re-applying DSP; `gap` + `must` → reject at intake; `gap` + `should` → execute declared fallback & record in `capability_gaps.json`).
+
+3. **Read-Only `48 kHz` Takes & Strict `$blank` Score Resolution:**
+   - `take_stem` WAVs verify by SHA-256 at `48,000 Hz` (wrong rate fails closed — never resampled). Importing or calling TTS, word alignment, trimming, rubberband time-stretch, or `expression.py` register DSP on a `take_stem` is blocked (`ERR_TAKE_MUTATION`). Room-IR convolution returns route exclusively to the `ambience` stem so `dialogue` remains algebraically recoverable (`dialogue / G == placed_takes`). Lip-sync reads `stems_timing.json` token/phoneme sample spans (linearly interpolating missing phonemes strictly inside locked word boundaries, tagged `interpolated`).
+   - Post-staging score blanks permit **only** `{"$blank": "ctx.source_token" | "ctx.breakdown_sha256" | "ctx.style_profile_id" | "ctx.timebase_ref"}`, filled after `atelier.group_beats()` + `atelier.source_context()` and prior to `atelier.compile_score()`.
+
+4. **`L0 / L1 / L2` Capability & `160×90` Marker Probe Surface (`probe.py`):**
+   `production_studio.py verify capabilities --probe-cpu --probe-markers --out-package <dir>` measures actual output (`honored` requires `L2` output measurement; `L0`-only is `ignored`; `L0`-fail is `rejected`):
+   - *CPU Suite (no Blender):* Positive/negative contract validation, sample cue onset, `0–15 ms` dropout, `1 kHz` bleep, ducking curve, linked-gain stem residual (`<= 2e-6`), LUFS/dBTP, AAC mux lag (`<= 48` samples), and `T_min` feasibility dry-run.
+   - *Blender Marker Suite (`160×90`):* Queries `engines = [it.identifier for it in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]` directly from the binary (fixing `studio_scene_render_worker.py` to set `actual_engine = scene.render.engine`, e.g. `"BLENDER_EEVEE"` on Blender `5.3.1`), runs the `8`-frame `{0, 1, F-1}` visual marker probe at `b = f + K` (`ERR_FRAME_MAP`), and tests cuts, camera moves, scene text, light shifts, DoF rack, living hold vs. `true_freeze`, `on-2s` contact anchor reset, `<= 2 mm` hand contact, `StateDelta` carryover, and `vfx_engine` passes. Ships probe clips inside `_capability/<cap_sha>/` for independent upstream verification.
+
+5. **Headless Two-Phase Execution (`bundle_runner.py`):**
+   ```bash
+   python3 production_studio.py render bundle <bundle_sha_or_dir> \
+     --run run_01 --epoch 1 --store local|drive \
+     --go-watch file:/content/go.json,drive --go-timeout 1200 \
+     --chunk-format png8|png16|exr16 --headless --json
+   ```
+   - Closes `stdin` (`ERR_INTERACTIVE_PROMPT` on any prompt), advances `ST-G1..ST-G3` mechanically under `authority="bundle"`, marks `ST-G4` human sign-offs `deferred_to_producer`, isolates Blender network via `unshare -rn` (`net_isolation: "netns"`, falling back transparently to `"audit_hook"` when unprivileged namespaces are disabled), and executes idempotent steps:
+     1. `verify` → `build` (publishes `build/` once) → `previs` (publishes `previs.mp4` muxed with final `master.wav` **plus** `probe_frames/` rendering each shot's heaviest frame at final engine/samples to catch T4 OOMs and measure `t_frame` *before* `CL-G6`!).
+     2. `wait_go`: watches warm local `/content/go.json` and/or Drive `01_Handoff_Inbox/_control/<bundle>/go_<run>.json` (`stop_<run>.json` halts immediately with exit `3`; timeout releases GPU cleanly with exit `0` / state `WAITING_GO`, resuming directly from `build/` on next launch).
+     3. `render` (`render_chunks`) → `assemble` (`encode_mux_verify`) → `publish` (`final/` with `COMPLETE.json` written last, containing `film.mp4`, `master.wav`, `still.png`, `stems/{dialogue,vox,music,foley,vfx,ambience}.wav`, `receipt.json`, `execution_ledger.json`, `capability_gaps.json`, `av_parity.json`, and `studio/{beat_timing_report.json, studio_postmortem.json, master_gain.f32, hold_regions.json, evidence.jsonl}`).
+
+##### `P13.2` — Mechanism 16 (`FOR THE STUDIO`): Event-DAG Studio Memory & Bounded `Studio-RSI`
+
+1. **Isolated Wave-Packed Studio Memory Ledger (`production_engine/memory/ledger.py`):**
+   - Stores content-addressed blobs and hash-linked `studio-event/v1` records (`Set` streams for `evidence`/`picks`; `Register` streams for `champion/<medium>/<show>/<dept>` and `trial/<medium>/<show>/<dept>`, raising `ERR_FORK` on concurrent multi-head conflicts) mirrored via `.tar.zst` wave packs to `Studio/06_Release_And_Memory/studio_memory/`.
+   - Render workers never write memory directly; `production_studio.py project memory ingest` pulls completed `studio/evidence.jsonl` and scrubbed `01_Handoff_Inbox/_feedback/` (`craftlab.studio-feedback/v1`, untrusted notes, `tools=None`).
+
+2. **Scoped Relative Finish Registry & Defect-vs-Finish Triage (`params.py`, `rsi.py`):**
+   - Presets (`studio-release/v1`) express **only** bounded relative `finish` multipliers (`lighting.{rim_gain, fill_ratio_mult}`, `look_comp.{bloom_thresh, terminator_softness}`, `linework.{width_mult, crease_deg}`, `camera.{headroom_bias, ease_curve}`, `motion.{overshoot, settle_damping, breath_amp}`, `vfx.{dust_density_mult, flash_gain}`, `audio.{music_duck_db, duck_release_ms}`) — incapable of altering intents, thresholds, `-14 LUFS`, or `show_view.identity_locks[]`.
+   - Scoped strictly to `(medium, show, department, engine)`; applying a mismatched medium or render engine raises `ERR_SCOPE_CONTAMINATION`. Missed intents, `> 2 mm` contact gaps, and crashes triage as **defects** (routed to bug fixes, never `Studio-RSI` trials); recurring finish symptoms across `>= 3` episodes in scope (or direct owner request) propose a single-parameter Challenger (`ERR_MULTI_VARIABLE` if `> 1` param changes).
+
+3. **Fast Micro-Duel Kit, Locked Objective/T4 Guards, Brightness/Loudness Matching & `v0` Variety Guard (`trials.py`, `variety.py`):**
+   - **Micro-Duel Units (`8..40` frozen distinct setups, cached Champion renders reused):** final-engine master stills for `lighting/look_comp/linework`; final-engine `2 s` micro-shots for `vfx`; previs-engine `2–4 s` micro-shots for `camera/motion`; `8–12 s` bundle excerpts for `audio` (loudness-matched within `0.1 LU`). If a non-exposure visual tweak shifts median luminance by `> 2%`, a single `compensation.exposure_ev` scalar is solved and permanently bundled into the Challenger release so brighter bias cannot game human picks.
+   - **8 Hard Unit Locks (any single-unit miss rejects the Challenger outright):** (1) 100% Champion intents still delivered, (2) clipped pixels `<= 0.5%`, (3) face visibility `>= champ - 0.05`, (4) overlay text contrast `>= 4.5:1`, (5) contact gap `<= 2.0 mm`, (6) `-14.0 ± 0.5 LUFS` & `<= -1.0 dBTP`, (7) render `t_frame <= 1.15 × champ`, (8) peak VRAM `<= 13.5 GB`.
+   - **Blind Sequential E-Value Protocol:** Pre-hashed side assignment + `1-in-8` obviously damaged catch units (missing a catch unit voids that picking session) + exact `e *= 1.5` (win) / `0.5` (non-win) sequential test to `e >= 20` (`n_max = 40`, Ville false-positive `<= 0.05`).
+   - **3-Part Frozen `v0` Variety Reel Guard (`>= 24` mood-tagged setups separate from the duel kit):** Over standardized visual/audio feature vectors $z_i = (\phi_i - \mu_0)/\max(\sigma_0, \epsilon)$ anchored permanently to `v0`:
+     $$D(R_{\text{chal}}) \ge 0.90\,D(R_{v_0}), \qquad \|c_m(\text{chal}) - c_n(\text{chal})\|_2 \ge 0.85\,\|c_m(v_0) - c_n(v_0)\|_2 \;\forall m\ne n, \qquad \|c_A(\text{chal}) - c_B(\text{champ})\|_2 \ge 0.85\,\|c_A(v_0) - c_B(v_0)\|_2$$
+   - Promotion additionally requires owner approval of a 2-episode key-shot continuity sheet (or `look_frozen` lock) and a signed `champion.set` decision verified against `governance.lock` (`ERR_GOVERNANCE_DRIFT`). Applies only to subsequent `Studio Lock` builds; instant parent rollback anytime.
+
+##### `P13.3` — Mechanism 17 (`FOR THE STUDIO`): Active Channel A/B Execution, Living Holds, Action-Port `T_min` & Pinned Show Masters
+
+1. **Channel A Active Kit-Proof Profiling & Anchor-Reset Stepped Cadence (`ref_a.py`, `shot_style.py`):**
+   - At `kit_proof`, `ref_a.py` measures cited Channel A clips into scalar `studio-ref-a-profile/v1` profiles (estimating dominant frame-hold run length when covering `>= 70%` of runs, else `"mixed"`; extracting shade-band count, `1080p` contour width, terminator softness, bloom) and renders side-by-side turntables so owner-confirmed scalars lock into `show_view` without copying textures, designs, or palettes.
+   - **Contact-Preserving Stepped Cadence:** `held_frame_anchored(f, sorted_anchors, step)` sets $t_{\text{eff}}(f) = a + \lfloor(f - a)/\text{step}\rfloor \cdot \text{step}$ where $a \le f$ is the latest shot start, contact frame, or sound-cue anchor — ensuring hands hit doors on the exact click frame even on `on-2s`/`on-3s`.
+
+2. **Channel B Direction Operators (`channel_b.py`):**
+   Consumes `studio-anchor-pack/v2` (`0–5` slots; `"absent"` valid; never loads preview `.mp4` pixels into Blender; rejects unknown directives or any attempt to inject cuts/sounds) and applies the 6 closed operators (`moving_hold`, `reaction_own_beat`, `gaze_lead`, `anticipate`, `settle`, `listener_micro` `<= ±8°`) parameterized by `dynamics.{gaze_lead_ms, reaction_delay_ms, settle_damping, anticipation_frac}` strictly on beat-matched spans where `bundle` is silent, leaving roots, planted feet, and prop-holding hands untouched.
+
+3. **Two-Layer Baked Living & Moving Holds (`living_hold.py`):**
+   - *Layer 1 — Continuous Episode-Time Ambient Life:* Keyframed at `build` as a deterministic function of `(actor_seed, episode_time_s)` so breathing never pops across cuts or reverse angles: chest breath $A \cdot \frac{1}{2}(1 - \cos(2\pi t/T + \phi))$ ($T \in [3.6, 4.8]\text{ s}$, chest delta `<= 1.5%`), natural blinks every `2.2–5.5 s` (`55/25/130 ms` close/hold/open), and `<= 2 cm` hip weight shift every `4–7 s` with feet and prop-gripping hands **IK-compensated stationary** (quantized to character exposure step; excluded from `StateDelta` pose snapshots and recomputed cleanly from episode time).
+   - *Layer 2 — Authored Hold Choreography & `true_freeze`:* During `hold` items (`true_freeze: false`), adds `80–160 ms` eye-before-head gaze shifts, decaying secondary hair/cloth settle, and active Channel B operators, exporting hero screen bounding boxes to `studio/hold_regions.json` (verified at `0.05–1.5 px/frame` mean projected hero vertex motion at `1080p`). When `true_freeze: true`, poses, sims, and Cycles `frame_seed` lock at hold onset — and when camera and full frame are static, the worker renders **once** and duplicates the lossless frame so animated render noise cannot fake motion.
+
+4. **Action-Port Choreography, `T_min` Physics & Pinned 3D Show Masters (`action_ports.py`, `choreography.py`):**
+   - Each `(rig, verb, object_class)` entry in `studio-action-port/v1` defines socket contacts, 5 minimum phase durations (`anticipate, contact, operate, release, settle`), reach dynamics $\text{reach\_ms} = \max\!\big(250,\, \lceil 2000\sqrt{d_{\max}/a_{\max}}\rceil\big)$, and `walk_ms_per_m`, exporting $T_{\min} = \text{base\_ms} + \text{reach\_ms} + \text{walk\_ms\_per\_m}\cdot d_{\text{walk}}$ into `studio-capability/v1` (extra duration splits `20% / 50% / 30%` across `anticipate / operate / settle`; sound-cued contacts pin to `frame_at(cue.sample)`, raising `ERR_ACTION_INFEASIBLE` on dry-run overflow; contact gap/penetration `<= 2.0 mm` + `StateDelta` emission verified).
+   - **Packed Script-Free Pinned Show Masters:** `kit_proof` packs self-contained textures into `04_Active_Projects/<show>/masters/<sha256>.blend`, strips all embedded Python texts and Python-expression drivers (autoexec stays disabled), verifies actor bounding heights within `±1 cm` of `show_view`, and links masters read-only into episode builds — checking every master SHA-256 **before and after** every job (`ERR_MASTER_DRIFT`).
+
+##### `P13.4` — Mechanism 18 (`FOR THE STUDIO`): Tar-Packed Epoch-Fenced T4 Chunks, C99 `ctypes` Linked-Gain Mastering & Exact A/V Parity
+
+1. **Build-Once Determinism, Tar-Packed Chunks, Boundary Seam Proof & OOM Ladder (`chunk_ledger.py`, `heartbeat.py`):**
+   - `build/` derives `cycles.seed = uint31(sha256(bundle | shot))` (`frame_seed(shot_seed, canonical_frame)` per frame except `true_freeze`), derives `sim_seed = uint31(sha256(bundle | shot | node))`, and bakes all cloth, rigid-body, particle, and `vfx_engine` caches upfront (any live unbaked solver at render time aborts with `ERR_UNBAKED_SIM`).
+   - Shots partition once using `t_frame` measured from `previs/probe_frames/`: `chunk_frames = clamp(floor(600 s / t_frame), 1, 240)`. Each completed chunk packs its frames (`png8` post-AgX BT.709 lossless PNG default for 8-bit H.264 delivery; `png16` or multilayer `exr16` when configured) into a single `frames.tar` + `chunk.json` (`content_fp = sha256(build | shot | settings)`, per-frame SHA-256 map, `epoch`, `session`, GPU/driver) + `COMPLETE.json` inside `chunks/<shot>/<a>-<b>/e<epoch>/` — reducing 240 Drive file uploads to 3 API calls.
+   - **Cross-Session Seam Verification & Epoch Fencing:** On resume, `finish_shot()` re-renders 1 boundary frame `c.last_frame` from each foreign session's surviving chunk; if mean or `99.9th`-percentile pixel delta exceeds calibrated same-scene noise tolerance, it writes `chunks/<shot>/void_e<old_epoch>.json` (preventing a second crash from reviving rejected chunks!) and re-renders the shot cleanly. Before every chunk publish, seeing a higher active epoch aborts with `ERR_FENCED`.
+   - **External `30 s` Heartbeat, Stall Watchdog & 5-Step OOM Ladder:** Out-of-Blender supervisor updates `heartbeat.json` (`seq`, `progress_seq`, `vram_mb`, `rss_mb`) every `30 s`, restarts Blender once if `progress_seq` stalls `> max(10 * t_frame, 600 s)`, checks free disk budget upfront (`ERR_DISK_BUDGET`), and recovers shot OOMs strictly in order: `(1) fresh Blender process -> (2) tiled Cycles + persistent_data=False -> (3) policy-permitted texture clamp (flagged for owner review) -> (4) CPU shot render -> (5) vram_exceeded gap` (updating `content_fp` so settings never mix mid-shot).
+
+2. **Zero-New-Dependency C99/`ctypes` Linked-Gain Mastering & Post-Decode A/V Parity (`audio_tools/linked_master.py`):**
+   FFmpeg `loudnorm` can dynamically pump gain and break stem additivity. In bundle mode, `linked_master.py` renders 6 `48,000 Hz` stereo float64 buses (`dialogue`, `vox`, `music` with ducking/dropouts pre-applied, `foley`, `vfx`, `ambience` including dialogue room-IR returns), sums $m[n] = \sum_k x_k[n]$, and solves one shared gain curve $G[n] = g \cdot a[n]$ via 30-step BS.1770-4 bisection (`target = -14.0 LUFS`, `±0.05 LU`, `ceil_db = -1.5 dBTP`):
+   - **Mathematically Peak-Safe Lookahead Limiter (`< 4 ms` via inline C99 `ctypes`, pure-NumPy fallback, zero `numba` bloat):** Computes `4×` polyphase-oversampled L/R-linked peak `pk[n]`, instantaneous ceiling ratio `r[n] = min(1.0, ceil / max(pk[n], 1e-12))`, forward minimum $h[n] = \min_{0 \le j < L} r[n+j]$ ($L = 240$ samples $= 5\text{ ms}$), C99 1-pole release $e[n] = \min\!\big(h[n],\, 1 - (1 - e[n-1])e^{-1/(80\cdot 48)}\big)$, and trailing boxcar average $a[n] = \frac{1}{L}\sum_{j=0}^{L-1} e[n-j]$. Because $e[n-j] \le h[n-j] \le r[n]$ for every $j \in [0, L-1]$, $a[n] \le r[n]$ holds **identically at every peak**, while every exported stem $y_k = G \cdot x_k$ satisfies $\sum_k y_k = G \sum_k x_k = \text{master}$!
+   - **Exports & Hard Audio Gates:** Exports `stems/*.wav` as `32-bit float` WAV, `studio/master_gain.f32`, and `master.wav` as `dither=none` `24-bit PCM` with exact sample count `S`:
+     - Pre-quantization float residual `max |master_f32 - Σ stems_f32| <= 1e-6` and PCM-24 residual `max |master_pcm24 - Σ stems_f32| <= 2e-6` (plus `r >= 0.99999`).
+     - Untouched take proof: `max |(dialogue / G) - placed_takes| <= 1e-6` outside declared bleep windows.
+     - FFmpeg `ebur128` integrated `-14.0 ± 0.5 LUFS`, WAV true peak `<= -1.0 dBTP`, and limiter gain reduction `<= 3.0 dB` (99.5th pct on dialogue) and `<= 8.0 dB` anywhere (naming offending timestamp + loudest stem on failure; `< 3 s` / silent clips skip loudness gain, keep limiter, and flag).
+   - **BT.709 / AAC Mux & Post-Decode Parity (`studio-av-parity/v1`):** Encodes `film.mp4` at exact rational `-framerate num/den` (`libx264 -crf 16`, explicit `bt709` tags, `aac -b:a 320k`, `+faststart`, **never `-shortest`**), then decodes `film.mp4` to verify: decoded frames `== F`, cut-adjacent frames match source PNGs, audio tail past sample `S` `< -60 dBFS`, cross-correlation lag $|\tau^*| \le 48$ samples (`1 ms`, compensating AAC priming if needed), and decoded AAC true peak `<= -1.0 dBTP` (auto-backing off `ceil_db` by `excess + 0.1 dB` up to 3 iterations during `build/previs` so `final/` reuses the identical verified `master.wav`).
+
+#### 5. Incremental Build Order (`P13.0`–`P13.6`), Verification Commands & Mandatory Pass/Fail Assertions (`P13-T01`..`P13-T24`)
+
+- **Execution Sub-Order:** `P13.0` (`L0` wire schemas, `protocol.lock`, `package_store.py`, `handoff_intake.py` dispatch, `{0,1,F-1}` frame/engine probe) → `P13.1` (locked stems, C99 `linked_master.py`, post-decode A/V parity on CPU) → `P13.2` (`L1` executors, tracing coverage, capability probe package) → `P13.3` (2-phase `bundle_runner.py` — **unlocks CraftLab `C00` Walking Skeleton**) → `P13.4` (`frames.tar` chunks, seam check + `void_e`, heartbeat/fencing, OOM ladder, `editions.py` exclusions) → `P13.5` (pinned `.blend` Show Masters, Action-Port `T_min`, Living Holds, Channel A pins, Channel B operators — **unlocks Episode 1**) → `P13.6` (`studio_memory` Event-DAG, `Studio-RSI` micro-duels & `v0` Variety Reel guard).
+
+```bash
+python3 -m unittest discover -s tests/core -p "test_p13_*.py" -v
+python3 -m unittest tests/core/test_layer_dag.py tests/docs_contracts/test_documentation.py -v
+python3 production_studio.py verify capabilities --probe-cpu --probe-markers --out-package jobs/_probe_test --json
+python3 production_studio.py verify regression --json
+python3 production_studio.py verify release-parity --latest dist/latest --rrs dist/rrs
+! rg -n "craftlab" studio_core/ studio_registry/ production_engine/ director_engine/ reference_engine/ motion_engine/ audio_tools/ studio_pipeline/ blender/ --iglob "!*wire*"
+```
+
+- **Mandatory Pass/Fail Assertions (`P13-T01`..`P13-T24`):**
+  1. **Intake, Coverage & Zero-Import (`T01–T07`):** Full-intent `craftlab.bundle/v1` completes headless 2-phase render on CPU & Colab T4 (`T01`); missing `COMPLETE.json` returns `None` while 1-byte mutation or extra file fails closed (`T02`); unknown intent, unread contract leaf, or non-whitelisted `$blank` aborts (`T03`); bundle run succeeds with TTS, alignment, `expression.py`, and `craftlab` blocked via `sys.meta_path` (`T04`, `T07`); 1-frame deliberate shift fails `{0,1,F-1}` marker probe (`T05`); mismatched `go` is ignored and `stop` prevents final render (`T06`).
+  2. **Bounded `Studio-RSI` (`T08–T13`):** `10,000` simulated null sequential trials promote `<= 5.0%` (`T08`); `cel` or `EEVEE` preset applied to `realistic_3d`/`CYCLES` raises `ERR_SCOPE_CONTAMINATION` (`T09`); contrast-collapsing challenger fails 3-part `v0` Variety Reel guard (`T10`); unsigned/agent `champion.set` fails (`T11`); concurrent `Set` events merge while concurrent `Register` champions raise `ERR_FORK` (`T12`); threshold edit raises `ERR_GOVERNANCE_DRIFT` (`T13`).
+  3. **Active References, Living Holds, Action `T_min` & Pinned Masters (`T14–T18`):** Living hold moves within `0.05–1.5 px/f` with IK-pinned feet while static `true_freeze` emits identical frame bytes (`T14`); sub-`T_min` action fails CPU dry-run and sound-cued contact lands exact on `on-2s` (`T15`); mutated or script-bearing `.blend` master raises `ERR_MASTER_DRIFT` (`T16`); Channel B pack injecting a cut/sound or unknown directive fails closed (`T17`); file planted in shared `assets/cache/ref_library/` is never opened during bundle execution (`T18`).
+  4. **T4 Chunks & Linked-Gain A/V Parity (`T19–T24`):** `SIGKILL` mid-shot resumes cleanly from `frames.tar` passing boundary-frame seam check (`T19`); injected boundary pixel mismatch writes `void_e<epoch>.json` and re-renders cleanly across a second kill (`T20`); stale-epoch zombie worker aborts with `ERR_FENCED` without overwriting (`T21`); dropping a `-45 dBFS` foley cue trips `<= 2e-6` stem-residual gate and `(dialogue / G)` matches placed takes within `1e-6` (`T22`); dialogue, wordless, and music-heavy fixtures pass `-14.0 ± 0.5 LUFS`, `<= -1.0 dBTP`, `|τ*| <= 48` samples, and exact `F`/`S` counts (`T23`); simulated OOM walks the 5-step ladder and logs `degradations[]` in `craftlab.receipt/v1` (`T24`); `test_layer_dag`, `test_documentation`, `verify regression`, and `Latest`/`RRS` release parity all exit `0`.
 
 ---
 

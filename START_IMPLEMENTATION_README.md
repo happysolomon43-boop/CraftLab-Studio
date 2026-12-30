@@ -8,7 +8,7 @@ This folder holds the **workflow and blueprint** for implementing `Studio_Produc
 | --- | --- |
 | `START_IMPLEMENTATION_README.md` | This handoff guide — read first in every new chat. |
 | `IMPLEMENTATION_PROGRESS.md` | Live progress tracker (`Resume Pointer`, phase status table, and **Major Implementation Log**). |
-| `Studio_Production_Implementation_Plan.md` | Complete self-contained engineering blueprint (`P01–P12` + `M1`). |
+| `Studio_Production_Implementation_Plan.md` | Complete self-contained engineering blueprint (`P01–P13` + `M1`). |
 
 ## 2. Immutable Source Baselines (Never Edit In Place)
 
@@ -47,6 +47,7 @@ Whenever you finish a **major implementation** inside a phase, update `IMPLEMENT
    - one simple scene-changing effect leaving a visible residue in the next cut, and
    - a 5-line `DEFECTS.md` feeding real issues into `P03–P11`.
 6. **Continue `P03` → `P12`** one phase at a time (optionally refreshing `M1` after `P07` and `P10`).
+7. **Run `P13` (`Mechanisms 15–18`)** — `P13.0–P13.6` in order: `studio_core/wire/protocol.lock`, dual-schema `craftlab.bundle/v1` 2-phase headless runner (`previs -> go -> final`), `L2` CPU + `160×90` Blender marker capability probes, active Channel A/B + episode-time Living Holds + Action-Port `T_min` + SHA-256-pinned `.blend` Show Masters, tar-packed epoch-fenced T4 chunks + C99 `ctypes` linked-gain stem-sum parity, and isolated `Studio-RSI` micro-duels (`P13-T01..T24`).
 
 ## 5. Standing Implementation Rules
 
