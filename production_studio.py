@@ -483,8 +483,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline-core", action="store_true", help="Pass when offline core deps are healthy even if Blender is absent.")
     p = vsub.add_parser("smoke", help="Run native Blender smoke suites or targeted offline smoke checks (--only intake).")
     p.add_argument("--only", choices=("intake",), help="Run a single targeted smoke check without Blender.")
-    p = vsub.add_parser("capabilities", help="Inspect declarative capability catalog (planning deferred to P04).")
+    p = vsub.add_parser("capabilities", help="Inspect the capability catalog, or L2-probe the host and publish a studio-capability/v1 package.")
     p.add_argument("subop", nargs="?", default="catalog")
+    p.add_argument("--probe-cpu", action="store_true", help="Run the CPU (no Blender) contract probe suite.")
+    p.add_argument("--probe-markers", action="store_true", help="Render the 160x90 {0,1,F-1} Blender marker probe at b = f + K.")
+    p.add_argument("--out-package", default=None, help="Directory for the published capability package (COMPLETE.json last).")
+    p.add_argument("--probe-frames", type=int, default=48, help="Canonical frame count F for the marker probe.")
+    p.add_argument("--frame-offset", type=int, default=240, help="Internal Blender pre-roll offset K.")
     p = vsub.add_parser("benchmark", help="Run or verify native fabrication diagnostic benchmark.")
     p.add_argument("operation", choices=("run", "verify"))
     p.add_argument("output")
@@ -1073,6 +1078,20 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             for cli in ("cinematic.py", "character_studio.py", "motion_studio.py", "physics_studio.py", "visual_asset_studio.py"):
                 outputs[cli] = _delegate_py(cli, ["smoke"])
             return True, outputs, ["Inspect actual renders; smoke is not final visual acceptance."]
+        if act == "capabilities" and (args.probe_cpu or args.probe_markers):
+            need_pkg = args.out_package
+            if not need_pkg:
+                raise SchemaError("--out-package is required with --probe-cpu/--probe-markers")
+            from studio_pipeline import probe as _probe
+
+            res = _probe.run_capability_probes(
+                need_pkg,
+                probe_cpu=args.probe_cpu,
+                probe_markers=args.probe_markers,
+                frames=args.probe_frames,
+                frame_offset=args.frame_offset,
+            )
+            return True, res, warnings
         if act == "capabilities":
             from studio_registry.catalog import capability_catalog
 

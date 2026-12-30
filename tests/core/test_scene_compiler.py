@@ -74,6 +74,13 @@ def _make_fake_bpy(
 ) -> types.ModuleType:
     bpy = types.ModuleType("bpy")
     bpy.app = types.SimpleNamespace(version=(5, 2, 5), version_string="5.2.5")
+    # Mirror the binary's RNA engine enum (queried dynamically by the render worker).
+    _engines = [types.SimpleNamespace(identifier=e) for e in ("BLENDER_EEVEE", "BLENDER_WORKBENCH", "CYCLES")]
+    bpy.types = types.SimpleNamespace(
+        RenderSettings=types.SimpleNamespace(
+            bl_rna=types.SimpleNamespace(properties={"engine": types.SimpleNamespace(enum_items=_engines)})
+        )
+    )
 
     scene = types.SimpleNamespace(
         render=types.SimpleNamespace(

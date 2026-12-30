@@ -67,3 +67,19 @@ def exposure_step(profile: dict[str, Any]) -> int:
 def held_frame(frame: int, anchor: int, step: int) -> int:
     """The scene frame to show at ``frame`` when each drawing is held ``step`` frames from ``anchor``."""
     return anchor + ((frame - anchor) // step) * step
+
+
+def held_frame_anchored(frame: int, anchors: "list[int] | tuple[int, ...]", step: int) -> int:
+    """Contact-preserving stepped cadence: ``a + ((f - a) // step) * step`` with ``a`` the latest anchor ``<= f``.
+
+    Anchors are shot starts, contact frames, and sound-cue frames; the hold grid resets at each so a hand
+    contact lands on its exact foley frame even on ``on-2s`` / ``on-3s``. With no anchor ``<= frame`` the
+    frame is shown as-is.
+    """
+    if step < 1:
+        raise ValueError("step must be >= 1")
+    prior = [a for a in anchors if a <= frame]
+    if not prior:
+        return frame
+    a = max(prior)
+    return a + ((frame - a) // step) * step

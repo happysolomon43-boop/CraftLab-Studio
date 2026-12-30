@@ -48,6 +48,7 @@ FORBIDDEN_UPWARD = frozenset(
         "motion_engine",
         "physics_engine",
         "audio_tools",
+        "studio_pipeline",
     }
 )
 P01_CORE_MODULES = (
@@ -63,6 +64,7 @@ P01_CORE_MODULES = (
     "production_engine/runtime/native_scene_blender.py",
     "production_engine/runtime/progressive_previs.py",
     "production_engine/runtime/sequence_runner.py",
+    "production_engine/runtime/package_store.py",
     "production_engine/verify/audit.py",
     "production_engine/verify/metrics.py",
     "production_engine/verify/smart_verify.py",
@@ -80,7 +82,7 @@ def _iter_prod_py():
 
 class LayerDagTests(unittest.TestCase):
     def test_studio_core_imports_stdlib_only(self) -> None:
-        for p in sorted((ROOT / "studio_core").glob("*.py")):
+        for p in sorted((ROOT / "studio_core").rglob("*.py")):
             tree = ast.parse(p.read_text(encoding="utf-8"), str(p))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):

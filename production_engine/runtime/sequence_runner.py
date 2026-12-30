@@ -79,6 +79,55 @@ def compute_blender_digest(blender_exe: Path | str | None = None) -> tuple[str, 
     return f"{exe_sha}:{ver_str}", ver_str
 
 
+ENGINE_SUBTREE_DIRS = (
+    "studio_core",
+    "studio_registry",
+    "studio_pipeline",
+    "production_engine",
+    "director_engine",
+    "reference_engine",
+    "motion_engine",
+    "audio_tools",
+    "vfx_engine",
+    "look_engine",
+    "cinematic_engine",
+    "rigging_engine",
+    "physics_engine",
+    "world_engine",
+    "visual_asset_engine",
+    "fabrication_engine",
+    "character_engine",
+    "blender",
+)
+ENGINE_SUBTREE_FILES = ("blender_runtime.py", "production_studio.py")
+
+
+def compute_engine_subtree_sha256(root: Path | str | None = None) -> str:
+    """Digest of every engine ``.py`` / ``.lock`` file (tests and caches excluded) for the Studio Lock.
+
+    ``sha256`` over sorted ``"<relpath>\\0<file_sha256>\\n"`` lines so it is identical across clones,
+    Colab sessions, and edition builds that carry the same engine code.
+    """
+    base = Path(root) if root is not None else _CODE_ROOT
+    lines: list[str] = []
+    for top in ENGINE_SUBTREE_DIRS:
+        d = base / top
+        if not d.is_dir():
+            continue
+        for p in sorted(d.rglob("*")):
+            rel_parts = p.relative_to(base).parts
+            if not p.is_file() or p.suffix not in (".py", ".lock"):
+                continue
+            if any(part in ("__pycache__", "tests") or part.startswith("test_") for part in rel_parts):
+                continue
+            lines.append(f"{p.relative_to(base).as_posix()}\0{sha256_file(p)}\n")
+    for name in ENGINE_SUBTREE_FILES:
+        p = base / name
+        if p.is_file():
+            lines.append(f"{name}\0{sha256_file(p)}\n")
+    return hashlib.sha256("".join(sorted(lines)).encode("utf-8")).hexdigest()
+
+
 def compute_input_manifest_sha256(canonical_inputs: dict[str, Any]) -> str:
     raw = json.dumps(canonical_inputs, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()

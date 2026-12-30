@@ -47,17 +47,27 @@ def _fsync_and_replace(tmp_path: Path, final_path: Path) -> None:
     os.replace(tmp_path, final_path)
 
 
-def _set_eevee_engine(bpy_mod: Any, scene: Any) -> None:
+def query_engine_enums(bpy_mod: Any) -> list[str]:
+    """Engine identifiers read directly from the running binary's RNA (never a hard-coded list)."""
+    prop = bpy_mod.types.RenderSettings.bl_rna.properties["engine"]
+    return [item.identifier for item in prop.enum_items]
+
+
+def _set_eevee_engine(bpy_mod: Any, scene: Any) -> str:
+    """Select the EEVEE enum this binary actually offers and return ``scene.render.engine`` read back."""
+    available = query_engine_enums(bpy_mod)
+    candidates = [e for e in available if e.startswith("BLENDER_EEVEE")]
     ver = tuple(getattr(bpy_mod.app, "version", (5, 0, 0)))
-    candidates = ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT") if ver >= (5, 0, 0) else ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE")
+    pref = ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT") if ver >= (5, 0, 0) else ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE")
+    ordered = [e for e in pref if e in candidates] + [e for e in candidates if e not in pref]
     last_exc: Exception | None = None
-    for cand in candidates:
+    for cand in ordered:
         try:
             scene.render.engine = cand
-            return
+            return str(scene.render.engine)
         except (TypeError, ValueError) as exc:
             last_exc = exc
-    raise RuntimeError(f"No compatible EEVEE render engine enum found ({candidates}): {last_exc}")
+    raise RuntimeError(f"No compatible EEVEE render engine enum found (available={available}): {last_exc}")
 
 
 def _update_resume_file(resume_path: Path, frame: int, final_path: Path, frame_sha: str, size_bytes: int) -> None:
@@ -88,8 +98,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
 
     requested_engine = str(job.get("engine", "BLENDER_EEVEE_NEXT")).upper()
     if requested_engine in ("EEVEE", "EEVEE_NEXT", "BLENDER_EEVEE_NEXT"):
-        actual_engine = "BLENDER_EEVEE_NEXT"
-        _set_eevee_engine(bpy_mod, scene)
+        actual_engine = _set_eevee_engine(bpy_mod, scene)  # read back from scene.render.engine
         actual_device = "GPU_EGL"
         # Verify EGL context explicitly; never silently fall back to Cycles.
         try:
@@ -105,8 +114,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
                 details={"engine": actual_engine},
             ) from exc
     elif requested_engine == "CYCLES":
-        actual_engine = "CYCLES"
-        scene.render.engine = actual_engine
+        scene.render.engine = "CYCLES"
+        actual_engine = str(scene.render.engine)
         pref = list(job.get("device_preference") or CYCLES_DEVICE_ORDER)
         allow_cpu = bool(job.get("allow_cpu_fallback", False))
         selected = None
@@ -168,7 +177,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError(f"Unsupported engine: {requested_engine!r}")
 
-    if actual_engine == "BLENDER_EEVEE_NEXT" and hasattr(scene, "eevee"):
+    if actual_engine.startswith("BLENDER_EEVEE") and hasattr(scene, "eevee"):
         scene.eevee.taa_render_samples = int(job.get("samples", 16))
 
     color = job.get("color") or {}
@@ -233,6 +242,11 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     pattern = str(job.get("file_pattern") or default_pattern)
     start, end = job["frames"]
+    # Canonical episode frame f in [start, end) maps to scene frame b = f + K inside the .blend only;
+    # output names, resume keys, and seeds always use the canonical frame f.
+    frame_offset = int(job.get("frame_offset") or 0)
+    need(frame_offset >= 0, "frame_offset must be >= 0")
+    true_freeze = bool(job.get("true_freeze", False))
     shot_seed = job.get("shot_seed")
     preroll_frames = int(job.get("preroll_frames") or 0)
     resume_path = Path(job["resume_path"]).resolve() if job.get("resume_path") else None
@@ -241,7 +255,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     # Optional preroll evaluation (discarded) to warm TAA/motion-blur/sim state for split shots
     if preroll_frames > 0:
         for pf in range(max(0, start - preroll_frames), start):
-            scene.frame_set(held_frame(pf, style["hold_anchor"] if style else pf, step))
+            scene.frame_set(frame_offset + held_frame(pf, style["hold_anchor"] if style else pf, step))
 
     frames_written: list[str] = []
     sha256_manifest: dict[str, str] = {}
@@ -249,9 +263,10 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         if frame in skip_frames:
             continue
         tmp_path, final_path = _atomic_frame_path(out_dir, pattern, frame)
-        scene.frame_set(held_frame(frame, style["hold_anchor"] if style else frame, step))
+        scene.frame_set(frame_offset + held_frame(frame, style["hold_anchor"] if style else frame, step))
         if shot_seed is not None and actual_engine == "CYCLES":
-            scene.cycles.seed = frame_seed(int(shot_seed), int(frame))
+            # true_freeze: one static seed for the whole hold so render noise cannot fake motion
+            scene.cycles.seed = frame_seed(int(shot_seed), int(start if true_freeze else frame))
         scene.render.filepath = str(tmp_path)
         try:
             bpy_mod.ops.render.render(write_still=True)
@@ -271,6 +286,9 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema": SCENE_RENDER_RECEIPT_SCHEMA,
         "actual_engine": actual_engine,
+        "available_engines": query_engine_enums(bpy_mod),
+        "frame_offset": frame_offset,
+        "true_freeze": true_freeze,
         "actual_device": actual_device,
         "view_transform": scene.view_settings.view_transform,
         "output_format": output_format,
