@@ -17,6 +17,8 @@ LIVE = os.environ.get("STUDIO_LIVE_BLENDER") == "1"
 
 @unittest.skipUnless(LIVE, "set STUDIO_LIVE_BLENDER=1 to render with a real Blender")
 class LiveBundleTests(unittest.TestCase):
+    freeze_second = False
+
     @classmethod
     def setUpClass(cls):
         import blender_runtime
@@ -31,7 +33,7 @@ class LiveBundleTests(unittest.TestCase):
         blends = root / "blends"
         blender_runtime.run_managed(Path(L.__file__), [blends], project_dir=root / "managed",
                                     executable=settings.blender_exe(required=True))
-        bundle = L.build_live_bundle(root / "bundle", blends)
+        bundle = L.build_live_bundle(root / "bundle", blends, freeze_second=cls.freeze_second)
         options = R.run_options(root, BlenderBackend(root / "work", netns=False))
         first = bundle_runner.run_bundle(bundle, **options)
         assert first["state"] == "WAITING_GO", first
@@ -57,6 +59,22 @@ class LiveBundleTests(unittest.TestCase):
 
         with Image.open(self.packages / "final" / "still.png") as image:
             self.assertGreater(max(ImageStat.Stat(image.convert("L")).stddev), 8.0)
+
+
+@unittest.skipUnless(LIVE, "set STUDIO_LIVE_BLENDER=1 to render with a real Blender")
+class LiveFrozenShotTests(unittest.TestCase):
+    """The same scene with the second shot frozen: one render, identical bytes."""
+
+    def test_a_static_frozen_shot_is_rendered_once_and_duplicated(self):
+        class Frozen(LiveBundleTests):
+            freeze_second = True
+
+        Frozen.setUpClass()
+        self.addCleanup(Frozen.doClassCleanups)
+        root = Frozen.packages.parents[4] / "work"
+        receipt = json.loads(next(root.rglob("sh_b_final_000048.receipt.json")).read_text())
+        self.assertEqual(receipt["static_frames_duplicated"], 23, receipt.get("static_unproven"))
+        self.assertEqual(len(set(receipt["sha256_manifest"].values())), 1)
 
 
 if __name__ == "__main__":

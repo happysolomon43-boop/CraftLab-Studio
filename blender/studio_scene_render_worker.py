@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import os
 import resource
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -96,6 +97,141 @@ def _require_baked_sims(scene: Any) -> None:
 
     live = [s["node"] for s in find_sims(scene) if not s["baked"]]
     need(not live, f"ERR_UNBAKED_SIM: live solvers at render time: {live}")
+
+
+# Data blocks whose animation can change pixels. Embedded node trees are visited with their owners.
+_ANIMATABLE = ("objects", "meshes", "curves", "metaballs", "lattices", "armatures", "shape_keys", "cameras",
+               "lights", "materials", "worlds", "textures", "node_groups", "scenes")
+_TIME_MODIFIERS = ("FLUID", "OCEAN", "DYNAMIC_PAINT", "MESH_SEQUENCE_CACHE", "PARTICLE_SYSTEM")
+_TIME_NODES = ("SceneTime", "Simulation")
+
+
+class _Unprovable(Exception):
+    """Something can change the picture that the signature cannot measure."""
+
+
+def unprovable_reason(bpy_mod: Any) -> str | None:
+    """Why stillness cannot be proven for this scene (time-driven inputs with no readable value), or None."""
+    if any(image.source in ("SEQUENCE", "MOVIE") for image in bpy_mod.data.images):
+        return "movie or image-sequence texture"
+    for tree in bpy_mod.data.node_groups:
+        if any(token in node.bl_idname for node in tree.nodes for token in _TIME_NODES):
+            return f"time-driven node in {tree.name}"
+    scene = bpy_mod.context.scene
+    editor = getattr(scene, "sequence_editor", None)
+    if scene.render.use_sequencer and editor is not None and len(getattr(editor, "strips", ())):
+        return "sequencer strips"
+    for obj in scene.objects:
+        if obj.type == "VOLUME" or len(getattr(obj, "particle_systems", ())):
+            return f"volume or particles on {obj.name}"
+        if any(m.type in _TIME_MODIFIERS for m in obj.modifiers):
+            return f"time-driven modifier on {obj.name}"
+    return None
+
+
+def _plain(value: Any) -> Any:
+    """A process-stable form of an RNA value; raises for anything that has none."""
+    if isinstance(value, (bool, int, str)) or value is None:
+        return value
+    if isinstance(value, float):
+        return round(value, 7)
+    if isinstance(value, (set, frozenset)):
+        return tuple(sorted(value))
+    name = getattr(value, "name", None)
+    if isinstance(name, str):
+        return name
+    try:
+        return tuple(_plain(item) for item in value)
+    except TypeError:
+        raise _Unprovable(f"unreadable animated value {type(value).__name__}") from None
+
+
+def _animated_paths(anim: Any) -> list[tuple[str, int]]:
+    """Every (data_path, array_index) that an action, NLA strip or driver writes on one data block."""
+    used = [(anim.action, anim.action_slot)] if anim.action is not None else []
+    used += [(s.action, s.action_slot) for track in anim.nla_tracks for s in track.strips if s.action is not None]
+    curves = list(anim.drivers)
+    for action, slot in used:
+        for layer in action.layers:
+            for strip in layer.strips:
+                bag = strip.channelbag(slot) if slot is not None else None
+                curves += list(bag.fcurves) if bag is not None else []
+    return sorted({(c.data_path, c.array_index) for c in curves})
+
+
+def _animated_values(bpy_mod: Any, depsgraph: Any) -> list[tuple[str, str, str, Any]]:
+    """The evaluated value of everything animated, so constant keys stay still and changing ones do not."""
+    out = []
+    for kind in _ANIMATABLE:
+        for block in getattr(bpy_mod.data, kind, ()):
+            for owner in (block, getattr(block, "node_tree", None)):
+                anim = getattr(owner, "animation_data", None)
+                if anim is None:
+                    continue
+                evaluated = owner.evaluated_get(depsgraph)
+                for path, index in _animated_paths(anim):
+                    try:
+                        value = evaluated.path_resolve(path)
+                    except ValueError:
+                        raise _Unprovable(f"animated path {path!r} on {block.name} does not resolve") from None
+                    out.append((kind, block.name, path, _plain(value)))
+    return out
+
+
+def frame_signature(bpy_mod: Any, scene: Any) -> str | None:
+    """Digest of the evaluated picture inputs at the current frame; None when they cannot all be read."""
+    from array import array
+
+    digest = hashlib.sha256()
+
+    def put(*values: Any) -> None:
+        digest.update(repr(_plain(values)).encode("utf-8"))
+
+    depsgraph = bpy_mod.context.evaluated_depsgraph_get()
+    try:
+        put(scene.camera.name, scene.camera.matrix_world)
+        # hide_render and unrendered helpers (focus targets) are invisible to the viewport instance list
+        for obj in scene.objects:
+            put(obj.name, obj.hide_render, obj.matrix_world)
+        for instance in depsgraph.object_instances:
+            obj = instance.object
+            put(obj.name, instance.matrix_world)
+            if obj.type == "MESH":
+                vertices = obj.data.vertices
+                coords = array("f", [0.0]) * (3 * len(vertices))
+                vertices.foreach_get("co", coords)
+                digest.update(coords.tobytes())
+        put(*_animated_values(bpy_mod, depsgraph))
+    except _Unprovable:
+        return None
+    return digest.hexdigest()
+
+
+def static_spans(spans: list[tuple[int, int]], frames: tuple[int, int], signature: Any,
+                 motion_blur: bool = False) -> list[tuple[int, int]]:
+    """Runs inside the frozen spans, clipped to this job, whose measured signature does not change.
+
+    With motion blur a frame also samples its neighbours, so each run loses its first and last frame.
+    """
+    out: list[tuple[int, int]] = []
+    edge = 1 if motion_blur else 0
+
+    def close(low: int, high: int) -> None:
+        if (high - edge) - (low + edge) >= 2:
+            out.append((low + edge, high - edge))
+
+    for low, high in spans:
+        low, high = max(low, frames[0]), min(high, frames[1])
+        if high - low < 2:
+            continue
+        start, previous = low, signature(low)
+        for frame in range(low + 1, high):
+            current = signature(frame)
+            if current is None or current != previous:
+                close(start, frame)
+                start, previous = frame, current
+        close(start, high)
+    return out
 
 
 def _update_resume_file(resume_path: Path, frame: int, final_path: Path, frame_sha: str, size_bytes: int) -> None:
@@ -290,24 +426,54 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         for pf in range(max(0, start - preroll_frames), start):
             scene.frame_set(frame_offset + held_frame(pf, style["hold_anchor"] if style else pf, step))
 
+    def evaluate(frame: int) -> None:
+        scene.frame_set(frame_offset + held_frame(frame, style["hold_anchor"] if style else frame, step))
+
+    spans = [(int(a), int(b)) for a, b in job.get("freeze_spans") or ()]
+    if true_freeze and not spans:
+        spans = [(freeze_seed_frame, int(end))]
+    once: list[tuple[int, int]] = []
+    unproven = unprovable_reason(bpy_mod) if spans else None
+    if spans and unproven is None:
+        def signature(frame: int) -> str | None:
+            evaluate(frame)
+            return frame_signature(bpy_mod, scene)
+
+        once = static_spans(spans, (int(start), int(end)), signature, bool(scene.render.use_motion_blur))
+    masters_by_run: dict[tuple[int, int], Path] = {}
+    duplicated = 0
+
     frames_written: list[str] = []
     sha256_manifest: dict[str, str] = {}
     for frame in range(start, end):
-        if frame in skip_frames:
-            continue
         tmp_path, final_path = _atomic_frame_path(out_dir, pattern, frame)
-        scene.frame_set(frame_offset + held_frame(frame, style["hold_anchor"] if style else frame, step))
+        run = next((s for s in once if s[0] <= frame < s[1]), None)
+        if frame in skip_frames:
+            if run is not None and final_path.is_file():  # a resumed hold keeps the bytes it already has
+                masters_by_run.setdefault(run, final_path)
+            continue
+        span = next((s for s in spans if s[0] <= frame < s[1]), None)
+        if span is not None and actual_engine == "CYCLES":
+            scene.cycles.use_animated_seed = False
         if shot_seed is not None and actual_engine == "CYCLES":
             # true_freeze: one static seed for the whole hold so render noise cannot fake motion
-            scene.cycles.seed = frame_seed(int(shot_seed), int(freeze_seed_frame if true_freeze else frame))
-        scene.render.filepath = str(tmp_path)
+            locked = freeze_seed_frame if true_freeze else (span[0] if span else frame)
+            scene.cycles.seed = frame_seed(int(shot_seed), int(locked))
         try:
-            bpy_mod.ops.render.render(write_still=True)
+            if run in masters_by_run:  # proven static: the same lossless bytes, no second render
+                shutil.copyfile(masters_by_run[run], tmp_path)
+                duplicated += 1
+            else:
+                evaluate(frame)
+                scene.render.filepath = str(tmp_path)
+                bpy_mod.ops.render.render(write_still=True)
             need(tmp_path.is_file(), f"Render worker did not emit frame {frame}")
             _fsync_and_replace(tmp_path, final_path)
         finally:
             if tmp_path.exists():
                 tmp_path.unlink(missing_ok=True)
+        if run is not None:
+            masters_by_run.setdefault(run, final_path)
         fsha = sha256_file(final_path)
         fbytes = final_path.stat().st_size
         if resume_path is not None:
@@ -322,6 +488,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         "available_engines": query_engine_enums(bpy_mod),
         "frame_offset": frame_offset,
         "true_freeze": true_freeze,
+        "static_frames_duplicated": duplicated,
+        **({"static_unproven": unproven} if unproven else {}),
         "actual_device": actual_device,
         "view_transform": scene.view_settings.view_transform,
         "output_format": output_format,

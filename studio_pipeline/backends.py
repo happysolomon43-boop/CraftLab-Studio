@@ -36,6 +36,20 @@ def shot_seed(bundle_ref: str, shot_id: str) -> int:
     return int.from_bytes(digest[:4], "big") & 0x7FFFFFFF
 
 
+def freeze_spans(shot: dict[str, Any]) -> list[list[int]]:
+    """Merged ``[start, end)`` windows where the picture is meant to be locked."""
+    if shot["true_freeze"]:
+        return [[shot["start_frame"], shot["end_frame"]]]
+    holds = (shot.get("acting") or {}).get("holds", ())
+    out: list[list[int]] = []
+    for start, end in sorted((h["start_frame"], h["end_frame"]) for h in holds if h.get("true_freeze")):
+        if out and start <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], end)
+        else:
+            out.append([start, end])
+    return out
+
+
 def frame_name(frame: int) -> str:
     return f"frame_{frame:06d}.png"
 
@@ -203,6 +217,7 @@ class BlenderBackend:
             "camera_location": next((c.get("location") for c in cameras
                                      if c["active"] and not c.get("track_ref")), None),
             "seed": shot_seed(bundle_ref, sid), "true_freeze": shot["true_freeze"],
+            "freeze_spans": freeze_spans(shot),
             "heaviest_frame": shot["heaviest_frame"], "fps": list(fps),
             "color": dict(revision.color),
             **({} if acted is None else {"acting": {k: acted[k] for k in ("actions", "hold_regions",
@@ -233,6 +248,7 @@ class BlenderBackend:
             "denoiser": "OIDN" if cycles else "NONE", "color": record["color"],
             "frame_offset": record["frame_offset"], "shot_seed": record["seed"],
             "true_freeze": record["true_freeze"], "freeze_seed_frame": record["start_frame"],
+            "freeze_spans": record.get("freeze_spans", []),
             "require_baked_sims": True,
         }
         overrides = dict(overrides or {})
