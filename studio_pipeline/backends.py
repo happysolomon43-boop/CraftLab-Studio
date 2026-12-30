@@ -14,12 +14,17 @@ from typing import Any, Callable, Protocol
 
 import blender_runtime
 from production_engine.runtime import scene_compiler as sc
-from studio_core.io import GateFailureError, read_json_strict, safe_file, sha256_file, write_json_atomic
+from studio_core.io import (GateFailureError, StudioError, read_json_strict, safe_file, sha256_file,
+                            write_json_atomic)
 from studio_core.types import need
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENE_WORKER = ROOT / "blender" / "studio_scene_worker.py"
 RENDER_WORKER = ROOT / "blender" / "studio_scene_render_worker.py"
+BAKE_WORKER = ROOT / "blender" / "studio_sim_bake_worker.py"
+BAKE_JOB_SCHEMA = "studio-sim-bake-job/v1"
+SIM_PREROLL = 240
+LOG_TAIL_BYTES = 8000
 QUALITIES = ("previs", "final")
 
 
@@ -42,8 +47,12 @@ class ShotBackend(Protocol):
         """Stage the shot into ``build_dir``; the record is JSON and uses paths relative to it."""
 
     def render(self, record: dict[str, Any], *, build_dir: Path, frames: tuple[int, int], out_dir: Path,
-               resolution: tuple[int, int], quality: str) -> dict[str, Any]:
-        """Write canonical ``frame_%06d.png`` for ``[start, end)``; return engine/device evidence."""
+               resolution: tuple[int, int], quality: str, overrides: dict[str, Any] | None = None,
+               cancel_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
+        """Write canonical ``frame_%06d.png`` for ``[start, end)``; return engine/device evidence.
+
+        ``overrides`` are OOM-ladder settings; ``cancel_check`` returns a reason to kill the job.
+        """
 
     def verify(self, record: dict[str, Any], *, build_dir: Path) -> tuple[bool, Any]:
         """Re-open what was built and measure it."""
@@ -77,14 +86,28 @@ class BlenderBackend:
         except (OSError, subprocess.SubprocessError):
             return False
 
-    def _run(self, worker: Path, job: dict[str, Any], stem: Path, job_id: str) -> dict[str, Any]:
+    def _run(self, worker: Path, job: dict[str, Any], stem: Path, job_id: str,
+             cancel_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
         job_path = stem.parent / f"{stem.name}.job.json"             # with_suffix would eat ".build"
         receipt_path = stem.parent / f"{stem.name}.receipt.json"
         job_path.parent.mkdir(parents=True, exist_ok=True)
         write_json_atomic(job_path, job, sort_keys=True)
         receipt_path.unlink(missing_ok=True)
-        self.run_managed(worker, [job_path, receipt_path], project_dir=self.work / "managed", job_id=job_id,
-                         timeout_s=self.timeout_s, capture_output=True, netns=self.netns)
+        # A log file, never a pipe: nobody drains a pipe while the worker runs, so a long render would hang.
+        log = stem.parent / f"{stem.name}.log"
+        options: dict[str, Any] = {"cancel_check": cancel_check} if cancel_check else {}
+        try:
+            self.run_managed(worker, [job_path, receipt_path], project_dir=self.work / "managed", job_id=job_id,
+                             timeout_s=self.timeout_s, log_path=log, netns=self.netns, **options)
+        except StudioError as exc:
+            if log.is_file():
+                with open(log, "rb") as fh:
+                    fh.seek(max(0, log.stat().st_size - LOG_TAIL_BYTES))
+                    exc.details["log_tail"] = fh.read().decode("utf-8", errors="replace")
+                if "ERR_UNBAKED_SIM" in exc.details["log_tail"]:
+                    raise GateFailureError(f"{job_id}: a simulation is not baked", code="ERR_UNBAKED_SIM",
+                                           details=exc.details) from exc
+            raise
         need(receipt_path.is_file(), f"{worker.name} exited without a receipt ({job_id})", exc=GateFailureError)
         return read_json_strict(receipt_path)
 
@@ -145,9 +168,15 @@ class BlenderBackend:
         sc.validate_build_receipt(receipt, expected_masters=[m["subject_id"] for m in masters], world=world)
         need(blend.is_file() and sha256_file(blend) == receipt["out_blend_sha256"],
              f"{sid}: saved scene differs from the build receipt", exc=GateFailureError)
+        baked = self._run(BAKE_WORKER, {"schema": BAKE_JOB_SCHEMA, "blend_path": str(blend), "shot": sid,
+                                        "blend_sha256": receipt["out_blend_sha256"], "bundle_ref": bundle_ref,
+                                        "preroll": SIM_PREROLL},
+                          shots_dir / f"{sid}.bake", f"bundle_bake_{sid}")
+        need(sha256_file(blend) == baked["out_blend_sha256"], f"{sid}: scene differs from the bake receipt",
+             exc=GateFailureError)
         return {
             "id": sid, "start_frame": shot["start_frame"], "end_frame": shot["end_frame"],
-            "blend": f"shots/{sid}.blend", "blend_sha256": receipt["out_blend_sha256"],
+            "blend": f"shots/{sid}.blend", "blend_sha256": baked["out_blend_sha256"], "sims": baked["baked"],
             "receipt": f"shots/{sid}.build.receipt.json", "engine": engine, "samples": shot["samples"],
             "camera_id": next(c["id"] for c in cameras if c["active"]), "frame_offset": frame_offset,
             "seed": shot_seed(bundle_ref, sid), "true_freeze": shot["true_freeze"],
@@ -156,7 +185,8 @@ class BlenderBackend:
         }
 
     # ---- render --------------------------------------------------------------------------------
-    def render(self, record, *, build_dir, frames, out_dir, resolution, quality):
+    def render(self, record, *, build_dir, frames, out_dir, resolution, quality, overrides=None,
+               cancel_check=None):
         need(quality in QUALITIES, f"quality is one of {QUALITIES}")
         start, end = frames
         need(record["start_frame"] <= start < end <= record["end_frame"], "render range outside the shot",
@@ -177,10 +207,15 @@ class BlenderBackend:
             "samples": record["samples"] if final else max(1, min(record["samples"], 8)),
             "denoiser": "OIDN" if cycles else "NONE", "color": record["color"],
             "frame_offset": record["frame_offset"], "shot_seed": record["seed"],
-            "true_freeze": record["true_freeze"],
+            "true_freeze": record["true_freeze"], "freeze_seed_frame": record["start_frame"],
+            "require_baked_sims": True,
         }
+        overrides = dict(overrides or {})
+        if overrides.pop("device", None) == "CPU":
+            job["device_preference"] = ["CPU"]
+        job.update(overrides)                                      # tile_size, persistent_data, ...
         stem = self.work / "jobs" / f"{record['id']}_{quality}_{start:06d}"   # never inside a package
-        receipt = self._run(RENDER_WORKER, job, stem, f"bundle_{quality}_{record['id']}_{start}")
+        receipt = self._run(RENDER_WORKER, job, stem, f"bundle_{quality}_{record['id']}_{start}", cancel_check)
         sc.validate_render_receipt(receipt, expected_frames=(start, end))
         for frame in range(start, end):
             path = out_dir / frame_name(frame)

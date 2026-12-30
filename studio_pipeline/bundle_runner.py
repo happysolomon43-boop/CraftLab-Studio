@@ -2,7 +2,10 @@
 
 One chain of digests: ``build.json`` pins the bundle, ``previs.json`` pins the build, the owner's go
 pins the previs, and ``receipt.json`` pins all three. Every step is idempotent: a relaunch with the
-same ``--run`` reuses published packages and verified frames instead of rebuilding them.
+same ``--run`` reuses published packages and live chunks instead of rebuilding them.
+
+Final frames are rendered in tar-packed chunks fenced by epoch (``chunk_ledger``, ``job_state``), watched
+by a heartbeat supervisor, proven at session seams, and degraded down a fixed ladder when the GPU runs out.
 """
 from __future__ import annotations
 
@@ -15,15 +18,18 @@ import os
 import shutil
 import sys
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Iterator, Sequence
 
 from audio_tools import linked_master as LM
 from production_engine import handoff_intake
-from production_engine.runtime import package_store
+from production_engine.runtime import chunk_ledger as CL
+from production_engine.runtime import heartbeat as HB
+from production_engine.runtime import job_state, package_store
 from studio_core import wire
-from studio_core.io import (GateFailureError, IntegrityError, SchemaError, StudioError, read_json_strict, safe_file,
-                            sha256_file, studio_root, write_json_atomic)
+from studio_core.io import (GateFailureError, IntegrityError, ResourceLimitError, SchemaError, StudioError,
+                            read_json_strict, safe_file, sha256_file, studio_root, write_json_atomic)
 from studio_core.types import need
 from studio_pipeline import bundle_plan
 from studio_pipeline.backends import BlenderBackend, ShotBackend, frame_name
@@ -35,7 +41,7 @@ PREVIS_SCHEMA = "studio-previs/v1"
 CONTROL_DIR = ("01_Handoff_Inbox", "_control")
 OUTBOX_DIR = "02_Studio_Outbox"
 DEFAULT_WATCH = ("file:/content/go.json",)
-CHUNK_FORMATS = ("png8",)
+CHUNK_FORMATS = ("png8", "png16")
 EXIT_OK, EXIT_STOPPED = 0, 3
 
 
@@ -116,7 +122,9 @@ class BundleRun:
                  backend: ShotBackend | None = None, poll_s: float = 5.0,
                  clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
                  engine_subtree_fn: Callable[[], str] | None = None,
-                 blender_digest_fn: Callable[[], str] | None = None, ffmpeg: str = "ffmpeg"):
+                 blender_digest_fn: Callable[[], str] | None = None, ffmpeg: str = "ffmpeg",
+                 allow_texture_clamp: bool = False, heartbeat_interval_s: float = HB.INTERVAL_S,
+                 disk_usage: Callable[[str], Any] = shutil.disk_usage):
         need(bool(run_id) and all(c.isalnum() or c in "._-" for c in run_id) and not run_id.startswith("."),
              f"--run must be a plain name: {run_id!r}", exc=SchemaError)
         need(isinstance(epoch, int) and epoch >= 1, "--epoch is a positive integer", exc=SchemaError)
@@ -140,6 +148,10 @@ class BundleRun:
         self.backend = backend
         self.engine_fn, self.blender_fn, self.ffmpeg = engine_subtree_fn, blender_digest_fn, ffmpeg
         self.state: dict[str, Any] = {}
+        self.session = uuid.uuid4().hex
+        self.allow_texture_clamp, self.heartbeat_interval_s = bool(allow_texture_clamp), heartbeat_interval_s
+        self.disk_usage = disk_usage
+        self.heartbeat: HB.Heartbeat | None = None
 
     # ---- job state -------------------------------------------------------------------------------
     def _watch_sources(self, sources: Sequence[str]) -> list[tuple[str, Path | None]]:
@@ -171,6 +183,49 @@ class BundleRun:
         if self.epoch < int(self.state.get("epoch", 1)):
             raise GateFailureError(f"epoch {self.epoch} is older than the run's epoch {self.state['epoch']}",
                                    code="ERR_FENCED")
+
+    def _publish(self, name: str, stage: Path) -> str:
+        job_state.check_fence(self.packages, self.epoch, self.session)
+        doc = package_store.publish_package(self.packages / name, _tree(stage))
+        shutil.rmtree(stage, ignore_errors=True)
+        return package_store.package_ref(doc)
+
+    # ---- supervised rendering ---------------------------------------------------------------------
+    def _render(self, record: dict, *, build_dir: Path, frames: tuple[int, int], out_dir: Path,
+                resolution: tuple[int, int], quality: str, overrides: dict[str, Any], phase: str,
+                t_frame: float | None) -> dict[str, Any]:
+        """One backend job under the stall watchdog: a wedged process is restarted once."""
+        for attempt in (0, 1):
+            for frame in range(*frames):
+                (out_dir / frame_name(frame)).unlink(missing_ok=True)
+            options: dict[str, Any] = {}
+            if overrides:
+                options["overrides"] = overrides
+            if self.heartbeat is not None:
+                limit = None if t_frame is None else HB.stall_after(t_frame)
+                self.heartbeat.task(phase, record["id"], stall_after_s=limit, progress=lambda: sum(
+                    (out_dir / frame_name(f)).is_file() for f in range(*frames)))
+                options["cancel_check"] = self.heartbeat.stall_reason
+            try:
+                return self.backend.render(record, build_dir=build_dir, frames=frames, out_dir=out_dir,
+                                           resolution=resolution, quality=quality, **options)
+            except ResourceLimitError as exc:
+                if not str((exc.details or {}).get("cancelled", "")).startswith(HB.STALL_CODE):
+                    raise
+                if attempt:
+                    raise GateFailureError(f"{record['id']}: render stalled twice", code=HB.STALL_CODE,
+                                           details=exc.details) from exc
+        raise AssertionError("unreachable")                                    # pragma: no cover
+
+    def _escalate(self, record: dict, step: int, rows: list[dict], exc: BaseException) -> int:
+        """Climb one rung after an out-of-memory failure, or stop with a declared gap."""
+        step = CL.next_step(step, record["engine"], allow_texture_clamp=self.allow_texture_clamp)
+        rows.append(CL.degradation(record["id"], step, str(exc)))
+        if step == CL.GAP_STEP:
+            self.state["degradations"] = rows
+            raise GateFailureError(f"{record['id']}: out of memory with every permitted setting",
+                                   code="ERR_VRAM_EXCEEDED", details={"degradations": rows}) from exc
+        return step
 
     # ---- control files ----------------------------------------------------------------------------
     def _control_paths(self, kind: str) -> list[Path]:
@@ -294,9 +349,8 @@ class BundleRun:
                   "samples": plan.samples, "resolution": list(resolution), "frame_offset": frame_offset,
                   "shots": records, "cuts": plan.cuts(), "still": still}
         _write(stage / "build.json", record)
-        doc = package_store.publish_package(self.packages / "build", _tree(stage))
-        shutil.rmtree(stage, ignore_errors=True)
-        return record, package_store.package_ref(doc), self.packages / "build"
+        ref = self._publish("build", stage)
+        return record, ref, self.packages / "build"
 
     def _build_still(self, spec: dict[str, Any] | None, records: list[dict], stage: Path,
                      resolution: tuple[int, int]) -> dict[str, Any]:
@@ -308,8 +362,17 @@ class BundleRun:
         record = next(r for r in records if r["start_frame"] <= frame < r["end_frame"])
         source_dir = self.work / "still_source" / "frames"
         shutil.rmtree(source_dir.parent, ignore_errors=True)
-        self.backend.render(record, build_dir=stage, frames=(frame, frame + 1), out_dir=source_dir,
-                            resolution=resolution, quality="final")
+        step, rows = 0, []
+        while True:
+            try:
+                self._render(record, build_dir=stage, frames=(frame, frame + 1), out_dir=source_dir,
+                             resolution=resolution, quality="final", overrides=CL.step_overrides(step),
+                             phase="build", t_frame=None)
+                break
+            except Exception as exc:                           # noqa: BLE001 - only OOM is handled
+                if not CL.is_oom(exc):
+                    raise
+                step = self._escalate(record, step, rows, exc)
         with Image.open(source_dir / frame_name(frame)) as source:
             image = source.convert("RGB")
         width, height = image.size
@@ -331,7 +394,7 @@ class BundleRun:
             draw.text((x, y), spec["overlay_text"], font=font, fill=(255, 255, 255),
                       stroke_width=max(1, size // 12), stroke_fill=(0, 0, 0))
         image.save(stage / "still.png")
-        return spec
+        return {**spec, "degradations": rows} if rows else spec
 
     @staticmethod
     def _verify_still(stage: Path, resolution: tuple[int, int]) -> tuple[bool, Any]:
@@ -354,15 +417,33 @@ class BundleRun:
         probe_dir = stage / "probe_frames"
         resolution = build["resolution"]
         timing: dict[str, float] = {}
+        calibration: dict[str, Any] = {}
+        ladder: dict[str, Any] = {}
+        calib_dir = self.work / "calibration"
+        shutil.rmtree(calib_dir, ignore_errors=True)
         for record in build["shots"]:
             self.check_stop()
             self.backend.render(record, build_dir=build_dir, frames=(record["start_frame"], record["end_frame"]),
                                 out_dir=frames_dir, resolution=_half(resolution), quality="previs")
             heavy = record["heaviest_frame"]
-            started = self.clock()
-            self.backend.render(record, build_dir=build_dir, frames=(heavy, heavy + 1),
-                                out_dir=probe_dir / record["id"], resolution=tuple(resolution), quality="final")
-            timing[record["id"]] = round(max(self.clock() - started, 0.001), 3)
+            step, rows = 0, []
+            while True:
+                probe = {"build_dir": build_dir, "frames": (heavy, heavy + 1), "resolution": tuple(resolution),
+                         "quality": "final", "overrides": self._overrides(step), "phase": "previs",
+                         "t_frame": None}
+                try:
+                    started = self.clock()
+                    self._render(record, out_dir=probe_dir / record["id"], **probe)
+                    timing[record["id"]] = round(max(self.clock() - started, 0.001), 3)
+                    self._render(record, out_dir=calib_dir / record["id"], **probe)
+                    break
+                except Exception as exc:                       # noqa: BLE001 - only OOM is handled
+                    if not CL.is_oom(exc):
+                        raise
+                    step = self._escalate(record, step, rows, exc)
+            calibration[record["id"]] = CL.seam_delta(probe_dir / record["id"] / frame_name(heavy),
+                                                      calib_dir / record["id"] / frame_name(heavy))
+            ladder[record["id"]] = {"step": step, "degradations": rows}
         master = build_dir / "audio" / "master.wav"
         fps = tuple(build["fps"])
         film = LM.mux_film(frames_dir, master, stage / "previs.mp4", fps=fps, frames=build["frames"],
@@ -371,45 +452,118 @@ class BundleRun:
                                      cuts=build["cuts"], ffmpeg=self.ffmpeg)
         need(parity["ok"], f"previs failed A/V parity: {parity}", exc=GateFailureError)
         record = {"schema": PREVIS_SCHEMA, "bundle": self.bundle_ref, "build": build_ref, "t_frame_s": timing,
-                  "av_parity": parity}
+                  "calibration": calibration, "ladder": ladder, "av_parity": parity}
         _write(stage / "previs.json", record)
-        doc = package_store.publish_package(self.packages / "previs", _tree(stage))
-        return record, package_store.package_ref(doc)
+        return record, self._publish("previs", stage)
 
     # ---- render ----------------------------------------------------------------------------------
-    def render(self, build: dict, build_ref: str, build_dir: Path) -> tuple[Path, list[str], dict[str, float]]:
-        """Final frames per shot. A finished shot is reused only if every frame still hashes the same."""
-        out = self.work / "final_frames"
-        devices: list[str] = []
-        elapsed: dict[str, float] = {}
-        for record in build["shots"]:
+    def _overrides(self, step: int) -> dict[str, Any]:
+        out = CL.step_overrides(step)
+        if self.chunk_format == "png16":
+            out["color_depth"] = "16"
+        return out
+
+    def _settings(self, build: dict, record: dict, step: int) -> dict[str, Any]:
+        """Everything that changes pixels for a given build; part of every chunk's fingerprint."""
+        return {"resolution": list(build["resolution"]), "engine": record.get("engine"),
+                "samples": record.get("samples"), "format": self.chunk_format, "overrides": CL.step_overrides(step)}
+
+    def _seam_breaks(self, record: dict, build: dict, build_dir: Path, shot_dir: Path, live: dict,
+                     step: int, calibration: dict | None, t_frame: float) -> dict[str, Any] | None:
+        """Re-render the last frame of each chunk another session made and compare."""
+        probe_dir = shot_dir.parent / "seam"
+        for span, chunk in sorted(live.items()):
+            if chunk.session == self.session:
+                continue
+            frame = span[1] - 1
+            self._render(record, build_dir=build_dir, frames=(frame, frame + 1), out_dir=probe_dir,
+                         resolution=tuple(build["resolution"]), quality="final", overrides=self._overrides(step),
+                         phase="seam", t_frame=t_frame)
+            measured = CL.seam_delta(shot_dir / frame_name(frame), probe_dir / frame_name(frame))
+            if not CL.seam_ok(measured, calibration):
+                return {"frame": frame, "epoch": chunk.epoch, **measured}
+        return None
+
+    def _finish_shot(self, record: dict, build: dict, build_ref: str, build_dir: Path, previs: dict) -> dict:
+        sid, span = record["id"], (record["start_frame"], record["end_frame"])
+        t_frame = float(previs["t_frame_s"].get(sid, 1.0))
+        calibration = previs.get("calibration", {}).get(sid)
+        shot_root = self.packages / "chunks" / sid
+        spans = CL.partition(*span, t_frame)
+        saved = CL.load_ladder(shot_root, build_ref) or previs.get("ladder", {}).get(sid) or {}
+        step, rows = int(saved.get("step", 0)), list(saved.get("degradations", []))
+        shot_dir = self.work / "render" / sid / "frames"
+        shutil.rmtree(shot_dir.parent, ignore_errors=True)
+        shot_dir.mkdir(parents=True)
+        rendered_s, clean = 0.0, False
+        while True:
             self.check_stop()
-            sid, span = record["id"], (record["start_frame"], record["end_frame"])
-            shot_dir = self.work / "render" / sid / "frames"
-            marker = shot_dir.parent / "done.json"
-            done = read_json_strict(marker) if marker.is_file() else None
-            intact = (done is not None and done.get("build") == build_ref
-                      and all((shot_dir / n).is_file() and sha256_file(shot_dir / n) == s
-                              for n, s in done["frames"].items())
-                      and len(done["frames"]) == span[1] - span[0])
-            if not intact:
-                shutil.rmtree(shot_dir.parent, ignore_errors=True)
-                started = self.clock()
-                info = self.backend.render(record, build_dir=build_dir, frames=span, out_dir=shot_dir,
-                                           resolution=tuple(build["resolution"]), quality="final")
-                done = {"build": build_ref, "device": info["device"],
-                        "elapsed_s": round(self.clock() - started, 3),
-                        "frames": {frame_name(f): sha256_file(shot_dir / frame_name(f)) for f in range(*span)}}
-                _write(marker, done)
-            devices.append(done["device"])
-            elapsed[sid] = done["elapsed_s"]
-            for f in range(*span):
-                _link(shot_dir / frame_name(f), out / frame_name(f))
-        return out, devices, elapsed
+            fingerprint = CL.content_fp(build_ref, sid, self._settings(build, record, step))
+            live = CL.live_chunks(shot_root, spans, fingerprint)
+            try:
+                for chunk in live.values():
+                    CL.unpack(chunk, shot_dir)
+                broken = None if clean else self._seam_breaks(
+                    record, build, build_dir, shot_dir, live, step, calibration, t_frame)
+                if broken is not None:
+                    # Persisted before re-rendering, so a second crash cannot revive the rejected chunks.
+                    foreign: dict[int, set[str]] = {}
+                    for chunk in live.values():
+                        if chunk.session != self.session:
+                            foreign.setdefault(chunk.epoch, set()).add(chunk.session)
+                    for epoch, sessions in foreign.items():
+                        CL.write_void(shot_root, epoch, sessions, "seam_mismatch", broken)
+                    continue
+                clean = True                  # surviving chunks are proven; later loops add only our own
+                for part in spans:
+                    if part in live:
+                        continue
+                    self.check_stop()
+                    job_state.check_fence(self.packages, self.epoch, self.session)
+                    started = self.clock()
+                    info = self._render(record, build_dir=build_dir, frames=part, out_dir=shot_dir,
+                                        resolution=tuple(build["resolution"]), quality="final",
+                                        overrides=self._overrides(step), phase="render", t_frame=t_frame)
+                    seconds = round(self.clock() - started, 3)
+                    rendered_s += seconds
+                    job_state.check_fence(self.packages, self.epoch, self.session)
+                    live[part] = CL.publish_chunk(
+                        shot_root, part, epoch=self.epoch, session=self.session, fingerprint=fingerprint,
+                        frames_dir=shot_dir, staging=self.work / "chunk_stage",
+                        evidence={"device": info["device"], "elapsed_s": seconds, "step": step})
+                break
+            except Exception as exc:                           # noqa: BLE001 - only OOM is handled
+                if not CL.is_oom(exc):
+                    raise
+                before = CL.step_overrides(step)
+                step = self._escalate(record, step, rows, exc)
+                CL.save_ladder(shot_root, build_ref, step, rows)
+                if CL.step_overrides(step) != before:
+                    clean = False             # new settings: re-prove whatever matches them
+        chunks = list(live.values())
+        return {"frames_dir": shot_dir, "devices": [c.meta["device"] for c in chunks], "elapsed_s": rendered_s,
+                "epochs": {c.epoch for c in chunks}, "chunks": len(chunks), "degradations": rows}
+
+    def render(self, build: dict, build_ref: str, build_dir: Path, previs: dict) -> tuple[Path, dict[str, Any]]:
+        """Every shot, chunk by chunk. A live chunk is never rendered again."""
+        out = self.work / "final_frames"
+        shutil.rmtree(out, ignore_errors=True)
+        summary: dict[str, Any] = {"devices": [], "elapsed_s": {}, "epochs": set(), "chunks": {},
+                                   "degradations": []}
+        for record in build["shots"]:
+            done = self._finish_shot(record, build, build_ref, build_dir, previs)
+            summary["devices"] += done["devices"]
+            summary["elapsed_s"][record["id"]] = round(done["elapsed_s"], 3)
+            summary["chunks"][record["id"]] = done["chunks"]
+            summary["epochs"] |= done["epochs"]
+            summary["degradations"] += done["degradations"]
+            for f in range(record["start_frame"], record["end_frame"]):
+                _link(done["frames_dir"] / frame_name(f), out / frame_name(f))
+        return out, summary
 
     # ---- assemble + publish ------------------------------------------------------------------------
     def publish(self, build: dict, build_ref: str, build_dir: Path, previs: dict, previs_ref: str,
-                go_sha: str, frames_dir: Path, devices: list[str], elapsed: dict[str, float]) -> str:
+                go_sha: str, frames_dir: Path, rendered: dict[str, Any]) -> str:
         fps, frames = tuple(build["fps"]), build["frames"]
         stage = self.work / "final_stage"
         shutil.rmtree(stage, ignore_errors=True)
@@ -435,7 +589,8 @@ class BundleRun:
             "fps": list(fps), "frames": frames, "samples": build["samples"],
             "beats": [{k: i[k] for k in ("id", "kind", "from_ref", "sample", "frame")} for i in intents]})
         _write(stage / "studio" / "studio_postmortem.json", {
-            "t_frame_s": previs["t_frame_s"], "shot_render_s": elapsed, "devices": sorted(set(devices))})
+            "t_frame_s": previs["t_frame_s"], "shot_render_s": rendered["elapsed_s"],
+            "chunks": rendered["chunks"], "devices": sorted(set(rendered["devices"]))})
         _write(stage / "studio" / "hold_regions.json", {"regions": []})
         (stage / "studio" / "evidence.jsonl").write_text(
             "".join(json.dumps({"intent": r["id"], "kind": r["kind"], "status": r["status"],
@@ -446,20 +601,19 @@ class BundleRun:
             "schema": wire.RECEIPT_SCHEMA, "bundle": self.bundle_ref, "run": self.run,
             "studio_commit": lock["studio_commit"], "engine_subtree_sha256": self.engine_sha,
             "path": "kit_proof" if self.bundle["purpose"] == "kit_proof" else "handoff",
-            "device": "+".join(sorted(set(devices))), "blender": lock["blender_digest"],
+            "device": "+".join(sorted(set(rendered["devices"]))), "blender": lock["blender_digest"],
             "capability": lock["capability_report"], "build": build_ref, "previs": previs_ref,
             "go": f"sha256:{go_sha}", "frame_offset": build["frame_offset"], "frames": frames,
             "samples": build["samples"], "releases": lock["studio_releases"], "masters": {},
-            "epochs": sorted({h["epoch"] for h in self.state["history"]}),
+            "epochs": sorted({h["epoch"] for h in self.state["history"]} | rendered["epochs"]),
             "net_isolation": self.backend.net_isolation, "workspace_isolation": "sandbox_allowlist",
-            "degradations": [], "gaps_hit": [g["id"] for g in ledger["capability_gaps"]],
+            "degradations": build["still"].get("degradations", []) + rendered["degradations"],
+            "gaps_hit": [g["id"] for g in ledger["capability_gaps"]],
             "files": [{"path": rel, "sha256": sha256_file(path)} for rel, path in _tree(stage).items()],
         }
         wire.validate(wire.RECEIPT_SCHEMA, receipt)
         _write(stage / "receipt.json", receipt)
-        doc = package_store.publish_package(self.packages / "final", _tree(stage))
-        shutil.rmtree(stage, ignore_errors=True)
-        return package_store.package_ref(doc)
+        return self._publish("final", stage)
 
     # ---- the run -------------------------------------------------------------------------------------
     def execute(self) -> dict[str, Any]:
@@ -470,8 +624,12 @@ class BundleRun:
                 self.backend = BlenderBackend(self.work)
             self.verify_bundle()
             self._open(self.bundle_ref)
+            job_state.claim_epoch(self.packages, self.epoch, self.session)
+            self.heartbeat = HB.Heartbeat(self.packages / "heartbeat.json", session=self.session,
+                                          epoch=self.epoch, interval_s=self.heartbeat_interval_s)
             try:
-                return self._phases()
+                with self.heartbeat:
+                    return self._phases()
             except Stopped as stop:
                 self._save(self.state.get("phase", "verify"), "STOPPED", stop=stop.record)
                 return self._result("STOPPED", EXIT_STOPPED, stop=stop.record)
@@ -494,6 +652,9 @@ class BundleRun:
                                      code="ERR_PACKAGE_CONFLICT")
             self._save("publish", "DONE")
             return self._result("DONE", EXIT_OK, final=package_store.package_ref(done))
+        manifest = self.bundle["manifest"]
+        CL.check_disk(self.job, self.bundle["frames"], *manifest["resolution"],
+                      bytes_per_channel=2 if self.chunk_format == "png16" else 1, disk_usage=self.disk_usage)
         self._save("build", "RUNNING")
         build, build_ref, build_dir = self.build()
         self._save("previs", "RUNNING", build=build_ref)
@@ -504,11 +665,11 @@ class BundleRun:
             _write(self.job / "job.json", self.state)
             return self._result("WAITING_GO", EXIT_OK, build=build_ref, previs=previs_ref)
         self._save("render", "RENDERING", go=f"sha256:{found[1]}")
-        frames_dir, devices, elapsed = self.render(build, build_ref, build_dir)
+        frames_dir, rendered = self.render(build, build_ref, build_dir, previs)
         self.check_stop()                                             # stop still prevents the final film
         self._save("assemble", "RUNNING")
         final_ref = self.publish(build, build_ref, build_dir, previs, previs_ref, found[1],
-                                 frames_dir, devices, elapsed)
+                                 frames_dir, rendered)
         self._save("publish", "DONE", final=final_ref)
         return self._result("DONE", EXIT_OK, build=build_ref, previs=previs_ref, final=final_ref)
 

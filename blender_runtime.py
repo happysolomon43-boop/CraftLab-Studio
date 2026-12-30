@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Sequence
+from typing import Any, Sequence, Callable
 import uuid
 import zipfile
 
@@ -466,6 +466,7 @@ def run_managed(
     cache_dir: Path | str | None = None,
     cgroup_root: Path | str = "/sys/fs/cgroup",
     netns: bool = False,
+    cancel_check: Callable[[], str | None] | None = None,
 ) -> dict[str, Any]:
     """Run a headless Blender script under flock slot, sanitized env, and ResourceBroker supervision."""
     import settings
@@ -509,6 +510,7 @@ def run_managed(
             stdout_path=log_path,
             capture_output=capture_output,
             scratch_dir=scratch_dir,
+            cancel_check=cancel_check,
         )
     receipt: dict[str, Any] = {
         "ok": True,

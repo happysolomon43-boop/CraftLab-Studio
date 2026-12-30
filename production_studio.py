@@ -447,6 +447,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--go-watch", default="file:/content/go.json", help="Comma list of file:<path> and/or drive.")
     p.add_argument("--go-timeout", type=float, default=1200.0)
     p.add_argument("--chunk-format", choices=("png8", "png16", "exr16"), default="png8")
+    p.add_argument("--allow-texture-clamp", action="store_true",
+                   help="Permit the 2048px texture rung of the out-of-memory ladder (flagged for owner review).")
     p.add_argument("--headless", action="store_true", help="Accepted for scripts; bundle runs are always headless.")
     p = rsub.add_parser("batch", help="Render multiple projects.")
     p.add_argument("quality", choices=("preview", "final"))
@@ -802,6 +804,7 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             bundle_runner.resolve_bundle(args.bundle, store=args.store, store_root=args.store_root),
             run_id=args.run, epoch=args.epoch, store=args.store, store_root=args.store_root,
             jobs_root=args.jobs_root, chunk_format=args.chunk_format, go_timeout=args.go_timeout,
+            allow_texture_clamp=args.allow_texture_clamp,
             go_watch=tuple(s for s in (part.strip() for part in args.go_watch.split(",")) if s),
         )
         if result["state"] == "STOPPED":

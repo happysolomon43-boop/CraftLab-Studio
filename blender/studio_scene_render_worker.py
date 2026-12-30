@@ -70,6 +70,34 @@ def _set_eevee_engine(bpy_mod: Any, scene: Any) -> str:
     raise RuntimeError(f"No compatible EEVEE render engine enum found (available={available}): {last_exc}")
 
 
+def _apply_resource_settings(scene: Any, job: dict[str, Any], engine: str) -> None:
+    """OOM-ladder rungs and chunk bit depth. Applied after the defaults so they win."""
+    if job.get("color_depth"):
+        scene.render.image_settings.color_mode = "RGB"
+        scene.render.image_settings.color_depth = str(job["color_depth"])
+    if "persistent_data" in job:
+        scene.render.use_persistent_data = bool(job["persistent_data"])
+    if engine != "CYCLES":
+        return
+    if job.get("tile_size"):
+        scene.cycles.use_auto_tile = True
+        scene.cycles.tile_size = int(job["tile_size"])
+    if job.get("texture_limit"):
+        scene.render.use_simplify = True
+        scene.cycles.texture_limit_render = str(job["texture_limit"])
+
+
+def _require_baked_sims(scene: Any) -> None:
+    """A live solver depends on evaluation history, so a resumed chunk would not match its neighbours."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.append(here)
+    from studio_sim_bake_worker import find_sims
+
+    live = [s["node"] for s in find_sims(scene) if not s["baked"]]
+    need(not live, f"ERR_UNBAKED_SIM: live solvers at render time: {live}")
+
+
 def _update_resume_file(resume_path: Path, frame: int, final_path: Path, frame_sha: str, size_bytes: int) -> None:
     doc = read_json_strict(resume_path) if resume_path.is_file() else {"schema": "bundle-resume/v1", "frames": {}}
     frames_map = dict(doc.get("frames") or {})
@@ -237,6 +265,9 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         default_pattern = "frame_%06d.png"
     else:
         raise ValueError(f"Unsupported output_format: {output_format!r}")
+    _apply_resource_settings(scene, job, actual_engine)
+    if job.get("require_baked_sims"):
+        _require_baked_sims(scene)
 
     out_dir = Path(job["out_dir"]).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -248,6 +279,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     need(frame_offset >= 0, "frame_offset must be >= 0")
     true_freeze = bool(job.get("true_freeze", False))
     shot_seed = job.get("shot_seed")
+    # The hold's seed comes from the shot's first frame, not this job's, or each chunk would differ.
+    freeze_seed_frame = int(job.get("freeze_seed_frame", start))
     preroll_frames = int(job.get("preroll_frames") or 0)
     resume_path = Path(job["resume_path"]).resolve() if job.get("resume_path") else None
     skip_frames = {int(f) for f in job.get("skip_frames", ())}
@@ -266,7 +299,7 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         scene.frame_set(frame_offset + held_frame(frame, style["hold_anchor"] if style else frame, step))
         if shot_seed is not None and actual_engine == "CYCLES":
             # true_freeze: one static seed for the whole hold so render noise cannot fake motion
-            scene.cycles.seed = frame_seed(int(shot_seed), int(start if true_freeze else frame))
+            scene.cycles.seed = frame_seed(int(shot_seed), int(freeze_seed_frame if true_freeze else frame))
         scene.render.filepath = str(tmp_path)
         try:
             bpy_mod.ops.render.render(write_still=True)

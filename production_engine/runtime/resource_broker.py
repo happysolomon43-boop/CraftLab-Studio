@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Callable
 
 from studio_core.io import (
     ResourceLimitError,
@@ -392,6 +392,7 @@ class ResourceBroker:
         capture_output: bool = False,
         scratch_dir: Path | str | None = None,
         outputs_map: dict[Path | str, Path | str] | None = None,
+        cancel_check: Callable[[], str | None] | None = None,
     ) -> dict[str, Any]:
         """Run a child command in its own process group under broker memory/timeout supervision."""
         proj = Path(project_dir).resolve()
@@ -465,6 +466,12 @@ class ResourceBroker:
                                 f"Job {job_id} killed: timeout after {timeout_s}s",
                                 details={"job_id": job_id, "quarantine_dir": str(qdir), "elapsed_s": elapsed},
                             )
+                        reason = cancel_check() if cancel_check is not None else None
+                        if reason:                      # the caller's watchdog; not a crash, so no quarantine
+                            kill_process_group(proc.pid, grace_s=self.grace_s)
+                            proc.wait(timeout=5.0)
+                            raise ResourceLimitError(f"Job {job_id} cancelled: {reason}",
+                                                     details={"job_id": job_id, "cancelled": reason})
                         time.sleep(self.poll_interval_s)
 
                     out_text, err_text = proc.communicate() if capture_output else ("", "")

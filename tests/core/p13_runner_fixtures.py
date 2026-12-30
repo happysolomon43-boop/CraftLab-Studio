@@ -152,7 +152,8 @@ class PillowBackend:
         path.write_text(json.dumps(record))
         return record
 
-    def render(self, record, *, build_dir, frames, out_dir, resolution, quality):
+    def render(self, record, *, build_dir, frames, out_dir, resolution, quality, overrides=None,
+               cancel_check=None):
         if quality == "final" and self.fail_on_shot == record["id"] and frames[1] - frames[0] > 1:
             raise RuntimeError("simulated GPU session death")
         self.renders.append((record["id"], quality, frames[0], frames[1]))

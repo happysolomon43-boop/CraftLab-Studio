@@ -38,6 +38,8 @@ _ALWAYS_EXCLUDED_REL_PREFIXES = (
     "vendor/forma/",
     "vendor/rea-video/docs/",
     "dist/",
+    "jobs/",
+    "studio_memory/",
 )
 _ALWAYS_EXCLUDED_REL_EXACT = frozenset(
     {

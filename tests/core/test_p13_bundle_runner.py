@@ -188,7 +188,7 @@ class ControlTests(unittest.TestCase):
         self.backend.fail_on_shot = "sh_b"
         with self.assertRaises(RuntimeError):
             self.go()
-        next((self.root / "jobs/run_01/work/render/sh_a/frames").glob("*.png")).write_bytes(b"torn")
+        next((self.root / "jobs/run_01/packages").rglob("chunks/sh_a/*/e1/frames.tar")).write_bytes(b"torn")
         self.backend = R.PillowBackend()
         self.assertEqual(self.go()["state"], "DONE")
         finals = [s for s, q, a, b in self.backend.renders if q == "final" and b - a > 1]
@@ -375,6 +375,9 @@ class FakeBlender:
             receipt = {"schema": sc.SCENE_BUILD_RECEIPT_SCHEMA, "out_blend_sha256": sha256_file(blend),
                        "linked_masters": [f"//../masters/{m['sha256']}.blend" for m in revision["masters"]],
                        "frame_range": revision["frame_range"], "camera_matrix": [[1.0]]}
+        elif job["schema"] == backends.BAKE_JOB_SCHEMA:
+            receipt = {"schema": "studio-sim-bake-receipt/v1", "baked": [],
+                       "out_blend_sha256": sha256_file(job["blend_path"])}
         else:
             from PIL import Image
 
