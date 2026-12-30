@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -464,6 +465,7 @@ def run_managed(
     scratch_dir: Path | str | None = None,
     cache_dir: Path | str | None = None,
     cgroup_root: Path | str = "/sys/fs/cgroup",
+    netns: bool = False,
 ) -> dict[str, Any]:
     """Run a headless Blender script under flock slot, sanitized env, and ResourceBroker supervision."""
     import settings
@@ -485,6 +487,11 @@ def run_managed(
     if blend_file is not None:
         cmd.append(str(Path(blend_file).resolve(strict=True)))
     cmd += ["--python", str(Path(script).resolve(strict=True)), "--", *[str(a) for a in args]]
+    if netns:                                   # no network namespace access: fail closed, never silently online
+        unshare = shutil.which("unshare")
+        if not unshare:
+            raise RuntimeError("netns isolation requested but 'unshare' is not available")
+        cmd = [unshare, "-r", "-n", "--", *cmd]
 
     run_env = _sanitized_env(env, allow_network=allow_network)
     broker = ResourceBroker(cache_dir=_cache_dir(cache_dir), cgroup_root=cgroup_root, poll_interval_s=0.5)

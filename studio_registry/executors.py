@@ -154,6 +154,17 @@ class Contracts:
             node = node[int(part)] if isinstance(node, TracingList) else node[part]
         return node
 
+    def consume(self, target: str) -> None:
+        """Mark a whole subtree as accounted for (only for rows recorded as declared gaps)."""
+        if not self.exists(target):
+            raise SchemaError(f"Intent target {target!r} does not exist", code="ERR_CONTRACT_TARGET")
+        name, parts = self._locate(target)
+        node: Any = self._documents[name]
+        for part in parts:
+            node = node[int(part)] if isinstance(node, list) else node[part]
+        base = f"{name}#" + "".join(f"/{_escape(p)}" for p in parts)
+        self._trace.read.update(_leaves(node, base))
+
     def unconsumed(self) -> list[str]:
         missed = []
         for name, document in sorted(self._documents.items()):
@@ -228,7 +239,7 @@ class ExecutorRegistry:
                 row["status"] = "gap"
                 gaps.append({"id": intent["id"], "kind": intent["kind"], "fallback_run": run is not None})
                 if intent["target"] and contracts.exists(intent["target"]):
-                    contracts.read(intent["target"])
+                    contracts.consume(intent["target"])          # recorded below, so nothing vanishes
             else:
                 row["result"] = executor.execute(copy.deepcopy(intent), contracts, context)
                 row["status"] = "executed" if intent["fate"] == "native" else "placed"

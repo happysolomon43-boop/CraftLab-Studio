@@ -437,6 +437,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--frames", type=str, default=None)
     p.add_argument("--allow-cpu-fallback", action="store_true")
     p.add_argument("--bundle", type=str, default=None, help="Execute a packaged ShotRenderBundle directory.")
+    p = rsub.add_parser("bundle", help="Two-phase headless run of a sealed wire bundle (previs, owner go, final).")
+    p.add_argument("bundle", help="Bundle directory, or the package sha256 of a bundle in the inbox.")
+    p.add_argument("--run", required=True, help="Run name; relaunching with the same name resumes.")
+    p.add_argument("--epoch", type=int, default=1)
+    p.add_argument("--store", choices=("local", "drive"), default="local")
+    p.add_argument("--store-root", default=None)
+    p.add_argument("--jobs-root", default=None)
+    p.add_argument("--go-watch", default="file:/content/go.json", help="Comma list of file:<path> and/or drive.")
+    p.add_argument("--go-timeout", type=float, default=1200.0)
+    p.add_argument("--chunk-format", choices=("png8", "png16", "exr16"), default="png8")
+    p.add_argument("--headless", action="store_true", help="Accepted for scripts; bundle runs are always headless.")
     p = rsub.add_parser("batch", help="Render multiple projects.")
     p.add_argument("quality", choices=("preview", "final"))
     p.add_argument("names", nargs="+")
@@ -783,6 +794,19 @@ def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
             return True, vfx_bake.pin_sequence(args.asset, root=ROOT), warnings
         rest = args.args[1:] if args.args[:1] == ["--"] else args.args
         return True, _delegate_py("physics_studio.py", ["smoke", *rest]), warnings
+
+    if verb == "render" and act == "bundle":
+        from studio_pipeline import bundle_runner
+
+        result = bundle_runner.run_bundle(
+            bundle_runner.resolve_bundle(args.bundle, store=args.store, store_root=args.store_root),
+            run_id=args.run, epoch=args.epoch, store=args.store, store_root=args.store_root,
+            jobs_root=args.jobs_root, chunk_format=args.chunk_format, go_timeout=args.go_timeout,
+            go_watch=tuple(s for s in (part.strip() for part in args.go_watch.split(",")) if s),
+        )
+        if result["state"] == "STOPPED":
+            raise GateFailureError("run stopped by request", code="ERR_STOPPED", details=result)
+        return result["ok"], result, warnings
 
     if verb == "render":
         from production_engine import workflow

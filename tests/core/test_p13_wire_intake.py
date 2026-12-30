@@ -209,16 +209,16 @@ class WireBundleIntakeTests(_Tmp):
         (both / "manifest.json").write_text("{}")
         with self.assertRaises(SchemaError):
             handoff_intake.detect_handoff_schema(both)
+        registered = list(handoff_intake._BUNDLE_ACCEPTOR)     # other modules may have registered the runner
+        self.addCleanup(lambda: handoff_intake._BUNDLE_ACCEPTOR.__setitem__(slice(None), registered))
+        handoff_intake._BUNDLE_ACCEPTOR.clear()
         res = handoff_intake.intake(d, None, **fx.validate_kwargs())
-        self.assertFalse(res["accepted"])  # no acceptor registered yet in this process
+        self.assertFalse(res["accepted"])                       # nothing registered
         seen = {}
         handoff_intake.register_bundle_acceptor(lambda v, project_dir=None, **kw: seen.setdefault("ok", {"bundle_ref": v["bundle_ref"]}))
-        try:
-            res = handoff_intake.intake(d, None, **fx.validate_kwargs())
-            self.assertTrue(res["accepted"])
-            self.assertEqual(res["bundle_ref"], seen["ok"]["bundle_ref"])
-        finally:
-            handoff_intake._BUNDLE_ACCEPTOR.clear()
+        res = handoff_intake.intake(d, None, **fx.validate_kwargs())
+        self.assertTrue(res["accepted"])
+        self.assertEqual(res["bundle_ref"], seen["ok"]["bundle_ref"])
 
 
 class ForbiddenTransferGuardTests(_Tmp):

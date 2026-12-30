@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -172,6 +173,8 @@ def _scan_channel_a(
     default_root: Path | None,
 ) -> tuple[str, list[dict[str, Any]]]:
     candidate: Path | None
+    if anim_ref_dir is None and os.environ.get("STUDIO_BUNDLE_MODE") == "1":
+        return "absent", []            # a sealed bundle run never discovers the shared reference library
     if anim_ref_dir is not None:
         candidate = Path(anim_ref_dir).expanduser().resolve()
     elif default_root is not None:
