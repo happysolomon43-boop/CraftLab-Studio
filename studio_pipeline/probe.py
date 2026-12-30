@@ -146,8 +146,9 @@ def load_probe(path: Path | str) -> dict[str, Any]:
 
 
 def cpu_probes() -> list[dict[str, Any]]:
-    """L2 measurements that need no Blender. Later P13 work packages append their probes here."""
+    """L2 measurements that need no Blender: protocol, clock, cadence, then the audio and contract suite."""
     from studio_core import wire
+    from studio_pipeline import cpu_probes as suite
 
     out: list[dict[str, Any]] = []
 
@@ -179,18 +180,23 @@ def cpu_probes() -> list[dict[str, Any]]:
         held_frame_anchored(7, [0, 7], 2) == 7 and held_frame_anchored(8, [0, 7], 2) == 7,
         {"contact_frame_shown": held_frame_anchored(7, [0, 7], 2)},
     )
-    return out
+    return out + suite.run()
+
+
+_STATUS_RANK = {"honored": 0, "ignored": 1, "rejected": 2}
 
 
 def build_capability_report(probes: list[dict[str, Any]], *, frame_offset: int, engines: list[str], blender_digest: str | None) -> dict[str, Any]:
     from production_engine.runtime.sequence_runner import compute_engine_subtree_sha256
     from studio_core import wire
 
+    from studio_registry import action_ports, params
+
     features: dict[str, str] = {}
     for p in probes:
-        # a feature is honored only if every L2 probe of it passed
-        prev = features.get(p["feature"])
-        features[p["feature"]] = "rejected" if p["status"] != "honored" or prev == "rejected" else "honored"
+        # a feature is honored only if every probe of it passed; the worst outcome wins
+        prev = features.get(p["feature"], "honored")
+        features[p["feature"]] = max(prev, p["status"], key=_STATUS_RANK.__getitem__)
     doc = {
         "schema": wire.CAPABILITY_SCHEMA,
         "studio_commit": _studio_commit(),
@@ -199,8 +205,8 @@ def build_capability_report(probes: list[dict[str, Any]], *, frame_offset: int, 
         "blender_digest": blender_digest,
         "frame_offset": int(frame_offset),
         "engines": list(engines),
-        "enums": {},
-        "t_min_table": {},
+        "enums": {"finish_parameters": sorted(n for n, s in params.PARAMETERS.items() if s.authority == "finish")},
+        "t_min_table": action_ports.t_min_table(action_ports.DEFAULT_PORTS),
         "features": features,
         "probes": probes,
     }
