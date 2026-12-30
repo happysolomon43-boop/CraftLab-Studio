@@ -60,6 +60,12 @@ class ShotBackend(Protocol):
         """Re-open what was built and measure it."""
 
 
+def _camera_placed(matrix: Any, wanted: list[float] | None, tolerance_m: float = 1e-4) -> bool:
+    if wanted is None:
+        return True
+    return matrix is not None and all(abs(matrix[row][3] - wanted[row]) <= tolerance_m for row in range(3))
+
+
 def _even(value: int) -> int:
     return max(2, value - value % 2)
 
@@ -193,6 +199,9 @@ class BlenderBackend:
             "blend": f"shots/{sid}.blend", "blend_sha256": baked["out_blend_sha256"], "sims": baked["baked"],
             "receipt": f"shots/{sid}.build.receipt.json", "engine": engine, "samples": shot["samples"],
             "camera_id": next(c["id"] for c in cameras if c["active"]), "frame_offset": frame_offset,
+            # Where a track-less camera must stand; the verifier measures the saved scene against it.
+            "camera_location": next((c.get("location") for c in cameras
+                                     if c["active"] and not c.get("track_ref")), None),
             "seed": shot_seed(bundle_ref, sid), "true_freeze": shot["true_freeze"],
             "heaviest_frame": shot["heaviest_frame"], "fps": list(fps),
             "color": dict(revision.color),
@@ -246,6 +255,8 @@ class BlenderBackend:
         want = [record["frame_offset"] + record["start_frame"], record["frame_offset"] + record["end_frame"]]
         measured = {"frame_range": receipt.get("frame_range"), "expected": want,
                     "camera_bound": receipt.get("camera_matrix") is not None,
+                    "camera_placed": _camera_placed(receipt.get("camera_matrix"), record.get("camera_location")),
                     "blend_sha256_ok": sha256_file(build_dir / record["blend"]) == record["blend_sha256"]}
-        ok = measured["frame_range"] == want and measured["camera_bound"] and measured["blend_sha256_ok"]
+        ok = (measured["frame_range"] == want and measured["camera_bound"] and measured["camera_placed"]
+              and measured["blend_sha256_ok"])
         return ok, measured

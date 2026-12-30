@@ -46,19 +46,19 @@ def _envelope(spec: Mapping[str, Any], hold: Mapping[str, Any], frame: int) -> f
 
 
 def offsets(spec: Mapping[str, Any], subject: str, frame: int) -> dict[str, Any]:
-    """``{"rotations": {bone: quat}, "chest_scale", "blink", "hip_shift_m"}`` for one canonical frame."""
+    """``{"rotations": {bone: quat}, "chest_scale", "blink", "hip_shift_m", "hip_bob_m"}`` for one frame."""
     num, den = spec["fps"]
     fps, step = (num, den), spec.get("step", 1)
     t = frame * den / num
     hold = _hold_at(spec, subject, frame)
-    life = {"chest_scale": 0.0, "blink": 0.0, "hip_shift_m": 0.0}
+    life = {"chest_scale": 0.0, "blink": 0.0, "hip_shift_m": 0.0, "hip_bob_m": 0.0}
     if hold is not None:
         t = living_hold.pose_time(t, hold["start_frame"] * den / num, true_freeze=hold["true_freeze"])
         weight = _envelope(spec, hold, frame)
         sample = living_hold.ambient(hold["seed"], t, fps=fps, step=step)
         life = {"chest_scale": sample["chest_scale"] * weight,
                 "blink": sample["blink"] * (1.0 if hold["true_freeze"] else weight),
-                "hip_shift_m": sample["hip_shift_m"] * weight}
+                "hip_shift_m": sample["hip_shift_m"] * weight, "hip_bob_m": sample["hip_bob_m"] * weight}
     exposed = living_hold.exposure_time(t, fps, step)
     angles = channel_b.evaluate(spec["direction"], subject, exposed)
     rotations = {}
@@ -105,4 +105,5 @@ def compose(spec: Mapping[str, Any], subject: str, base: Mapping[int, Mapping[st
     return {"rotations": rotations, "scales": scales,
             "blink": {f: o["blink"] for f, o in per_frame.items()},
             "hip_shift_m": {f: o["hip_shift_m"] for f, o in per_frame.items()},
+            "hip_bob_m": {f: o["hip_bob_m"] for f, o in per_frame.items()},
             "missing": sorted(set(missing))}

@@ -20,6 +20,10 @@ BLINK_CLOSE_S, BLINK_HOLD_S, BLINK_OPEN_S = 0.055, 0.025, 0.130
 SHIFT_PERIOD_S = (4.0, 7.0)
 SHIFT_MAX_M = 0.02
 SHIFT_MOVE_S = 1.4
+SWAY_M, BOB_M = 0.004, 0.002                  # continuous postural sway: a hold never goes dead between shifts
+SWAY_PERIOD_S, BOB_PERIOD_S = (3.0, 4.2), (1.9, 2.6)
+HERO_FRAME_HEIGHT = 0.25                      # the studio's Hero tier: below this a breath is sub-pixel
+MIN_GATED_HOLD_S = 0.5
 EYE_LEAD_S = (0.080, 0.160)
 HOLD_MOTION_PX_AT_1080 = (0.05, 1.5)
 MAX_EPISODE_S = 3600.0
@@ -86,19 +90,29 @@ def blink(seed: int, t: float) -> float:
 
 
 def weight_shift(seed: int, t: float) -> float:
-    """Sideways hip offset in metres, within ``±SHIFT_MAX_M``, alternating sides."""
+    """Sideways hip offset in metres, alternating sides; leaves room for :func:`sway` under the cap."""
     t = _clock(t)
     previous = current = 0.0
     changed = 0.0
     for index, at in _timeline(seed, "shift", SHIFT_PERIOD_S, t):
         side = 1.0 if (index + int(_unit(seed, "side") * 2)) % 2 else -1.0
-        previous, current, changed = current, side * _between((0.4, 1.0), seed, "amp", index) * SHIFT_MAX_M, at
+        previous, current, changed = current, side * _between((0.4, 1.0), seed, "amp", index) * (SHIFT_MAX_M - SWAY_M), at
     return previous + (current - previous) * _smooth((t - changed) / SHIFT_MOVE_S)
+
+
+def sway(seed: int, t: float) -> tuple[float, float]:
+    """``(lateral, vertical)`` hip metres. Two unrelated periods, so the pair rarely stops together."""
+    t = _clock(t)
+    side = math.sin(2 * math.pi * (t / _between(SWAY_PERIOD_S, seed, "sway-period") + _unit(seed, "sway-phase")))
+    lift = math.sin(2 * math.pi * (t / _between(BOB_PERIOD_S, seed, "bob-period") + _unit(seed, "bob-phase")))
+    return SWAY_M * side, -BOB_M * 0.5 * (1 + lift)
 
 
 def ambient(seed: int, episode_time_s: float, *, fps: tuple[int, int], step: int = 1) -> dict[str, float]:
     t = exposure_time(episode_time_s, fps, step)
-    return {"chest_scale": breath(seed, t), "blink": blink(seed, t), "hip_shift_m": weight_shift(seed, t)}
+    lateral, lift = sway(seed, t)
+    return {"chest_scale": breath(seed, t), "blink": blink(seed, t),
+            "hip_shift_m": weight_shift(seed, t) + lateral, "hip_bob_m": lift}
 
 
 def pose_time(t: float, hold_onset_s: float, *, true_freeze: bool) -> float:
@@ -123,7 +137,7 @@ def eye_head_shift(t: float, start_s: float, yaw_deg: float, *, lead_s: float = 
     return gaze - head, head
 
 
-def apply_weight_shift(skeleton, pose: dict[str, Any], shift_m: float) -> dict[str, Any]:
+def apply_weight_shift(skeleton, pose: dict[str, Any], shift_m: float, bob_m: float = 0.0) -> dict[str, Any]:
     """Move the hips sideways and re-solve the legs so the feet stay where they were.
 
     Standing legs are nearly straight, where the IK eases off and a foot would
@@ -140,6 +154,8 @@ def apply_weight_shift(skeleton, pose: dict[str, Any], shift_m: float) -> dict[s
         return out
     if abs(shift_m) > SHIFT_MAX_M + 1e-9:
         raise SchemaError(f"weight shift is at most {SHIFT_MAX_M} m")
+    if not -BOB_M - 1e-9 <= bob_m <= 0.0:       # only downwards: a standing leg has no length to give upwards
+        raise SchemaError(f"hip bob is between -{BOB_M} and 0 m")
     legs = [ik.Leg(skeleton, c) for c in chains]
     before = skeleton.fk(out)
     planted = [(leg, skeleton.point(before, leg.foot, leg.where),
@@ -155,7 +171,7 @@ def apply_weight_shift(skeleton, pose: dict[str, Any], shift_m: float) -> dict[s
             if flat < reach ** 2:
                 drop = min(drop, float(target[2] + math.sqrt(reach ** 2 - flat) - hip[2]))
     frame = skeleton.frame(hips, before)[:3, :3]
-    local = frame.T @ (shift_m, 0.0, drop)
+    local = frame.T @ (shift_m, 0.0, drop + bob_m)
     out["locations"][hips] = [a + float(b) for a, b in zip(out["locations"].get(hips, (0.0, 0.0, 0.0)), local)]
     matrices = skeleton.fk(out)
     for leg, ankle, rotation in planted:
@@ -164,10 +180,11 @@ def apply_weight_shift(skeleton, pose: dict[str, Any], shift_m: float) -> dict[s
 
 
 def check_hold_motion(projected: list[list[tuple[float, float]]], *, height_px: int,
-                      true_freeze: bool = False) -> dict[str, Any]:
+                      true_freeze: bool = False, floor: bool = True) -> dict[str, Any]:
     """Measure hero vertex motion per frame (scaled to 1080p) and fail closed outside the band.
 
     A living hold must visibly move without drifting; a ``true_freeze`` must not move at all.
+    ``floor=False`` drops the lower bound for subjects too small or holds too short to show motion.
     """
     if len(projected) < 2 or len({len(f) for f in projected}) != 1 or not projected[0]:
         raise SchemaError("hold motion needs two or more frames of the same hero vertices")
@@ -175,7 +192,9 @@ def check_hold_motion(projected: list[list[tuple[float, float]]], *, height_px: 
     steps = [sum(math.dist(a, b) for a, b in zip(p, q)) / len(p) * scale for p, q in zip(projected, projected[1:])]
     mean = sum(steps) / len(steps)
     low, high = (0.0, 0.0) if true_freeze else HOLD_MOTION_PX_AT_1080
-    measured = {"mean_px_per_frame_1080": mean, "max_px_per_frame_1080": max(steps), "true_freeze": true_freeze}
+    low = low if floor else 0.0
+    measured = {"mean_px_per_frame_1080": mean, "max_px_per_frame_1080": max(steps), "true_freeze": true_freeze,
+                "floor_gated": bool(floor and not true_freeze)}
     if not low - 1e-9 <= mean <= high + 1e-9 or (true_freeze and max(steps) > 1e-9):
         raise GateFailureError(f"hold motion {mean:.3f} px/frame is outside [{low}, {high}]",
                                code="ERR_HOLD_MOTION", details=measured)

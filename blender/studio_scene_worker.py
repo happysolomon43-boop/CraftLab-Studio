@@ -619,7 +619,7 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
             scene.collection.objects.link(cam_obj)
         if _apply_camera_spec(bpy_mod, cam_obj, cam_spec, rel_base):
             applied_camera_tracks.append(cid)
-        elif published:
+        elif published and "location" not in cam_spec:
             view = revision["world"].get("view")
             need(view is not None, f"Camera {cid} has no place in the published world: "
                                    "give shot.world.camera one camera, or the shot camera a track_ref")
@@ -629,6 +629,9 @@ def assemble_scene_with_bpy(bpy_mod: Any, job: dict[str, Any], revision: dict[st
 
     applied_rev = _apply_revision_tracks_and_overrides(bpy_mod, revision, rel_base)
 
+    layer = getattr(getattr(bpy_mod, "context", None), "view_layer", None)
+    if layer is not None and hasattr(layer, "update"):
+        layer.update()                       # matrix_world is stale until the dependency graph runs
     anim_snap = _collect_anim_snapshot(bpy_mod)
     out_blend = Path(job["out_blend_path"]).resolve()
     out_sha = _save_blend_atomic(bpy_mod, out_blend)

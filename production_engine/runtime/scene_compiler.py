@@ -7,6 +7,7 @@ Canonical frame intervals are 0-indexed half-open [start, end).
 from __future__ import annotations
 
 import dataclasses
+import math
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -37,6 +38,7 @@ SCENE_RENDER_RECEIPT_SCHEMA = "scene-render-receipt/v1"
 
 VALID_TIERS = ("proxy", "production_native")
 VALID_ENGINES = ("BLENDER_EEVEE_NEXT", "CYCLES")
+CAMERA_VECTORS = {"location": 3, "rotation_euler": 3, "quat_wxyz": 4}
 VALID_DENOISERS = ("OIDN", "OPTIX", "NONE")
 DEFAULT_CHUNK_FRAMES = 120
 
@@ -59,6 +61,28 @@ def _validate_frame_range(frame_range: Sequence[int], label: str = "frame_range"
         f"{label}: invalid half-open interval [{start}, {end})",
     )
     return [start, end]
+
+
+def _static_camera_fields(cam: dict[str, Any], label: str) -> dict[str, Any]:
+    """A track-less camera's placement and optics, validated. Dropping one would render the wrong picture."""
+    def number(value: Any, name: str) -> float:
+        need(isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value),
+             f"{label}.{name} must be a finite number")
+        return float(value)
+
+    out: dict[str, Any] = {}
+    for name, size in CAMERA_VECTORS.items():
+        if cam.get(name) is not None:
+            need(isinstance(cam[name], (list, tuple)) and len(cam[name]) == size,
+                 f"{label}.{name} must have {size} numbers")
+            out[name] = [number(v, name) for v in cam[name]]
+    if cam.get("lens") is not None:
+        out["lens"] = number(cam["lens"], "lens")
+        need(out["lens"] > 0, f"{label}.lens must be positive")
+    if cam.get("dof") is not None:
+        need(isinstance(cam["dof"], dict), f"{label}.dof must be an object")
+        out["dof"] = dict(cam["dof"])
+    return out
 
 
 def _normalize_engine(engine: str) -> str:
@@ -249,14 +273,14 @@ class SceneRevision:
         for idx, cam in enumerate(self.cameras):
             need(isinstance(cam, dict), f"cameras[{idx}] must be an object")
             cid = nonempty_text(cam.get("id"), f"cameras[{idx}].id", limit=128)
-            norm_cams.append(
-                {
-                    "id": cid,
-                    "kind": str(cam.get("kind") or "production"),
-                    "track_ref": cam.get("track_ref"),
-                    "active": bool(cam.get("active", idx == 0)),
-                }
-            )
+            row = {
+                "id": cid,
+                "kind": str(cam.get("kind") or "production"),
+                "track_ref": cam.get("track_ref"),
+                "active": bool(cam.get("active", idx == 0)),
+            }
+            row.update(_static_camera_fields(cam, f"cameras[{idx}]"))     # only when given: digests stay stable
+            norm_cams.append(row)
         self.cameras = norm_cams
         if self.audio is not None:
             need(isinstance(self.audio, dict), "audio must be an object or None")

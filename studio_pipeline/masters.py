@@ -70,16 +70,27 @@ def verify_show(root: Path | str, manifest: dict[str, Any],
 
 
 def _scripted_drivers(bpy):
-    """Every ``(owner animation data, driver curve)`` that would evaluate Python."""
+    """Every ``(owner, animation data, driver curve)`` that would evaluate Python, each curve once.
+
+    Shape keys and node trees are reachable both through their owner and through their own ``bpy.data``
+    collection, so curves are de-duplicated by identity.
+    """
+    seen: set[int] = set()
     for name in dir(bpy.data):
         collection = getattr(bpy.data, name)
         if name.startswith("_") or name in ("bl_rna", "rna_type") or not hasattr(collection, "values"):
             continue
-        for block in collection.values():
+        try:
+            blocks = list(collection.values())
+        except TypeError:                       # plain structs also expose values(); they hold no ID blocks
+            continue
+        for block in blocks:
             for owner in (block, getattr(block, "shape_keys", None), getattr(block, "node_tree", None)):
                 data = getattr(owner, "animation_data", None)
                 for curve in list(getattr(data, "drivers", ()) or ()):
-                    if curve.driver.type == "SCRIPTED":
+                    key = curve.as_pointer() if hasattr(curve, "as_pointer") else id(curve)
+                    if curve.driver.type == "SCRIPTED" and key not in seen:
+                        seen.add(key)
                         yield owner, data, curve
 
 

@@ -151,12 +151,12 @@ def _skeleton_pose(skeleton: Any, row: dict[str, Any]) -> dict[str, Any]:
             "locations": {b: v for b, v in row["locations"].items() if b in skeleton.bones}}
 
 
-def _shift_weight(profile: dict[str, Any], posed: dict, hips: dict[int, float]) -> None:
+def _shift_weight(profile: dict[str, Any], posed: dict, hips: dict[int, float], bobs: dict[int, float]) -> None:
     from rigging_engine import ik_contact as ik
 
     skeleton = ik.Skeleton(profile)
     for frame, row in posed.items():
-        shifted = living_hold.apply_weight_shift(skeleton, _skeleton_pose(skeleton, row), hips[frame])
+        shifted = living_hold.apply_weight_shift(skeleton, _skeleton_pose(skeleton, row), hips[frame], bobs[frame])
         row["rotations"].update(shifted["rotations"])
         row["locations"].update(shifted["locations"])
 
@@ -479,8 +479,12 @@ def hold_regions(bpy: Any, armature: Any, spec: dict[str, Any], subject: str) ->
             projected.append(points)
         row = living_hold.hold_region(spec["shot"], subject, projected, start_frame=hold["start_frame"], size=size)
         if len(cameras) == 1:
+            fps = spec["fps"]
+            seconds = (hold["end_frame"] - hold["start_frame"]) * fps[1] / fps[0]
+            hero = (row["bbox"][3] - row["bbox"][1] >= living_hold.HERO_FRAME_HEIGHT
+                    and seconds >= living_hold.MIN_GATED_HOLD_S)
             row["motion"] = living_hold.check_hold_motion(projected, height_px=size[1],
-                                                          true_freeze=hold["true_freeze"])
+                                                          true_freeze=hold["true_freeze"], floor=hero)
         else:
             row["motion"] = {"not_gated": "camera moves during the hold"}
         rows.append(row)
@@ -524,11 +528,11 @@ def run(bpy: Any, job: dict[str, Any]) -> dict[str, Any]:
                     posed[frame][kind][bone] = list(value)
         not_applied += [{"subject": subject, "what": part, "why": "the rig has no such bone"}
                         for part in acting["missing"]]
-        if any(acting["hip_shift_m"].values()):
+        if any(acting["hip_shift_m"].values()) or any(acting["hip_bob_m"].values()):
             if profile is None:
                 not_applied.append({"subject": subject, "what": "hip_shift", "why": "no rig profile on the master"})
             else:
-                _shift_weight(profile, posed, acting["hip_shift_m"])
+                _shift_weight(profile, posed, acting["hip_shift_m"], acting["hip_bob_m"])
         solved = []
         if subject in actions_by_subject:
             if profile is None:

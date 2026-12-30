@@ -94,7 +94,8 @@ def intents() -> list[dict[str, Any]]:
 
 def build_bundle(dest: Path, *, docs: dict[str, Any] | None = None, rows: list[dict[str, Any]] | None = None,
                  engine_sha: str = F.ENGINE_SHA, extra_assets: dict[str, bytes] | None = None,
-                 extra_takes: dict[str, bytes] | None = None) -> Path:
+                 extra_takes: dict[str, bytes] | None = None, frames: int = FRAMES, samples: int = SAMPLES,
+                 size: tuple[int, int] = SIZE) -> Path:
     lock_protocol = wire.protocol_lock_sha256()
     files: dict[str, tuple[str, bytes]] = {
         "stems/L001.wav": ("take_stem", wav_bytes(1.5, 190, 0.4, syllables=True)),
@@ -122,7 +123,7 @@ def build_bundle(dest: Path, *, docs: dict[str, Any] | None = None, rows: list[d
     manifest = {
         "schema": wire.BUNDLE_SCHEMA, "purpose": "episode", "protocol": lock_protocol, "read": "sha256:" + "1" * 64,
         "studio_lock": "sha256:" + by_path["studio_lock.json"], "show_view": "sha256:" + by_path["show_view.json"],
-        "fps": list(FPS), "frames": FRAMES, "samples": SAMPLES, "resolution": list(SIZE), "refs_a": [],
+        "fps": list(FPS), "frames": frames, "samples": samples, "resolution": list(size), "refs_a": [],
         "files": listing,
     }
     package = {rel: data for rel, (_role, data) in files.items()}

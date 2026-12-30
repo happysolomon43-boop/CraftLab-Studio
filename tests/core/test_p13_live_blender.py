@@ -1,0 +1,63 @@
+"""P13 end to end under a real Blender: intake, build, acting, previs, go gate, final render, publish.
+
+Slow, so it runs only with ``STUDIO_LIVE_BLENDER=1`` (and ``BLENDER`` set if it is not on PATH).
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+import settings
+
+LIVE = os.environ.get("STUDIO_LIVE_BLENDER") == "1"
+
+
+@unittest.skipUnless(LIVE, "set STUDIO_LIVE_BLENDER=1 to render with a real Blender")
+class LiveBundleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import blender_runtime
+        from studio_pipeline import bundle_runner
+        from studio_pipeline.backends import BlenderBackend
+        from tests.core import p13_live_fixtures as L
+        from tests.core import p13_runner_fixtures as R
+
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        root = Path(cls.temp.name)
+        blends = root / "blends"
+        blender_runtime.run_managed(Path(L.__file__), [blends], project_dir=root / "managed",
+                                    executable=settings.blender_exe(required=True))
+        bundle = L.build_live_bundle(root / "bundle", blends)
+        options = R.run_options(root, BlenderBackend(root / "work", netns=False))
+        first = bundle_runner.run_bundle(bundle, **options)
+        assert first["state"] == "WAITING_GO", first
+        R.write_go(root, first)
+        cls.result = bundle_runner.run_bundle(bundle, **options)
+        cls.packages = Path(cls.result["packages"])
+
+    def test_run_finishes_with_frame_exact_audio_and_picture(self):
+        self.assertEqual(self.result["state"], "DONE")
+        parity = json.loads((self.packages / "final" / "av_parity.json").read_text())
+        self.assertTrue(parity["ok"], parity)
+
+    def test_hand_meets_the_handle_and_the_door_stays_open_after_the_cut(self):
+        receipts = {p.name.split(".")[0]: json.loads(p.read_text())
+                    for p in (self.packages.parent.parent.parent).rglob("*.acting.receipt.json")}
+        action = receipts["sh_a"]["actions"][0]["metrics"]
+        self.assertLessEqual(action["measured_max_gap_m"], 0.002)
+        self.assertEqual(receipts["sh_a"]["objects"], [{"how": "driven", "object_id": "door"}])
+        self.assertEqual(receipts["sh_b"]["objects"], [{"how": "carried", "object_id": "door"}])
+
+    def test_the_picture_is_not_blank(self):
+        from PIL import Image, ImageStat
+
+        with Image.open(self.packages / "final" / "still.png") as image:
+            self.assertGreater(max(ImageStat.Stat(image.convert("L")).stddev), 8.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
