@@ -279,10 +279,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("project")
     p.add_argument("output")
 
-    p = ps.add_parser("memory", help="Studio memory: ingest evidence/feedback, status, wave packs.")
-    p.add_argument("operation", choices=("ingest", "status", "export", "import"))
-    p.add_argument("path", nargs="?", help="ingest: evidence.jsonl or feedback .json; export: folder; import: pack")
+    p = ps.add_parser("memory", help="Studio memory and Studio-RSI: evidence, wave packs, blind duels, champions.")
+    p.add_argument("operation", choices=("ingest", "status", "export", "import", "keygen", "baseline", "triage",
+                                         "duel", "pick", "trial", "promote", "rollback"))
+    p.add_argument("path", nargs="?",
+                   help="ingest: evidence.jsonl|feedback.json; export: folder; import: pack; keygen: key file; "
+                        "baseline: reel.json; duel: duel.json; pick: picks.json; promote: continuity.json; "
+                        "rollback: release sha256 or v0")
     p.add_argument("--root", default=None, help="Memory folder (default: ./studio_memory).")
+    p.add_argument("--scope", default=None, help="medium/show/department/engine")
+    p.add_argument("--key", default=None, help="Owner private key file (baseline, promote, rollback).")
+    p.add_argument("--out", default=None, help="duel: new folder for the blind kit.")
+    p.add_argument("--request", default=None, help="triage: a symptom the owner asks to work on now.")
 
     # 2. intake
     vi = sub.add_parser("intake", help="Source intake, frame extraction, tracking, observations.")
@@ -564,20 +572,62 @@ def _memory(args: argparse.Namespace) -> dict[str, Any]:
     from production_engine.memory.ledger import Ledger
 
     ledger = Ledger(args.root or ROOT / "studio_memory")
-    if args.operation == "status":
+    op = args.operation
+    if op == "status":
         return ledger.status()
-    if not args.path:
-        raise SchemaError(f"project memory {args.operation} needs a path")
-    if args.operation == "export":
+    if op not in ("trial", "triage") and not args.path:
+        raise SchemaError(f"project memory {op} needs a path")
+    if op == "export":
         return {"pack": str(ledger.export_pack(args.path))}
-    source = Path(args.path)
-    if not source.is_file():
-        raise SchemaError(f"no such file: {source}")
-    if args.operation == "import":
-        return {"added": ledger.import_pack(source)}
-    if source.suffix == ".jsonl":
-        return {"evidence_rows": ledger.ingest_evidence(source)}
-    return {"feedback_items": ledger.ingest_feedback(source)}
+    if op in ("ingest", "import"):
+        source = Path(args.path)
+        if not source.is_file():
+            raise SchemaError(f"no such file: {source}")
+        if op == "import":
+            return {"added": ledger.import_pack(source)}
+        if source.suffix == ".jsonl":
+            return {"evidence_rows": ledger.ingest_evidence(source)}
+        return {"feedback_items": ledger.ingest_feedback(source)}
+    return _rsi(args, ledger)
+
+
+def _rsi(args: argparse.Namespace, ledger: Any) -> dict[str, Any]:
+    from production_engine.memory import champions
+
+    op = args.operation
+    if op == "keygen":
+        return {"owner_public_key": champions.keygen(args.path),
+                "next": "commit governance.lock and back up the key file"}
+    office = champions.Office(ledger)
+    parts = (args.scope or "").split("/")
+    if len(parts) != 4 or not all(parts):
+        raise SchemaError(f"project memory {op} needs --scope medium/show/department/engine")
+    scope = dict(zip(("medium", "show", "department", "engine"), parts))
+    if op in ("baseline", "promote", "rollback") and not args.key:
+        raise SchemaError(f"project memory {op} needs --key <owner key file>")
+    from studio_core.io import read_json_strict
+    from studio_pipeline import rsi
+
+    if op == "triage":
+        return rsi.triage(ledger, scope, owner_request=args.request, office=office)
+    if op == "trial":
+        return office.evaluate(scope)
+    if op == "rollback":
+        sha = None if args.path == "v0" else args.path
+        return {"event": office.rollback(scope, champions.load_key(args.key), sha)}
+    source = Path(args.path).resolve()
+    if op == "baseline":
+        reel = rsi.reel_from(source.parent, read_json_strict(source), scope["department"])
+        return {"event": office.baseline(scope, champions.load_key(args.key), reel)}
+    if op == "promote":
+        return {"event": office.promote(scope, champions.load_key(args.key), continuity=read_json_strict(source))}
+    if op == "pick":
+        return rsi.record_picks(office, scope, source)
+    if not args.out:
+        raise SchemaError("project memory duel needs --out <new folder>")
+    if read_json_strict(source).get("scope") != scope:
+        raise SchemaError("--scope differs from the duel manifest's scope")
+    return rsi.open_duel(office, source, args.out)
 
 
 def _dispatch(args: argparse.Namespace) -> tuple[bool, Any, list[str]]:
