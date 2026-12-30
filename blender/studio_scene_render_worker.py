@@ -99,6 +99,304 @@ def _require_baked_sims(scene: Any) -> None:
     need(not live, f"ERR_UNBAKED_SIM: live solvers at render time: {live}")
 
 
+_ROLE_TOKENS: dict[str, tuple[str, ...]] = {
+    "rim": ("rim", "backlight", "kicker"),
+    "fill": ("fill", "bounce", "ambient"),
+    "dust": ("dust", "haze", "fog"),
+    "flash": ("flash", "muzzle", "spark", "burst"),
+}
+
+
+def _matches_role(block: Any, role: str) -> bool:
+    """Prefer explicit ``studio_role`` custom property; fall back to case-insensitive name tokens."""
+    custom = block.get("studio_role") if hasattr(block, "get") else None
+    if isinstance(custom, str) and custom:
+        return custom.strip().lower() == role
+    name = str(getattr(block, "name", "")).lower()
+    return any(tok in name for tok in _ROLE_TOKENS.get(role, (role,)))
+
+
+def _ensure_bloom_node(scene: Any) -> Any | None:
+    """Return the existing Glare/FOG_GLOW node (or create one named ``studio_bloom``)."""
+    tree = getattr(scene, "node_tree", None)
+    if tree is None:
+        try:
+            scene.use_nodes = True
+            tree = getattr(scene, "node_tree", None)
+        except Exception:
+            return None
+    if tree is None or not hasattr(tree, "nodes"):
+        return None
+    existing = next((n for n in tree.nodes if getattr(n, "type", "") == "GLARE"
+                     or getattr(n, "name", "") == "studio_bloom"), None)
+    if existing is not None:
+        return existing
+    if not hasattr(tree.nodes, "new"):
+        return None
+    glare = tree.nodes.new("CompositorNodeGlare")
+    glare.name = "studio_bloom"
+    if hasattr(glare, "glare_type"):
+        glare.glare_type = "FOG_GLOW"
+    if hasattr(glare, "threshold"):
+        glare.threshold = 1.0
+    if hasattr(glare, "mix"):
+        glare.mix = -0.6
+    rl = next((n for n in tree.nodes if getattr(n, "type", "") == "R_LAYERS"), None)
+    comp = next((n for n in tree.nodes if getattr(n, "type", "") == "COMPOSITE"), None)
+    if rl is not None and comp is not None and hasattr(tree, "links"):
+        tree.links.new(rl.outputs[0], glare.inputs[0])
+        tree.links.new(glare.outputs[0], comp.inputs[0])
+    return glare
+
+
+def _scale_linework_width(scene: Any, mult: float) -> int:
+    count = 0
+    for obj in getattr(scene, "objects", ()):
+        for mod in getattr(obj, "modifiers", ()):
+            mtype = getattr(mod, "type", "")
+            mname = str(getattr(mod, "name", "")).lower()
+            if mtype == "SOLIDIFY" and ("hull" in mname or obj.get("studio_role") == "hull"):
+                mod.thickness = float(mod.thickness) * mult
+                count += 1
+            elif mtype == "LINEART" and hasattr(mod, "thickness"):
+                mod.thickness = max(1, int(round(float(mod.thickness) * mult)))
+                count += 1
+    render = getattr(scene, "render", None)
+    if render is not None and getattr(render, "use_freestyle", False) and hasattr(render, "line_thickness"):
+        render.line_thickness = max(0.1, float(render.line_thickness) * mult)
+        count += 1
+    return count
+
+
+def _scale_linework_crease(scene: Any, mult: float) -> int:
+    import math as _math
+
+    count = 0
+    for obj in getattr(scene, "objects", ()):
+        for mod in getattr(obj, "modifiers", ()):
+            if getattr(mod, "type", "") == "LINEART" and hasattr(mod, "crease_threshold"):
+                mod.crease_threshold = max(0.0, min(_math.pi, float(mod.crease_threshold) * mult))
+                count += 1
+    for vl in getattr(getattr(scene, "view_layers", ()), "__iter__", lambda: ())():
+        fs = getattr(vl, "freestyle_settings", None)
+        if fs is not None and hasattr(fs, "crease_angle"):
+            fs.crease_angle = max(0.0, min(_math.pi, float(fs.crease_angle) * mult))
+            count += 1
+    return count
+
+
+def _set_ramp_bands(ramp: Any, bands: int) -> None:
+    """Re-space ColorRamp stops into ``bands`` discrete tonal steps while preserving endpoint colours."""
+    elems = list(getattr(ramp, "elements", ()))
+    if len(elems) < 2 or not hasattr(ramp.elements, "new"):
+        return
+    c0 = tuple(elems[0].color)
+    c1 = tuple(elems[-1].color)
+    while len(ramp.elements) > 2:
+        ramp.elements.remove(ramp.elements[-1])
+    ramp.elements[0].position = 0.0
+    ramp.elements[0].color = c0
+    ramp.elements[1].position = (bands - 1) / float(bands)
+    ramp.elements[1].color = c1
+    for idx in range(1, bands - 1):
+        t = idx / float(bands - 1)
+        el = ramp.elements.new(idx / float(bands))
+        el.color = tuple(c0[c] + (c1[c] - c0[c]) * t for c in range(min(len(c0), len(c1))))
+
+
+def _adjust_terminator_softness(bpy_mod: Any, scene: Any, *, mult: float | None = None,
+                                target: float | None = None) -> int:
+    """Adjust cel ColorRamp interpolation/spread and light shadow softness."""
+    count = 0
+    for mat in getattr(getattr(bpy_mod, "data", None), "materials", ()):
+        tree = getattr(mat, "node_tree", None)
+        if tree is None:
+            continue
+        for node in getattr(tree, "nodes", ()):
+            if getattr(node, "type", "") == "VALTORGB" and hasattr(node, "color_ramp"):
+                ramp = node.color_ramp
+                if target is not None:
+                    ramp.interpolation = "CONSTANT" if target < 0.15 else ("LINEAR" if target < 0.6 else "EASE")
+                    count += 1
+                elif mult is not None:
+                    if mult > 1.05 and ramp.interpolation == "CONSTANT":
+                        ramp.interpolation = "LINEAR"
+                    elif mult < 0.95 and ramp.interpolation in ("LINEAR", "EASE"):
+                        ramp.interpolation = "CONSTANT"
+                    count += 1
+    for obj in getattr(scene, "objects", ()):
+        data = getattr(obj, "data", None)
+        if getattr(obj, "type", "") == "LIGHT" and data is not None and hasattr(data, "shadow_soft_size"):
+            if target is not None:
+                data.shadow_soft_size = max(0.001, float(target) * 0.5)
+                count += 1
+            elif mult is not None:
+                data.shadow_soft_size = max(0.001, float(data.shadow_soft_size) * mult)
+                count += 1
+    return count
+
+
+def _scale_camera_ease(camera: Any, mult: float) -> int:
+    anim = getattr(camera, "animation_data", None)
+    action = getattr(anim, "action", None) if anim is not None else None
+    if action is None:
+        return 0
+    fcurves = list(getattr(action, "fcurves", ()))
+    for layer in getattr(action, "layers", ()):
+        for strip in getattr(layer, "strips", ()):
+            slot = getattr(anim, "action_slot", None)
+            bag = strip.channelbag(slot) if (slot is not None and hasattr(strip, "channelbag")) else None
+            if bag is not None:
+                fcurves.extend(getattr(bag, "fcurves", ()))
+    count = 0
+    for fc in fcurves:
+        for kp in getattr(fc, "keyframe_points", ()):
+            cx, cy = float(kp.co[0]), float(kp.co[1])
+            hl, hr = kp.handle_left, kp.handle_right
+            kp.handle_left = (cx + (float(hl[0]) - cx) * mult, cy + (float(hl[1]) - cy) * mult)
+            kp.handle_right = (cx + (float(hr[0]) - cx) * mult, cy + (float(hr[1]) - cy) * mult)
+            count += 1
+    return count
+
+
+def apply_finish_to_scene(bpy_mod: Any, scene: Any, finish: dict[str, Any] | None) -> dict[str, Any]:
+    """Apply pinned ``studio-release/v1`` visual/camera/linework/vfx multipliers in-memory only."""
+    if not finish:
+        return {"applied": {}, "counts": {}}
+    applied: dict[str, float] = {}
+    counts: dict[str, int] = {}
+    for key, raw in sorted(finish.items()):
+        mult = float(raw)
+        if mult == 1.0:
+            continue
+        cnt = 0
+        if key == "lighting.rim_gain":
+            for obj in getattr(scene, "objects", ()):
+                if getattr(obj, "type", "") == "LIGHT" and _matches_role(obj, "rim"):
+                    obj.data.energy = max(0.0, float(obj.data.energy) * mult)
+                    cnt += 1
+        elif key == "lighting.fill_ratio_mult":
+            for obj in getattr(scene, "objects", ()):
+                if getattr(obj, "type", "") == "LIGHT" and _matches_role(obj, "fill"):
+                    obj.data.energy = max(0.0, float(obj.data.energy) * mult)
+                    cnt += 1
+        elif key == "look_comp.bloom_thresh":
+            node = _ensure_bloom_node(scene)
+            if node is not None and hasattr(node, "threshold"):
+                node.threshold = max(0.0, float(node.threshold) * mult)
+                cnt = 1
+        elif key == "look_comp.terminator_softness":
+            cnt = _adjust_terminator_softness(bpy_mod, scene, mult=mult)
+        elif key == "linework.width_mult":
+            cnt = _scale_linework_width(scene, mult)
+        elif key == "linework.crease_deg":
+            cnt = _scale_linework_crease(scene, mult)
+        elif key == "camera.headroom_bias":
+            cam = getattr(scene, "camera", None)
+            if cam is not None and getattr(cam, "data", None) is not None and hasattr(cam.data, "shift_y"):
+                cam.data.shift_y = max(-0.5, min(0.5, float(cam.data.shift_y) + (mult - 1.0) * 0.15))
+                cnt = 1
+        elif key == "camera.ease_curve":
+            cam = getattr(scene, "camera", None)
+            if cam is not None:
+                cnt = _scale_camera_ease(cam, mult)
+        elif key == "vfx.dust_density_mult":
+            for mat in getattr(getattr(bpy_mod, "data", None), "materials", ()):
+                if not _matches_role(mat, "dust"):
+                    continue
+                tree = getattr(mat, "node_tree", None)
+                if tree is None:
+                    continue
+                for node in getattr(tree, "nodes", ()):
+                    if getattr(node, "type", "") in ("VOLUME_PRINCIPLED", "VOLUME_SCATTER"):
+                        sock = node.inputs.get("Density")
+                        if sock is not None:
+                            sock.default_value = max(0.0, float(sock.default_value) * mult)
+                            cnt += 1
+        elif key == "vfx.flash_gain":
+            for obj in getattr(scene, "objects", ()):
+                if getattr(obj, "type", "") == "LIGHT" and _matches_role(obj, "flash"):
+                    obj.data.energy = max(0.0, float(obj.data.energy) * mult)
+                    cnt += 1
+            for mat in getattr(getattr(bpy_mod, "data", None), "materials", ()):
+                if not _matches_role(mat, "flash"):
+                    continue
+                tree = getattr(mat, "node_tree", None)
+                if tree is None:
+                    continue
+                for node in getattr(tree, "nodes", ()):
+                    if getattr(node, "type", "") in ("EMISSION", "BSDF_PRINCIPLED"):
+                        name = "Strength" if node.type == "EMISSION" else "Emission Strength"
+                        sock = node.inputs.get(name)
+                        if sock is not None:
+                            sock.default_value = max(0.0, float(sock.default_value) * mult)
+                            cnt += 1
+        else:
+            continue
+        applied[key] = mult
+        counts[key] = cnt
+    return {"applied": applied, "counts": counts}
+
+
+def apply_channel_a_to_scene(bpy_mod: Any, scene: Any, pins: dict[str, Any] | None) -> dict[str, Any]:
+    """Apply confirmed Channel A style pins (bands, line width, terminator softness, bloom) in-memory."""
+    if not pins:
+        return {"applied": {}, "counts": {}}
+    applied: dict[str, Any] = {}
+    counts: dict[str, int] = {}
+    if "style.shade_bands" in pins:
+        bands = max(2, min(8, int(pins["style.shade_bands"])))
+        cnt = 0
+        for mat in getattr(getattr(bpy_mod, "data", None), "materials", ()):
+            tree = getattr(mat, "node_tree", None)
+            if tree is None:
+                continue
+            for node in getattr(tree, "nodes", ()):
+                if getattr(node, "type", "") == "VALTORGB" and hasattr(node, "color_ramp"):
+                    _set_ramp_bands(node.color_ramp, bands)
+                    cnt += 1
+        applied["style.shade_bands"] = bands
+        counts["style.shade_bands"] = cnt
+    if "style.line_px_at_1080" in pins:
+        width_px = max(0.0, min(8.0, float(pins["style.line_px_at_1080"])))
+        res_y = float(getattr(getattr(scene, "render", None), "resolution_y", 1080) or 1080)
+        scaled = width_px * (res_y / 1080.0)
+        cnt = 0
+        for obj in getattr(scene, "objects", ()):
+            for mod in getattr(obj, "modifiers", ()):
+                mtype = getattr(mod, "type", "")
+                mname = str(getattr(mod, "name", "")).lower()
+                if mtype == "SOLIDIFY" and ("hull" in mname or obj.get("studio_role") == "hull"):
+                    mod.thickness = max(0.0, scaled * 0.002)
+                    cnt += 1
+                elif mtype == "LINEART" and hasattr(mod, "thickness"):
+                    mod.thickness = max(1, int(round(scaled))) if scaled > 0 else 0
+                    cnt += 1
+        render = getattr(scene, "render", None)
+        if render is not None and getattr(render, "use_freestyle", False) and hasattr(render, "line_thickness"):
+            render.line_thickness = scaled
+            cnt += 1
+        applied["style.line_px_at_1080"] = width_px
+        counts["style.line_px_at_1080"] = cnt
+    if "style.terminator_softness" in pins:
+        soft = max(0.0, min(1.0, float(pins["style.terminator_softness"])))
+        applied["style.terminator_softness"] = soft
+        counts["style.terminator_softness"] = _adjust_terminator_softness(bpy_mod, scene, target=soft)
+    if "style.bloom" in pins:
+        bloom = max(0.0, min(1.0, float(pins["style.bloom"])))
+        node = _ensure_bloom_node(scene)
+        cnt = 0
+        if node is not None:
+            if hasattr(node, "mix"):
+                node.mix = round(-1.0 + bloom, 4)
+            if hasattr(node, "threshold"):
+                node.threshold = round(max(0.2, 2.0 - bloom * 1.4), 4)
+            cnt = 1
+        applied["style.bloom"] = bloom
+        counts["style.bloom"] = cnt
+    return {"applied": applied, "counts": counts}
+
+
 # Data blocks whose animation can change pixels. Embedded node trees are visited with their owners.
 _ANIMATABLE = ("objects", "meshes", "curves", "metaballs", "lattices", "armatures", "shape_keys", "cameras",
                "lights", "materials", "worlds", "textures", "node_groups", "scenes")
@@ -377,6 +675,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
     style = job.get("style")
     applied = apply_to_scene(bpy_mod, scene, check_block(style)) if style else None
     step = applied["exposure_step"] if applied else 1
+    channel_a_applied = apply_channel_a_to_scene(bpy_mod, scene, job.get("channel_a"))
+    finish_applied = apply_finish_to_scene(bpy_mod, scene, job.get("finish"))
 
     output_format = str(job.get("output_format") or "PNG").upper()
     aov_info = None
@@ -495,6 +795,8 @@ def render_job_with_bpy(bpy_mod: Any, job: dict[str, Any]) -> dict[str, Any]:
         "output_format": output_format,
         **({"aov_passes": aov_info} if aov_info is not None else {}),
         "style": applied,
+        **({"channel_a": channel_a_applied} if channel_a_applied["applied"] else {}),
+        **({"finish": finish_applied} if finish_applied["applied"] else {}),
         "frames_written": frames_written,
         "sha256_manifest": sha256_manifest,
         "peak_rss_bytes": peak_rss,

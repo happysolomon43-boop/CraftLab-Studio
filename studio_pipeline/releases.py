@@ -17,9 +17,43 @@ from production_engine.memory.ledger import Ledger
 from studio_core.io import GateFailureError, parse_json_strict
 from studio_registry import params as P
 
-#: Finish parameters with a render or mix hook. Everything else fails closed.
-SUPPORTED = ("audio.music_duck_db", "audio.duck_release_ms", "motion.breath_amp", "compensation.exposure_ev")
+#: Finish parameters with a live render, acting, or mix hook. Everything else fails closed.
+SUPPORTED = (
+    "audio.music_duck_db",
+    "audio.duck_release_ms",
+    "motion.breath_amp",
+    "motion.overshoot",
+    "motion.settle_damping",
+    "lighting.rim_gain",
+    "lighting.fill_ratio_mult",
+    "look_comp.bloom_thresh",
+    "look_comp.terminator_softness",
+    "linework.width_mult",
+    "linework.crease_deg",
+    "camera.headroom_bias",
+    "camera.ease_curve",
+    "vfx.dust_density_mult",
+    "vfx.flash_gain",
+    "compensation.exposure_ev",
+)
 EXPOSURE = "compensation.exposure_ev"
+MOTION_KEYS = {
+    "motion.breath_amp": "breath_amp",
+    "motion.overshoot": "motion_overshoot",
+    "motion.settle_damping": "settle_damping_mult",
+}
+RENDER_FINISH_KEYS = (
+    "lighting.rim_gain",
+    "lighting.fill_ratio_mult",
+    "look_comp.bloom_thresh",
+    "look_comp.terminator_softness",
+    "linework.width_mult",
+    "linework.crease_deg",
+    "camera.headroom_bias",
+    "camera.ease_curve",
+    "vfx.dust_density_mult",
+    "vfx.flash_gain",
+)
 
 
 class ReleaseError(GateFailureError):
@@ -82,25 +116,37 @@ class Releases:
         return {**spec, "ducking": changed}
 
     def apply_acting(self, shots: list[dict[str, Any]]) -> list[dict[str, str]]:
-        """Returns the gaps: a breath change that reached no shot with an acting pass."""
-        wanted = reached = False
-        for shot in shots:
-            amp = self._product("motion.breath_amp", shot.get("engine"))
-            wanted |= any(name == "motion.breath_amp" for _, name, _ in self._params())
-            acting = shot.get("acting")
-            if amp != 1.0 and acting and (shot.get("masters") or shot.get("world") or acting.get("carry")):
-                acting["breath_amp"], reached = amp, True
-        return [] if reached or not wanted else [
-            {"id": "release:motion.breath_amp", "reason": "no shot on the proven engine has an acting pass"}]
+        """Attach motion finish multipliers to shots with an acting pass; report unreached params as gaps."""
+        gaps: list[dict[str, str]] = []
+        for param_name, acting_key in MOTION_KEYS.items():
+            wanted = any(name == param_name for _, name, _ in self._params())
+            reached = False
+            for shot in shots:
+                mult = self._product(param_name, shot.get("engine"))
+                acting = shot.get("acting")
+                if mult != 1.0 and acting and (shot.get("masters") or shot.get("world") or acting.get("carry")):
+                    acting[acting_key], reached = mult, True
+            if wanted and not reached:
+                gaps.append({"id": f"release:{param_name}",
+                             "reason": "no shot on the proven engine has an acting pass"})
+        return gaps
 
     def apply_records(self, records: list[dict[str, Any]]) -> None:
-        """Brightness compensation travels with its release into the colour settings of its shots."""
+        """Apply exposure compensation and visual/camera/linework/vfx finish multipliers per shot engine."""
         for record in records:
-            ev = sum(value for _, name, value in self._params(record.get("engine")) if name == EXPOSURE)
+            eng = record.get("engine")
+            ev = sum(value for _, name, value in self._params(eng) if name == EXPOSURE)
             if ev:
                 color = dict(record.get("color") or {})
                 color["exposure"] = round(float(color.get("exposure", 0.0)) + ev, 4)
                 record["color"] = color
+            finish = dict(record.get("finish") or {})
+            for key in RENDER_FINISH_KEYS:
+                mult = self._product(key, eng)
+                if mult != 1.0:
+                    finish[key] = round(float(finish.get(key, 1.0)) * mult, 6)
+            if finish:
+                record["finish"] = finish
 
     def ledger_rows(self) -> list[dict[str, Any]]:
         return [{"param": name, "value": value, "winning_source": "studio_release", "release_id": row["release_id"]}

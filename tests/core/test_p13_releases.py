@@ -70,13 +70,15 @@ class Loading(Memory):
         cases = {
             "ERR_UNSIGNED_RELEASE": self.release({"audio.duck_release_ms": 1.5}, sign=False),
             "ERR_SCOPE_CONTAMINATION": self.release(duck, show="another_show"),
-            "ERR_CAPABILITY": self.release({"lighting.rim_gain": 1.2}, department="lighting"),
         }
         for code, lock in cases.items():
             self.assertEqual(code_of(lambda: self.load(lock)), code)
         good = self.release(duck)
         self.assertEqual(code_of(lambda: self.load({"motion": good["audio"]})), "ERR_SCOPE_CONTAMINATION")
         self.assertEqual(code_of(lambda: self.load(good, view={"show": SHOW})), "ERR_SCOPE_CONTAMINATION")
+        # All 16 finish parameters are now supported by live hooks.
+        rim = self.release({"lighting.rim_gain": 1.2}, department="lighting")
+        self.assertEqual(self.load(rim).rows[0]["params"]["lighting.rim_gain"], 1.2)
 
     def test_rolled_back_release_stays_usable_and_engine_is_checked(self):
         lock = self.release({"audio.music_duck_db": 1.2}, engine="CYCLES")
@@ -88,21 +90,35 @@ class Loading(Memory):
                          "ERR_SCOPE_CONTAMINATION")
 
     def test_apply(self):
-        loaded = self.load({**self.release({"audio.music_duck_db": 1.25, "audio.duck_release_ms": 2.0}),
-                            **self.release({"motion.breath_amp": 0.5, "compensation.exposure_ev": 0.1},
-                                           department="motion")})
+        loaded = self.load({
+            **self.release({"audio.music_duck_db": 1.25, "audio.duck_release_ms": 2.0}),
+            **self.release({"motion.breath_amp": 0.5, "motion.overshoot": 1.2, "motion.settle_damping": 0.9,
+                            "compensation.exposure_ev": 0.1}, department="motion"),
+            **self.release({"lighting.rim_gain": 1.2, "lighting.fill_ratio_mult": 0.85}, department="lighting"),
+            **self.release({"look_comp.bloom_thresh": 1.1, "look_comp.terminator_softness": 1.2}, department="look_comp"),
+            **self.release({"linework.width_mult": 1.15, "linework.crease_deg": 0.95}, department="linework"),
+            **self.release({"camera.headroom_bias": 1.05, "camera.ease_curve": 1.1}, department="camera"),
+            **self.release({"vfx.dust_density_mult": 0.8, "vfx.flash_gain": 1.1}, department="vfx"),
+        })
         spec = {"ducking": {"duck_db": -40.0}, "takes": []}
         self.assertEqual(loaded.apply_mix(spec)["ducking"], {"duck_db": -48.0, "release_ms": 500.0})
         self.assertEqual(spec["ducking"], {"duck_db": -40.0})
         shots = [{"engine": "BLENDER_EEVEE", "world": True, "acting": {"step": 1}},
                  {"engine": "CYCLES", "world": True, "acting": {"step": 1}}]
         self.assertEqual(loaded.apply_acting(shots), [])
-        self.assertEqual([g["id"] for g in loaded.apply_acting([{"engine": "EEVEE", "acting": {"step": 1}}])],
-                         ["release:motion.breath_amp"])
+        self.assertEqual(
+            [g["id"] for g in loaded.apply_acting([{"engine": "EEVEE", "acting": {"step": 1}}])],
+            ["release:motion.breath_amp", "release:motion.overshoot", "release:motion.settle_damping"],
+        )
         self.assertEqual([s["acting"].get("breath_amp") for s in shots], [0.5, None])
+        self.assertEqual([s["acting"].get("motion_overshoot") for s in shots], [1.2, None])
+        self.assertEqual([s["acting"].get("settle_damping_mult") for s in shots], [0.9, None])
         records = [{"engine": "EEVEE", "color": {"exposure": 0.2}}, {"engine": "CYCLES"}]
         loaded.apply_records(records)
         self.assertEqual((records[0]["color"]["exposure"], records[1].get("color")), (0.3, None))
+        self.assertEqual(records[0]["finish"]["lighting.rim_gain"], 1.2)
+        self.assertEqual(records[0]["finish"]["vfx.flash_gain"], 1.1)
+        self.assertNotIn("finish", records[1])
 
 
 class InARun(Memory):

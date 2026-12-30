@@ -9,10 +9,19 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from studio_core.io import IntegrityError, canonical_sha256, read_json_strict, write_json_atomic
+from studio_core.io import IntegrityError, canonical_sha256, read_json_strict, sha256_file, write_json_atomic
 
 SCHEMA = "studio-governance/v1"
 LOCK_PATH = Path(__file__).resolve().with_name("governance.lock")
+_MEM_DIR = Path(__file__).resolve().parent
+GOVERNED_SOURCES = (
+    "champions.py",
+    "ed25519.py",
+    "governance.py",
+    "ledger.py",
+    "trials.py",
+    "variety.py",
+)
 
 # Sequential e-value test: under "no better than the champion" e is a supermartingale, so
 # P(e ever reaches E_TARGET) <= 1 / E_TARGET (Ville).
@@ -59,20 +68,46 @@ def thresholds() -> dict[str, Any]:
     return {name: globals()[name] for name in _NAMES}
 
 
-def verify_lock(path: Path | str | None = None) -> dict[str, Any]:
+def sources_sha256(base_dir: Path | str | None = None) -> dict[str, str]:
+    """SHA-256 of every governed Studio-RSI source file so logic edits cannot bypass the lock."""
+    root = Path(base_dir or _MEM_DIR)
+    out: dict[str, str] = {}
+    for name in GOVERNED_SOURCES:
+        fp = root / name
+        if not fp.is_file():
+            raise GovernanceError(f"governed source file is missing: {name}")
+        out[name] = sha256_file(fp)
+    return out
+
+
+def verify_lock(path: Path | str | None = None, *, source_dir: Path | str | None = None) -> dict[str, Any]:
     path = Path(path or LOCK_PATH)
     if not path.is_file():
         raise GovernanceError("governance.lock is missing")
     lock = read_json_strict(path)
-    if not isinstance(lock, dict) or set(lock) != {"schema", "thresholds_sha256", "owner_public_key"} \
-            or lock["schema"] != SCHEMA:
+    expected_keys = {"schema", "thresholds_sha256", "sources_sha256", "owner_public_key"}
+    if not isinstance(lock, dict) or set(lock) != expected_keys or lock["schema"] != SCHEMA:
         raise GovernanceError(f"governance.lock is not a {SCHEMA} document")
     if lock["thresholds_sha256"] != canonical_sha256(thresholds()):
         raise GovernanceError("trial thresholds differ from governance.lock")
+    actual_sources = sources_sha256(source_dir)
+    if lock["sources_sha256"] != actual_sources:
+        changed = sorted(
+            name for name in GOVERNED_SOURCES
+            if lock["sources_sha256"].get(name) != actual_sources.get(name)
+        )
+        raise GovernanceError(
+            f"governed source files differ from governance.lock: {', '.join(changed)}",
+            details={"changed": changed},
+        )
     return lock
 
 
-def write_lock(path: Path | str | None = None, *, owner_public_key: str | None = None) -> None:
+def write_lock(path: Path | str | None = None, *, owner_public_key: str | None = None,
+               source_dir: Path | str | None = None) -> None:
     write_json_atomic(Path(path or LOCK_PATH), {
-        "schema": SCHEMA, "thresholds_sha256": canonical_sha256(thresholds()),
-        "owner_public_key": owner_public_key}, sort_keys=True)
+        "schema": SCHEMA,
+        "thresholds_sha256": canonical_sha256(thresholds()),
+        "sources_sha256": sources_sha256(source_dir),
+        "owner_public_key": owner_public_key,
+    }, sort_keys=True)

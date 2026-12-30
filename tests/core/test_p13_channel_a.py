@@ -45,8 +45,9 @@ class PinTests(unittest.TestCase):
                 channel_a.confirmed({channel_a.PINS_KEY: pins})
 
     def test_pins_the_renderer_cannot_apply_are_declared(self):
-        rows = channel_a.gaps({"style.cadence": 2, "style.bloom": 0.2})
-        self.assertEqual([r["id"] for r in rows], ["channel_a:style.bloom"])
+        self.assertEqual(channel_a.gaps({"style.cadence": 2, "style.bloom": 0.2, "style.shade_bands": 3,
+                                         "style.line_px_at_1080": 2.0, "style.terminator_softness": 0.4}), [])
+        self.assertEqual(channel_a.style_overrides({"style.cadence": 2, "style.bloom": 0.2}), {"style.bloom": 0.2})
 
 
 @unittest.skipUnless(FFMPEG, "ffmpeg required")
@@ -75,6 +76,8 @@ class RunnerTests(unittest.TestCase):
         doc = json.loads((final / "studio" / "ref_a_profiles.json").read_text())
         self.assertFalse(doc["confirmed"])
         self.assertEqual((doc["profiles"][0]["cadence"], doc["proposed_pins"]["style.cadence"]), (2, 2))
+        self.assertTrue((final / "studio" / "turntables" / "ref_1_ab.png").is_file())
+        self.assertTrue(doc.get("turntables"))
         self.assertNotIn("assets/ref.mp4", [p.relative_to(final).as_posix() for p in final.rglob("*")])
 
     def test_a_cited_clip_the_bundle_does_not_carry_fails_closed(self):
@@ -89,9 +92,12 @@ class RunnerTests(unittest.TestCase):
                                 view={channel_a.PINS_KEY: {"style.cadence": 2, "style.bloom": 0.2}})
         final = self.run_to_end(bundle) / "final"
         ledger = json.loads((final / "execution_ledger.json").read_text())
-        self.assertEqual({r["shot"]: (r["value"], r["winning_source"]) for r in ledger["parameters"]},
+        cadence_rows = [r for r in ledger["parameters"] if r["param"] == "style.cadence"]
+        self.assertEqual({r["shot"]: (r["value"], r["winning_source"]) for r in cadence_rows},
                          {"sh_a": (2, "channel_a_pins"), "sh_b": (1, "bundle")})
-        self.assertIn("channel_a:style.bloom", [g["id"] for g in ledger["capability_gaps"]])
+        bloom_rows = [r for r in ledger["parameters"] if r["param"] == "style.bloom"]
+        self.assertEqual(bloom_rows, [{"param": "style.bloom", "value": 0.2, "winning_source": "channel_a_pins"}])
+        self.assertNotIn("channel_a:style.bloom", [g["id"] for g in ledger["capability_gaps"]])
 
 
 if __name__ == "__main__":

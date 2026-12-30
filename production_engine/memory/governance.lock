@@ -1,5 +1,13 @@
 {
   "owner_public_key": null,
   "schema": "studio-governance/v1",
+  "sources_sha256": {
+    "champions.py": "e1098b7b2eef502d87888dc020a6b62e463826603bbaf6e972a6e7bc32481ca4",
+    "ed25519.py": "cb467d671f6520dd81c82baf74b7f8db9f2cfb69e24e1cd981bce54071598c19",
+    "governance.py": "077a3af572be37f120d6b2bd4e14c79ccfcc3b1a5d173dfdb169a26579ab7064",
+    "ledger.py": "38983dc88af03c924155bc023c5dfec4f2f177004715006c6871d0b44bbe3119",
+    "trials.py": "8a21f3a1a1429aae1b855093c318ff58fa4ad2aae7fb44baa1b796c92033e3c4",
+    "variety.py": "4fed972e37e73679e1f473ba885d8b5b239f96a71305dbf506baae0c6cd60718"
+  },
   "thresholds_sha256": "ee6aab8e980ca6a0bc7cfd8521a3f3ffc8406fcb6f79c3f35e666745d39eb382"
 }

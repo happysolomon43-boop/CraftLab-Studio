@@ -61,10 +61,15 @@ def offsets(spec: Mapping[str, Any], subject: str, frame: int) -> dict[str, Any]
                 "hip_shift_m": sample["hip_shift_m"] * weight, "hip_bob_m": sample["hip_bob_m"] * weight}
     exposed = living_hold.exposure_time(t, fps, step)
     angles = channel_b.evaluate(spec["direction"], subject, exposed)
+    overshoot = float(spec.get("motion_overshoot", 1.0))
+    damping = float(spec.get("settle_damping_mult", 1.0))
+    # Higher damping tightens oscillation; higher overshoot amplifies directed follow-through.
+    motion_gain = overshoot / max(damping, 0.25) if (overshoot != 1.0 or damping != 1.0) else 1.0
     rotations = {}
     for part in (*DIRECTED, "eyes"):
         if part in angles:
             pitch, yaw = angles[part]
+            pitch, yaw = pitch * motion_gain, yaw * motion_gain
             rotations[part] = quat_mul(quat_axis_angle((0, 1, 0), math.radians(yaw)),
                                        quat_axis_angle((1, 0, 0), math.radians(pitch)))
     return {"rotations": rotations, **life}

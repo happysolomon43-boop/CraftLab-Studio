@@ -353,6 +353,10 @@ class BundleRun:
                 raise GateFailureError(f"{shot['id']}: this backend cannot key the directed acting "
                                        "(it needs a show master and an acting pass)", code="ERR_CAPABILITY")
         show_masters.check(self.bundle_dir, pins_of_masters)
+        ca_overrides = channel_a.style_overrides(pins_of_style)
+        if ca_overrides:
+            for rec in records:
+                rec["channel_a"] = dict(ca_overrides)
         releases.apply_records(records)                               # before the still and previs read them
         by_id = {r["id"]: r for r in records}
         still = self._build_still(plan.still, records, stage, (resolution[0], resolution[1]))
@@ -381,8 +385,24 @@ class BundleRun:
         if self.bundle["purpose"] == "kit_proof" and self.bundle["manifest"]["refs_a"]:
             profiles = channel_a.measure(self.bundle_dir, self.bundle, ffmpeg=self.ffmpeg,
                                          ffprobe=_ffprobe_beside(self.ffmpeg))
+            by_digest = {e["sha256"]: rel for rel, e in sorted(self.bundle["files"].items())}
+            turntables: list[dict[str, Any]] = []
+            for row in self.bundle["manifest"]["refs_a"]:
+                if row["sha256"] not in by_digest:
+                    continue
+                ref_path = safe_file(self.bundle_dir, by_digest[row["sha256"]])
+                out_png = stage / "turntables" / f"{row['id']}_ab.png"
+                out_mp4 = stage / "turntables" / f"{row['id']}_ab.mp4"
+                tt = channel_a.build_ab_turntable(
+                    ref_path, stage / "still_base.png", out_png, out_mp4=out_mp4,
+                    label_a=f"A: {row['id']}", label_b="B: STUDIO", fps=plan.fps, ffmpeg=self.ffmpeg,
+                )
+                turntables.append({"id": row["id"],
+                                   "sheet": f"turntables/{row['id']}_ab.png",
+                                   **({"video": f"turntables/{row['id']}_ab.mp4"} if "video" in tt else {}),
+                                   "size": tt["size"]})
             _write(stage / "ref_a_profiles.json", {"profiles": profiles, "proposed_pins": channel_a.propose(profiles),
-                                                   "confirmed": False})
+                                                   "turntables": turntables, "confirmed": False})
         if self.bundle["purpose"] == "kit_proof":
             self._pack_show_masters(plan.shots, stage)
         _write(stage / "capability_gaps.json", {"gaps": ledger["capability_gaps"]})
@@ -659,6 +679,8 @@ class BundleRun:
         shutil.copyfile(build_dir / "state_deltas.json", stage / "studio" / "state_deltas.json")
         if (build_dir / "ref_a_profiles.json").is_file():
             shutil.copyfile(build_dir / "ref_a_profiles.json", stage / "studio" / "ref_a_profiles.json")
+        if (build_dir / "turntables").is_dir():
+            shutil.copytree(build_dir / "turntables", stage / "studio" / "turntables")
         if (build_dir / "masters.json").is_file():
             packed = read_json_strict(build_dir / "masters.json")
             (stage / "masters").mkdir()

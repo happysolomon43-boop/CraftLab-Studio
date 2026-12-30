@@ -106,7 +106,9 @@ def _rgb(path: Path) -> np.ndarray:
 
 
 def _luma(rgb: np.ndarray) -> np.ndarray:
-    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    from look_engine.color import srgb_to_linear
+
+    linear = np.asarray(srgb_to_linear(rgb), dtype=np.float32)
     return linear @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
 

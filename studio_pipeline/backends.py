@@ -262,6 +262,8 @@ class BlenderBackend:
             "true_freeze": record["true_freeze"], "freeze_seed_frame": record["start_frame"],
             "freeze_spans": record.get("freeze_spans", []),
             "require_baked_sims": True,
+            **({"channel_a": record["channel_a"]} if record.get("channel_a") else {}),
+            **({"finish": record["finish"]} if record.get("finish") else {}),
         }
         overrides = dict(overrides or {})
         if overrides.pop("device", None) == "CPU":
