@@ -1,64 +1,50 @@
-# Start Here — Implementation Workflow README
+# Start Here — Restructuring Workflow README
 
-This folder holds the **workflow and blueprint** for implementing `Studio_Production_Implementation_Plan.md` across separate AI chats against the clean **RC2** studio baseline.
+This repo holds the **workflow and blueprint** for restructuring **CraftLab Studio** (`CraftLab_Studio_Blueprint_v1.1.md`) across separate AI chats (`R1` through `R3`) on top of the existing implemented codebase.
 
-## 1. Files in `Application Blueprints/`
+## 1. Core Workflow Files
 
 | File | Purpose |
 | --- | --- |
 | `START_IMPLEMENTATION_README.md` | This handoff guide — read first in every new chat. |
 | `IMPLEMENTATION_PROGRESS.md` | Live progress tracker (`Resume Pointer`, phase status table, and **Major Implementation Log**). |
-| `Studio_Production_Implementation_Plan.md` | Complete self-contained engineering blueprint (`P01–P13` + `M1`). |
+| `CraftLab_Studio_Blueprint_v1.1.md` | Complete self-contained restructuring blueprint (`R1–R3`, `48` error codes, `W0–W12` + `I1–I18` schemas, `12`-verb `studio.py` CLI, full automated `§9` Craft Notebook / Studio-RSI). |
+| `AGENTS.md` / `CLAUDE.md` | Identical operating instructions and Colab Tesla T4 Blender `5.3.1` rules for every coding agent session. |
 
-## 2. Immutable Source Baselines (Never Edit In Place)
-
-- **Working baseline:** `Current System/Roblox_Reference_Studio_Latest_RC2.zip` (`1Hbwe4aSmDDUNfn1Yv4BoOv-GrXV7iEss`)
-- **Redistributable parity baseline:** `Redistributable System/Roblox_Reference_Studio_RRS_RC2.zip` (`1jsK5Ks_s5K0aa1BuME6S3Jr8pQE4QTeC`)
-
-Both ZIPs already contain the updated `Showrunner_Protocol.md` (`1,460L`), cleaned `CINEMATIC_ATELIER.md` (`577L`), and cleaned `director_engine/creative/model_contract.md` (`311L`). **Unpack into a separate working folder and initialize `git` — never modify the backup ZIPs.**
-
-## 3. Mandatory Progress-Tracking Rule (For Every AI Agent)
+## 2. Mandatory Progress-Tracking Rule (For Every AI Agent)
 
 > **Update `IMPLEMENTATION_PROGRESS.md` after every major implementation — NOT only at the end of a phase.**
 
 Whenever you finish a **major implementation** inside a phase, update `IMPLEMENTATION_PROGRESS.md` right away:
-1. Add one concise row to **Major Implementation Log** (date UTC, phase ID, what was implemented, key files changed, exact verification command + pass/fail result, and any open issue).
+1. Add one concise row to **Major Implementation Log** (date UTC, sub-phase ID, what was implemented, key files changed, exact verification command + pass/fail result, and any open issue).
 2. Update the **Resume Pointer** (`Last Completed`, `Next Active`, `Active Sub-Step`, `Open Blockers`, `Last Updated`) so a brand-new chat can continue with zero guesswork.
-3. Flip the phase/milestone status in the **Phase & Milestone Status** table (`todo` → `in_progress` → `done` / `blocked`).
+3. Flip the phase/sub-phase status in the **Phase & Sub-Phase Status** table (`todo` → `in_progress` → `done` / `blocked`).
 
 **What counts as a major implementation?**
-- Creating a new core module/contract (e.g., `studio_core/{io,types,model_client}.py`, `resource_broker.py`, `scene_compiler.py`, `metrics.py`).
-- Completing a caller-migration or decoupling batch (e.g., removing upward imports, rewiring `setlib` readers, migrating Blender subprocess calls to `run_managed()`).
-- Wiring a major CLI verb, manual transfer + directing check, or deleting a bloat/dead-test batch.
-- Finishing a phase verification gate or rendering an `M1` Early Proof Film pass.
+- Completing a sub-phase milestone (`R1.1`–`R1.7`, `R2.1`–`R2.6`, `R3.1`–`R3.5`).
+- Completing a `git mv` package consolidation batch or deletion ledger batch.
+- Wiring `wire/` (`craftlab-wire/v6.3`), tool cards, medium packs, text-layer parsers, Critic, audio finisher, Door B Desk, or the `§9` Craft Notebook.
+- Passing the `11/11` `R1` Directing-Comprehension Check or a phase unittest gate (`tests/test_r{1,2,3}_*.py`).
 
-*(Do **not** spam the log for tiny typo fixes, single-line edits, or intermediate failed retries—log completed, verified milestones.)*
+*(Do **not** spam the log for tiny typo fixes, single-line edits, or intermediate failed retries — log completed, verified milestones.)*
 
-## 4. Quick Start Sequence
+## 3. Restructuring Sequence (`R1` → `R3`)
 
-1. **Unpack & init git:** Extract `Roblox_Reference_Studio_Latest_RC2.zip` into a working repo directory and make an initial baseline commit.
-2. **Copy `IMPLEMENTATION_PROGRESS.md`** into the repo root (and keep the Drive copy in sync when handing off to another chat).
-3. **Run `P01`** — strictly follow `P01.3`'s 10-step decoupling order, wire the 12-verb CLI, lock the offline wheelhouse, split `Showrunner_Protocol.md` via the Craft-Transfer Map, keep `CINEMATIC_ATELIER.md` (`577L`) and `model_contract.md` (`311L`) intact, pass the directing-comprehension check before retiring `Showrunner_Protocol.md`, and delete the 6 pure-bloat test suites outright.
-4. **Run `P02`** — Master-Linked scene compiler, rational `24000/1001` clock, multi-format support, and `roblox_adapter/` boundary.
-5. **Run Early Proof Film `M1`** (`projects/m1_proof/`) **before `P03`** — render one `8–12 s` proxy scene with:
-   - a distinctive `W0/W1` location,
-   - an actor interacting with a prop or hinged door,
-   - a **reverse angle** proving the same shared world keeps the changed state across cuts,
-   - one simple scene-changing effect leaving a visible residue in the next cut, and
-   - a 5-line `DEFECTS.md` feeding real issues into `P03–P11`.
-6. **Continue `P03` → `P12`** one phase at a time (optionally refreshing `M1` after `P07` and `P10`).
-7. **Run `P13` (`Mechanisms 15–18`)** — `P13.0–P13.6` in order: `studio_core/wire/protocol.lock`, dual-schema `craftlab.bundle/v1` 2-phase headless runner (`previs -> go -> final`), `L2` CPU + `160×90` Blender marker capability probes, active Channel A/B + episode-time Living Holds + Action-Port `T_min` + SHA-256-pinned `.blend` Show Masters, tar-packed epoch-fenced T4 chunks + C99 `ctypes` linked-gain stem-sum parity, and isolated `Studio-RSI` micro-duels (`P13-T01..T24`).
+1. **`R1` — Rebrand, Package Consolidation, Tool Cards, Medium Packs & `wire/` (`R1.1–R1.7`):** Goldens & backup → removal ledger → mechanical `git mv` (`production_studio.py` → `studio.py`) → `wire/` (`craftlab-wire/v6.3`) + clock/vocab → zero-truncation tool cards → `8` medium packs → docs/agents + **`11/11` `R1` Directing-Comprehension Check** before deleting superseded root `.md` files.
+2. **`R2` — X-Sheet, Text Layers, Build-Graph Pipeline, Sub-Agents, Critic & Audio Finisher (`R2.1–R2.6`):** X-sheet & authority → `5` department YAML layers → build graph/tickets/3-part verbatim packets → `11` views + tripwires + blind `Critic` → dialogue-safe audio finisher → display-space graphics assembly.
+3. **`R3` — CraftLab Desk, Performance Bridge, Readback, Sealed GPU Delivery & Craft Notebook (`R3.1–R3.5`):** Door B Desk & sandbox → performance bridge → readback/execution/objections workers → sealed build/chunks/redo → `12` `tests/bench/` X-sheets + `studio/notebook/` (fully automated `19`-knob Studio-RSI).
 
-## 5. Standing Implementation Rules
+## 4. Standing Implementation Rules
 
-- **Read before acting:** In every new chat, read `IMPLEMENTATION_PROGRESS.md` first, then the relevant section of `Studio_Production_Implementation_Plan.md`.
-- **Keep working tests green; delete dead ones outright:** Never keep dead test stubs or a separate retirement ledger. When a phase deletes/replaces a module or feature, delete its obsolete tests outright and note it in the commit summary and `IMPLEMENTATION_PROGRESS.md`.
-- **Preserve creative craft depth:** `SHOWRUNNER.md` (`~200–220L`) is a front door, never a compressed replacement for the full specialist manuals (`CINEMATIC_ATELIER.md`, `model_contract.md`, and `docs/`).
-- **Single prop-tier rule (`§3.1`):** Vertical frame-height `SW` sets the default (`< 0.08` Ambient, `0.08–<0.25` Supporting, `>= 0.25` Hero); story importance, grip/contact, `H2`/`H3`, and close-readability override framing.
-- **Stop at phase boundaries:** Run the phase's verification commands, update `IMPLEMENTATION_PROGRESS.md`, summarize pass/fail results honestly, and stop before starting the next phase unless asked to continue.
+- **Read before acting:** In every new chat, read `START_IMPLEMENTATION_README.md`, `IMPLEMENTATION_PROGRESS.md`, and the active sub-phase section of `CraftLab_Studio_Blueprint_v1.1.md`.
+- **Native, phase-free code (`§0`, Invariant 8):** Never place phase labels (`R1`–`R3`, `Phase 1`, `TODO: Phase 2`) inside production code, comments, docstrings, schemas, CLI output, or directing docs — phase labels live strictly in the blueprint plan, test filenames, and `IMPLEMENTATION_PROGRESS.md`.
+- **Keep working code intact until its removal step:** Restructure cleanly on top of the existing implementation; never delete old directing docs until the `11/11` `R1` comprehension check passes (`R1.7`).
+- **Keep working tests green; delete obsolete ones outright:** Never leave dead test stubs or a separate retirement ledger.
+- **Cross-repo wire parity:** `wire/protocol.lock` (`craftlab-wire/v6.3`) and `W2–W12` schemas must stay byte-for-byte aligned with `CraftLab_Blueprint_v6.3.md` in `happysolomon43-boop/Craftlab`.
+- **Stop at phase boundaries:** Run the phase verification command, update `IMPLEMENTATION_PROGRESS.md`, report honest pass/fail results, and wait before starting the next phase unless asked.
 
-## 6. Copy-Paste Prompt for Any New Chat
+## 5. Copy-Paste Prompt for Any New Chat
 
-> Read `START_IMPLEMENTATION_README.md`, `IMPLEMENTATION_PROGRESS.md`, and the active phase section of `Studio_Production_Implementation_Plan.md` (from Drive `Application Blueprints/` or repo root).
+> Read `START_IMPLEMENTATION_README.md`, `IMPLEMENTATION_PROGRESS.md`, and the active sub-phase section of `CraftLab_Studio_Blueprint_v1.1.md`.
 >
-> Continue from the **Resume Pointer** in `IMPLEMENTATION_PROGRESS.md` against the unpacked `Roblox_Reference_Studio_Latest_RC2.zip` working repo. Update `IMPLEMENTATION_PROGRESS.md` after **every major implementation** (not just at phase exit), keep working tests green, delete obsolete tests outright when removing a module/feature, run the phase's verification commands, and report pass/fail results before moving to the next phase.
+> Continue from the **Resume Pointer** in `IMPLEMENTATION_PROGRESS.md` against this repo. Update `IMPLEMENTATION_PROGRESS.md` after **every major implementation** (not just at phase exit). Keep production code native and phase-free, match every schema/CLI/`ERR_*` contract 1:1, run the phase’s verification command, and report honest pass/fail results before moving to the next phase.
