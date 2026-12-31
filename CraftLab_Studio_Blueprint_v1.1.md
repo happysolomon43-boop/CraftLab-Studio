@@ -799,7 +799,7 @@ $$\text{stems} = \bigl\{\, g\cdot d,\;\; g\cdot a\cdot \text{music},\;\; g\cdot 
 
 where `g > 0` is a single episode-wide scalar and $a[n] \in [0, 1]$ is a smooth look-ahead gain envelope acting **strictly on non-dialogue buses**.
 
-1. **Exact closed-form per-sample bound `r[n]`:** Upsample `d` and `o` by `4×` (polyphase FIR, zero-phase). For ceiling $C = 10^{-1.5/20}$ (`-1.5 dBTP`), compute the hard dialogue ceiling scalar $g_{\max} = C / \max(|d_{4\times}|)$ first (so $B = C / g \ge \max(|d_{4\times}|)$ holds for every candidate $g \le g_{\max}$, guaranteeing a feasible $a \in [0, 1]$ because $a = 0$ leaves only dialogue). For each channel $c \in \{L, R\}$ and oversampled index $k$:
+1. **Exact closed-form per-sample bound `r[n]`:** Upsample `d` and `o` by `4×` (polyphase FIR, zero-phase). For ceiling $C = 10^{-1.5/20}$ (`-1.5 dBTP`), compute `max_d = float(np.max(np.abs(d_4x)))` and set the hard dialogue ceiling scalar $g_{\max} = 16.0$ if `max_d < 1e-12` (silent/wordless episode), else $g_{\max} = C / \text{max\_d}$ (so $B = C / g \ge \max(|d_{4\times}|)$ holds for every candidate $g \le g_{\max}$, guaranteeing a feasible $a \in [0, 1]$ because $a = 0$ leaves only dialogue). For each channel $c \in \{L, R\}$ and oversampled index $k$:
 
 $$r_c[k] = \begin{cases} 1, & \text{if } |d_c[k] + o_c[k]| \le B \;\text{ or }\; |o_c[k]| < 10^{-12} \\ \max\!\left(0,\; \dfrac{B - \operatorname{sgn}(o_c[k])\, d_c[k]}{|o_c[k]|}\right), & \text{otherwise} \end{cases}$$
 
@@ -814,7 +814,7 @@ a = uniform_filter1d(m, size=3841, mode="nearest")
 ```
 
    *Proof of exact ceiling safety:* Every sample `m[j]` averaged into `a[n]` satisfies $|j - n| \le (W-1)/2$, so index `n` lies inside the minimum window centered at `j`, giving $m[j] \le r[n]$ for every term in the average, hence $a[n] \le r[n]$ identically everywhere — zero C code, zero overshoots.
-3. **30-step BS.1770-4 bisection for `g`:** First measure dialogue-only loudness at `g_max` (`o = 0`); if it still falls short of `-14.0 LUFS`, Studio never compresses dialogue — it emits a `blocker` entry in `objections.json` naming the exact peak timestamps. Otherwise bisect `g` over `[1e-3, min(16.0, g_max)]` (30 iterations, tolerance `±0.05 LU`) measuring integrated loudness *after* applying `a[n]` to hit `-14.0 LUFS`.
+3. **30-step BS.1770-4 bisection for `g`:** When `max_d >= 1e-12`, first measure dialogue-only loudness at `g_max` (`o = 0`); if it still falls short of `-14.0 LUFS`, Studio never compresses dialogue — it emits a `blocker` entry in `objections.json` naming the exact peak timestamps. Otherwise (including silent/wordless episodes) bisect `g` over `[1e-3, min(16.0, g_max)]` (30 iterations, tolerance `±0.05 LU`) measuring integrated loudness *after* applying `a[n]` to hit `-14.0 LUFS`.
 4. **Telemetry & safety checks:**
    - Flag any span where $-20\log_{10}(a[n]) > 8.0\text{ dB}$ with timestamps and loudest non-dialogue stem.
    - Re-measure `4×` true peak after applying base-rate `a[n]`; if any inter-sample modulation exceeds `-1.0 dBTP`, apply a uniform scalar micro-trim (`g ← g · 10^(-0.1/20)`) and assert delivered `master.wav` true peak `≤ -1.0 dBTP`, stem sum residual `max(abs(master - Σ stems)) ≤ 2e-6` (`r ≥ 0.99`), and `max(abs(dialogue_stem / g - placed_takes)) ≤ 1e-5` (exempting declared bleep mute spans, whose tone sits on `sfx`).
@@ -956,7 +956,7 @@ No mutable status database exists to drift. Package state is determined solely b
 
 ### 8.5 Return bundle, targeted redo & cold-machine resume
 
-- **Return bundle (`Studio/05_Renders/<pkg>/<run>/final/`):** `film.mp4`, `master.wav`, `stems/{dialogue,music,sfx,ambience}.wav`, `readback.json`, `execution.json`, `objections.json`, `receipt.json`, `timing.json`, `COMPLETE.json`; an audition run also lists `recipe.json`, the finish recipe the Show Lock pins (`§9.6`). CraftLab’s `craftlab resume [--watch]` pulls this bundle automatically into the Vault as `origin="house"`, runs technical/readback/pixel/readability dailies, routes findings, and writes `ingested_<run>.json`.
+- **Return bundle (`Studio/05_Renders/<pkg>/<run>/final/`):** `film.mp4`, `master.wav`, `stems/{dialogue,music,sfx,ambience}.wav`, `readback.json`, `execution.json`, `objections.json`, `receipt.json`, `timing.json` *(informational telemetry)*, `COMPLETE.json`; an audition run also lists `recipe.json` (`I18`, `studio.finish-recipe/v1`), the finish recipe the Show Lock pins (`§9.6`). CraftLab’s `craftlab resume [--watch]` pulls this bundle automatically into the Vault as `origin="house"`, runs technical/readback/pixel/readability dailies, routes findings, and writes `ingested_<run>.json`.
 - **Redo without waste:** A `redo_<run>.json` names exact `frames[]` and `findings[]`. Studio reopens only the causing department for those frames, re-seals into a new `sealed_build` digest under `<run+1>`, adopts every unchanged `chunks/<chunk_id>.tar` from the prior run by server-side copy after digest verification, and re-renders only affected shots. Text-only revisions skip rendering completely and re-run `assemble`.
 - **Cold-machine resume weeks later:** On any fresh VM or chat, clone the repo, set `STUDIO_DRIVE_ROOT` and `STUDIO_PRIVATE_ASSETS`, and run:
 
@@ -1131,7 +1131,7 @@ The last slot goes to the least tried item, so a better newcomer can overtake a 
 Four rules make a result mean something:
 
 1. **Only work that did not teach it.** Proof scenes are bench X-sheets in scope plus cases from productions the change does not cite.
-2. **Only scenes it actually alters.** An identical output digest is no evidence either way.
+2. **Only scenes it actually alters.** An identical output digest is no evidence either way; if a `(medium, department)` knob alters fewer than `5` proof scenes (the minimum for `5/5`), it stays queued until more bench or un-cited production cases accumulate.
 3. **A fresh incumbent.** Cases were picked because the incumbent failed once, so beating that old failure would reward luck. Both arms run anew with the same packet and seeds.
 4. **One change, fair pairs.** One knob, one clause or one lesson (`ERR_MULTI_VARIABLE`). Exposure is compensated when a non-exposure change moves median luma more than `2%`, and audio pairs match within `0.1 LU`.
 
