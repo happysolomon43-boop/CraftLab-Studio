@@ -8,7 +8,7 @@ This repo holds the **workflow and blueprint** for restructuring **CraftLab Stud
 | --- | --- |
 | `START_IMPLEMENTATION_README.md` | This handoff guide — read first in every new chat. |
 | `IMPLEMENTATION_PROGRESS.md` | Live progress tracker (`Resume Pointer`, phase status table, and **Major Implementation Log**). |
-| `CraftLab_Studio_Blueprint_v1.1.md` | Complete self-contained restructuring blueprint (`R1–R3`, `48` error codes, `W0–W12` + `I1–I18` schemas, `12`-verb `studio.py` CLI, full automated `§9` Craft Notebook / Studio-RSI). |
+| `CraftLab_Studio_Blueprint_v1.1.md` | Complete self-contained restructuring blueprint (`R1–R3`, `48` error codes, `W0–W13` + `I1–I17` schemas, `12`-verb `studio.py` CLI, full automated `§9` Craft Notebook / Studio-RSI). |
 | `AGENTS.md` / `CLAUDE.md` | Identical operating instructions and Colab Tesla T4 Blender `5.3.1` rules for every coding agent session. |
 
 ## 2. Mandatory Progress-Tracking Rule (For Every AI Agent)
@@ -40,7 +40,7 @@ Whenever you finish a **major implementation** inside a phase, update `IMPLEMENT
 - **Native, phase-free code (`§0`, Invariant 8):** Never place phase labels (`R1`–`R3`, `Phase 1`, `TODO: Phase 2`) inside production code, comments, docstrings, schemas, CLI output, or directing docs — phase labels live strictly in the blueprint plan, test filenames, and `IMPLEMENTATION_PROGRESS.md`.
 - **Keep working code intact until its removal step:** Restructure cleanly on top of the existing implementation; never delete old directing docs until the `11/11` `R1` comprehension check passes (`R1.7`).
 - **Keep working tests green; delete obsolete ones outright:** Never leave dead test stubs or a separate retirement ledger.
-- **Cross-repo wire parity:** `wire/protocol.lock` (`craftlab-wire/v6.3`) and `W2–W12` schemas must stay byte-for-byte aligned with `CraftLab_Blueprint_v6.3.md` in `happysolomon43-boop/Craftlab`.
+- **Cross-repo wire parity:** `wire/protocol.lock` (`craftlab-wire/v6.3`) and `W2–W13` schemas must stay byte-for-byte aligned with `CraftLab_Blueprint_v6.3.md` in `happysolomon43-boop/Craftlab`.
 - **Stop at phase boundaries:** Run the phase verification command, update `IMPLEMENTATION_PROGRESS.md`, report honest pass/fail results, and wait before starting the next phase unless asked.
 
 ## 5. Copy-Paste Prompt for Any New Chat

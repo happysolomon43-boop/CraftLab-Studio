@@ -889,8 +889,8 @@ $$\text{chunk\_size} = \operatorname{clamp}\!\left(\left\lfloor \frac{600}{t_{\t
 ### 8.1 Identical `wire/` tree
 
 Both `Craftlab` and `craftlab-studio` vendor an identical `wire/` directory (zero Python cross-imports):
-- `wire/protocol.lock` (`W1`): `protocol_version: "craftlab-wire/v6.3"` + SHA-256 of all 11 crossing schemas, 5 vocabularies, and 6 golden vector files. Intake rejects any package whose lock disagrees (`ERR_PROTOCOL_DRIFT`).
-- `wire/schemas/`: JSON Schemas for all 11 crossing payloads (`W2`–`W12` in `§12`). Breaking schema changes always advance to `/v2`.
+- `wire/protocol.lock` (`W1`): `protocol_version: "craftlab-wire/v6.3"` + SHA-256 of all 12 crossing schemas, 5 vocabularies, and 6 golden vector files. Intake rejects any package whose lock disagrees (`ERR_PROTOCOL_DRIFT`).
+- `wire/schemas/`: JSON Schemas for all 12 crossing payloads (`W2`–`W13` in `§12`). Breaking schema changes always advance to `/v2`.
 - `wire/vocab/`: `action_units.yaml`, `effort.yaml`, `gesture.yaml`, `camera.yaml`, `prosody.yaml`.
 - `wire/vectors/`: `clock.json`, `anchor_to_frame.json`, `camera_punch_in.json`, `intent_match.json`, `audio_finish.json`, `readback_sample.json`. Both repositories run unit tests verifying bit-exact agreement on every vector.
 - `wire/fixtures/`: Minimal verified `probe`, `audition`, `board`, and 2-scene `episode` packages enabling completely independent CI testing of Door B.
@@ -956,7 +956,7 @@ No mutable status database exists to drift. Package state is determined solely b
 
 ### 8.5 Return bundle, targeted redo & cold-machine resume
 
-- **Return bundle (`Studio/05_Renders/<pkg>/<run>/final/`):** `film.mp4`, `master.wav`, `stems/{dialogue,music,sfx,ambience}.wav`, `readback.json`, `execution.json`, `objections.json`, `receipt.json`, `timing.json` *(informational telemetry)*, `COMPLETE.json`; an audition run also lists `recipe.json` (`I18`, `studio.finish-recipe/v1`), the finish recipe the Show Lock pins (`§9.6`). CraftLab’s `craftlab resume [--watch]` pulls this bundle automatically into the Vault as `origin="house"`, runs technical/readback/pixel/readability dailies, routes findings, and writes `ingested_<run>.json`.
+- **Return bundle (`Studio/05_Renders/<pkg>/<run>/final/`):** `film.mp4`, `master.wav`, `stems/{dialogue,music,sfx,ambience}.wav`, `readback.json`, `execution.json`, `objections.json`, `receipt.json`, `timing.json` *(informational telemetry)*, `COMPLETE.json`; an audition run also lists `recipe.json` (`W13`, `studio.finish-recipe/v1`), the finish recipe the Show Lock pins (`§9.6`). CraftLab’s `craftlab resume [--watch]` pulls this bundle automatically into the Vault as `origin="house"`, runs technical/readback/pixel/readability dailies, routes findings, and writes `ingested_<run>.json`.
 - **Redo without waste:** A `redo_<run>.json` names exact `frames[]` and `findings[]`. Studio reopens only the causing department for those frames, re-seals into a new `sealed_build` digest under `<run+1>`, adopts every unchanged `chunks/<chunk_id>.tar` from the prior run by server-side copy after digest verification, and re-renders only affected shots. Text-only revisions skip rendering completely and re-run `assemble`.
 - **Cold-machine resume weeks later:** On any fresh VM or chat, clone the repo, set `STUDIO_DRIVE_ROOT` and `STUDIO_PRIVATE_ASSETS`, and run:
 
@@ -1374,7 +1374,7 @@ Every JSON/YAML record enforces UTF-8, `allow_nan = False`, duplicate-key reject
    "craftlab.intent-list/v1": "<64-hex>",    "studio.capability/v1": "<64-hex>",
    "studio.readback/v1": "<64-hex>",         "studio.execution/v1": "<64-hex>",
    "studio.objection/v1": "<64-hex>",        "craftlab.control/v1": "<64-hex>",
-   "craftlab.receipt/v1": "<64-hex>"},
+   "craftlab.receipt/v1": "<64-hex>",        "studio.finish-recipe/v1": "<64-hex>"},
  vocab_sha256: {"action_units.yaml": "<64-hex>", "effort.yaml": "<64-hex>", "gesture.yaml": "<64-hex>",
                 "camera.yaml": "<64-hex>", "prosody.yaml": "<64-hex>"},
  vectors_sha256: {"clock.json": "<64-hex>", "anchor_to_frame.json": "<64-hex>", "camera_punch_in.json": "<64-hex>",
@@ -1459,9 +1459,13 @@ Every JSON/YAML record enforces UTF-8, `allow_nan = False`, duplicate-key reject
  epoch: "int", render_engine: "BLENDER_EEVEE|CYCLES", blender_version: "str",
  capability_sha256: "<64-hex>", previs_sha256: "<64-hex>|null", go_sha256: "<64-hex>|null",
  frames: "int", samples: "int", audio_gain_g: "float|null", files: [{path: "str", sha256: "<64-hex>"}]}
+---
+# W13. studio.finish-recipe/v1 (Studio -> Lab on audition return)
+{schema: "studio.finish-recipe/v1", medium_pack: "str", engine: "str", version: "str",
+ parent_sha256: "<64-hex>|null", knobs: {}, moods: {}}
 ```
 
-### 12.2 Studio internal schemas (`I1`–`I18`)
+### 12.2 Studio internal schemas (`I1`–`I17`)
 
 ```yaml
 # I1. studio.xsheet/v1
@@ -1544,13 +1548,10 @@ Every JSON/YAML record enforces UTF-8, `allow_nan = False`, duplicate-key reject
  engine: "str", when: "str|null", target: "str", value: {}, evidence: ["str"], wins: "int",
  losses: "int", level: "int", status: "proposed|adopted|rejected|retired", commit: "str|null"}
 ---
-# I17. studio.library-item/v1 & I18. studio.finish-recipe/v1
+# I17. studio.library-item/v1
 {schema: "studio.library-item/v1", id: "str", kind: "rig|clip|hand_pose|light_rig|material|vfx_setup",
  department: "str", medium: "str", engine: "str", when: "str|null",
  files: [{path: "str", sha256: "<64-hex>"}], used: "int", clean: "int"}
----
-{schema: "studio.finish-recipe/v1", medium_pack: "str", engine: "str", version: "str",
- parent_sha256: "<64-hex>|null", knobs: {}, moods: {}}
 ```
 
 ---
@@ -1586,7 +1587,7 @@ Each phase lands cleanly on top of the existing implementation (`485` core `.py`
 |---|---|---|---|---|---|
 | **`R1`** | `§0`, `§1`, `§2`, `§6.1`, `§7.1`, `§10`, `§11`, `§12`, `§13` | `wire/`, `studio/{core,toolbox,reference,assets,rig,worlds,look,layout,anim,fx,sound,render,review}/`, `mediums/`, `docs/`, `agents/`, `blender/` (18 cards), `tests/` | `W1`, `W2`, `W7`, `I6`, `I7`, `I13` | `ERR_GHOST_IDENTIFIER`, `ERR_PRIVATE_LEAK`, `ERR_MEDIUM_CORE_LEAK`, `ERR_TOOL_UNREGISTERED`, `ERR_ORPHAN_MODULE`, `ERR_TOOL_INDEX_OVERFLOW`, `ERR_SCHEMA`, `ERR_CLOCK_MISMATCH`, `ERR_SANDBOX_VIOLATION`, `ERR_GEOMETRY_QC`, `ERR_RIG_DEFORM`, `ERR_SET_INTEGRITY` | `asset {list,register,build,inspect,turnaround,master}`, `world {build,dress,inspect,export}`, `character {inspect,face,bind,rom,smoke}`, `motion {compile,retarget,solve,smoke}`, `physics {bake,verify,smoke}`, `verify {doctor,conformance,regression,smoke,capabilities}`, `release {ghost-test,scan-leaks}` |
 | **`R2`** | `§3.1–3.2`, `§4`, `§5`, `§6.2–6.8`, `§7.2` | `studio/core/xsheet.py`, `studio/story/`, `studio/pipeline/`, `studio/review/`, `studio/sound/finisher.py`, `studio/render/assembly.py`, `agents/` | `I1`–`I5`, `I9`, `I10`, `I11`, `I12`, `I14` | `ERR_AUTHORITY_VIOLATION`, `ERR_PROTECTED_PATH`, `ERR_UNRECEIPTED_OUTPUT`, `ERR_EPOCH_CONFLICT`, `ERR_STRIKE_LIMIT`, `ERR_BUDGET_EXCEEDED`, `ERR_FRAMING_FAULT`, `ERR_ANIM_CONTACT`, `ERR_ANIM_POSE`, `ERR_ANIM_TIMING`, `ERR_GAZE_MISS`, `ERR_HOLD_FROZEN`, `ERR_FX_CACHE`, `ERR_LIGHT_CONTINUITY`, `ERR_VOICE_ALTERED`, `ERR_STEM_RESIDUAL`, `ERR_LOUDNESS`, `ERR_AV_SYNC` | `project {new,where,next,submit,decide,note,options,resume,watch,status,archive}`, `intake {analyze,frames,track,observe}`, `plan {init,validate,beats,shots,xsheet,budget}`, `audio {voice,align,finish,check}`, `render {previs,still,assemble}`, `verify {views,preflight,audit}`, `release approve` |
-| **`R3`** | `§3.3–3.4`, `§7.3–7.6`, `§8`, `§9` | `studio/bridge/`, `studio/anim/bridge.py`, `studio/render/{sealed_build,chunks,sequence_runner}.py`, `blender/studio_{scene_render,probe}_worker.py`, `studio/notebook/`, `tests/bench/` | `W3`–`W6`, `W8`–`W12`, `I8`, `I15`–`I18` | `ERR_PROTOCOL_DRIFT`, `ERR_MUST_UNAVAILABLE`, `ERR_DOOR_MISMATCH`, `ERR_ISOLATION_BREACH`, `ERR_RENDER_INTEGRITY`, `ERR_RENDER_OOM`, `ERR_DRIVE_SCOPE`, `ERR_DRIVE_CONFLICT`, `ERR_PACKAGE_INCOMPLETE`, `ERR_HASH_MISMATCH`, `ERR_EXTRA_FILE`, `ERR_KNOB_BOUNDS`, `ERR_SCOPE_CONTAMINATION`, `ERR_MULTI_VARIABLE`, `ERR_REPEAT_CHANGE`, `ERR_VARIETY_COLLAPSE`, `ERR_JUDGE_UNRELIABLE`, `ERR_RECIPE_MISSING` | `intake {package,probe}`, `render {seal,chunks,shot,sequence,batch}`, `verify benchmark`, `release {deliver,package,notebook}` |
+| **`R3`** | `§3.3–3.4`, `§7.3–7.6`, `§8`, `§9` | `studio/bridge/`, `studio/anim/bridge.py`, `studio/render/{sealed_build,chunks,sequence_runner}.py`, `blender/studio_{scene_render,probe}_worker.py`, `studio/notebook/`, `tests/bench/` | `W3`–`W6`, `W8`–`W13`, `I8`, `I15`–`I17` | `ERR_PROTOCOL_DRIFT`, `ERR_MUST_UNAVAILABLE`, `ERR_DOOR_MISMATCH`, `ERR_ISOLATION_BREACH`, `ERR_RENDER_INTEGRITY`, `ERR_RENDER_OOM`, `ERR_DRIVE_SCOPE`, `ERR_DRIVE_CONFLICT`, `ERR_PACKAGE_INCOMPLETE`, `ERR_HASH_MISMATCH`, `ERR_EXTRA_FILE`, `ERR_KNOB_BOUNDS`, `ERR_SCOPE_CONTAMINATION`, `ERR_MULTI_VARIABLE`, `ERR_REPEAT_CHANGE`, `ERR_VARIETY_COLLAPSE`, `ERR_JUDGE_UNRELIABLE`, `ERR_RECIPE_MISSING` | `intake {package,probe}`, `render {seal,chunks,shot,sequence,batch}`, `verify benchmark`, `release {deliver,package,notebook}` |
 
 ### 14.2 `R1` — Rebrand, Package Consolidation, Tool Cards, Medium Packs & `wire/`
 
@@ -1595,7 +1596,7 @@ Each phase lands cleanly on top of the existing implementation (`485` core `.py`
   - **`R1.1` Goldens & Backup:** Capture baseline test results and reference renders under `$STUDIO_PRIVATE_ASSETS/cache/r0_goldens/`.
   - **`R1.2` Removal Ledger (`§1.3`):** Archive `roblox_adapter/` (incl. `starter_profile.py`); extract remaining imported helpers from `bounce/` and delete; move `assets/avatars_classic/`, `private_starter/`, and `cache/` to `$STUDIO_PRIVATE_ASSETS`; delete `10` legacy root `.py` CLIs (+ `tools/*`, `scripts/*` shims), `dependency_lock.py`, `studio_pipeline/{releases,rsi}.py`, `director_engine/creative/{channel_b,knowledge}.py`, `production_engine/{editions,handoff_intake,inventory,kernel,kernel_graph,project_state,workflow,workspace}.py`, `production_engine/memory/*` + `governance.lock`, and `audio_tools/linked_master.py`.
   - **`R1.3` Mechanical `git mv` (`§1.2–1.3`):** Move all surviving files into the `studio/` packages (incl. exact `production_engine/` split table, `runtime.py` & `broker.py` into `L0 studio/core/`, `vfx_engine/compositor.py` into `studio/look/`, `production_studio.py` → `studio.py`), fold `tests_slices/` & `tests_characters/` into `tests/`, rewrite imports.
-  - **`R1.4` Wire, Clock & Vocab (`§7.1`, `§8.1`, `§12.1`):** Vendor `wire/` (`craftlab-wire/v6.3`: `W1 protocol.lock`, 11 schemas, 5 vocabs, 6 golden vectors incl. `camera_punch_in.json`, 4 fixtures); switch `studio/core/clock.py` from floor → `ceil`; normalize `studio/rig/facial.py` to `AU1`..`AU45` + 15-shape Tier-1 ARKit core; verify Blender 5.x engine readback (`BLENDER_EEVEE`).
+  - **`R1.4` Wire, Clock & Vocab (`§7.1`, `§8.1`, `§12.1`):** Vendor `wire/` (`craftlab-wire/v6.3`: `W1 protocol.lock`, 12 schemas, 5 vocabs, 6 golden vectors incl. `camera_punch_in.json`, 4 fixtures); switch `studio/core/clock.py` from floor → `ceil`; normalize `studio/rig/facial.py` to `AU1`..`AU45` + 15-shape Tier-1 ARKit core; verify Blender 5.x engine readback (`BLENDER_EEVEE`).
   - **`R1.5` Tool Cards & Zero-Truncation Atlas (`§2.2`):** Delete `4 KB` truncation in `studio/toolbox/catalog.py`; implement AST `trigger_expr` evaluator (`cards.py`, zero `eval()`); author `studio.tool-card/v1` for every `studio.py` subcommand and all `18` `blender/studio_*.py` workers; auto-generate `docs/system/TOOLS.md`.
   - **`R1.6` Medium Packs & Conformance (`§1.4`):** Author all `8` `mediums/<pack>/{pack.json,NOTES.md}` using exact §1.4 numeric defaults and build `tests/bench/conformance_cup.xsheet.json`.
   - **`R1.7` Docs & Agents (`§10.1–10.2`):** Author `AGENTS.md`, `CLAUDE.md`, `agents/` (13 files), `docs/{front,craft,bridge,system}/`, `.skills/craftlab-studio/SKILL.md`; pass the **11/11 `R1` Directing-Comprehension Check** (`§10.2`); only then delete superseded root `.md` files, `handbook/`, `bounce/*.md`, and `.skills/roblox-production-studio/`.
@@ -1630,7 +1631,7 @@ Each phase lands cleanly on top of the existing implementation (`485` core `.py`
   - **`R3.1` Door B Desk & Sandbox (`§3.3–3.4`, `I8`, `W2–W7`):** Implement `studio/bridge/{desk,probe,audition,board,deliver}.py`, `intake {package,probe}`, and `release {deliver,package}` with isolated `HOME`/`TMPDIR`/`XDG_CACHE_HOME`/`BLENDER_USER_CONFIG`, `allow_network=False`, `(S)` tools unregistered, and all `4` wire purposes (`probe`, `audition`, `board` with nullable proxy bindings, `episode`).
   - **`R3.2` Performance Bridge (`§7.3`):** Implement `studio/anim/bridge.py` (8-layer priority matrix, no-blink suppression mask, `t_10_90_ms` analytic curve length solver, gaze lag, visemes, Laban effort, Kendon retiming, per-medium `hold_motion_band`, Tier-1 MVP fallback resolution).
   - **`R3.3` Workers, Readback, Execution & Objections (`§7.4`, `W8–W10`):** Extend `blender/studio_scene_render_worker.py` and `blender/studio_probe_worker.py` with evaluated depsgraph `studio.readback/v1` (all `§7.4` fields), `studio.execution/v1` (`exact|approximated|baked|unavailable|dropped`), `studio.objection/v1`, internal `+240` pre-roll run-up, and optical punch-in marker probe.
-  - **`R3.4` Sealed Build, Chunks & Redo (`§7.5`, `§8.2–8.5`, `W11–W12`):** Implement `studio/render/{sealed_build,chunks,sequence_runner}.py`, `render {seal,chunks,shot,sequence,batch}` (`go_<run>.json`/`stop_<run>.json`/`redo_<run>.json`, `previs_sha256`, `clamp(floor(600/t_frame), 1, 240)` chunking, `chunks/<chunk_id>.tar`, `void_e ≤ 0.02`, `30 s` `heartbeat.json`, 5-step OOM ladder, re-seal + server-side chunk adoption on redo, `Studio/07_Productions/` cold-machine sync).
+  - **`R3.4` Sealed Build, Chunks & Redo (`§7.5`, `§8.2–8.5`, `W11–W13`):** Implement `studio/render/{sealed_build,chunks,sequence_runner}.py`, `render {seal,chunks,shot,sequence,batch}` (`go_<run>.json`/`stop_<run>.json`/`redo_<run>.json`, `previs_sha256`, `clamp(floor(600/t_frame), 1, 240)` chunking, `chunks/<chunk_id>.tar`, `void_e ≤ 0.02`, `30 s` `heartbeat.json`, 5-step OOM ladder, re-seal + server-side chunk adoption on redo, `Studio/07_Productions/` cold-machine sync).
   - **`R3.5` Bench & Craft Notebook (`§9`):** Land all `12` `tests/bench/` X-sheets, the sealed scenes, `verify benchmark`, `studio/notebook/`, `core/{knobs,recipe}.py` and `studio.py release notebook`.
 - **Pass assertions:**
   1. All `4` `wire/fixtures/` packages (`probe`, `audition`, `board`, `episode`) pass end-to-end with zero CraftLab imports and bit-exact `W1` lock match; negative fixtures trigger `ERR_PROTOCOL_DRIFT`, `ERR_MUST_UNAVAILABLE`, `ERR_DOOR_MISMATCH`, `ERR_ISOLATION_BREACH`, `ERR_DRIVE_SCOPE`, `ERR_DRIVE_CONFLICT`, `ERR_PACKAGE_INCOMPLETE`, `ERR_HASH_MISMATCH`, `ERR_EXTRA_FILE`.
